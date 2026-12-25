@@ -232,7 +232,7 @@ const session = await useSession()
             </div>
           </div>
           <p v-if="errorMessage" class="mt-4 text-sm text-amber-800">{{ errorMessage }}</p>
-          <div class="mt-7 flex justify-end"><button class="focus-ring flex items-center gap-2 rounded-xl bg-forest px-6 py-3 text-xs font-bold text-white disabled:opacity-60" :disabled="!org.name.trim()" @click="step = 2">Weiter <ArrowRight :size="14" /></button></div>
+          <div class="mt-7 flex justify-end"><button class="focus-ring flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-bold text-white disabled:opacity-60" :disabled="!org.name.trim()" @click="step = 2">Weiter <ArrowRight :size="14" /></button></div>
         </template>
 
         <!-- Schritt 2: Erste Abteilung -->
@@ -245,7 +245,7 @@ const session = await useSession()
           <p v-if="errorMessage" class="mt-4 text-sm text-amber-800">{{ errorMessage }}</p>
           <div class="mt-7 flex justify-between">
             <button class="focus-ring rounded-xl border border-[#dadcd4] bg-white px-5 py-3 text-xs font-semibold" @click="step = 1">Zurück</button>
-            <button class="focus-ring flex items-center gap-2 rounded-xl bg-forest px-6 py-3 text-xs font-bold text-white disabled:opacity-60" :disabled="submitting || !departmentName.trim()" @click="submitOrganization">{{ submitting ? 'Wird angelegt …' : 'Verein anlegen' }} <ArrowRight :size="14" /></button>
+            <button class="focus-ring flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-bold text-white disabled:opacity-60" :disabled="submitting || !departmentName.trim()" @click="submitOrganization">{{ submitting ? 'Wird angelegt …' : 'Verein anlegen' }} <ArrowRight :size="14" /></button>
           </div>
         </template>
 
@@ -277,7 +277,7 @@ const session = await useSession()
           <p v-if="errorMessage" class="mt-4 text-sm text-amber-800">{{ errorMessage }}</p>
           <div class="mt-7 flex justify-between">
             <button class="focus-ring rounded-xl border border-[#dadcd4] bg-white px-5 py-3 text-xs font-semibold" @click="skipBranding">Später erledigen</button>
-            <button class="focus-ring flex items-center gap-2 rounded-xl bg-forest px-6 py-3 text-xs font-bold text-white disabled:opacity-60" :disabled="submitting" @click="saveBranding">{{ submitting ? 'Wird gespeichert …' : 'Speichern und weiter' }} <ArrowRight :size="14" /></button>
+            <button class="focus-ring flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-bold text-white disabled:opacity-60" :disabled="submitting" @click="saveBranding">{{ submitting ? 'Wird gespeichert …' : 'Speichern und weiter' }} <ArrowRight :size="14" /></button>
           </div>
         </template>
 
@@ -293,7 +293,7 @@ const session = await useSession()
           <p v-if="errorMessage" class="mt-4 text-sm text-amber-800">{{ errorMessage }}</p>
           <div class="mt-7 flex justify-between">
             <button class="focus-ring rounded-xl border border-[#dadcd4] bg-white px-5 py-3 text-xs font-semibold" @click="finishOnboarding">Später erledigen</button>
-            <button class="focus-ring flex items-center gap-2 rounded-xl bg-forest px-6 py-3 text-xs font-bold text-white disabled:opacity-60" :disabled="submitting" @click="confirmResponsiblePerson">{{ submitting ? 'Wird gespeichert …' : 'Bestätigen' }} <Check :size="14" /></button>
+            <button class="focus-ring flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-bold text-white disabled:opacity-60" :disabled="submitting" @click="confirmResponsiblePerson">{{ submitting ? 'Wird gespeichert …' : 'Bestätigen' }} <Check :size="14" /></button>
           </div>
         </template>
       </div>

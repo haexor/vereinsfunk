@@ -72,7 +72,7 @@ async function signAuditChain() {
     <p class="mb-4 text-[11px] text-[#7b827d]">Rollen- und Mitgliedschaftsänderungen sind als Hash-Kette verkettet. Signieren macht den aktuellen Kettenkopf mit einem Schlüssel außerhalb der Datenbank nachweisbar.</p>
     <div class="flex flex-wrap gap-2">
       <button type="button" :disabled="auditVerifying" class="focus-ring rounded-lg border border-[#dfe0d9] px-3 py-2 text-[11px] font-semibold disabled:opacity-60" @click="verifyAuditChain">{{ auditVerifying ? 'Wird geprüft …' : 'Kette prüfen' }}</button>
-      <button type="button" :disabled="auditSigning" class="focus-ring rounded-lg bg-forest px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="signAuditChain">{{ auditSigning ? 'Wird signiert …' : 'Jetzt signieren' }}</button>
+      <button type="button" :disabled="auditSigning" class="focus-ring rounded-lg bg-primary px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="signAuditChain">{{ auditSigning ? 'Wird signiert …' : 'Jetzt signieren' }}</button>
     </div>
     <p v-if="auditVerifyError" class="mt-3 text-xs text-amber-800">{{ auditVerifyError }}</p>
     <p v-if="auditSignError" class="mt-3 text-xs text-amber-800">{{ auditSignError }}</p>

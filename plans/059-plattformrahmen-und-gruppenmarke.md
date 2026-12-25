@@ -181,3 +181,11 @@ Abweichungen:
 Zum Risiko „Logo-Dateien“: Die Upload-Route der API bildet den Pfad aus dem Hash des Inhalts, ein geändertes Logo bekommt also einen neuen Pfad.
 
 Nachgezogen: `loadResolvedBrandColors` (`apps/api/src/services/brandResolution.ts`) ignorierte die Farben einer Mannschaft, solange ihre Abteilung kein Markenprofil hatte. Es folgt jetzt derselben Regel wie `/marke`, die Speicherroute und die Leiste.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 2, 2026-12-25)
+
+- **`primary` folgt der Gruppe.** Hauptknöpfe, gefüllte und umrandete Auswahl, Häkchen und Regler sind umgestellt, nicht nur die gemeinsamen Bausteine: Sonst stünden grüne und farbige Knöpfe nebeneinander. Links, Symbole und Diagramme behalten `forest`.
+- **Bausteine:** `PageHeader` (26 Seiten), `EmptyState` und `GroupLogo`.
+- **Verschoben:** Unterseiten-Reiter nach PR 3 und Listenzeile nach PR 4, wo sie zuerst gebraucht werden. Seitenköpfe mit einer Aktion neben dem Titel folgen mit den Modulpaketen.
+- **`--brand-tint` entfällt**, `primary/10` leistet dasselbe.
+- **Lesbarkeit:** Bei mittelhellen Farben reicht weder Weiß noch `ink` für 4,5:1. Die Schrift auf der Markenfläche ist dann schwarz. Das gilt auch für die öffentliche Mannschaftsseite.

@@ -61,7 +61,7 @@ async function create() {
         <textarea v-model="form.note" maxlength="2000" rows="4" class="focus-ring rounded-xl border border-[#dfe0d9] p-3 text-sm text-ink" />
       </label>
       <p v-if="errorMessage" class="text-sm font-semibold text-amber-800" role="alert">{{ errorMessage }}</p>
-      <button type="submit" class="focus-ring min-h-11 rounded-xl bg-forest px-5 text-sm font-bold text-white disabled:opacity-60" :disabled="submitting">
+      <button type="submit" class="focus-ring min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-white disabled:opacity-60" :disabled="submitting">
         {{ submitting ? 'Wird angelegt …' : 'Anlegen und Punkte erfassen' }}
       </button>
     </form>

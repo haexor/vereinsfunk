@@ -78,7 +78,7 @@ const shots = computed<PlayerShotMarker[]>(() => shotsFromEvents(props.analysis.
     href: veoVideoLink(props.analysis.veoUrl, shot.videoTimeMs),
     title: `${shot.goal ? 'Tor' : 'Schuss'} in der ${shot.periodNumber}. Halbzeit, ${formatClock(shot.periodTimeMs / 1000)}`,
   })))
-const sliderClass = 'h-11 w-full accent-forest'
+const sliderClass = 'h-11 w-full accent-primary'
 </script>
 
 <template>

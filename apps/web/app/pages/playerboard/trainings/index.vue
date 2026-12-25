@@ -91,7 +91,7 @@ async function copyPublicLink(training: PlayerboardTraining) {
 
     <PlayerboardTeamEmpty v-if="!team" />
     <template v-else>
-      <NuxtLink v-if="canManage" to="/playerboard/trainings/neu" class="focus-ring mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-forest px-5 text-xs font-bold text-white">
+      <NuxtLink v-if="canManage" to="/playerboard/trainings/neu" class="focus-ring mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-xs font-bold text-white">
         <Plus :size="16" /> Training anlegen
       </NuxtLink>
 

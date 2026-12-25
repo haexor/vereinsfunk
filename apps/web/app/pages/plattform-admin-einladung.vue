@@ -54,7 +54,7 @@ if (import.meta.client) {
       <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Einladung annehmen</h1>
       <p class="mt-2 text-sm text-[#6c756f]">Melde dich an oder erstelle ein Konto, um die Einladung anzunehmen.</p>
       <div class="mt-5 grid gap-2">
-        <NuxtLink :to="{ path: '/registrieren', query: { redirect: currentPath } }" class="focus-ring rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white">
+        <NuxtLink :to="{ path: '/registrieren', query: { redirect: currentPath } }" class="focus-ring rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white">
           Konto erstellen
         </NuxtLink>
         <NuxtLink :to="{ path: '/anmelden', query: { redirect: currentPath } }" class="focus-ring rounded-xl border border-[#dfe0d9] px-4 py-3 text-sm font-semibold">
@@ -67,7 +67,7 @@ if (import.meta.client) {
       <CheckCircle2 :size="28" class="mx-auto mb-3 text-forest" />
       <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Willkommen im Team.</h1>
       <p class="mt-2 text-sm text-[#6c756f]">Die Einladung wurde angenommen.</p>
-      <NuxtLink to="/plattform-admin" class="focus-ring mt-5 inline-block rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white">Zur Plattform-Administration</NuxtLink>
+      <NuxtLink to="/plattform-admin" class="focus-ring mt-5 inline-block rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white">Zur Plattform-Administration</NuxtLink>
     </template>
 
     <template v-else>

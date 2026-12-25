@@ -65,13 +65,9 @@ const SWATCH_FIELDS = [
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Plattform-Administration</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Vision-Vergleich</h1>
-      <p class="mt-2 text-sm text-[#727a75]">
-        Eine Test-URL gegen alle aktuell aktiven Vision-Provider laufen lassen und die Farb-/Font-Vorschläge nebeneinander vergleichen -- Grundlage für die Entscheidung, welche Modelle für die echte Markenerkennung aktiv bleiben.
-      </p>
-    </header>
+    <PageHeader eyebrow="Plattform-Administration" title="Vision-Vergleich">
+      Eine Test-URL gegen alle aktuell aktiven Vision-Provider laufen lassen und die Farb-/Font-Vorschläge nebeneinander vergleichen -- Grundlage für die Entscheidung, welche Modelle für die echte Markenerkennung aktiv bleiben.
+    </PageHeader>
 
     <section class="card mb-6 p-6">
       <h2 class="mb-4 font-display text-base font-bold">Neuen Vergleich starten</h2>
@@ -85,7 +81,7 @@ const SWATCH_FIELDS = [
         />
         <button
           type="submit"
-          class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60"
+          class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60"
           :disabled="submitting"
         >
           {{ submitting ? 'Startet …' : 'Vergleich starten' }}

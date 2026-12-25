@@ -51,7 +51,7 @@ const headingId = useId()
           <legend class="mb-1 text-[10px] font-bold uppercase tracking-[.08em] text-[#7b827d]">{{ group.label }}</legend>
           <label v-for="metric in options.filter((entry) => entry.group === group.id)" :key="metric.id" class="flex min-h-11 items-start gap-2 py-1 text-sm">
             <input
-              type="checkbox" class="mt-1 h-4 w-4 accent-forest" :checked="chosen.includes(metric.id)"
+              type="checkbox" class="mt-1 h-4 w-4 accent-primary" :checked="chosen.includes(metric.id)"
               :disabled="!chosen.includes(metric.id) && full" @change="toggle(metric.id)"
             />
             <span><span class="font-semibold">{{ metric.label }}</span><span class="block text-xs text-[#6c756f]">{{ metric.description }}</span></span>
@@ -63,7 +63,7 @@ const headingId = useId()
         <span class="flex flex-wrap gap-2">
           <button v-if="defaults" type="button" class="focus-ring min-h-11 rounded-xl px-3 text-sm font-semibold text-forest" @click="chosen = [...defaults]">Zurücksetzen</button>
           <button type="button" class="focus-ring min-h-11 rounded-xl border border-[#dfe0d9] bg-white px-4 text-sm font-semibold" @click="dialog?.close()">Abbrechen</button>
-          <button type="submit" class="focus-ring min-h-11 rounded-xl bg-forest px-4 text-sm font-semibold text-white disabled:opacity-50" :disabled="!valid">Übernehmen</button>
+          <button type="submit" class="focus-ring min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50" :disabled="!valid">Übernehmen</button>
         </span>
       </footer>
     </form>

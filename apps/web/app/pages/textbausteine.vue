@@ -136,11 +136,9 @@ async function deleteBlock(block: ContentSignatureBlock) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Vereinsprofil</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Textbausteine</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Wiederverwendbare Signaturen — CTA, Footer oder ein Verweis auf eure Homepage — die sich einem Beitrag beim Erstellen anhängen lassen.</p>
-    </header>
+    <PageHeader eyebrow="Vereinsprofil" title="Textbausteine">
+      Wiederverwendbare Signaturen — CTA, Footer oder ein Verweis auf eure Homepage — die sich einem Beitrag beim Erstellen anhängen lassen.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <div v-else-if="loadError" class="card p-8 text-center text-sm font-semibold text-red-700">Die Textbausteine konnten nicht geladen werden. Bitte lade die Seite neu.</div>

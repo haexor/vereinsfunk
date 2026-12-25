@@ -365,11 +365,9 @@ async function resolveConflict(conflict: IntegrationSyncConflict, resolution: 'k
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Verein</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Integrationen</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Was im Vereinsverwaltungssystem oder Mannschaftskalender schon steht, hier einlesen statt doppelt pflegen.</p>
-    </header>
+    <PageHeader eyebrow="Verein" title="Integrationen">
+      Was im Vereinsverwaltungssystem oder Mannschaftskalender schon steht, hier einlesen statt doppelt pflegen.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
@@ -422,7 +420,7 @@ async function resolveConflict(conflict: IntegrationSyncConflict, resolution: 'k
           <p v-if="syncError" class="mt-2 text-xs text-amber-800">{{ syncError }}</p>
           <p v-if="syncNotice" class="mt-2 text-xs text-forest">{{ syncNotice }}</p>
           <div class="mt-3 flex items-center gap-2">
-            <button type="button" :disabled="syncSubmitting" class="focus-ring rounded-lg bg-forest px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="runSync(source)">
+            <button type="button" :disabled="syncSubmitting" class="focus-ring rounded-lg bg-primary px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="runSync(source)">
               {{ syncSubmitting ? 'Läuft …' : 'Ausführen' }}
             </button>
             <button type="button" class="focus-ring text-xs text-[#8a9186]" @click="syncingSourceId = null">Schließen</button>

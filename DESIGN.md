@@ -24,7 +24,8 @@ kurz und sagen, was als Nächstes zu tun ist.
 
 | Token | Verwendung |
 | ----- | ---------- |
-| `forest` | Hauptaktion, aktive Auswahl, Links und Symbole |
+| `primary` | Hauptaktion und aktive Auswahl, in der Farbe der gewählten Gruppe |
+| `forest` | Produktfarbe: Links, Symbole, Balken und eigene Mannschaft in Diagrammen |
 | `lime` | Akzent auf dunkler Fläche, Fokusring, Textauswahl; kein Text auf heller Fläche |
 | `coral` | Seltener Akzent; kein Fehlerzeichen |
 | `oat` | Seitenhintergrund |
@@ -32,6 +33,12 @@ kurz und sagen, was als Nächstes zu tun ist.
 | `brand`, `brand-accent` | Marke der gewählten Gruppe, nur in der Shell; Werte setzt `composables/useBrands.ts` |
 | `on-brand`, `on-brand-accent` | Lesbarer Text auf diesen Flächen, berechnet |
 | `--paper`, `--line` | Kartenfläche und feine Linien im handgeschriebenen CSS |
+
+**Marke der Gruppe:** `primary` zeigt in Vereinsseiten die Hauptfarbe der gewählten Gruppe, in Anmeldung und
+Plattformverwaltung `forest`. Ist die Farbe für weiße Schrift oder als Schrift auf einer Karte zu hell (unter
+4,5:1), tritt `ink` an ihre Stelle; die Seitenleiste zeigt die Marke trotzdem (`utils/sidebarBrand.ts`).
+Eine aktive Auswahl ist gefüllt (`bg-primary` mit weißer Schrift) oder umrandet
+(`border-primary bg-primary/10 text-ink`). Farben für Zustände und Diagramme folgen nie der Marke.
 
 Die Rollen aus `@haex-space/ui` (`primary`, `muted`, `border`, `destructive` …) liegen in derselben Datei
 auf diesen Farben. Neue Oberflächen verwenden die Rollen. `muted-foreground` ist der einzige Grauton für
@@ -73,6 +80,9 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `Select*` | Auswahl aus einer festen Liste | Tastatur und Fokus über reka-ui | `components/ui/select/` |
 | `SearchableSelect` | Auswahl aus einer langen oder gruppierten Liste | Suchfeld, Gruppen | `components/SearchableSelect.vue` |
 | `PageSaveFab` | Speichern einer ganzen Seite | über `usePageSaveFab` anmelden, nie selbst einsetzen | `components/PageSaveFab.vue` |
+| `PageHeader` | Kopf jeder Seite | Bereich, Titel, ein Satz; `note` für einen Verweis darunter | `components/PageHeader.vue` |
+| `EmptyState` | Leere Liste oder fehlende Auswahl | ein Satz, optional Symbol; nie für Ladefehler | `components/EmptyState.vue` |
+| `GroupLogo` | Logo von Verein, Abteilung oder Mannschaft | Initialen ohne Logo, leere Kachel beim Laden | `components/GroupLogo.vue` |
 | `KpiCard` | Eine Kennzahl | optional Symbol und Trend | `components/KpiCard.vue` |
 | `UsageBar` | Verbrauch gegen eine Grenze | ohne Grenze nur der Wert | `components/UsageBar.vue` |
 | `PlatformIcon` | Zeichen einer Zielplattform | Farbe der Plattform | `components/PlatformIcon.vue` |
@@ -110,7 +120,7 @@ nicht die Seite. Jede Seite muss auf dem Telefon ohne waagerechtes Scrollen bedi
 
 ## 7. Gebote und Verbote
 
-- Richtig: eine Hauptaktion je Ansicht in `forest`.
+- Richtig: eine Hauptaktion je Ansicht in `primary`.
 - Richtig: eine Zuordnung auch dann anzeigen, wenn ihr Ziel inaktiv ist.
 - Falsch: Rot für Hinweise oder Gelb für Fehler.
 - Falsch: einen weiteren Grauton für Nebentext einführen.
@@ -125,6 +135,7 @@ nicht die Seite. Jede Seite muss auf dem Telefon ohne waagerechtes Scrollen bedi
 **Entschieden, im Code noch nicht umgesetzt.** Bestehende Stellen werden schrittweise umgestellt, neue
 halten sich sofort daran:
 
+- Seiten mit einer Aktion neben dem Titel haben noch einen eigenen Seitenkopf.
 - Die meisten Seiten nutzen feste Farbwerte statt der Rollen, besonders für Nebentext und Linien.
 - Die meisten Buttons und Felder sind noch rohe Elemente.
 - Viele Fehlermeldungen sind gelb statt rot.
@@ -133,4 +144,6 @@ halten sich sofort daran:
 
 ## 9. Prüfungen
 
-Noch keine. Am dringendsten fehlt eine Prüfung gegen neue Farbwerte als Literal.
+- **Farbwerte als Literal** (`apps/web/app/colorLiterals.test.ts`): `colorLiterals.json` hält fest, wie viele jede
+  Vue-Datei noch hat. Mehr lässt der Test nicht zu. Wer welche entfernt, senkt dort die Zahl.
+- **Kontrast der Markenflächen** (`apps/web/app/utils/sidebarBrand.test.ts`): mindestens 4,5:1.

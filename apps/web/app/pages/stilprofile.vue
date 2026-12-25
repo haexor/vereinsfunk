@@ -212,11 +212,9 @@ async function deleteProfile(profile: CustomStyleProfile) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Verein</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Stilprofile</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Eigene Stilprofile für die Textwerkstatt — Tonalität, Catchphrases, Do's und Don'ts, mit denen ihr eure Beiträge formulieren lasst.</p>
-    </header>
+    <PageHeader eyebrow="Verein" title="Stilprofile">
+      Eigene Stilprofile für die Textwerkstatt — Tonalität, Catchphrases, Do's und Don'ts, mit denen ihr eure Beiträge formulieren lasst.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <div v-else-if="loadError" class="card p-8 text-center text-sm font-semibold text-red-700">Die Stilprofile konnten nicht geladen werden. Bitte lade die Seite neu.</div>

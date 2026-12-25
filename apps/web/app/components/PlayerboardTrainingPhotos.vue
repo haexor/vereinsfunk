@@ -171,7 +171,7 @@ function statusClass(photo: PlayerboardPhoto): string {
   <section aria-labelledby="photos-heading" class="mt-8">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <h2 id="photos-heading" class="font-display text-lg font-bold text-ink">Fotos</h2>
-      <label v-if="canManage" class="focus-within:ring-2 focus-within:ring-forest inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-forest px-4 text-xs font-bold text-white">
+      <label v-if="canManage" class="focus-within:ring-2 focus-within:ring-primary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-white">
         <ImagePlus :size="16" /> Fotos hinzufügen
         <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" @change="onFiles" />
       </label>
@@ -230,7 +230,7 @@ function statusClass(photo: PlayerboardPhoto): string {
       <ul class="mt-3 grid gap-1 sm:grid-cols-2">
         <li v-for="player in players" :key="player.id">
           <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-[#f6f8f3]">
-            <input v-model="reviewPeople" type="checkbox" :value="player.id" class="h-5 w-5 accent-forest" />
+            <input v-model="reviewPeople" type="checkbox" :value="player.id" class="h-5 w-5 accent-primary" />
             <!-- Neuer Tab: ein Klick mitten in der Pruefung darf die ausgewaehlten Personen nicht verwerfen. -->
             <span class="min-w-0 flex-1 truncate text-sm text-ink"><PersonLink :person-id="player.directoryPersonId" target="_blank" rel="noopener">{{ player.firstName }} {{ player.lastName }}</PersonLink></span>
             <span v-if="consentByPlayer.get(player.id)?.consentRecordId" class="text-[10px] font-semibold text-forest">Einwilligung liegt vor</span>
@@ -242,17 +242,17 @@ function statusClass(photo: PlayerboardPhoto): string {
         Ohne gültige Einwilligung: <template v-for="(player, index) in reviewMissingConsent" :key="player.id"><PersonLink :person-id="player.directoryPersonId" target="_blank" rel="noopener">{{ player.firstName }} {{ player.lastName }}</PersonLink><template v-if="index < reviewMissingConsent.length - 1">, </template></template>. Das Foto bleibt intern. Jede dieser Personen braucht eine gültige Einwilligung mit dem Zweck „Vereinswebsite“ und der Medienart Foto. Die pflegt die Vereins- oder Abteilungsleitung unter „Einwilligungen“.
       </p>
       <label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3">
-        <input v-model="reviewAllListed" type="checkbox" class="h-5 w-5 accent-forest" />
+        <input v-model="reviewAllListed" type="checkbox" class="h-5 w-5 accent-primary" />
         <span class="text-sm text-ink">{{ reviewPeople.length === 0 ? 'Auf dem Foto ist keine Person erkennbar.' : 'Ich habe alle erkennbaren Personen ausgewählt.' }}</span>
       </label>
       <label class="flex min-h-11 cursor-pointer items-center gap-3">
-        <input v-model="reviewMakePublic" type="checkbox" class="h-5 w-5 accent-forest" />
+        <input v-model="reviewMakePublic" type="checkbox" class="h-5 w-5 accent-primary" />
         <span class="text-sm text-ink">Auf der öffentlichen Mannschaftsseite zeigen (wenn dort Fotos eingeschaltet sind)</span>
       </label>
       <div class="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
-          class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-forest px-5 text-xs font-bold text-white disabled:opacity-50"
+          class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-xs font-bold text-white disabled:opacity-50"
           :disabled="!reviewAllListed || reviewMissingConsent.length > 0 || consents === null || busyPhotoId !== null"
           @click="submitReview"
         >

@@ -134,14 +134,9 @@ async function saveLimit() {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Plattform-Administration</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Einstellungen</h1>
-      <p class="mt-2 text-sm text-[#727a75]">
-        Globale Limits. Tarife, Preise und Beitragskontingente werden unter
-        <NuxtLink to="/plattform-admin/tarife" class="underline hover:text-forest">Tarife</NuxtLink> verwaltet.
-      </p>
-    </header>
+    <PageHeader eyebrow="Plattform-Administration" title="Einstellungen">
+      Globale Limits. Tarife, Preise und Beitragskontingente werden unter <NuxtLink to="/plattform-admin/tarife" class="underline hover:text-forest">Tarife</NuxtLink> verwaltet.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <template v-else>
@@ -155,7 +150,7 @@ async function saveLimit() {
             max="1000"
             class="focus-ring w-24 rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-sm"
           />
-          <button class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="saveLimit">
+          <button class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="saveLimit">
             Speichern
           </button>
         </div>
@@ -177,7 +172,7 @@ async function saveLimit() {
               </SelectContent>
             </Select>
           </label>
-          <button class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="saveAgentLlmProvider">
+          <button class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="saveAgentLlmProvider">
             Agenten-LLM speichern
           </button>
         </div>
@@ -197,7 +192,7 @@ async function saveLimit() {
           <input v-model="publishingEnabled" type="checkbox" class="h-4 w-4" :disabled="saving" />
           Externe Veröffentlichungen aktivieren
         </label>
-        <button class="focus-ring mt-4 rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="savePublishingEnabled">
+        <button class="focus-ring mt-4 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="savePublishingEnabled">
           Publishing-Status speichern
         </button>
       </section>
@@ -224,7 +219,7 @@ async function saveLimit() {
           <label v-if="providerDraft.provider === 'meta'" class="text-xs font-semibold text-[#5c655f]">Graph-Version
             <input v-model="providerDraft.graphVersion" required class="focus-ring mt-1 w-full rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-sm font-normal" />
           </label>
-          <div class="sm:col-span-2"><button class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving">Provider speichern</button></div>
+          <div class="sm:col-span-2"><button class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving">Provider speichern</button></div>
         </form>
       </section>
       <p v-if="errorMessage" class="mt-4 text-sm text-amber-800">{{ errorMessage }}</p>

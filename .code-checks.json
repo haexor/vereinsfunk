@@ -17,7 +17,7 @@
       "apps/api/src/publishing.routes.test.ts": 653,
       "apps/api/src/structure.routes.test.ts": 897,
       "apps/web/app/pages/erstellen.vue": 541,
-      "apps/web/app/pages/mitglieder.vue": 536,
+      "apps/web/app/pages/mitglieder.vue": 534,
       "apps/worker/src/context.ts": 518,
       "packages/contracts/src/playerboard.ts": 546
     },

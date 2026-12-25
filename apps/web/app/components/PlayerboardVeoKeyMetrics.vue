@@ -68,7 +68,7 @@ const chartCaption = computed(() => active.value
       <button
         v-for="id in metrics" :key="id" type="button"
         class="focus-ring min-h-11 rounded-xl border p-3 text-left"
-        :class="active === id ? 'border-forest bg-[#e4f1e7]' : 'border-[#dfe0d9] bg-white'"
+        :class="active === id ? 'border-primary bg-primary/10' : 'border-[#dfe0d9] bg-white'"
         :aria-pressed="active === id" @click="active = id"
       >
         <span class="block text-xs font-semibold text-[#5b625d]">{{ keyMetricDefinition(id)?.label ?? id }}</span>

@@ -93,7 +93,7 @@ async function choose(jerseyNumber: number, select: HTMLSelectElement) {
     <NuxtLink
       v-if="analysisLink"
       :to="analysisLink"
-      class="focus-ring mt-3 inline-flex min-h-11 items-center rounded-xl bg-forest px-4 text-sm font-semibold text-white"
+      class="focus-ring mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-white"
     >Spielauswertung öffnen</NuxtLink>
 
     <section v-if="categories.length" class="mt-5" aria-label="Mannschaftswerte">
@@ -115,7 +115,7 @@ async function choose(jerseyNumber: number, select: HTMLSelectElement) {
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-[10px] font-bold uppercase tracking-[.08em] text-[#7b827d]">Spieler</h3>
         <label v-if="canAssign" class="flex min-h-11 items-center gap-2 text-xs text-[#5b625d]">
-          <input v-model="applyToOthers" type="checkbox" class="h-4 w-4 accent-forest" />
+          <input v-model="applyToOthers" type="checkbox" class="h-4 w-4 accent-primary" />
           Neue Zuordnung auch in anderen Spielen übernehmen, in denen die Nummer noch offen ist
         </label>
       </div>

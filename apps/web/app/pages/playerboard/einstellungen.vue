@@ -197,7 +197,7 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
           </div>
           <div v-if="replaceableState(entry, 'seasonStart') !== 'locked'" class="flex flex-wrap items-center gap-3">
             <label v-if="selectedScope !== 'organization'" class="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-forest" :checked="draft.seasonStart !== null" :disabled="!canEdit" @change="setOwnSeason(($event.target as HTMLInputElement).checked)" /> eigener Wert
+              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.seasonStart !== null" :disabled="!canEdit" @change="setOwnSeason(($event.target as HTMLInputElement).checked)" /> eigener Wert
             </label>
             <input
               v-if="draft.seasonStart !== null || selectedScope === 'organization'"
@@ -227,7 +227,7 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
           </div>
           <div v-if="replaceableState(entry, 'statsVisibility') !== 'locked'" class="flex flex-wrap items-center gap-3">
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-forest" :checked="draft.statsVisibility !== null" :disabled="!canEdit" @change="setOwnVisibility(($event.target as HTMLInputElement).checked)" /> eigener Wert
+              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.statsVisibility !== null" :disabled="!canEdit" @change="setOwnVisibility(($event.target as HTMLInputElement).checked)" /> eigener Wert
             </label>
             <select v-if="draft.statsVisibility !== null" v-model="draft.statsVisibility" :disabled="!canEdit" aria-label="Sichtbarkeit" :class="inputClass">
               <option v-for="(label, value) in visibilityLabels" :key="value" :value="value">{{ label }}</option>
@@ -241,11 +241,11 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
           <p class="mt-1 text-xs text-[#6c756f]">Ohne Freigabe gilt der Wert dieser Ebene verbindlich. Eine Freigabe reicht nur eine Ebene weit.</p>
           <div class="mt-2 flex flex-wrap gap-x-6">
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-forest" :checked="draft.overridableFields.includes('season_start')" :disabled="!canEdit" @change="toggleRelease('season_start', ($event.target as HTMLInputElement).checked)" />
+              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.overridableFields.includes('season_start')" :disabled="!canEdit" @change="toggleRelease('season_start', ($event.target as HTMLInputElement).checked)" />
               Saisonbeginn darf abweichen
             </label>
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-forest" :checked="draft.overridableFields.includes('stats_visibility')" :disabled="!canEdit" @change="toggleRelease('stats_visibility', ($event.target as HTMLInputElement).checked)" />
+              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.overridableFields.includes('stats_visibility')" :disabled="!canEdit" @change="toggleRelease('stats_visibility', ($event.target as HTMLInputElement).checked)" />
               Sichtbarkeit darf abweichen
             </label>
           </div>
@@ -280,19 +280,19 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
         <template v-else>
           <div class="mt-3 flex flex-wrap gap-x-6">
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-forest" :checked="draft.publicPointsEnabled === true" :disabled="!canEdit" @change="draft.publicPointsEnabled = ($event.target as HTMLInputElement).checked" />
+              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.publicPointsEnabled === true" :disabled="!canEdit" @change="draft.publicPointsEnabled = ($event.target as HTMLInputElement).checked" />
               Rangliste zeigen
             </label>
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-forest" :checked="draft.publicTrainingsEnabled === true" :disabled="!canEdit" @change="draft.publicTrainingsEnabled = ($event.target as HTMLInputElement).checked" />
+              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.publicTrainingsEnabled === true" :disabled="!canEdit" @change="draft.publicTrainingsEnabled = ($event.target as HTMLInputElement).checked" />
               Trainings zeigen
             </label>
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-forest" :checked="draft.publicPhotosEnabled === true" :disabled="!canEdit" @change="draft.publicPhotosEnabled = ($event.target as HTMLInputElement).checked" />
+              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.publicPhotosEnabled === true" :disabled="!canEdit" @change="draft.publicPhotosEnabled = ($event.target as HTMLInputElement).checked" />
               Geprüfte Trainingsfotos zeigen
             </label>
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-forest" :checked="draft.publicVeoStatsEnabled === true" :disabled="!canEdit" @change="draft.publicVeoStatsEnabled = ($event.target as HTMLInputElement).checked" />
+              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.publicVeoStatsEnabled === true" :disabled="!canEdit" @change="draft.publicVeoStatsEnabled = ($event.target as HTMLInputElement).checked" />
               Spiele und Veo-Werte zeigen
             </label>
           </div>

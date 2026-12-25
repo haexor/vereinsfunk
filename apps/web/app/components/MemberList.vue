@@ -50,7 +50,7 @@ const trustExpiryDraft = defineModel<string>('trustExpiryDraft', { required: tru
           <label v-if="entry.canChangeRole"><span class="mb-1 block text-xs font-semibold">Rolle und Bereich</span>
             <div class="flex gap-2">
               <Select v-model="roleDraft"><SelectTrigger class="rounded-lg p-2 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem v-for="option in availableRolesFor(entry)" :key="option.value" :value="option.value">{{ option.label }}</SelectItem></SelectContent></Select>
-              <button type="button" :disabled="roleChangeSubmitting === entry.membershipId" class="focus-ring shrink-0 rounded-lg bg-forest px-3 py-2 text-[10px] font-bold text-white disabled:opacity-60" @click="changeRole(entry, member.userId)">Ändern</button>
+              <button type="button" :disabled="roleChangeSubmitting === entry.membershipId" class="focus-ring shrink-0 rounded-lg bg-primary px-3 py-2 text-[10px] font-bold text-white disabled:opacity-60" @click="changeRole(entry, member.userId)">Ändern</button>
             </div>
           </label>
           <label v-if="entry.canSetExpiry"><span class="mb-1 block text-xs font-semibold">Befristet bis</span>

@@ -74,13 +74,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Vereinsprofil</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Bildstil</h1>
-      <p class="mt-2 text-sm text-[#727a75]">
-        Bearbeite Testfotos direkt mit Zuschnitt, Bildstil, Rahmen und Vereinslogo.
-      </p>
-    </header>
+    <PageHeader eyebrow="Vereinsprofil" title="Bildstil">
+      Bearbeite Testfotos direkt mit Zuschnitt, Bildstil, Rahmen und Vereinslogo.
+    </PageHeader>
 
     <PhotoImageWorkshop
       v-if="workshopFile"
@@ -101,7 +97,7 @@ onBeforeUnmount(() => {
         </p>
         <div class="mt-4 flex flex-wrap gap-2">
           <label
-            class="focus-ring inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white"
+            class="focus-ring inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white"
           >
             <Upload :size="14" />
             Testfoto auswählen

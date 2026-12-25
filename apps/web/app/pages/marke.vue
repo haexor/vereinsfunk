@@ -341,13 +341,9 @@ usePageSaveFab({ label: 'Änderungen speichern', save, saving })
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Vereinsprofil</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Marke</h1>
-      <p class="mt-2 text-sm text-[#727a75]">
-        So erkennt man euren Verein, seine Abteilungen und Mannschaften in jedem Beitrag wieder.
-      </p>
-    </header>
+    <PageHeader eyebrow="Vereinsprofil" title="Marke">
+      So erkennt man euren Verein, seine Abteilungen und Mannschaften in jedem Beitrag wieder.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <div v-else-if="loadError" class="card p-8 text-center text-sm font-semibold text-red-700">

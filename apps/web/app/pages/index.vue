@@ -247,7 +247,7 @@ await ready
       <NuxtLink
         v-if="canCreatePost"
         to="/erstellen"
-        class="focus-ring inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1d4b39]"
+        class="focus-ring inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:-translate-y-0.5"
       >
         <Plus :size="17" /> Neuer Beitrag
       </NuxtLink>
@@ -341,12 +341,7 @@ await ready
               <span class="shrink-0 text-[#7b827d]">{{ shortDateLabel(post.created_at) }}</span>
             </li>
           </ul>
-          <div
-            v-else-if="!loadingDashboard"
-            class="break-words p-8 text-center text-xs text-[#7b827d]"
-          >
-            Es liegen noch keine Beiträge vor.
-          </div>
+          <EmptyState v-else-if="!loadingDashboard">Es liegen noch keine Beiträge vor.</EmptyState>
         </article>
 
         <DashboardWeekPlan :days="weekDays" :timezone="timezone" :error="dashboardError" />

@@ -92,7 +92,7 @@ async function submit() {
     <button
       type="submit"
       :disabled="loading"
-      class="focus-ring flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+      class="focus-ring flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
     >
       <LoaderCircle v-if="loading" :size="16" class="animate-spin" /> Anmeldelink schicken
     </button>

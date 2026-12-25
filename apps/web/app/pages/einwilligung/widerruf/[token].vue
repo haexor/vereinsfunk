@@ -75,7 +75,7 @@ if (import.meta.client) await load()
       <p class="mt-2 text-sm text-[#6c756f]">
         Du widerrufst die Einwilligung für {{ view.personLabel }} bei {{ view.organizationName }}. Der Widerruf wirkt sofort für neue Verwendung, ändert aber nichts an bereits davor veröffentlichten Beiträgen.
       </p>
-      <button type="button" class="focus-ring mt-6 rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white" @click="confirmRevoke">
+      <button type="button" class="focus-ring mt-6 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white" @click="confirmRevoke">
         Widerruf bestätigen
       </button>
     </template>

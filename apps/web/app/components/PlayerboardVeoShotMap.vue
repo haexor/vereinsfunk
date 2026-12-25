@@ -41,7 +41,7 @@ const minute = (shot: VeoShot) => matchMinute(props.analysis.periods, shot.perio
 const title = (shot: VeoShot) => `${shot.goal ? 'Tor' : 'Schuss'} ${props.playerLabel(shot.team, shot.jerseyNumber)}, ${minute(shot)}. Minute`
 const dimmed = (shot: VeoShot) => (focus.value === 'goals' && !shot.goal) || (focus.value === 'shots' && shot.goal)
 const toggle = (value: 'goals' | 'shots') => { focus.value = focus.value === value ? 'all' : value }
-const chipClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-left', active ? 'border-forest bg-[#e4f1e7]' : 'border-[#dfe0d9] bg-white']
+const chipClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-left', active ? 'border-primary bg-primary/10' : 'border-[#dfe0d9] bg-white']
 const selectedName = computed(() => playerOptions.value.find((option) => option.key === player.value)?.name ?? null)
 const label = computed(() => `Schusskarte ${team.value === 'own' ? selectedName.value ?? props.ownLabel : props.opponentLabel}: ${summary.value.goals} Tore, ${summary.value.shots} Schüsse ohne Tor, ${summary.value.total} Abschlüsse`)
 </script>

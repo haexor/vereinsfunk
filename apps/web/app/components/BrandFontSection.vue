@@ -46,7 +46,7 @@ const emit = defineEmits<{
           class="focus-ring relative cursor-pointer rounded-xl border p-3"
           :class="
             displayFontKey === pairing.displayFontKey
-              ? 'border-forest bg-[#f2f6e9]'
+              ? 'border-primary bg-primary/10'
               : 'border-[#e1e2db]'
           "
         >
@@ -117,7 +117,7 @@ const emit = defineEmits<{
           Wir besitzen eine Lizenz, die die Nutzung in unseren Social-Media-Beiträgen erlaubt.
         </label>
         <button
-          class="focus-ring mt-2 rounded-lg bg-forest px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+          class="focus-ring mt-2 rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
           :disabled="
             !licenseDraftFor(asset.id).confirmed ||
             !licenseDraftFor(asset.id).licenseHolder.trim() ||

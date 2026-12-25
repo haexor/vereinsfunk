@@ -40,7 +40,7 @@ const mirror = (value: number) => (side.value === 'defending' ? 1 - value : valu
 const dateLabel = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
 const title = (shot: (typeof allShots.value)[number]) =>
   `${shot.goal ? 'Tor' : 'Schuss'} gegen ${shot.match.opponentName ?? 'unbekannt'} am ${dateLabel.format(new Date(shot.match.kickoffAt))}`
-const chipClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-left text-xs', active ? 'border-forest bg-[#e4f1e7]' : 'border-[#dfe0d9] bg-white']
+const chipClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-left text-xs', active ? 'border-primary bg-primary/10' : 'border-[#dfe0d9] bg-white']
 const label = computed(() => `Schusskarte ${side.value === 'attacking' ? playerOptions.value.find((option) => option.key === player.value)?.name ?? props.ownLabel : 'Gegner'}: ${goals.value} Tore, ${missed.value} Schüsse ohne Tor`)
 </script>
 

@@ -234,8 +234,8 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
         <section v-if="canManage" class="card mb-6 p-4 sm:p-5" aria-labelledby="create-heading">
           <h2 id="create-heading" class="mb-3 font-display text-base font-bold text-ink">Spieler hinzufügen</h2>
           <div v-if="canReadDirectory" class="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Woher kommt der Spieler?">
-            <button type="button" role="radio" :aria-checked="createMode === 'new'" class="focus-ring min-h-11 rounded-xl border px-4 text-xs font-semibold" :class="createMode === 'new' ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] text-ink'" @click="createMode = 'new'">Neu anlegen</button>
-            <button type="button" role="radio" :aria-checked="createMode === 'directory'" class="focus-ring min-h-11 rounded-xl border px-4 text-xs font-semibold" :class="createMode === 'directory' ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] text-ink'" @click="createMode = 'directory'">Aus dem Verzeichnis</button>
+            <button type="button" role="radio" :aria-checked="createMode === 'new'" class="focus-ring min-h-11 rounded-xl border px-4 text-xs font-semibold" :class="createMode === 'new' ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] text-ink'" @click="createMode = 'new'">Neu anlegen</button>
+            <button type="button" role="radio" :aria-checked="createMode === 'directory'" class="focus-ring min-h-11 rounded-xl border px-4 text-xs font-semibold" :class="createMode === 'directory' ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] text-ink'" @click="createMode = 'directory'">Aus dem Verzeichnis</button>
           </div>
           <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" @submit.prevent="createPlayer">
             <template v-if="createMode === 'new'">
@@ -254,7 +254,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
             <label :class="labelClass">Rückennummer <span class="font-normal text-[#9aa096]">optional</span><input v-model="createForm.jerseyNumber" type="number" inputmode="numeric" min="0" max="99" :class="inputClass" /></label>
             <label :class="labelClass">Position <span class="font-normal text-[#9aa096]">optional</span><input v-model="createForm.position" maxlength="40" :class="inputClass" /></label>
             <div class="flex items-end">
-              <button type="submit" class="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="creating">
+              <button type="submit" class="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="creating">
                 <UserPlus :size="15" /> {{ creating ? 'Wird angelegt …' : 'Hinzufügen' }}
               </button>
             </div>
@@ -290,7 +290,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
                     E-Mail-Adresse für die Einladung
                     <input v-model="inviteEmail" type="email" required autocomplete="off" :class="inputClass" />
                   </label>
-                  <button type="submit" class="focus-ring min-h-11 rounded-xl bg-forest px-4 text-xs font-bold text-white disabled:opacity-60" :disabled="busyId !== null">Einladung senden</button>
+                  <button type="submit" class="focus-ring min-h-11 rounded-xl bg-primary px-4 text-xs font-bold text-white disabled:opacity-60" :disabled="busyId !== null">Einladung senden</button>
                   <button type="button" class="focus-ring min-h-11 rounded-xl border border-[#dfe0d9] px-4 text-xs font-semibold text-ink" @click="invitingId = null">Abbrechen</button>
                 </form>
 
@@ -302,10 +302,10 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
                   <label :class="labelClass">Position<input v-model="editForm.position" maxlength="40" :class="inputClass" /></label>
                   <label :class="labelClass">E-Mail<input v-model="editForm.email" type="email" autocomplete="off" :class="inputClass" /></label>
                   <label class="flex min-h-11 cursor-pointer items-center gap-3 self-end text-sm text-ink">
-                    <input v-model="editForm.active" type="checkbox" class="h-5 w-5 accent-forest" /> Aktiv im Kader
+                    <input v-model="editForm.active" type="checkbox" class="h-5 w-5 accent-primary" /> Aktiv im Kader
                   </label>
                   <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
-                    <button type="submit" class="focus-ring min-h-11 rounded-xl bg-forest px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="busyId !== null">Speichern</button>
+                    <button type="submit" class="focus-ring min-h-11 rounded-xl bg-primary px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="busyId !== null">Speichern</button>
                     <button type="button" class="focus-ring min-h-11 rounded-xl border border-[#dfe0d9] px-5 text-xs font-semibold text-ink" @click="editingId = null">Abbrechen</button>
                     <button type="button" class="focus-ring ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#dfe0d9] px-4 text-xs font-semibold text-[#8a4b3c] disabled:opacity-60" :disabled="busyId !== null" @click="removePlayer(player)">
                       <Trash2 :size="15" /> Aus dem Kader entfernen

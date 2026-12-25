@@ -341,7 +341,7 @@ function editAgain() { mediaAssetId.value = null; phase.value = 'marking' }
 
       <div class="mt-3 flex flex-wrap items-center gap-3">
         <button v-if="!boxes.length" type="button" class="rounded-xl border px-4 py-2 text-sm font-semibold" @click="confirmReview(false)">Keine Personen erkennbar</button>
-        <button v-else type="button" class="rounded-xl bg-forest px-4 py-2 text-sm font-bold text-white disabled:opacity-60" :disabled="hasUndecidedBox" :title="hasUndecidedBox ? 'Jede Markierung braucht eine verknüpfte Einwilligung.' : undefined" @click="confirmReview(true)">Personen-Prüfung bestätigen</button>
+        <button v-else type="button" class="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-60" :disabled="hasUndecidedBox" :title="hasUndecidedBox ? 'Jede Markierung braucht eine verknüpfte Einwilligung.' : undefined" @click="confirmReview(true)">Personen-Prüfung bestätigen</button>
         <button type="button" class="text-xs text-[#727a75] underline" @click="removePhoto"><X :size="12" class="mr-1 inline" />Foto entfernen</button>
       </div>
       <p v-if="errorMessage" class="mt-2 text-xs text-red-700">{{ errorMessage }}</p>

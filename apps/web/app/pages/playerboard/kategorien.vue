@@ -193,7 +193,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
               </span>
               <template v-if="category.canEdit">
                 <label class="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
-                  <input type="checkbox" class="h-5 w-5 accent-forest" :checked="category.active" :disabled="busyId !== null" @change="toggleActive(category, $event)" /> aktiv
+                  <input type="checkbox" class="h-5 w-5 accent-primary" :checked="category.active" :disabled="busyId !== null" @change="toggleActive(category, $event)" /> aktiv
                 </label>
                 <button type="button" class="focus-ring grid min-h-11 w-11 place-items-center rounded-xl border border-[#dfe0d9] text-ink" :aria-label="`${category.name} bearbeiten`" @click="startEdit(category)"><Pencil :size="15" /></button>
                 <button type="button" class="focus-ring grid min-h-11 w-11 place-items-center rounded-xl border border-[#dfe0d9] text-[#8a4b3c] disabled:opacity-60" :disabled="busyId !== null" :aria-label="`${category.name} löschen`" @click="remove(category)"><Trash2 :size="15" /></button>
@@ -204,7 +204,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
               <label :class="labelClass">Von<input v-model="editForm.valueMin" type="number" inputmode="numeric" required min="-1000" max="1000" :class="inputClass" /></label>
               <label :class="labelClass">Bis<input v-model="editForm.valueMax" type="number" inputmode="numeric" required min="-1000" max="1000" :class="inputClass" /></label>
               <div class="flex gap-2 sm:col-span-4">
-                <button type="submit" class="focus-ring min-h-11 rounded-xl bg-forest px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="busyId !== null">Speichern</button>
+                <button type="submit" class="focus-ring min-h-11 rounded-xl bg-primary px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="busyId !== null">Speichern</button>
                 <button type="button" class="focus-ring min-h-11 rounded-xl border border-[#dfe0d9] px-5 text-xs font-semibold text-ink" @click="editingId = null">Abbrechen</button>
               </div>
             </form>
@@ -219,7 +219,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
           <label :class="labelClass">Von<input v-model="createForm.valueMin" type="number" inputmode="numeric" required min="-1000" max="1000" :class="inputClass" /></label>
           <label :class="labelClass">Bis<input v-model="createForm.valueMax" type="number" inputmode="numeric" required min="-1000" max="1000" :class="inputClass" /></label>
           <div class="flex items-end">
-            <button type="submit" class="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-xs font-bold text-white disabled:opacity-60" :disabled="creating || Number(createForm.valueMin) >= Number(createForm.valueMax)">
+            <button type="submit" class="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-white disabled:opacity-60" :disabled="creating || Number(createForm.valueMin) >= Number(createForm.valueMax)">
               <Plus :size="15" /> Anlegen
             </button>
           </div>

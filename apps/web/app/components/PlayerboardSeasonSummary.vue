@@ -161,7 +161,7 @@ const seasonLabel = computed(() =>
         <NuxtLink
           v-if="canManage"
           to="/playerboard/trainings/neu"
-          class="focus-ring mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-forest px-4 text-xs font-bold text-white"
+          class="focus-ring mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-white"
         >
           <Plus :size="15" /> Training anlegen
         </NuxtLink>

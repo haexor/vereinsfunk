@@ -34,7 +34,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
       :aria-controls="`playerboard-level-panel-${level.scope}`"
       :tabindex="model === level.scope ? 0 : -1"
       class="focus-ring min-h-11 rounded-xl border px-4 text-left text-xs"
-      :class="model === level.scope ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] bg-white text-ink'"
+      :class="model === level.scope ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink'"
       @click="model = level.scope"
       @keydown="onKeydown($event, index)"
     >

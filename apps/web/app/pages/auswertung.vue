@@ -237,7 +237,7 @@ const maxFunnelCount = computed(() => Math.max(1, ...funnelStages.value.map((sta
         <button
           v-for="preset in RANGE_PRESETS" :key="preset.value" type="button"
           class="focus-ring rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-          :class="rangePreset === preset.value ? 'bg-forest text-white' : 'bg-white text-[#5c6359] hover:bg-stone-100'"
+          :class="rangePreset === preset.value ? 'bg-primary text-white' : 'bg-white text-[#5c6359] hover:bg-stone-100'"
           @click="rangePreset = preset.value"
         >{{ preset.label }}</button>
       </div>
@@ -275,7 +275,7 @@ const maxFunnelCount = computed(() => Math.max(1, ...funnelStages.value.map((sta
               <button
                 v-for="granularity in (['day', 'week', 'month'] as const)" :key="granularity" type="button"
                 class="px-2.5 py-1 text-xs font-semibold transition"
-                :class="timeseriesGranularity === granularity ? 'bg-forest text-white' : 'bg-white text-[#5c6359] hover:bg-stone-100'"
+                :class="timeseriesGranularity === granularity ? 'bg-primary text-white' : 'bg-white text-[#5c6359] hover:bg-stone-100'"
                 @click="timeseriesGranularity = granularity"
               >{{ granularity === 'day' ? 'Tag' : granularity === 'week' ? 'Woche' : 'Monat' }}</button>
             </div>
@@ -305,7 +305,7 @@ const maxFunnelCount = computed(() => Math.max(1, ...funnelStages.value.map((sta
             <button
               v-for="dimension in BREAKDOWN_DIMENSIONS" :key="dimension.value" type="button"
               class="px-2.5 py-1 text-xs font-semibold transition"
-              :class="breakdownDimension === dimension.value ? 'bg-forest text-white' : 'bg-white text-[#5c6359] hover:bg-stone-100'"
+              :class="breakdownDimension === dimension.value ? 'bg-primary text-white' : 'bg-white text-[#5c6359] hover:bg-stone-100'"
               @click="breakdownDimension = dimension.value"
             >{{ dimension.label }}</button>
           </div>

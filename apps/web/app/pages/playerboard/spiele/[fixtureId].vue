@@ -168,7 +168,7 @@ const READ_ME = {
           :aria-controls="`veo-analysis-panel-${entry.id}`"
           :tabindex="tab === entry.id ? 0 : -1"
           class="focus-ring min-h-11 rounded-xl border px-4 text-sm"
-          :class="tab === entry.id ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] bg-white text-ink'"
+          :class="tab === entry.id ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink'"
           @click="tab = entry.id"
           @keydown="onTabKeydown($event, index)"
         >{{ entry.label }}</button>

@@ -327,24 +327,24 @@ function formatDate(value: string | null) {
     <div v-else class="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,.8fr)]">
       <section class="card flex min-h-[620px] flex-col overflow-hidden">
         <div class="flex items-center gap-3 border-b border-[#e7e8e1] px-5 py-4">
-          <span class="grid h-9 w-9 place-items-center rounded-xl bg-forest text-white"><Sparkles :size="17" /></span>
+          <span class="grid h-9 w-9 place-items-center rounded-xl bg-primary text-white"><Sparkles :size="17" /></span>
           <div><h2 class="text-sm font-bold">Vereinsfunk-Assistent</h2><p class="text-xs text-[#727a75]">Bereitet Änderungen vor, die du anschließend bestätigst.</p></div>
         </div>
         <div class="flex-1 space-y-4 overflow-y-auto p-5">
           <article v-for="message in messages" :key="message.id" class="flex" :class="message.role === 'user' ? 'justify-end' : 'justify-start'">
-            <div class="max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6" :class="message.role === 'user' ? 'bg-forest text-white' : 'bg-[#f2f4ee] text-[#28372e]'">
+            <div class="max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6" :class="message.role === 'user' ? 'bg-primary text-white' : 'bg-[#f2f4ee] text-[#28372e]'">
               <AgentMarkdown v-if="message.role === 'assistant'" :content="message.content" />
               <template v-else>{{ message.content }}</template>
-              <p v-if="message.mediaAssetIds.length" class="mt-2 text-[11px] opacity-75"><Paperclip :size="12" class="mr-1 inline" />{{ message.mediaAssetIds.length }} Anhang{{ message.mediaAssetIds.length === 1 ? '' : 'e' }}</p>
+              <p v-if="message.mediaAssetIds.length" class="mt-2 text-[11px]"><Paperclip :size="12" class="mr-1 inline" />{{ message.mediaAssetIds.length }} Anhang{{ message.mediaAssetIds.length === 1 ? '' : 'e' }}</p>
             </div>
           </article>
           <div v-if="sending" class="flex items-center gap-2 text-xs text-[#727a75]"><LoaderCircle class="animate-spin" :size="15" /> Der Assistent prüft den Arbeitsbereich …</div>
         </div>
         <form class="border-t border-[#e7e8e1] p-4" @submit.prevent="send">
           <label class="sr-only" for="assistant-prompt">Nachricht an den Assistenten</label>
-          <div class="flex items-end gap-2 rounded-2xl border border-[#dfe2da] bg-white p-2 focus-within:ring-2 focus-within:ring-forest/30">
+          <div class="flex items-end gap-2 rounded-2xl border border-[#dfe2da] bg-white p-2 focus-within:ring-2 focus-within:ring-primary/30">
             <textarea id="assistant-prompt" v-model="prompt" maxlength="4000" rows="2" class="min-h-12 flex-1 resize-none border-0 bg-transparent px-2 py-1 text-sm outline-none" placeholder="Zum Beispiel: Welche Freigaben sind offen?" @keydown.enter.exact.prevent="send" />
-            <button type="submit" :disabled="!prompt.trim() || sending || switchingConversationId !== null || startingNewConversation" class="focus-ring grid h-10 w-10 place-items-center rounded-xl bg-forest text-white disabled:cursor-not-allowed disabled:opacity-50" aria-label="Nachricht senden"><ArrowUp :size="18" /></button>
+            <button type="submit" :disabled="!prompt.trim() || sending || switchingConversationId !== null || startingNewConversation" class="focus-ring grid h-10 w-10 place-items-center rounded-xl bg-primary text-white disabled:cursor-not-allowed disabled:opacity-50" aria-label="Nachricht senden"><ArrowUp :size="18" /></button>
           </div>
           <MediaAttachmentUpload v-if="scope?.organizationId" :key="`${scope.organizationId}:${scope.departmentId ?? 'org'}:${scope.teamId ?? ''}`" v-model="messageMediaAssetIds" class="mt-3 px-2" :organization-id="scope.organizationId" :department-id="scope.departmentId ?? null" :team-id="scope.teamId" :max="10" />
           <p class="mt-2 px-2 text-[11px] text-[#7a827c]">Anhänge bleiben privat. Sie werden nicht automatisch an das Textmodell gesendet; eine Bildbearbeitung braucht immer einen eigenen bestätigten Auftrag. Termine und Einladungen werden als Karte vorbereitet und erst nach deiner Bestätigung ausgeführt.</p>
@@ -361,7 +361,7 @@ function formatDate(value: string | null) {
             <button
               v-for="entry in conversations" :key="entry.id" type="button"
               class="focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition"
-              :class="entry.id === conversation?.id ? 'bg-forest text-white' : 'text-[#435047] hover:bg-[#f2f4ee]'"
+              :class="entry.id === conversation?.id ? 'bg-primary text-white' : 'text-[#435047] hover:bg-[#f2f4ee]'"
               :disabled="switchingConversationId !== null || startingNewConversation || sending"
               @click="switchConversation(entry.id)"
             >
@@ -380,11 +380,11 @@ function formatDate(value: string | null) {
               <p v-if="proposal.status === 'pending'" class="mt-2 text-[11px] text-[#7a827c]">Bestätigbar bis {{ formatDate(proposal.expiresAt) }}</p>
               <p v-else class="mt-2 text-[11px] capitalize text-[#7a827c]">{{ proposal.status.replaceAll('_', ' ') }}</p>
               <div v-if="proposal.status === 'pending'" class="mt-3 flex gap-2">
-                <button class="focus-ring inline-flex items-center gap-1 rounded-lg bg-forest px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50" :disabled="actingProposalId !== null" @click="actOnProposal(proposal, 'confirm')"><CheckCircle2 :size="14" /> Bestätigen</button>
+                <button class="focus-ring inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50" :disabled="actingProposalId !== null" @click="actOnProposal(proposal, 'confirm')"><CheckCircle2 :size="14" /> Bestätigen</button>
                 <button class="focus-ring inline-flex items-center gap-1 rounded-lg border border-[#dfe2da] px-2.5 py-1.5 text-xs font-semibold text-[#536056] disabled:opacity-50" :disabled="actingProposalId !== null" @click="actOnProposal(proposal, 'cancel')"><X :size="14" /> Verwerfen</button>
               </div>
-              <NuxtLink v-else-if="contentBriefHref(proposal)" :to="contentBriefHref(proposal)!" class="focus-ring mt-3 inline-flex items-center gap-1 rounded-lg bg-forest px-2.5 py-1.5 text-xs font-semibold text-white"><FileText :size="14" /> In Textwerkstatt öffnen</NuxtLink>
-              <NuxtLink v-else-if="textGenerationHref(proposal)" :to="textGenerationHref(proposal)!" class="focus-ring mt-3 inline-flex items-center gap-1 rounded-lg bg-forest px-2.5 py-1.5 text-xs font-semibold text-white"><Sparkles :size="14" /> Kandidat öffnen</NuxtLink>
+              <NuxtLink v-else-if="contentBriefHref(proposal)" :to="contentBriefHref(proposal)!" class="focus-ring mt-3 inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white"><FileText :size="14" /> In Textwerkstatt öffnen</NuxtLink>
+              <NuxtLink v-else-if="textGenerationHref(proposal)" :to="textGenerationHref(proposal)!" class="focus-ring mt-3 inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white"><Sparkles :size="14" /> Kandidat öffnen</NuxtLink>
             </article>
           </div>
         </section>
