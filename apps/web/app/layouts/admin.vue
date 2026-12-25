@@ -18,7 +18,7 @@ const footerClasses = { footer: 'border-white/10', quiet: 'text-white/45', muted
 </script>
 
 <template>
-  <AppShell surface-class="bg-primary text-white">
+  <AppShell surface-class="bg-forest text-white">
     <template #sidebar>
       <SidebarNavSection :items="navigation" label="Plattform-Administration" :classes="navClasses" />
       <SidebarUserFooter

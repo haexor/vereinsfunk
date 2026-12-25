@@ -35,7 +35,7 @@ kurz und sagen, was als Nächstes zu tun ist.
 | `--paper`, `--line` | Kartenfläche und feine Linien im handgeschriebenen CSS |
 
 **Marke der Gruppe:** `primary` zeigt in Vereinsseiten die Hauptfarbe der gewählten Gruppe, in Anmeldung und
-Plattformverwaltung `forest`. Ist die Farbe für weiße Schrift oder als Schrift auf `oat` zu hell (unter
+Plattformverwaltung `forest`. Ist die Farbe für weiße Schrift oder als Schrift auf einer Karte zu hell (unter
 4,5:1), tritt `ink` an ihre Stelle; die Seitenleiste zeigt die Marke trotzdem (`utils/sidebarBrand.ts`).
 Eine aktive Auswahl ist gefüllt (`bg-primary` mit weißer Schrift) oder umrandet
 (`border-primary bg-primary/10 text-ink`). Farben für Zustände und Diagramme folgen nie der Marke.

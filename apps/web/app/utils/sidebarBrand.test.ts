@@ -42,6 +42,7 @@ describe('brandVariables', () => {
   it.each([
     ['dark green', '#163a2c', '#163a2c'],
     ['red', '#b3261e', '#b3261e'],
+    ['a bright club red', '#e2001a', '#e2001a'],
     ['light blue', '#70ade0', '#14221d'],
     ['almost white', '#fdfdf5', '#14221d'],
     ['a middle grey that only passes on pure white', '#767676', '#14221d'],
@@ -51,8 +52,8 @@ describe('brandVariables', () => {
 
     expect(variables['--brand-strong']).toBe(strong)
     expect(contrastRatio('#ffffff', variables['--brand-strong']!)).toBeGreaterThanOrEqual(4.5)
-    // Als Schrift und Rahmen auf dem Seitenhintergrund.
-    expect(contrastRatio('#f4f2e9', variables['--brand-strong']!)).toBeGreaterThanOrEqual(4.5)
+    // Als Schrift auf einer Karte.
+    expect(contrastRatio('#fcfcf8', variables['--brand-strong']!)).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(variables['--on-brand']!, variables['--brand']!)).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(variables['--on-brand-accent']!, variables['--brand-accent']!)).toBeGreaterThanOrEqual(4.5)
   })

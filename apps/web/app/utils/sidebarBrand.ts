@@ -4,8 +4,8 @@ import { z } from 'zod'
 const WHITE = '#ffffff'
 const INK = '#14221d'
 const BLACK = '#000000'
-// Dunkelste Flaeche, auf der Links und Rahmen in der Markenfarbe stehen (--oat).
-const PAGE_BACKGROUND = '#f4f2e9'
+// Kartenflaeche (card in main.css). Was hier als Schrift reicht, traegt auch weisse Schrift.
+const CARD_BACKGROUND = '#fcfcf8'
 const MIN_TEXT_CONTRAST = 4.5
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 
@@ -60,7 +60,7 @@ export function brandVariables(colors: BrandColors): Record<string, string> {
     '--brand-accent': palette.actionSurface,
     '--on-brand-accent': palette.onAction,
     // Knoepfe und Auswahl (Rolle primary): zu helle Vereinsfarben weichen auf ink aus.
-    '--brand-strong': contrastRatio(palette.surface, PAGE_BACKGROUND) >= MIN_TEXT_CONTRAST ? palette.surface : INK,
+    '--brand-strong': contrastRatio(palette.surface, CARD_BACKGROUND) >= MIN_TEXT_CONTRAST ? palette.surface : INK,
   }
 }
 
