@@ -22,9 +22,10 @@ Geplant auf `fee834e` am 2026-12-26.
 1. **Nach der Freigabe endet der Weg.** Die Oberfläche hat kein Einplanen. `POST /v1/post-versions/:id/schedule` und `POST /v1/publications/:id/execute` (`apps/api/src/routes/publishing.ts`) erreicht man nur über den Assistenten.
 2. **Zur geplanten Zeit passiert nichts.** Kein Workflow im Worker führt fällige Veröffentlichungen aus. `scheduled_for` wird gespeichert und nicht ausgewertet.
 3. **Eine Planung lässt sich nicht aufheben.** Es gibt keine Route dafür.
-4. **Freigegeben wird blind.** `/freigaben` zeigt Titel und Stufe, aber weder Text noch Bild.
-5. **Die Liste ist schwer zu lesen.** `/beitraege` zeigt vor jedem Eintrag „Entwurf“ und den Rohwert des Status, etwa `awaiting_approval`. Titel und Bild fehlen. Der Link nach `/freigaben` übergibt einen Beitrag, den die Seite nicht beachtet.
-6. **Text lässt sich nicht von Hand ändern.** `/erstellen` zeigt den Vorschlag schreibgeschützt; möglich ist nur ein Überarbeitungswunsch an die KI. Die Seite ist ein Formular mit 541 Zeilen, über der Grenze von 500.
+4. **Nur ein Kanal je Beitrag.** `schedule_publication` verlangt den Status `approved` und setzt ihn auf `scheduled`. Ein zweiter Kanal scheitert danach mit `invalid_status`.
+5. **Freigegeben wird blind.** `/freigaben` zeigt Titel und Stufe, aber weder Text noch Bild.
+6. **Die Liste ist schwer zu lesen.** `/beitraege` zeigt vor jedem Eintrag „Entwurf“ und den Rohwert des Status, etwa `awaiting_approval`. Titel und Bild fehlen. Der Link nach `/freigaben` übergibt einen Beitrag, den die Seite nicht beachtet.
+7. **Text lässt sich nicht von Hand ändern.** `/erstellen` zeigt den Vorschlag schreibgeschützt; möglich ist nur ein Überarbeitungswunsch an die KI. Die Seite ist ein Formular mit 541 Zeilen, über der Grenze von 500.
 
 ## Fachliches Modell
 
@@ -72,10 +73,11 @@ Worker, jede Minute: fällige Veröffentlichungen ──> dieselbe Ausführung w
 1. **Lesen über die API.** `GET /v1/posts/:id` liest mit den Rechten der Person. Erst danach signiert die API die Bilder mit der Service Role, kurzlebig und nur für Medien dieser Version. Die erlaubten Schritte berechnet der Server; die Oberfläche leitet keine Rechte ab.
 2. **Liste.** `GET /v1/posts` liefert Titel, Vorschaubild, Stand und nächsten Schritt seitenweise, statt dass der Browser `posts` direkt liest.
 3. **Neue Version durch eine Person.** Eine RPC nach dem Muster von `accept_text_generation_candidate`: Sperre auf dem Beitrag, Prüfung der erwarteten aktuellen Version gegen gleichzeitige Änderungen, Kopie von `post_media`, Entwertung offener Freigaben, Audit.
-4. **Aufheben.** Eine RPC setzt `queued` auf `cancelled` und den Beitrag auf `approved`. Sie sperrt dieselbe Zeile wie `claim_publication_for_execution`; ist die Veröffentlichung schon gestartet, wird das Aufheben abgelehnt.
-5. **Ausführen.** Die Logik aus der Route `/execute` zieht in einen Dienst um, den Route und interner Aufruf des Workers nutzen. Der Worker bekommt nur IDs. `claim_publication_for_execution` verhindert das doppelte Senden und prüft Modul, Freigabe und Version ein letztes Mal.
-6. **Verspätung.** Stand der Worker still, erscheint ein Beitrag nicht Stunden später ungefragt. Ist er mehr als eine Stunde überfällig, steht er bei „Braucht dich“ mit der Frage nach einer neuen Zeit.
-7. **Veröffentlichen ist abgeschaltet** (`PUBLISHING_MODE`, `publishing_enabled`): Die Seite sagt das vor dem Einplanen. Der Worker rührt fällige Einträge nicht an.
+4. **Mehrere Kanäle.** Alle gewählten Kanäle werden in einer Transaktion eingeplant: entweder alle oder keiner. Zeit ändern und Aufheben gelten ebenfalls für alle noch nicht gestarteten Kanäle.
+5. **Aufheben.** Eine RPC setzt `queued` auf `cancelled` und den Beitrag auf `approved`. Sie sperrt dieselbe Zeile wie `claim_publication_for_execution`; ist die Veröffentlichung schon gestartet, wird das Aufheben abgelehnt.
+6. **Ausführen.** Die Logik aus der Route `/execute` zieht in einen Dienst um, den Route und interner Aufruf des Workers nutzen. Der Worker bekommt nur IDs. `claim_publication_for_execution` verhindert das doppelte Senden und prüft Modul, Freigabe und Version ein letztes Mal.
+7. **Verspätung.** Stand der Worker still, erscheint ein Beitrag nicht Stunden später ungefragt. Ist er mehr als eine Stunde überfällig, steht er bei „Braucht dich“ mit der Frage nach einer neuen Zeit.
+8. **Veröffentlichen ist abgeschaltet** (`PUBLISHING_MODE`, `publishing_enabled`): Die Seite sagt das vor dem Einplanen. Der Worker rührt fällige Einträge nicht an.
 
 ## Wiederverwendung
 
@@ -116,7 +118,7 @@ Prüfung: Isolationstest zwischen zwei Vereinen; jeder Wert von `post_status` la
 - Dienst für die Ausführung, Cron im Worker, Umgang mit Verspätung.
 - Runbook: Veröffentlichungen anhalten und nach einem Ausfall aufräumen.
 
-Prüfung: pgTAP für Aufheben gegen gleichzeitigen Start; zwei gleichzeitige Ticks senden einmal; eine entwertete Freigabe verhindert das Senden; Ablauf mit `PUBLISHING_MODE=fake` lokal von Anfang bis Ende.
+Prüfung: pgTAP für zwei Kanäle auf einmal und für Aufheben gegen gleichzeitigen Start; zwei gleichzeitige Ticks senden einmal; eine entwertete Freigabe verhindert das Senden; Ablauf mit `PUBLISHING_MODE=fake` lokal von Anfang bis Ende.
 
 ### PR 4 – Erstellen in Schritten und Text ändern
 
@@ -128,7 +130,7 @@ Prüfung: pgTAP für neue Version, mitgenommene Medien, entwertete Freigabe und 
 
 ## Betrieb und Wiederherstellung
 
-- **Migrationen und RLS:** PR 3 und PR 4 bringen je eine RPC, keine neue Tabelle.
+- **Migrationen und RLS:** PR 3 und PR 4 bringen neue RPCs (mehrere Kanäle, Aufheben, neue Version), keine neue Tabelle.
 - **Datenschutz:** Signierte Bildadressen stehen weder in Logs noch in Workflow-Nachrichten.
 - **Beobachtung:** Anzahl fälliger, gesendeter und überfälliger Veröffentlichungen je Lauf, ohne Inhalte.
 - **Rückweg:** PR 1, 2 und 4 lassen sich einzeln zurücknehmen. Bei PR 3 hält `publishing_enabled` das Senden sofort an.
