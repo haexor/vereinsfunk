@@ -50,6 +50,7 @@ watch(
     if (canReadOrgWide.value) {
       const departmentId = activeDepartmentId.value
       if (departmentId && list.some((department) => department.id === departmentId)) filterDepartmentId.value = departmentId
+      else if (!list.some((department) => department.id === filterDepartmentId.value)) filterDepartmentId.value = ''
       return
     }
     if (!list.some((department) => department.id === filterDepartmentId.value)) filterDepartmentId.value = list[0]?.id ?? ''
@@ -111,8 +112,7 @@ const createError = ref('')
 watch(
   readableDepartments,
   (list) => {
-    if (canReadOrgWide.value) return
-    if (!list.some((department) => department.id === createForm.departmentId)) createForm.departmentId = list[0]?.id ?? ''
+    if (!list.some((department) => department.id === createForm.departmentId)) createForm.departmentId = canReadOrgWide.value ? '' : list[0]?.id ?? ''
   },
   { immediate: true },
 )

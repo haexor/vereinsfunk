@@ -62,7 +62,7 @@ describe('Textwerkstatt-Entwurf', () => {
     const page = readFileSync(join(PAGES_DIR, 'erstellen.vue'), 'utf8')
 
     expect(page).toContain("if (!contentText.value.trim() && !Object.keys(occasionFacts.value).length)")
-    expect(page).toContain('return { facts: { ...occasionFacts.value }, observations, quotes: [] }')
+    expect(page).toContain('return { facts: { ...occasionFacts.value }, observations: splitObservations(contentText.value.trim()), quotes: [] }')
     expect(page).toContain('targetPlatforms: selectedPlatforms.value, ...occasionReference(occasion.value),')
     expect(page).toContain("maxCharactersOverride: String(maxCharactersOverride.value), ...occasionReference(occasion.value) }")
     // Beim Wiedereroeffnen verschwinden die Fakten nur aus dem Text, wenn der Anlass wirklich geladen ist.

@@ -96,7 +96,7 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
     }
   })
 
-  watch(organizationId, () => { actionError.value = '' })
+  watch(organizationId, () => { actionError.value = ''; connectDepartmentId.value = '' })
 
   function departmentName(departmentId: string | null): string {
     if (!departmentId) return 'Verein'

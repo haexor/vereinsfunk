@@ -230,15 +230,18 @@ async function actOnProposal(proposal: AgentActionProposal, action: 'confirm' | 
   // Aktualisierung darf sie nicht als "nicht bestaetigt" melden; die Karte uebernimmt deshalb sofort
   // den zurueckgegebenen Stand, statt auf "offen" stehen zu bleiben.
   let executed = false
+  const expectedScopeKey = scopeKey.value
+  const isCurrentScope = () => expectedScopeKey === scopeKey.value
   try {
     const updated = await api.request(`/v1/agent/action-proposals/${proposal.id}/${action}`, { method: 'POST' }, AgentActionProposalSchema)
     executed = true
     proposals.value = proposals.value.map((entry) => (entry.id === updated.id ? updated : entry))
     await Promise.all([
       refreshActionProposals(),
-      scopeInput.value ? api.request('/v1/agent/workspace', { query: scopeInput.value }, AgentWorkspaceSchema).then((value) => { workspace.value = value }) : Promise.resolve(),
+      scopeInput.value ? api.request('/v1/agent/workspace', { query: scopeInput.value }, AgentWorkspaceSchema).then((value) => { if (isCurrentScope()) workspace.value = value }) : Promise.resolve(),
     ])
   } catch (error) {
+    if (!isCurrentScope()) return
     if (executed) {
       errorMessage.value = action === 'confirm'
         ? 'Die Aktion wurde bestätigt, die Übersicht konnte aber nicht aktualisiert werden. Bitte lade die Seite neu.'

@@ -1,34 +1,21 @@
 <script setup lang="ts">
-// Bewusst noch eine Datei (gut 500 Zeilen; der Kalender-Anlass liegt schon in useScheduleOccasion): Entwurfsspeicherung, Sitzungs-Polling und
-// Einreichen teilen sich denselben Zustand (Sitzung, Kandidat, Entwurfs-ID) und den Bereichswechsel.
-// Spaeterer Schnitt: die Entwurfsspeicherung (lokal und serverseitig, persistDraft bis
-// restoreDraft) in ein Composable useTextWorkshopDraft, die Kandidatenansicht in eine Komponente.
+// Bewusst noch eine Datei (gut 500 Zeilen): Entwurfsspeicherung, Sitzungs-Polling und Einreichen teilen sich
+// Sitzung, Kandidat, Entwurfs-ID und den Bereichswechsel. Spaeterer Schnitt: die Entwurfsspeicherung (persistDraft
+// bis restoreDraft) in ein Composable useTextWorkshopDraft, die Kandidatenansicht in eine Komponente.
 import { Check, LoaderCircle, RefreshCw, Save, Sparkles } from '@lucide/vue'
-import { MaxCharactersSchema, RequestApprovalResponseSchema, SocialPlatformSchema, SourceMaterialSchema, TEXT_GENERATION_DEFAULT_TEMPERATURE, TextGenerationPlatformAvailabilitySchema, TextWorkshopDraftPayloadSchema, TextWorkshopDraftRowSchema, UuidSchema, type SocialPlatform, type TextGenerationPlatformAvailability } from '@vereinsfunk/contracts'
+import { MaxCharactersSchema, RequestApprovalResponseSchema, TEXT_GENERATION_DEFAULT_TEMPERATURE, TextGenerationPlatformAvailabilitySchema, TextWorkshopDraftPayloadSchema, TextWorkshopDraftRowSchema, UuidSchema, type SocialPlatform, type TextGenerationPlatformAvailability } from '@vereinsfunk/contracts'
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
 import { optionalNumber } from '../utils/numberInput'
+import { CandidateSchema, CompositionSessionDraftSchema, resolveStoredDraft, splitObservations, type Candidate, type RestorableTextWorkshopDraft } from '../utils/textWorkshopDraft'
 import { occasionReference, occasionReferenceFromQuery, type ScheduleOccasionReference } from '../utils/scheduleOccasion'
 
 type Profile = { id: string | null; slug: string; kind: 'system' | 'persona' | 'custom'; name: string; description: string }
-type Candidate = { id: string; status: string; generated_content: { headline: string; caption: string; hashtags: string[]; verifiedFacts: string[]; missingFacts: string[] } | null; failure_code: string | null; triggered_by: 'member' | 'automatic_recovery' }
 const DEFAULT_TEXT_WORKSHOP_PROFILE = 'lebendig_sportlich'
 // Der Rohtext landet unveraendert in payload.observation des Werkstatt-Entwurfs. Jede Generierung
 // setzt einen gespeicherten Entwurf voraus -- ein laengeres Feld liess die Speicherung am Vertrag
 // scheitern und blockierte damit still die Generierung.
 const CONTENT_TEXT_MAX_LENGTH = TextWorkshopDraftPayloadSchema.shape.observation.maxLength ?? 5_000
-// Geteilt von refreshSession() und loadDraftFromPost() (Wiedereinstieg aus der Beitraege-Liste) --
-// dieselbe Kandidaten-Antwortform, einmal benannt statt zweimal inline dupliziert.
-const CandidateSchema = z.object({ id: z.string(), status: z.string(), generated_content: z.object({ headline: z.string(), caption: z.string(), hashtags: z.array(z.string()), verifiedFacts: z.array(z.string()), missingFacts: z.array(z.string()) }).nullable(), failure_code: z.string().nullable(), triggered_by: z.enum(['member', 'automatic_recovery']) })
-// Fuer den Wiedereinstieg per postId (GET /v1/text-workshop/sessions?postId=): style_profile_snapshot
-// traegt bei Personas/Systemprofilen zusaetzlich zu StyleProfileSnapshotSchema ein "slug"-Feld
-// (services/textGenerationSessions.ts), das der exportierte Vertrag nicht kennt -- deshalb hier lose statt importiert.
-const CompositionSessionDraftSchema = z.object({
-  id: z.string(), communication_goal: z.string(), source_material: SourceMaterialSchema,
-  style_profile_id: z.string().nullable(), style_profile_snapshot: z.object({ slug: z.string().optional() }).passthrough(),
-  target_platforms: z.array(SocialPlatformSchema),
-  fixture_id: UuidSchema.nullable().optional(), club_event_id: UuidSchema.nullable().optional(),
-})
 // Nur die drei Faelle, die auf diesem Weg realistisch auftreten (routes/approvals.ts,
 // request_approval-RPC-Fehlermeldungen); die uebrigen (invalid_reviewer_snapshot,
 // invalid_stage_positions, empty_reviewer_snapshot) sind laut deren eigenen Kommentaren ueber
@@ -67,8 +54,9 @@ const { occasion, loadOccasion, clearOccasion } = useScheduleOccasion(api)
 const occasionFacts = computed(() => occasion.value?.facts ?? {})
 async function applyOccasion(reference: ScheduleOccasionReference) {
   if (!scope.value?.organizationId || (!reference.fixtureId && !reference.clubEventId)) return
+  const isLatest = isCurrentScope
   const message = await loadOccasion({ organizationId: scope.value.organizationId, departmentId: scope.value.departmentId }, reference)
-  if (message) notice.value = message
+  if (message && isLatest()) notice.value = message
 }
 const submitting = ref(false)
 const sessionId = ref<string | null>(null)
@@ -116,6 +104,10 @@ const serverDraftId = ref<string | null>(null)
 const draftSaveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 const draftKey = computed(() => session.value && scope.value?.organizationId ? `vf:text-draft:${session.value.userId}:${scope.value.organizationId}:${scope.value.departmentId ?? 'org'}` : null)
 let restoringDraft = false
+// Stand, den der Server kennt oder der beim Oeffnen vorgegeben war; null bei ungesicherten Eingaben.
+let savedPayload: string | null = null
+const scopeRuns = useLatestRequest()
+let isCurrentScope = scopeRuns.begin()
 let draftSaveTimer: ReturnType<typeof setTimeout> | undefined
 let serverDraftSaveChain: Promise<void> = Promise.resolve()
 let latestServerDraftSave = 0
@@ -124,24 +116,10 @@ let latestServerDraftSave = 0
 // hinterliess einen verwaisten Entwurf in /beitraege.
 let submittedForApproval = false
 
-function sourceMaterial() {
-  const text = contentText.value.trim()
-  // SourceMaterial begrenzt einzelne Beobachtungen auf 500 Zeichen. Wir teilen nur an
-  // Wortgrenzen, damit ein längerer frei formulierter Rohtext vollständig erhalten bleibt.
-  const observations: string[] = []
-  let rest = text
-  while (rest.length > 500 && observations.length < 19) {
-    const wordBoundary = Math.max(rest.lastIndexOf(' ', 500), rest.lastIndexOf('\n', 500))
-    const boundary = wordBoundary > 0 ? wordBoundary : 500
-    observations.push(rest.slice(0, boundary).trim())
-    rest = rest.slice(boundary).trim()
-  }
-  if (rest) observations.push(rest.slice(0, 500))
-  return { facts: { ...occasionFacts.value }, observations, quotes: [] }
-}
+function sourceMaterial() { return { facts: { ...occasionFacts.value }, observations: splitObservations(contentText.value.trim()), quotes: [] } }
 function persistDraft() {
   if (restoringDraft || !import.meta.client || !draftKey.value) return
-  localStorage.setItem(draftKey.value, JSON.stringify({ communicationGoal: communicationGoal.value, contentText: contentText.value, selectedProfile: selectedProfile.value, temperature: TEXT_GENERATION_DEFAULT_TEMPERATURE, selectedPlatforms: selectedPlatforms.value, maxCharactersOverride: String(maxCharactersOverride.value), ...occasionReference(occasion.value) }))
+  localStorage.setItem(draftKey.value, JSON.stringify({ ...draftPayload(), serverDraftId: serverDraftId.value, synced: !draftChanged() }))
 }
 function clearDraft() { if (import.meta.client && draftKey.value) localStorage.removeItem(draftKey.value) }
 function draftPayload() {
@@ -149,6 +127,7 @@ function draftPayload() {
   // schreibt nur noch den Rohtext in observation; die früheren Spezialfelder bleiben leer.
   return { communicationGoal: communicationGoal.value, factsText: '', observation: contentText.value, selectedProfile: selectedProfile.value, temperature: TEXT_GENERATION_DEFAULT_TEMPERATURE, selectedPlatforms: selectedPlatforms.value, maxCharactersOverride: String(maxCharactersOverride.value), ...occasionReference(occasion.value) }
 }
+function draftChanged() { return JSON.stringify(draftPayload()) !== savedPayload }
 function hasDraftContent() {
   const payload = draftPayload()
   return Boolean(payload.observation.trim() || payload.communicationGoal !== 'inform' || payload.selectedProfile !== DEFAULT_TEXT_WORKSHOP_PROFILE || payload.selectedPlatforms.length || payload.maxCharactersOverride.trim())
@@ -160,7 +139,9 @@ async function saveServerDraft({ explicit = false, required = false }: { explici
   const hasContent = hasDraftContent() || ((explicit || required) && occasion.value !== null)
   if (submittedForApproval || restoringDraft || !scope.value?.organizationId || (!explicit && !hasContent)) return false
   if (!hasContent) { notice.value = 'Gib zuerst etwas für den Entwurf ein.'; return false }
-  if (!serverDraftId.value) serverDraftId.value = crypto.randomUUID()
+  if (!explicit && !required && !draftChanged()) return false
+  // Die ID gehoert sofort in den lokalen Stand: ein Neuladen vor der Antwort legte sonst einen zweiten Entwurf an.
+  if (!serverDraftId.value) { serverDraftId.value = crypto.randomUUID(); persistDraft() }
   const draftId = serverDraftId.value
   const organizationId = scope.value.organizationId
   const departmentId = scope.value.departmentId
@@ -173,7 +154,7 @@ async function saveServerDraft({ explicit = false, required = false }: { explici
   const queuedSave = serverDraftSaveChain.then(async () => {
     try {
       await api.request(`/v1/text-workshop/drafts/${draftId}`, { method: 'PUT', body: { organizationId, departmentId, payload } }, z.object({ draft: z.object({ id: z.string() }) }))
-      if (serverDraftId.value === draftId && saveNumber === latestServerDraftSave) draftSaveState.value = 'saved'
+      if (serverDraftId.value === draftId) { savedPayload = JSON.stringify(payload); persistDraft(); if (saveNumber === latestServerDraftSave) draftSaveState.value = 'saved' }
       return true
     } catch {
       if (serverDraftId.value === draftId && saveNumber === latestServerDraftSave) {
@@ -195,39 +176,57 @@ function queueServerDraftSave() {
   if (draftSaveTimer) clearTimeout(draftSaveTimer)
   draftSaveTimer = setTimeout(() => { void saveServerDraft() }, 900)
 }
-function restoreDraft() {
-  if (!import.meta.client || !draftKey.value) return
+async function applyDraft({ serverDraftId: id, payload, synced }: RestorableTextWorkshopDraft) {
+  const isLatest = isCurrentScope
+  await applyOccasion(payload)
+  if (!isLatest()) return
+  serverDraftId.value = id
+  communicationGoal.value = payload.communicationGoal; contentText.value = [payload.factsText, payload.observation].filter(Boolean).join('\n'); selectedProfile.value = payload.selectedProfile; maxCharactersOverride.value = payload.maxCharactersOverride
+  // Nur uebernehmen, was laut der zuletzt geladenen Verfuegbarkeit noch anhakbar ist -- ein Kanal
+  // kann seit dem letzten Entwurf entfernt worden sein.
+  if (synced || payload.selectedPlatforms.length) selectedPlatforms.value = resolveExclusivePlatforms(payload.selectedPlatforms.filter((platform) => platforms.value.some((entry) => entry.platform === platform && entry.available)))
+}
+// true: der wiederhergestellte Stand enthaelt Eingaben, die der Server noch nicht hat.
+async function restoreDraft(): Promise<boolean> {
+  const raw = import.meta.client && draftKey.value ? localStorage.getItem(draftKey.value) : null
+  if (!raw) return false
+  const isLatest = isCurrentScope
   try {
-    const raw = localStorage.getItem(draftKey.value); if (!raw) return
-    const draft = z.object({ communicationGoal: z.string(), contentText: z.string().optional(), factsText: z.string().optional(), observation: z.string().optional(), selectedProfile: z.string(), selectedPlatforms: z.array(SocialPlatformSchema).default([]), maxCharactersOverride: z.string().default(''), fixtureId: UuidSchema.optional(), clubEventId: UuidSchema.optional() }).parse(JSON.parse(raw))
-    void applyOccasion(draft)
-    communicationGoal.value = draft.communicationGoal; contentText.value = draft.contentText ?? [draft.factsText, draft.observation].filter(Boolean).join('\n'); selectedProfile.value = draft.selectedProfile; maxCharactersOverride.value = draft.maxCharactersOverride
-    // Nur uebernehmen, was laut der zuletzt geladenen Verfuegbarkeit noch anhakbar ist -- ein Kanal
-    // kann seit dem letzten Entwurf entfernt worden sein.
-    if (draft.selectedPlatforms.length) selectedPlatforms.value = resolveExclusivePlatforms(draft.selectedPlatforms.filter((platform) => platforms.value.some((entry) => entry.platform === platform && entry.available)))
-  } catch { clearDraft() }
+    const draft = await resolveStoredDraft(raw, fetchServerDraft)
+    if (!isLatest()) return false
+    if (!draft) { clearDraft(); return false }
+    await applyDraft(draft)
+    return !draft.synced
+  } catch { if (isLatest()) clearDraft(); return false }
+}
+function finishRestoring(hasUnsavedInput: boolean) {
+  savedPayload = hasUnsavedInput ? null : JSON.stringify(draftPayload())
+  restoringDraft = false
 }
 watch([communicationGoal, contentText, selectedProfile, selectedPlatforms, maxCharactersOverride, occasion], () => { persistDraft(); queueServerDraftSave() }, { flush: 'sync', deep: true })
-watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scope.value?.departmentId ?? ''}`, async () => { restoringDraft = true; submittedForApproval = false; sessionId.value = null; sessionProfile.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; revisionInstruction.value = ''; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); restoreDraft(); restoringDraft = false })
+watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scope.value?.departmentId ?? ''}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; submittedForApproval = false; sessionId.value = null; sessionProfile.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; revisionInstruction.value = ''; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
 
 async function loadProfiles() {
   if (!scope.value?.organizationId) return
+  const isLatest = isCurrentScope
   try {
     const response = await api.request('/v1/content-style-profiles', { query: { organizationId: scope.value.organizationId, departmentId: scope.value.departmentId ?? undefined } }, z.object({ profiles: z.array(z.object({ id: z.string().nullable(), slug: z.string(), kind: z.enum(['system', 'persona', 'custom']), name: z.string(), description: z.string() }).passthrough()) }))
-    profiles.value = response.profiles
-  } catch { notice.value = 'Stilprofile konnten nicht geladen werden.' }
+    if (isLatest()) profiles.value = response.profiles
+  } catch { if (isLatest()) notice.value = 'Stilprofile konnten nicht geladen werden.' }
 }
 
 async function loadPlatformAvailability() {
   if (!scope.value?.organizationId) return
+  const isLatest = isCurrentScope
   try {
     const response = await api.request('/v1/text-generation-platforms', { query: { organizationId: scope.value.organizationId, departmentId: scope.value.departmentId ?? undefined } }, z.array(TextGenerationPlatformAvailabilitySchema))
+    if (!isLatest()) return
     platforms.value = response
     // Plan 044, PR 1 Step 3: keine Plattform ist ab Werk vorausgewaehlt -- angehakt wird nur, was
     // der Verein/die Abteilung als eigene Vorgabe gesetzt hat (isDefault, bereits mit der
     // Verfuegbarkeit geschnitten). Ohne Vorgabe startet die Auswahl leer.
     selectedPlatforms.value = resolveExclusivePlatforms(response.filter((entry) => entry.isDefault).map((entry) => entry.platform))
-  } catch { notice.value = 'Zielplattformen konnten nicht geladen werden.' }
+  } catch { if (isLatest()) notice.value = 'Zielplattformen konnten nicht geladen werden.' }
 }
 // Nur pending/generating gelten als unfertig -- ready/accepted/failed sowie die von
 // GenerationCandidateStatusSchema ebenfalls vorgesehenen abandoned/expired sind damit automatisch
@@ -259,16 +258,13 @@ async function loadExistingSession(id: string) {
     notice.value = 'Die Textgeneration konnte nicht geladen werden.'
   }
 }
+async function fetchServerDraft(draftId: string) { return (await api.request(`/v1/text-workshop/drafts/${draftId}`, {}, z.object({ draft: TextWorkshopDraftRowSchema }))).draft }
 async function loadServerDraft(draftId: string) {
+  const isLatest = isCurrentScope
   try {
-    const response = await api.request(`/v1/text-workshop/drafts/${draftId}`, {}, z.object({ draft: TextWorkshopDraftRowSchema }))
-    const draft = response.draft
-    serverDraftId.value = draft.id
-    communicationGoal.value = draft.payload.communicationGoal; contentText.value = [draft.payload.factsText, draft.payload.observation].filter(Boolean).join('\n'); selectedProfile.value = draft.payload.selectedProfile; maxCharactersOverride.value = draft.payload.maxCharactersOverride
-    selectedPlatforms.value = resolveExclusivePlatforms(draft.payload.selectedPlatforms.filter((platform) => platforms.value.some((entry) => entry.platform === platform && entry.available)))
-    await applyOccasion(draft.payload)
-    persistDraft()
-  } catch { notice.value = 'Der Entwurf konnte nicht geladen werden.' }
+    const draft = await fetchServerDraft(draftId)
+    if (isLatest()) await applyDraft({ serverDraftId: draft.id, synced: true, payload: draft.payload })
+  } catch { if (isLatest()) notice.value = 'Der Entwurf konnte nicht geladen werden.' }
 }
 // Wiedereinstieg aus der Beitraege-Liste (?postId=...): laedt die zum Beitrag gehoerende
 // composition_session inklusive letztem Kandidaten und befuellt das Formular exakt wie im Entwurf
@@ -276,13 +272,16 @@ async function loadServerDraft(draftId: string) {
 // demselben Grund -- der persistDraft-Watcher laeuft mit flush: 'sync' vor jeder einzelnen der
 // folgenden Zuweisungen.
 async function loadDraftFromPost(postId: string) {
+  const isLatest = isCurrentScope
   try {
     const response = await api.request('/v1/text-workshop/sessions', { query: { postId } }, z.object({ session: CompositionSessionDraftSchema, candidates: z.array(CandidateSchema) }))
+    if (!isLatest()) return
     const { session: draftSession, candidates } = response
     communicationGoal.value = draftSession.communication_goal
     // Mit Anlass stammen die Fakten aus der Quelle und erscheinen wieder in dessen Karte, nicht im Text.
     const linked = { fixtureId: draftSession.fixture_id ?? undefined, clubEventId: draftSession.club_event_id ?? undefined }
     await applyOccasion(linked)
+    if (!isLatest()) return
     contentText.value = [
       // Laedt der Anlass nicht (anderer Bereich, Netzfehler), bleiben die Fakten als Text erhalten.
       ...(occasion.value ? [] : Object.entries(draftSession.source_material.facts).map(([key, value]) => `${key}: ${value}`)),
@@ -291,8 +290,7 @@ async function loadDraftFromPost(postId: string) {
     ].join('\n')
     selectedProfile.value = draftSession.style_profile_id ?? draftSession.style_profile_snapshot.slug ?? DEFAULT_TEXT_WORKSHOP_PROFILE
     sessionProfile.value = selectedProfile.value
-    // Nur uebernehmen, was laut der zuletzt geladenen Verfuegbarkeit noch anhakbar ist -- derselbe
-    // Filter wie in restoreDraft(), ein Kanal kann seither entfernt worden sein.
+    // Derselbe Filter wie in applyDraft(): ein Kanal kann seither entfernt worden sein.
     selectedPlatforms.value = resolveExclusivePlatforms(draftSession.target_platforms.filter((platform) => platforms.value.some((entry) => entry.platform === platform && entry.available)))
     // max_characters bewusst NICHT vorbefuellt: die Spalte traegt den nach Minimumbildung mit den
     // gewaehlten Plattformen aufgeloesten Wert (routes/textWorkshop.ts), nicht zwingend eine eigene
@@ -302,7 +300,7 @@ async function loadDraftFromPost(postId: string) {
     candidate.value = candidates[0] ?? null
     ensurePolling()
   } catch {
-    notice.value = 'Der bisherige Bearbeitungsstand konnte nicht geladen werden. Du kannst hier einen neuen Entwurf beginnen.'
+    if (isLatest()) notice.value = 'Der bisherige Bearbeitungsstand konnte nicht geladen werden. Du kannst hier einen neuen Entwurf beginnen.'
   }
 }
 function parsedMaxCharactersOverride(): number | undefined | 'invalid' {
@@ -324,9 +322,9 @@ async function createCandidate() {
   // IDs enthalten. Die API weist das mit derselben Grenze zurueck; hier vorher abfangen statt eine
   // verwirrende 422 abzuwarten.
   if (mediaAssetIds.value.length + additionalMediaAssetIds.value.length > 10) { notice.value = 'Insgesamt sind höchstens 10 Medienanhänge erlaubt. Bitte entferne einige.'; return }
-  submitting.value = true; notice.value = ''
+  submitting.value = true; notice.value = ''; const isLatest = isCurrentScope
   try {
-    if (!(await saveServerDraft({ required: true }))) return
+    if (!(await saveServerDraft({ required: true })) || !isLatest()) return
     const selected = profiles.value.find((profile) => (profile.id ?? profile.slug) === selectedProfile.value)
     if (!selected) { selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; notice.value = 'Das gewählte Stilprofil ist nicht mehr verfügbar. Bitte wähle erneut.'; submitting.value = false; return }
     const profileChoice = selected.kind === 'custom' ? { styleProfileId: selected.id } : selected.kind === 'persona' ? { personaSlug: selected.slug } : { systemStyleProfileSlug: selected.slug }
@@ -344,10 +342,10 @@ async function createCandidate() {
     // Paket 046: eine Anfrage kann mehrere Kandidaten gleichzeitig erzeugen (Ensemble-Groesse, vom
     // Plattform-Admin konfiguriert). Diese Seite zeigt bis zur eigenen Mehrfachauswahl-UI weiterhin
     // nur den ersten -- refreshSession() unten holt ohnehin die ganze Runde nach.
-    sessionId.value = created.sessionId; sessionProfile.value = selectedProfile.value; candidate.value = { id: created.candidateIds[0]!, status: 'pending', generated_content: null, failure_code: null, triggered_by: 'member' }
+    if (!isLatest()) return; sessionId.value = created.sessionId; sessionProfile.value = selectedProfile.value; candidate.value = { id: created.candidateIds[0]!, status: 'pending', generated_content: null, failure_code: null, triggered_by: 'member' }
     await refreshSession()
   } catch (error) {
-    const code = error instanceof ApiRequestError ? error.code : ''
+    if (!isLatest()) return; const code = error instanceof ApiRequestError ? error.code : ''
     if (code === 'platform_not_available') {
       await loadPlatformAvailability()
       notice.value = 'Eine gewählte Plattform ist nicht mehr verfügbar. Bitte Auswahl aktualisieren.'
@@ -437,6 +435,8 @@ async function reviseCandidate() {
 // Scope-Wechsel erneut versuchen, dasselbe (dann falsch-bereichte) Foto zu laden.
 const resumeMediaAssetScopeKey = `${scope.value?.organizationId ?? ''}:${scope.value?.departmentId ?? ''}`
 restoringDraft = true
+const isInitialScope = isCurrentScope
+let hasUnsavedInput = false
 await Promise.all([loadProfiles(), loadPlatformAvailability()])
 const resumePostId = UuidSchema.safeParse(route.query.postId)
 const resumeDraftId = UuidSchema.safeParse(route.query.draftId)
@@ -453,9 +453,9 @@ else if (linkedOccasion && linkedOccasion !== 'invalid') {
   if (occasion.value) communicationGoal.value = occasion.value.suggestedGoal
 } else {
   if (linkedOccasion === 'invalid' || route.query.postId !== undefined || route.query.draftId !== undefined || route.query.sessionId !== undefined || route.query.mediaAssetId !== undefined) notice.value = 'Der Link zum Entwurf ist ungültig.'
-  restoreDraft()
+  hasUnsavedInput = await restoreDraft()
 }
-restoringDraft = false
+if (isInitialScope()) finishRestoring(hasUnsavedInput)
 onBeforeRouteLeave(async () => { await saveServerDraft() })
 onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
 </script>

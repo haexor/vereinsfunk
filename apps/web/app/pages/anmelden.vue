@@ -43,7 +43,9 @@ async function submit() {
         'Gerade wurden zu viele Anmeldelinks verschickt. Bitte versuche es in ein paar Minuten erneut.'
       return
     }
-    if (error) throw error
+    // So antwortet der Dienst bei shouldCreateUser: false auf eine Adresse ohne Konto -- die Seite
+    // bestaetigt trotzdem gleich, damit niemand Konten erfragen kann.
+    if (error && error.code !== 'otp_disabled') throw error
     sent.value = true
   } catch {
     errorMessage.value = 'Der Anmeldelink konnte nicht verschickt werden. Bitte versuche es erneut.'
