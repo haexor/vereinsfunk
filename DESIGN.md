@@ -106,7 +106,7 @@ dann verwendet.** Er entsteht nicht lokal in einer Seite.
 
 | Layout | Verwendung | Bereiche | Pfad |
 | ------ | ---------- | -------- | ---- |
-| `default` | Alle Seiten eines Vereins | Hauptleiste (auf dem Telefon unten; Schloss an nicht gebuchten Modulen), Gruppenwahl und Konto oben, Bereichsmenü, Inhalt, Speichern-Knopf | `apps/web/app/layouts/default.vue` |
+| `default` | Alle Seiten eines Vereins | Hauptleiste (auf dem Telefon unten, flach und neutral, nur der aktive Bereich in der Marke; Schloss an nicht gebuchten Modulen), Gruppenwahl und Konto oben, Bereichsmenü, Inhalt, Speichern-Knopf | `apps/web/app/layouts/default.vue` |
 | `admin` | Plattformverwaltung | wie `default`, mit nur einem Bereich | `apps/web/app/layouts/admin.vue` |
 | `auth` | Anmeldung und Einladung | eine zentrierte Karte | `apps/web/app/layouts/auth.vue` |
 

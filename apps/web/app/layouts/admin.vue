@@ -26,7 +26,7 @@ const activeItem = computed(() => (pages.find((page) => page.to === route.path) 
 </script>
 
 <template>
-  <AppShell surface-class="bg-forest text-white" :areas="[area]" :active-area="area" :active-item="activeItem">
+  <AppShell surface-class="lg:bg-forest lg:text-white" :areas="[area]" :active-area="area" :active-item="activeItem">
     <template #topbar>
       <AppLogo text-class="text-ink" />
       <UserMenu :display-name="session?.displayName ?? ''" role-label="Plattform-Administration" />

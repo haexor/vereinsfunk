@@ -30,7 +30,7 @@ const { areas, activeArea, activeItem, tabs } = useShellNavigation(scope, scopeM
 
 <template>
   <AppShell
-    surface-class="bg-brand text-on-brand"
+    surface-class="lg:bg-brand lg:text-on-brand"
     :surface-known="brandRemembered"
     :content-class="route.path === '/bildstil' ? 'max-w-[1800px] lg:px-6' : 'max-w-[1280px]'"
     :areas="areas"
