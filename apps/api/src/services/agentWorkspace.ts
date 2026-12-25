@@ -68,7 +68,8 @@ async function loadWorkspace(
     .select('id, label, deadline_at, approval_requests!inner(post_id, post_version_id, post_versions(title), posts!inner(department_id, team_id))')
     .eq('organization_id', scope.organizationId)
     .in('status', ['open', 'stalled'])
-    .contains('reviewer_snapshot', [{ userId }])
+    // Als JSON-Text: ein Array schreibt supabase-js in der Syntax von Postgres-Arrays, die jsonb ablehnt.
+    .contains('reviewer_snapshot', JSON.stringify([{ userId }]))
     .order('deadline_at', { ascending: true })
     .limit(20)
   if (scope.departmentId) approvalsQuery = approvalsQuery.eq('approval_requests.posts.department_id', scope.departmentId)
