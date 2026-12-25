@@ -67,11 +67,12 @@ describe('useStartSchedule', () => {
     expect(calls).toContain('fixtures:kickoff_at.gte.2026-08-09T07:00:00.000Z,and(kickoff_time_confirmed.eq.false,kickoff_at.eq.2026-08-08T22:00:00.000Z)')
   })
 
-  it('knows whether the match has an analysis for the selected team', async () => {
+  it('knows whether the match of any selected level has an analysis', async () => {
     expect((await load({ departmentId: ID, teamId: ID })).hasAnalysis.value).toBe(false)
     recordings = [{ fixture_id: ID }]
     expect((await load({ departmentId: ID, teamId: ID })).hasAnalysis.value).toBe(true)
-    expect((await load({ departmentId: ID, teamId: null })).hasAnalysis.value).toBe(false)
+    expect((await load({ departmentId: null, teamId: null })).hasAnalysis.value).toBe(true)
+    expect(calls).toContain(`playerboard_veo_matches.team_id=${ID}`)
   })
 
   it('reports a failure instead of an empty calendar', async () => {

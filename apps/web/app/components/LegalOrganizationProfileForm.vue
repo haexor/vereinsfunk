@@ -4,6 +4,7 @@ import type { Member, OrganizationProfile } from '@vereinsfunk/contracts'
 defineProps<{
   organizationId: string | null
   members: Member[]
+  currentUserId: string | null
   legalForms: { id: NonNullable<OrganizationProfile['legalForm']>; label: string }[]
   saving: boolean
   error: string
@@ -33,6 +34,14 @@ const emit = defineEmits<{ save: [] }>()
     <p class="mb-4 text-[11px] text-[#7b827d]">Diese Angaben erscheinen im öffentlichen Impressum dieses Vereins — <NuxtLink v-if="organizationId" :to="`/impressum/${organizationId}`" target="_blank" class="font-semibold text-forest">/impressum/{{ organizationId }}</NuxtLink>, verlinkbar aus eurer Instagram- oder Facebook-Bio. Nicht ausgefüllte Felder erscheinen dort ehrlich als „nicht angegeben“, nicht als erfundener Platzhalter.</p>
     <label class="mb-4 flex items-center gap-2"><input v-model="profileDraft.imprintPublished" type="checkbox" /><span class="text-xs font-semibold">Öffentliches Impressum veröffentlichen</span></label>
     <p v-if="!profileDraft.imprintPublished" class="mb-4 text-[11px] text-[#7b827d]">Solange diese Freigabe nicht gesetzt ist, liefert die Impressumsseite „nicht gefunden“ — die Angaben unten bleiben intern.</p>
+    <div class="mb-6 rounded-2xl border border-border p-4">
+      <label><span class="mb-1 block text-sm font-semibold">Verantwortliche Ansprechperson</span><Select v-model="responsiblePersonProfileIdModel"><SelectTrigger class="rounded-lg p-2 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__none__">Noch niemand benannt</SelectItem><SelectItem v-for="member in members" :key="member.userId" :value="member.userId">{{ member.displayName }}</SelectItem></SelectContent></Select></label>
+      <p class="mt-2 text-sm text-muted-foreground">Verantwortlich für den Inhalt eurer Beiträge (§ 18 Abs. 2 MStV).</p>
+      <div v-if="!profileDraft.responsiblePersonProfileId" class="mt-3 flex flex-wrap items-center gap-3">
+        <p class="text-sm font-semibold text-warning">Bitte wählt jemanden aus. Bis dahin bleibt die Aufgabe auf der Startseite offen.</p>
+        <button v-if="members.some((member) => member.userId === currentUserId)" type="button" class="focus-ring min-h-11 rounded-xl border border-border px-4 text-sm font-semibold" @click="profileDraft.responsiblePersonProfileId = currentUserId ?? ''">Mich eintragen</button>
+      </div>
+    </div>
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="sm:col-span-2"><span class="mb-1 block text-xs font-semibold">Name (rechtlich)</span><input v-model="profileDraft.legalName" maxlength="160" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /></label>
       <label><span class="mb-1 block text-xs font-semibold">Rechtsform</span><Select v-model="legalFormModel"><SelectTrigger class="rounded-lg p-2 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__none__">Keine Angabe</SelectItem><SelectItem v-for="item in legalForms" :key="item.id" :value="item.id">{{ item.label }}</SelectItem></SelectContent></Select></label>
@@ -47,7 +56,6 @@ const emit = defineEmits<{ save: [] }>()
       <label><span class="mb-1 block text-xs font-semibold">Telefon</span><input v-model="profileDraft.contactPhone" maxlength="40" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /></label>
       <label><span class="mb-1 block text-xs font-semibold">Website</span><input v-model="profileDraft.websiteUrl" type="url" placeholder="https://…" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /></label>
       <label><span class="mb-1 block text-xs font-semibold">Gründungsjahr</span><input v-model="profileDraft.foundedYear" type="number" min="1800" max="2100" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /></label>
-      <label class="sm:col-span-2"><span class="mb-1 block text-xs font-semibold">Verantwortlich für den Inhalt (§ 18 Abs. 2 MStV)</span><Select v-model="responsiblePersonProfileIdModel"><SelectTrigger class="rounded-lg p-2 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__none__">Keine benannt</SelectItem><SelectItem v-for="member in members" :key="member.userId" :value="member.userId">{{ member.displayName }}</SelectItem></SelectContent></Select></label>
     </div>
     <p v-if="error" class="mt-3 text-xs text-amber-800">{{ error }}</p>
     <button type="button" :disabled="saving" class="focus-ring mt-4 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">{{ saving ? 'Wird gespeichert …' : 'Speichern' }}</button>

@@ -232,6 +232,12 @@ export function scoreLabel(match: { ownScore: number | null; opponentScore: numb
   return match.ownScore === null || match.opponentScore === null ? '–' : `${match.ownScore}:${match.opponentScore}`
 }
 
+/** Eintrag der Spielauswahl: Datum, Gegner, Ergebnis. */
+export function matchOptionLabel(match: { kickoffAt: string; opponentName: string | null; ownScore: number | null; opponentScore: number | null }, timezone: string): string {
+  const date = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: timezone }).format(new Date(match.kickoffAt))
+  return `${date} · ${match.opponentName ?? 'unbekannt'} · ${scoreLabel(match)}`
+}
+
 /** Sieg, Unentschieden oder Niederlage fuer die Faerbung; null ohne Endstand. */
 export function matchOutcome(match: { ownScore: number | null; opponentScore: number | null }): 'win' | 'draw' | 'loss' | null {
   if (match.ownScore === null || match.opponentScore === null) return null

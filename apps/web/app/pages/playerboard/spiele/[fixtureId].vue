@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PlayerboardPlayerSchema, UuidSchema, type PlayerboardPlayer, type PlayerboardVeoAnalysisPart, type PlayerboardVeoMatchAnalysis, type PlayerboardVeoMatchTracks } from '@vereinsfunk/contracts'
+import { PlayerboardPlayerSchema, UuidSchema, type PlayerboardPlayer, type PlayerboardVeoAnalysisPart, type PlayerboardVeoMatch, type PlayerboardVeoMatchAnalysis, type PlayerboardVeoMatchTracks } from '@vereinsfunk/contracts'
 import { DEFAULT_MATCH_PLAYER_COLUMNS } from '@vereinsfunk/domain'
 import { ApiRequestError } from '../../../utils/apiClient'
 import { playerboardErrorMessage } from '../../../utils/playerboardErrors'
@@ -10,14 +10,23 @@ import { matchPlayerRows, playerRowName, type VeoPlayerRow } from '../../../util
 // Spec 002, PR 2: Spielauswertung eines Veo-Spiels wie Veos Analyse-Seite -- Reiter Mannschaft,
 // Spieler und Ereignisse. Jede Grafik erscheint nur, wenn Veo den Teil geliefert hat; sonst steht
 // dort der Grund (FR-066). ?team= waehlt die Mannschaft, damit Links auch geteilt funktionieren.
+// Ein Schluessel fuer alle Spiele: beim Wechsel ueber die Auswahl bleibt der offene Reiter stehen.
+definePageMeta({ key: 'playerboard-match' })
+
 const route = useRoute()
 const { teams, team, teamId, organizationTimezone } = await usePlayerboardTeam()
 const { loadAnalysis, loadTracks } = usePlayerboardVeoAnalysis()
+const { loadMatches } = usePlayerboardVeo()
 const api = useApiClient()
 
 const fixtureId = computed(() => UuidSchema.safeParse(route.params.fixtureId).data ?? null)
-const requestedTeam = UuidSchema.safeParse(route.query.team).data
-if (requestedTeam && teams.value.some((entry) => entry.id === requestedTeam)) teamId.value = requestedTeam
+function applyRequestedTeam() {
+  const requestedTeam = UuidSchema.safeParse(route.query.team).data
+  if (requestedTeam && teams.value.some((entry) => entry.id === requestedTeam)) teamId.value = requestedTeam
+}
+applyRequestedTeam()
+// Auch beim Zurueckgehen zu einem Spiel einer anderen Mannschaft; steht vor dem Watcher, der laedt.
+watch([fixtureId, () => route.query.team], applyRequestedTeam)
 
 const analysis = ref<PlayerboardVeoMatchAnalysis | null>(null)
 const notFound = ref(false)
@@ -43,6 +52,27 @@ async function load() {
 }
 await load()
 watch([teamId, fixtureId], () => { void load() })
+
+// Alle Spiele der Mannschaft fuer die Auswahl im Kopf. Faellt sie aus, bleibt der Weg ueber die Liste.
+const matches = ref<PlayerboardVeoMatch[]>([])
+async function loadMatchOptions() {
+  matches.value = []
+  if (!teamId.value) return
+  const requested = teamId.value
+  try {
+    const loaded = await loadMatches(requested, {})
+    if (requested === teamId.value) matches.value = loaded
+  } catch {
+    // Nur die Auswahl fehlt; die Auswertung bleibt vollstaendig.
+  }
+}
+void loadMatchOptions()
+watch(teamId, () => { void loadMatchOptions() })
+const selectedFixtureId = computed<string | null>({
+  get: () => fixtureId.value,
+  set: (value) => { if (value && value !== fixtureId.value) void navigateTo(`/playerboard/spiele/${value}?team=${teamId.value}`) },
+})
+const opponentName = computed(() => analysis.value?.opponentName ?? matches.value.find((match) => match.fixtureId === fixtureId.value)?.opponentName ?? 'unbekannt')
 
 // Kader fuer Position und eigene Zeile in der Spielertabelle. Ohne Kader (Fehler, fehlendes Recht)
 // zeigt die Tabelle die Werte trotzdem, die Spielerkarte nimmt dann Veos Rueckfall-Kacheln.
@@ -134,11 +164,14 @@ const READ_ME = {
       <div class="min-w-0">
         <NuxtLink to="/playerboard/spiele" class="focus-ring inline-flex min-h-11 items-center text-sm font-semibold text-forest">← Spiele</NuxtLink>
         <div class="eyebrow mb-3">PlayerBoard · Spielauswertung</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">gegen {{ analysis?.opponentName ?? 'unbekannt' }}</h1>
+        <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">gegen {{ opponentName }}</h1>
         <p v-if="analysis" class="mt-1 text-sm text-[#6c756f]">{{ dateLabel }}<template v-if="analysis.isHome !== null"> · {{ analysis.isHome ? 'Heim' : 'Auswärts' }}</template></p>
       </div>
       <PlayerboardTeamPicker />
     </header>
+    <div v-if="matches.length" class="mb-4 flex">
+      <PlayerboardMatchPicker v-model="selectedFixtureId" :matches="matches" :timezone="organizationTimezone" />
+    </div>
 
     <PlayerboardTeamEmpty v-if="!team" />
     <div v-else-if="notFound" class="card p-6 text-sm text-[#6c756f]">

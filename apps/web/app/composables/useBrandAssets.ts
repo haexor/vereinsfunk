@@ -1,4 +1,5 @@
 import type { ComputedRef, Ref } from 'vue'
+import { CreateBrandAssetResponseSchema } from '@vereinsfunk/contracts'
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
 import { BrandAssetRowSchema } from '../utils/brandPageRows'
@@ -95,6 +96,8 @@ export function useBrandAssets({
   activeDepartmentOverride,
   activeTeamOverride,
   reload,
+  logoLocked,
+  save,
 }: {
   api: ReturnType<typeof useApiClient>
   supabase: ReturnType<typeof useSupabaseClient>
@@ -106,6 +109,10 @@ export function useBrandAssets({
   activeDepartmentOverride: ComputedRef<BrandLevelOverride | null>
   activeTeamOverride: ComputedRef<BrandLevelOverride | null>
   reload: () => Promise<void>
+  // Das Logo der aktiven Ebene laesst sich nicht speichern.
+  logoLocked?: ComputedRef<boolean>
+  // Speichert die Marke der aktiven Ebene; nur die Markenseite, nicht die Bildwerkstatt.
+  save?: () => Promise<void>
 }) {
   const { refreshBrandRevision } = useBrandRevision()
   const assets = ref<BrandAssetRow[]>([])
@@ -284,10 +291,10 @@ export function useBrandAssets({
 
   const uploadingAsset = ref(false)
   const uploadError = ref('')
-  async function uploadAsset(event: Event, kind: string) {
+  async function uploadAsset(event: Event, kind: string): Promise<string | null> {
     const file = (event.target as HTMLInputElement).files?.[0] ?? null
     ;(event.target as HTMLInputElement).value = ''
-    if (!file || !organizationId.value) return
+    if (!file || !organizationId.value) return null
     uploadingAsset.value = true
     uploadError.value = ''
     try {
@@ -298,15 +305,29 @@ export function useBrandAssets({
         formData.append('teamId', activeTeamId.value)
       formData.append('kind', kind)
       formData.append('file', file)
-      await api.request('/v1/brand/assets', { method: 'POST', body: formData })
+      const uploaded = await api.request('/v1/brand/assets', { method: 'POST', body: formData }, CreateBrandAssetResponseSchema)
       refreshBrandRevision()
       await reload()
+      return uploaded.id
     } catch {
       uploadError.value =
         'Die Datei konnte nicht hochgeladen werden. Bitte Format und Größe prüfen.'
+      return null
     } finally {
       uploadingAsset.value = false
     }
+  }
+
+  // Das erste Logo einer Ebene gilt sofort. Sonst zeigte die Oberflaeche es zwar an, Beitraege
+  // blieben aber ohne Logo und die Aufgabe auf der Startseite offen.
+  async function uploadLogo(event: Event) {
+    const group = () => [organizationId.value, activeLevel.value, activeDepartmentId.value, activeTeamId.value].join()
+    const uploadedFor = group()
+    const assetId = await uploadAsset(event, 'logo_primary')
+    // Nach einem Wechsel waehrend des Hochladens gehoerte das Logo der falschen Gruppe.
+    if (!save || !assetId || group() !== uploadedFor || activeLogoAssetId() || logoLocked?.value) return
+    toggleLogoAsset(assetId)
+    await save()
   }
 
   const licenseDrafts = ref<
@@ -368,6 +389,7 @@ export function useBrandAssets({
     activeLogoAssetId,
     toggleLogoAsset,
     uploadAsset,
+    uploadLogo,
     licenseDraftFor,
     confirmLicense,
   }

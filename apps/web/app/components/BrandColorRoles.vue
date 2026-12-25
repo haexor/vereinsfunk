@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { AlertTriangle } from '@lucide/vue'
-import { BRAND_LOCKABLE_FIELDS, meetsMinimumContrast, MINIMUM_AA_CONTRAST, type ResolvedBrand } from '@vereinsfunk/domain'
+import { AlertTriangle, Check } from '@lucide/vue'
+import { BRAND_LOCKABLE_FIELDS, type ResolvedBrand } from '@vereinsfunk/domain'
 import type { ActiveScopeLevel } from '../composables/useActiveScope'
 import type { BrandLevelOverride, BrandOrganizationState } from '../composables/useBrandAssets'
+import { primaryReadability } from '../utils/sidebarBrand'
 
 type ColorField = 'primaryColor' | 'accentColor'
 export type OrganizationColorPatch = Partial<Pick<BrandOrganizationState, ColorField | 'allowDepartmentOverrides' | 'lockedFields'>>
@@ -41,20 +42,18 @@ const COLOR_FIELDS: readonly { key: ColorField; label: string }[] = [
   { key: 'accentColor', label: 'Akzentfarbe' },
 ]
 
-const contrastChecks = computed(() => [
-  {
-    label: 'Text auf Hintergrund',
-    ...meetsMinimumContrast(props.resolved.textColor, props.resolved.backgroundColor),
-  },
-  {
-    label: 'Auf-Primär-Text auf Primärfarbe',
-    ...meetsMinimumContrast(props.resolved.onPrimaryColor, props.resolved.primaryColor),
-  },
-  {
-    label: 'Text auf Akzentfarbe',
-    ...meetsMinimumContrast(props.resolved.textColor, props.resolved.accentColor),
-  },
-])
+// Schrift auf Marken- und Akzentflaechen waehlt die App selbst passend. Nur Knoepfe haben feste weisse
+// Schrift; dort entscheidet die Hauptfarbe, ob die Marke zu sehen ist.
+const readability = computed(() => primaryReadability(props.resolved.primaryColor))
+const canChangePrimary = computed(() =>
+  props.level === 'organization' || (props.level === 'department' && Boolean(props.departmentOverride) && props.organization.allowDepartmentOverrides && !props.locked.has('primaryColor')))
+function applySuggestion() {
+  const { suggestion } = readability.value
+  if (!suggestion) return
+  if (props.level === 'organization') setOrganizationColor('primaryColor', suggestion)
+  else setDepartmentColor('primaryColor', suggestion)
+}
+const ratioLabel = computed(() => readability.value.ratio.toLocaleString('de-DE', { maximumFractionDigits: 1 }))
 
 function inputValue(event: Event): string {
   return (event.target as HTMLInputElement).value
@@ -177,25 +176,29 @@ function toggleLockedField(field: string, locked: boolean) {
         Mannschaften dürfen eigenes Branding führen
       </label>
     </template>
-    <div class="mt-5 space-y-1.5 border-t border-[#eceee7] pt-4">
-      <p class="mb-1 text-[11px] font-semibold text-[#7b827d]">
-        Lesbarkeit (WCAG-AA-Kontrast, mind. {{ MINIMUM_AA_CONTRAST }}:1)
+    <div class="mt-5 border-t border-border pt-4 text-sm">
+      <p v-if="readability.isReadable" class="flex items-center gap-2 text-success">
+        <Check :size="16" class="shrink-0" /> Eure Primärfarbe ist gut lesbar.
       </p>
-      <div
-        v-for="check in contrastChecks"
-        :key="check.label"
-        class="flex items-center justify-between text-[11px]"
-        :title="`Kontrastverhältnis ${check.ratio}:1 — WCAG AA verlangt mindestens ${MINIMUM_AA_CONTRAST}:1`"
-      >
-        <span class="text-[#7b827d]">{{ check.label }}</span>
-        <span
-          class="flex items-center gap-1 font-semibold"
-          :class="check.meetsAA ? 'text-emerald-700' : 'text-amber-800'"
+      <template v-else>
+        <p class="flex items-start gap-2 text-warning">
+          <AlertTriangle :size="16" class="mt-0.5 shrink-0" />
+          <span>Weiße Schrift ist auf eurer Primärfarbe schwer lesbar (Kontrast {{ ratioLabel }}:1, nötig sind 4,5:1). Knöpfe erscheinen deshalb dunkel statt in eurer Farbe.</span>
+        </p>
+        <button
+          v-if="canChangePrimary && readability.suggestion"
+          type="button"
+          class="focus-ring mt-3 inline-flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-4 font-semibold"
+          @click="applySuggestion"
         >
-          <AlertTriangle v-if="!check.meetsAA" :size="12" /> {{ check.ratio }}:1 ·
-          {{ check.meetsAA ? 'gut lesbar' : 'schwer lesbar' }}
-        </span>
-      </div>
+          <span class="flex overflow-hidden rounded-md" aria-hidden="true">
+            <span class="h-6 w-6" :style="{ backgroundColor: resolved.primaryColor }" />
+            <span class="h-6 w-6" :style="{ backgroundColor: readability.suggestion }" />
+          </span>
+          Etwas dunkleren Ton {{ readability.suggestion }} übernehmen
+        </button>
+      </template>
+      <p class="mt-3 text-muted-foreground">Auf allen anderen Flächen wählt die App die Schriftfarbe automatisch passend zu euren Farben.</p>
     </div>
   </section>
 </template>

@@ -85,6 +85,10 @@ export const UpcomingFixtureSchema = z.object({
 export const PlayedFixtureSchema = UpcomingFixtureSchema
   .omit({ venue_name: true, kickoff_time_confirmed: true })
   .extend({ is_home: z.boolean(), department_id: z.uuid().nullable(), team_id: z.uuid().nullable(), home_score: z.int(), away_score: z.int() })
+/** Auswertung eines Spiels; null, wenn die Person die Mannschaft im PlayerBoard nicht oeffnen kann. */
+export function matchAnalysisPath(match: { id: string; team_id: string | null }, teams: readonly { id: string }[]): string | null {
+  return teams.some((team) => team.id === match.team_id) ? `/playerboard/spiele/${match.id}?team=${match.team_id}` : null
+}
 export const UpcomingEventSchema = z.object({
   id: z.uuid(),
   title: z.string(),

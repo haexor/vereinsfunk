@@ -29,10 +29,11 @@ const LOGO_ASSET_LABEL = 'Logo'
   <section class="card p-6">
     <h2 class="font-display text-base font-bold">Logo</h2>
     <p class="mt-2 text-xs text-[#7a817c]">
-      Hinterlegt die Logo-Dateien, die ihr in euren Beiträgen verwenden möchtet. „Als Logo“
-      legt die aktuell verwendete Datei dieser Ebene fest.
+      Das erste hochgeladene Logo gilt sofort. Bei mehreren Dateien legt „Als Logo verwenden“ fest,
+      welche in der App und in euren Beiträgen erscheint.
     </p>
-    <div class="mt-4 flex flex-wrap gap-2">
+    <p v-if="level === 'department' && logoLocked" class="mt-4 text-sm text-muted-foreground">Euer Verein gibt das Logo vor.</p>
+    <div v-else class="mt-4 flex flex-wrap gap-2">
       <label
         class="focus-ring relative flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#dfe0d9] px-3 py-1.5 text-[11px] font-semibold"
       >
@@ -46,7 +47,10 @@ const LOGO_ASSET_LABEL = 'Logo'
         <Upload :size="12" /> Logo hochladen
       </label>
     </div>
-    <div v-if="ownLogoAssets.length" class="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
+    <p v-if="ownLogoAssets.length && !activeLogoAssetId && !logoLocked" class="mt-4 text-sm font-semibold text-warning">
+      Noch kein Logo ausgewählt. Wähle eins mit „Als Logo verwenden“ und speichere die Änderungen.
+    </p>
+    <div v-if="ownLogoAssets.length" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div
         v-for="asset in ownLogoAssets"
         :key="asset.id"
@@ -64,12 +68,12 @@ const LOGO_ASSET_LABEL = 'Logo'
         <p class="mt-1 text-[9px] text-[#9aa096]">{{ LOGO_ASSET_LABEL }}</p>
         <button
           type="button"
-          class="focus-ring text-[9px] underline disabled:opacity-50"
+          class="focus-ring min-h-9 w-full rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-50"
           :aria-pressed="activeLogoAssetId === asset.id"
-          :disabled="level !== 'organization' && logoLocked"
+          :disabled="logoLocked"
           @click="emit('toggle', asset.id)"
         >
-          {{ activeLogoAssetId === asset.id ? 'Logo entfernen' : 'als Logo' }}
+          {{ activeLogoAssetId === asset.id ? 'Nicht mehr verwenden' : 'Als Logo verwenden' }}
         </button>
         <button
           type="button"

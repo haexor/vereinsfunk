@@ -22,6 +22,7 @@ const {
   errorMessage,
   savedBrandWebsiteUrls,
   lockedForActiveLevel,
+  logoLocked,
   loadAll,
   save,
 } = useBrandPageData({
@@ -85,6 +86,7 @@ const {
   activeLogoAssetId,
   toggleLogoAsset,
   uploadAsset,
+  uploadLogo,
   licenseDraftFor,
   confirmLicense,
 } = useBrandAssets({
@@ -98,6 +100,8 @@ const {
   activeDepartmentOverride,
   activeTeamOverride,
   reload: loadAll,
+  logoLocked,
+  save,
 })
 
 async function removeLogo(assetId: string) {
@@ -404,12 +408,12 @@ usePageSaveFab({ label: 'Änderungen speichern', save, saving })
           :selectable-logo-assets="selectableLogoAssets"
           :asset-signed-urls="assetSignedUrls"
           :active-logo-asset-id="activeLogoAssetId()"
-          :logo-locked="lockedForActiveLevel.has('logoAssetId')"
+          :logo-locked="logoLocked"
           :uploading="uploadingAsset"
           :deleting-asset-id="deletingAsset"
           :delete-error="deleteAssetError"
           :asset-origin="assetOrigin"
-          @upload="uploadAsset($event, 'logo_primary')"
+          @upload="uploadLogo"
           @toggle="toggleLogoAsset"
           @remove="removeLogo"
         />

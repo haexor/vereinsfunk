@@ -20,6 +20,7 @@ import { optionalNumber } from '../../utils/numberInput'
 // Verweis, Verarbeitungsdokumentation, Auftragsverarbeiter und der manipulationssichere
 // Audit-Trail auf einer Seite, analog zur Struktur von einstellungen/index.vue.
 const api = useApiClient()
+const session = await useSession()
 const { organizationId, level: activeScopeLevel } = await useActiveScope()
 const isOrganizationScope = computed(() => activeScopeLevel.value === 'organization')
 const canManage = computed(() => isOrganizationScope.value && useCan('organization.manage', { organizationId: organizationId.value ?? '' }))
@@ -352,7 +353,7 @@ async function confirmRecord(record: ProcessingRecord) {
     <template v-else>
       <p v-if="actionError" class="mb-4 text-sm text-amber-800">{{ actionError }}</p>
 
-      <LegalOrganizationProfileForm :organization-id="organizationId" :members="members" v-model:profile-draft="profileDraft" :legal-forms="LEGAL_FORMS" :saving="profileSaving" :error="profileSaveError" @save="saveProfile" />
+      <LegalOrganizationProfileForm :organization-id="organizationId" :members="members" :current-user-id="session?.userId ?? null" v-model:profile-draft="profileDraft" :legal-forms="LEGAL_FORMS" :saving="profileSaving" :error="profileSaveError" @save="saveProfile" />
 
       <RetentionSettingsForm v-model:draft="retentionDraft" :saving="retentionSaving" :error="retentionSaveError" @save="saveRetentionSettings" />
 

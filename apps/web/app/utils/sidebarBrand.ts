@@ -38,6 +38,27 @@ export function deriveSidebarPalette(primaryColor: string, accentColor: string):
   }
 }
 
+export interface PrimaryReadability {
+  // Kontrast weisser Schrift auf der Farbe.
+  ratio: number
+  isReadable: boolean
+  // Naechster dunklerer Ton, der reicht; null, wenn die Farbe selbst reicht.
+  suggestion: string | null
+}
+
+/** Traegt die Hauptfarbe weisse Schrift? Wenn nicht, zeigen Knoepfe ink statt der Marke (--brand-strong). */
+export function primaryReadability(primaryColor: string): PrimaryReadability {
+  const ratio = contrastRatio(CARD_BACKGROUND, primaryColor)
+  if (ratio >= MIN_TEXT_CONTRAST) return { ratio, isReadable: true, suggestion: null }
+  const channels = [1, 3, 5].map((start) => Number.parseInt(primaryColor.slice(start, start + 2), 16))
+  // Alle Kanaele im selben Verhaeltnis dunkler: der Farbton bleibt.
+  for (let percent = 99; percent > 0; percent--) {
+    const shade = `#${channels.map((channel) => Math.floor((channel * percent) / 100).toString(16).padStart(2, '0')).join('')}`
+    if (contrastRatio(CARD_BACKGROUND, shade) >= MIN_TEXT_CONTRAST) return { ratio, isReadable: false, suggestion: shade }
+  }
+  return { ratio, isReadable: false, suggestion: BLACK }
+}
+
 const BrandColorsSchema = z.strictObject({
   primaryColor: z.string().regex(HEX_COLOR),
   accentColor: z.string().regex(HEX_COLOR),

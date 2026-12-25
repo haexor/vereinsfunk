@@ -66,6 +66,10 @@ export function useBrandPageData({
     return locked
   })
 
+  // Gesperrt, ohne eigenes Branding der Abteilungen oder auf Mannschaftsebene, die noch keine Speicherroute hat.
+  const logoLocked = computed(() => activeLevel.value === 'team'
+    || (activeLevel.value === 'department' && (!org.allowDepartmentOverrides || lockedForActiveLevel.value.has('logoAssetId'))))
+
   async function loadAll() {
     const isLatest = loadRuns.begin()
     if (!organizationId.value) {
@@ -233,6 +237,17 @@ export function useBrandPageData({
         lockedFields: org.lockedFields,
       },
     })
+    await completeBrandingStep()
+  }
+
+  // Wer die Marke hier speichert, hat sie festgelegt, wie im Einrichtungsassistenten auch ohne Logo.
+  async function completeBrandingStep() {
+    if (!organizationId.value || !useCan('organization.manage', { organizationId: organizationId.value })) return
+    try {
+      await api.request('/v1/onboarding/steps/branding/complete', { method: 'POST', body: { organizationId: organizationId.value } })
+    } catch {
+      // Die Marke ist gespeichert; die Aufgabe bleibt bis zum naechsten Speichern stehen.
+    }
   }
 
   async function saveDepartment(departmentId: string) {
@@ -276,5 +291,5 @@ export function useBrandPageData({
     }
   }
 
-  return { org, loading, loadError, saving, errorMessage, savedBrandWebsiteUrls, lockedForActiveLevel, loadAll, save }
+  return { org, loading, loadError, saving, errorMessage, savedBrandWebsiteUrls, lockedForActiveLevel, logoLocked, loadAll, save }
 }

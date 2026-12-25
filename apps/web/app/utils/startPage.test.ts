@@ -1,7 +1,7 @@
 import type { AssignedApprovalStage } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
 import type { SessionScope } from '../composables/useSession'
-import { approvalTask, fixtureScore, nearestGroup, setupTasks, sortTasks, taskDetail, upcomingDates } from './startPage'
+import { approvalTask, fixtureScore, matchAnalysisPath, nearestGroup, setupTasks, sortTasks, taskDetail, upcomingDates } from './startPage'
 
 const CLUB: SessionScope = {
   organizationId: 'verein',
@@ -67,6 +67,14 @@ describe('setupTasks', () => {
 it('puts overdue tasks first and keeps the order otherwise', () => {
   const tasks = [approvalTask(CLUB, { ...stage(null), id: 'a' }), approvalTask(CLUB, { ...stage(null, true), id: 'b' }), approvalTask(CLUB, { ...stage(null), id: 'c' })]
   expect(sortTasks(tasks).map((task) => task.key)).toEqual(['approval:b', 'approval:a', 'approval:c'])
+})
+
+describe('matchAnalysisPath', () => {
+  it('leads to the match only for teams the person can open in PlayerBoard', () => {
+    expect(matchAnalysisPath({ id: 'spiel', team_id: 'u13' }, [{ id: 'u13' }])).toBe('/playerboard/spiele/spiel?team=u13')
+    expect(matchAnalysisPath({ id: 'spiel', team_id: 'u15' }, [{ id: 'u13' }])).toBeNull()
+    expect(matchAnalysisPath({ id: 'spiel', team_id: null }, [{ id: 'u13' }])).toBeNull()
+  })
 })
 
 describe('fixtureScore', () => {

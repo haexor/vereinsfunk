@@ -9,7 +9,7 @@ import type { ActiveScopeContext } from './useActiveScope'
 /** Letztes Spiel und naechste Termine der gewaehlten Gruppe. */
 export function useStartSchedule({ organizationId, departmentId, teamId, organizationTimezone }: ActiveScopeContext) {
   const lastMatch = ref<PlayedFixture | null>(null)
-  // Veo-Auswertung des letzten Spiels fuer die gewaehlte Mannschaft.
+  // Gibt es zum letzten Spiel eine Veo-Auswertung? Ohne sie hat ein Spiel keine eigene Seite.
   const hasAnalysis = ref(false)
   const dates = ref<UpcomingDate[]>([])
   const loading = ref(true)
@@ -58,8 +58,8 @@ export function useStartSchedule({ organizationId, departmentId, teamId, organiz
     if (error) throw error
     const [fixtureRows, playedRows, eventRows] = results
     const lastMatch = z.array(PlayedFixtureSchema).parse(playedRows.data)[0] ?? null
-    const recordings = lastMatch && team
-      ? await supabase.from('playerboard_veo_matches').select('fixture_id').eq('fixture_id', lastMatch.id).eq('team_id', team).limit(1)
+    const recordings = lastMatch?.team_id
+      ? await supabase.from('playerboard_veo_matches').select('fixture_id').eq('fixture_id', lastMatch.id).eq('team_id', lastMatch.team_id).limit(1)
       : { data: [] }
     return {
       lastMatch,
