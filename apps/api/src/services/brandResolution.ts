@@ -87,9 +87,13 @@ export async function loadResolvedBrandColors(
   const organization = orgRow.data
     ? (mapBrandRow(orgRow.data) as unknown as OrganizationBrandLevel)
     : { allowDepartmentOverrides: true, lockedFields: [] }
+  // Fehlt die Zeile, gelten die Spaltenstandards wie beim Speichern (routes/brand.ts): ohne sie
+  // darf die Mannschaft abweichen, sonst fielen ihre gespeicherten Farben hier still weg.
   const department = deptRow.data
     ? (mapDepartmentBrandRow(deptRow.data) as unknown as DepartmentBrandLevel)
-    : null
+    : departmentId
+      ? { allowTeamOverrides: true, lockedFields: [] }
+      : null
   const team = teamRow.data
     ? (mapTeamBrandRow(teamRow.data) as unknown as BrandOverrideProfile)
     : null

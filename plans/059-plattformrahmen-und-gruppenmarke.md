@@ -180,4 +180,4 @@ Abweichungen:
 
 Zum Risiko „Logo-Dateien“: Die Upload-Route der API bildet den Pfad aus dem Hash des Inhalts, ein geändertes Logo bekommt also einen neuen Pfad.
 
-Offen: `loadResolvedBrandColors` (`apps/api/src/services/brandResolution.ts`) ignoriert die Farben einer Mannschaft, solange ihre Abteilung kein Markenprofil hat. `/marke` und die Leiste erlauben sie in diesem Fall.
+Nachgezogen: `loadResolvedBrandColors` (`apps/api/src/services/brandResolution.ts`) ignorierte die Farben einer Mannschaft, solange ihre Abteilung kein Markenprofil hatte. Es folgt jetzt derselben Regel wie `/marke`, die Speicherroute und die Leiste.
