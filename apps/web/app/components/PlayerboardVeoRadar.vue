@@ -20,8 +20,10 @@ const props = defineProps<{
 const emit = defineEmits<{ save: [radar: Radar] }>()
 
 const { loadSeason } = usePlayerboardVeoSeason()
-const settings = ref<Radar>(props.config ?? { metrics: [...DEFAULT_RADAR_METRICS], comparingTeamId: null, ...defaultRadarRanges(new Date()) })
-watch(() => props.config, (config) => { if (config) settings.value = config })
+const defaultSettings = (): Radar => ({ metrics: [...DEFAULT_RADAR_METRICS], comparingTeamId: null, ...defaultRadarRanges(new Date()) })
+const settings = ref<Radar>(props.config ?? defaultSettings())
+// Auch ohne gespeicherten Vergleich: sonst blieben die Einstellungen der vorigen Mannschaft stehen.
+watch([() => props.teamId, () => props.config], () => { settings.value = props.config ?? defaultSettings() })
 const editing = ref(false)
 
 const own = ref<PlayerboardVeoSeasonMatch[] | null>(null)

@@ -2,7 +2,8 @@
 import { seasonPlayerRows, VEO_PLAYER_METRICS, type VeoSeasonPlayerInput } from '@vereinsfunk/domain'
 import type { PersonProfileTeam, PersonProfileVeoMatch, PlayerboardVeoSeasonMatch } from '@vereinsfunk/contracts'
 import { usePlayerboardVeoPlayerHeatmaps } from '../composables/usePlayerboardVeoPlayerHeatmaps'
-import { usePlayerboardVeoSeason } from '../composables/usePlayerboardVeoSeason'
+import { usePlayerboardVeoSeason, type VeoSeasonFilter } from '../composables/usePlayerboardVeoSeason'
+import { localDateKey } from '../utils/memberDates'
 import { playerboardErrorMessage } from '../utils/playerboardErrors'
 import { playerRowName, seasonShotsByPlayer, type VeoPlayerRow } from '../utils/playerboardVeoPlayers'
 
@@ -18,7 +19,12 @@ const props = defineProps<{
 
 const fixtureIds = computed(() => props.team.veoMatches.map((match) => match.fixtureId))
 const teamId = computed(() => props.team.teamId)
-const filter = computed(() => ({ fixtureIds: fixtureIds.value }))
+// Der Tag des ersten Spiels statt der IDs: eine lange Laufbahn sprengte sonst die Laenge der Adresse.
+// Die Profildaten sind nach Anstoss sortiert und enden wie die Abfrage beim neuesten Spiel.
+const filter = computed<VeoSeasonFilter>(() => {
+  const first = props.team.veoMatches[0]
+  return first ? { from: localDateKey(new Date(first.kickoffAt), props.timezone) } : {}
+})
 const { loadSeason } = usePlayerboardVeoSeason()
 const { heatmapOf } = usePlayerboardVeoPlayerHeatmaps(teamId, filter)
 
@@ -27,13 +33,12 @@ const loadingMaps = ref(false)
 const mapsError = ref('')
 const { ready } = useScopedLoad(() => `${teamId.value}:${fixtureIds.value.join(',')}`, async (key, isLatest) => {
   const [requestedTeamId, ids] = key.split(':', 2)
-  const requestedFixtureIds = ids ? ids.split(',').filter(Boolean) : []
   seasonMatches.value = []
   mapsError.value = ''
-  if (!requestedTeamId || requestedFixtureIds.length === 0) return
+  if (!requestedTeamId || !ids) return
   loadingMaps.value = true
   try {
-    const loaded = await loadSeason(requestedTeamId, { fixtureIds: requestedFixtureIds })
+    const loaded = await loadSeason(requestedTeamId, filter.value)
     if (isLatest()) seasonMatches.value = loaded
   } catch (error) {
     if (isLatest()) mapsError.value = playerboardErrorMessage(error, 'Die Veo-Karten konnten nicht geladen werden.')
@@ -54,7 +59,7 @@ const row = computed<VeoPlayerRow | null>(() => {
   const aggregated = seasonPlayerRows(input.map((player) => ({ players: [player] })))[0]
   return aggregated ? { ...aggregated, position: props.team.position, isSelf: props.team.isSelf } : null
 })
-const shotsByPlayer = computed(() => seasonShotsByPlayer(seasonMatches.value, props.timezone))
+const shotsByPlayer = computed(() => seasonShotsByPlayer(seasonMatches.value.filter((match) => fixtureIds.value.includes(match.fixtureId)), props.timezone))
 const sourceLabel = computed(() => `${props.team.veoMatches.length} ${props.team.veoMatches.length === 1 ? 'Spiel' : 'Spiele'} · ${props.period === 'all' ? 'gesamte Zeit' : 'laufende Saison'}`)
 const allPlayerColumns = VEO_PLAYER_METRICS.map((metric) => metric.id)
 </script>
