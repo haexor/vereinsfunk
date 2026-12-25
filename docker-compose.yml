@@ -97,6 +97,8 @@ services:
       NODE_ENV: development
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SUPABASE_URL: http://host.docker.internal:4260
+      # Wie bei der API: auch der Worker wendet beim Start ausstehende Migrationen an.
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://postgres:postgres@host.docker.internal:4261/postgres?sslmode=disable}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-replace-with-local-service-role-key}
       HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN:-}
       HATCHET_CLIENT_API_URL: http://host.docker.internal:8080
