@@ -109,7 +109,7 @@ export function useBrandAssets({
   activeDepartmentOverride: ComputedRef<BrandLevelOverride | null>
   activeTeamOverride: ComputedRef<BrandLevelOverride | null>
   reload: () => Promise<void>
-  // Eine Ebene darueber hat das Logo gesperrt.
+  // Das Logo der aktiven Ebene laesst sich nicht speichern.
   logoLocked?: ComputedRef<boolean>
   // Speichert die Marke der aktiven Ebene; nur die Markenseite, nicht die Bildwerkstatt.
   save?: () => Promise<void>
@@ -321,8 +321,11 @@ export function useBrandAssets({
   // Das erste Logo einer Ebene gilt sofort. Sonst zeigte die Oberflaeche es zwar an, Beitraege
   // blieben aber ohne Logo und die Aufgabe auf der Startseite offen.
   async function uploadLogo(event: Event) {
+    const group = () => [organizationId.value, activeLevel.value, activeDepartmentId.value, activeTeamId.value].join()
+    const uploadedFor = group()
     const assetId = await uploadAsset(event, 'logo_primary')
-    if (!save || !assetId || activeLogoAssetId() || logoLocked?.value) return
+    // Nach einem Wechsel waehrend des Hochladens gehoerte das Logo der falschen Gruppe.
+    if (!save || !assetId || group() !== uploadedFor || activeLogoAssetId() || logoLocked?.value) return
     toggleLogoAsset(assetId)
     await save()
   }

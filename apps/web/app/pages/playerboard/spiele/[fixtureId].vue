@@ -20,8 +20,13 @@ const { loadMatches } = usePlayerboardVeo()
 const api = useApiClient()
 
 const fixtureId = computed(() => UuidSchema.safeParse(route.params.fixtureId).data ?? null)
-const requestedTeam = UuidSchema.safeParse(route.query.team).data
-if (requestedTeam && teams.value.some((entry) => entry.id === requestedTeam)) teamId.value = requestedTeam
+function applyRequestedTeam() {
+  const requestedTeam = UuidSchema.safeParse(route.query.team).data
+  if (requestedTeam && teams.value.some((entry) => entry.id === requestedTeam)) teamId.value = requestedTeam
+}
+applyRequestedTeam()
+// Auch beim Zurueckgehen zu einem Spiel einer anderen Mannschaft; steht vor dem Watcher, der laedt.
+watch([fixtureId, () => route.query.team], applyRequestedTeam)
 
 const analysis = ref<PlayerboardVeoMatchAnalysis | null>(null)
 const notFound = ref(false)

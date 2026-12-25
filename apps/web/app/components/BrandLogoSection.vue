@@ -32,7 +32,8 @@ const LOGO_ASSET_LABEL = 'Logo'
       Das erste hochgeladene Logo gilt sofort. Bei mehreren Dateien legt „Als Logo verwenden“ fest,
       welche in der App und in euren Beiträgen erscheint.
     </p>
-    <div class="mt-4 flex flex-wrap gap-2">
+    <p v-if="level === 'department' && logoLocked" class="mt-4 text-sm text-muted-foreground">Euer Verein gibt das Logo vor.</p>
+    <div v-else class="mt-4 flex flex-wrap gap-2">
       <label
         class="focus-ring relative flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#dfe0d9] px-3 py-1.5 text-[11px] font-semibold"
       >
@@ -69,7 +70,7 @@ const LOGO_ASSET_LABEL = 'Logo'
           type="button"
           class="focus-ring min-h-9 w-full rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-50"
           :aria-pressed="activeLogoAssetId === asset.id"
-          :disabled="level !== 'organization' && logoLocked"
+          :disabled="logoLocked"
           @click="emit('toggle', asset.id)"
         >
           {{ activeLogoAssetId === asset.id ? 'Nicht mehr verwenden' : 'Als Logo verwenden' }}

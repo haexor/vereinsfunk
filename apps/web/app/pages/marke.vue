@@ -22,6 +22,7 @@ const {
   errorMessage,
   savedBrandWebsiteUrls,
   lockedForActiveLevel,
+  logoLocked,
   loadAll,
   save,
 } = useBrandPageData({
@@ -99,7 +100,7 @@ const {
   activeDepartmentOverride,
   activeTeamOverride,
   reload: loadAll,
-  logoLocked: computed(() => lockedForActiveLevel.value.has('logoAssetId')),
+  logoLocked,
   save,
 })
 
@@ -407,7 +408,7 @@ usePageSaveFab({ label: 'Änderungen speichern', save, saving })
           :selectable-logo-assets="selectableLogoAssets"
           :asset-signed-urls="assetSignedUrls"
           :active-logo-asset-id="activeLogoAssetId()"
-          :logo-locked="lockedForActiveLevel.has('logoAssetId')"
+          :logo-locked="logoLocked"
           :uploading="uploadingAsset"
           :deleting-asset-id="deletingAsset"
           :delete-error="deleteAssetError"

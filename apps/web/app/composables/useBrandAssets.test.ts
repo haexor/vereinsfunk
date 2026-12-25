@@ -95,6 +95,16 @@ describe('logo changes', () => {
       await mountAssets(async () => uploaded, { logoAssetId: null }, { save, logoLocked: computed(() => true) }).uploadLogo(upload())
       expect(save).not.toHaveBeenCalled()
     })
+
+    it('is left alone when the person switched the group during the upload', async () => {
+      const save = vi.fn(async () => undefined)
+      const activeLevel = ref('organization')
+      const activeDepartmentId = ref<string | null>(null)
+      const department = reactive({ logoAssetId: null as string | null })
+      const reload = async () => { activeLevel.value = 'department'; activeDepartmentId.value = 'handball' }
+      await mountAssets(async () => uploaded, { logoAssetId: null }, { save, reload, activeLevel, activeDepartmentId, activeDepartmentOverride: computed(() => department) }).uploadLogo(upload())
+      expect([department.logoAssetId, save.mock.calls.length]).toEqual([null, 0])
+    })
   })
 
   it('stays quiet when the change failed', async () => {

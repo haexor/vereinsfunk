@@ -66,6 +66,10 @@ export function useBrandPageData({
     return locked
   })
 
+  // Gesperrt, ohne eigenes Branding der Abteilungen oder auf Mannschaftsebene, die noch keine Speicherroute hat.
+  const logoLocked = computed(() => activeLevel.value === 'team'
+    || (activeLevel.value === 'department' && (!org.allowDepartmentOverrides || lockedForActiveLevel.value.has('logoAssetId'))))
+
   async function loadAll() {
     const isLatest = loadRuns.begin()
     if (!organizationId.value) {
@@ -287,5 +291,5 @@ export function useBrandPageData({
     }
   }
 
-  return { org, loading, loadError, saving, errorMessage, savedBrandWebsiteUrls, lockedForActiveLevel, loadAll, save }
+  return { org, loading, loadError, saving, errorMessage, savedBrandWebsiteUrls, lockedForActiveLevel, logoLocked, loadAll, save }
 }

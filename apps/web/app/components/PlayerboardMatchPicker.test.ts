@@ -11,6 +11,10 @@ describe('match selection', () => {
     expect(page).toMatch(/navigateTo\(`\/playerboard\/spiele\/\$\{[^}]+\}\?team=/)
   })
 
+  it('takes the team from the address again when going back to another match', () => {
+    expect(read('../pages/playerboard/spiele/[fixtureId].vue')).toContain('watch([fixtureId, () => route.query.team], applyRequestedTeam)')
+  })
+
   it('is the same control on the list page', () => {
     expect(read('../pages/playerboard/spiele/index.vue')).toContain('<PlayerboardMatchPicker')
   })
