@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ActiveScope } from '../composables/useScope'
+import { selectableTeams, type ActiveScope } from '../composables/useScope'
 import type { SessionScope } from '../composables/useSession'
 import { initialsOf } from '../utils/initials'
 import type { SidebarClasses } from '../utils/sidebarBrand'
@@ -17,23 +17,38 @@ const logoUrl = defineModel<string>('logoUrl', { required: true })
 const activeDepartment = computed(
   () => props.organization.departments.find((item) => item.id === scope.value?.departmentId) ?? null,
 )
-const activeScopeName = computed(() => activeDepartment.value?.name ?? props.organization.organizationName)
-const activeScopeKind = computed(() => (activeDepartment.value ? 'Abteilung' : 'Verein'))
+const activeTeam = computed(
+  () => activeDepartment.value?.teams.find((item) => item.id === scope.value?.teamId) ?? null,
+)
+const activeScopeName = computed(
+  () => activeTeam.value?.name ?? activeDepartment.value?.name ?? props.organization.organizationName,
+)
+const activeScopeKind = computed(() =>
+  activeTeam.value ? 'Mannschaft' : activeDepartment.value ? 'Abteilung' : 'Verein',
+)
 const scopeInitials = computed(() => initialsOf(activeScopeName.value))
 
 function selectOrganization(organizationId: string) {
   const organization = props.organizations.find((item) => item.organizationId === organizationId)
-  if (organization) scope.value = { organizationId, departmentId: null }
+  if (organization) scope.value = { organizationId, departmentId: null, teamId: null }
 }
 
 const scopeSelection = computed({
   get: () =>
-    scope.value?.departmentId ? `department:${scope.value.departmentId}` : 'organization',
+    scope.value?.teamId
+      ? `team:${scope.value.teamId}`
+      : scope.value?.departmentId
+        ? `department:${scope.value.departmentId}`
+        : 'organization',
   set: (value: string) => {
     if (!scope.value) return
-    scope.value = {
-      ...scope.value,
-      departmentId: value === 'organization' ? null : value.replace(/^department:/, ''),
+    const { organizationId } = scope.value
+    const [level, id = null] = value.split(':')
+    if (level === 'team') {
+      const department = props.organization.departments.find((item) => item.teams.some((team) => team.id === id))
+      if (department) scope.value = { organizationId, departmentId: department.id, teamId: id }
+    } else {
+      scope.value = { organizationId, departmentId: level === 'department' ? id : null, teamId: null }
     }
   },
 })
@@ -94,7 +109,7 @@ const scopeSelection = computed({
         </p>
         <Select v-model="scopeSelection">
           <SelectTrigger
-            aria-label="Verein oder Abteilung auswählen"
+            aria-label="Verein, Abteilung oder Mannschaft auswählen"
             class="border-0 py-2 pr-8 pl-2 text-xs font-medium"
             :class="classes.select"
           >
@@ -104,12 +119,12 @@ const scopeSelection = computed({
             <SelectItem value="organization"
               >{{ organization.organizationName }} · Verein</SelectItem
             >
-            <SelectItem
-              v-for="item in organization.departments"
-              :key="item.id"
-              :value="`department:${item.id}`"
-              >{{ item.name }} · Abteilung</SelectItem
-            >
+            <template v-for="item in organization.departments" :key="item.id">
+              <SelectItem :value="`department:${item.id}`">{{ item.name }} · Abteilung</SelectItem>
+              <SelectItem v-for="team in selectableTeams(item)" :key="team.id" :value="`team:${team.id}`"
+                >{{ team.name }} · Mannschaft</SelectItem
+              >
+            </template>
           </SelectContent>
         </Select>
       </div>

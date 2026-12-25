@@ -55,7 +55,7 @@ const occasionFacts = computed(() => occasion.value?.facts ?? {})
 async function applyOccasion(reference: ScheduleOccasionReference) {
   if (!scope.value?.organizationId || (!reference.fixtureId && !reference.clubEventId)) return
   const isLatest = isCurrentScope
-  const message = await loadOccasion({ organizationId: scope.value.organizationId, departmentId: scope.value.departmentId }, reference)
+  const message = await loadOccasion({ organizationId: scope.value.organizationId, departmentId: scope.value.departmentId, teamId: scope.value.teamId }, reference)
   if (message && isLatest()) notice.value = message
 }
 const submitting = ref(false)
@@ -102,7 +102,8 @@ const additionalMediaAssetIds = ref<string[]>([])
 const revisionInstruction = ref('')
 const serverDraftId = ref<string | null>(null)
 const draftSaveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
-const draftKey = computed(() => session.value && scope.value?.organizationId ? `vf:text-draft:${session.value.userId}:${scope.value.organizationId}:${scope.value.departmentId ?? 'org'}` : null)
+const scopeKey = computed(() => scope.value?.teamId ? `${scope.value.departmentId}:${scope.value.teamId}` : scope.value?.departmentId ?? 'org')
+const draftKey = computed(() => session.value && scope.value?.organizationId ? `vf:text-draft:${session.value.userId}:${scope.value.organizationId}:${scopeKey.value}` : null)
 let restoringDraft = false
 // Stand, den der Server kennt oder der beim Oeffnen vorgegeben war; null bei ungesicherten Eingaben.
 let savedPayload: string | null = null
@@ -143,8 +144,7 @@ async function saveServerDraft({ explicit = false, required = false }: { explici
   // Die ID gehoert sofort in den lokalen Stand: ein Neuladen vor der Antwort legte sonst einen zweiten Entwurf an.
   if (!serverDraftId.value) { serverDraftId.value = crypto.randomUUID(); persistDraft() }
   const draftId = serverDraftId.value
-  const organizationId = scope.value.organizationId
-  const departmentId = scope.value.departmentId
+  const { organizationId, departmentId, teamId } = scope.value
   const payload = draftPayload()
   const saveNumber = ++latestServerDraftSave
   draftSaveState.value = 'saving'
@@ -153,7 +153,7 @@ async function saveServerDraft({ explicit = false, required = false }: { explici
   // overwrite it on the server.
   const queuedSave = serverDraftSaveChain.then(async () => {
     try {
-      await api.request(`/v1/text-workshop/drafts/${draftId}`, { method: 'PUT', body: { organizationId, departmentId, payload } }, z.object({ draft: z.object({ id: z.string() }) }))
+      await api.request(`/v1/text-workshop/drafts/${draftId}`, { method: 'PUT', body: { organizationId, departmentId, teamId, payload } }, z.object({ draft: z.object({ id: z.string() }) }))
       if (serverDraftId.value === draftId) { savedPayload = JSON.stringify(payload); persistDraft(); if (saveNumber === latestServerDraftSave) draftSaveState.value = 'saved' }
       return true
     } catch {
@@ -204,13 +204,13 @@ function finishRestoring(hasUnsavedInput: boolean) {
   restoringDraft = false
 }
 watch([communicationGoal, contentText, selectedProfile, selectedPlatforms, maxCharactersOverride, occasion], () => { persistDraft(); queueServerDraftSave() }, { flush: 'sync', deep: true })
-watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scope.value?.departmentId ?? ''}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; submittedForApproval = false; sessionId.value = null; sessionProfile.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; revisionInstruction.value = ''; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
+watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; submittedForApproval = false; sessionId.value = null; sessionProfile.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; revisionInstruction.value = ''; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
 
 async function loadProfiles() {
   if (!scope.value?.organizationId) return
   const isLatest = isCurrentScope
   try {
-    const response = await api.request('/v1/content-style-profiles', { query: { organizationId: scope.value.organizationId, departmentId: scope.value.departmentId ?? undefined } }, z.object({ profiles: z.array(z.object({ id: z.string().nullable(), slug: z.string(), kind: z.enum(['system', 'persona', 'custom']), name: z.string(), description: z.string() }).passthrough()) }))
+    const response = await api.request('/v1/content-style-profiles', { query: { organizationId: scope.value.organizationId, departmentId: scope.value.departmentId ?? undefined, teamId: scope.value.teamId ?? undefined } }, z.object({ profiles: z.array(z.object({ id: z.string().nullable(), slug: z.string(), kind: z.enum(['system', 'persona', 'custom']), name: z.string(), description: z.string() }).passthrough()) }))
     if (isLatest()) profiles.value = response.profiles
   } catch { if (isLatest()) notice.value = 'Stilprofile konnten nicht geladen werden.' }
 }
@@ -219,7 +219,7 @@ async function loadPlatformAvailability() {
   if (!scope.value?.organizationId) return
   const isLatest = isCurrentScope
   try {
-    const response = await api.request('/v1/text-generation-platforms', { query: { organizationId: scope.value.organizationId, departmentId: scope.value.departmentId ?? undefined } }, z.array(TextGenerationPlatformAvailabilitySchema))
+    const response = await api.request('/v1/text-generation-platforms', { query: { organizationId: scope.value.organizationId, departmentId: scope.value.departmentId ?? undefined, teamId: scope.value.teamId ?? undefined } }, z.array(TextGenerationPlatformAvailabilitySchema))
     if (!isLatest()) return
     platforms.value = response
     // Plan 044, PR 1 Step 3: keine Plattform ist ab Werk vorausgewaehlt -- angehakt wird nur, was
@@ -331,7 +331,7 @@ async function createCandidate() {
     const created = await api.request('/v1/text-workshop/sessions', {
       method: 'POST',
       body: {
-        organizationId: scope.value.organizationId, departmentId: scope.value.departmentId, communicationGoal: communicationGoal.value, requestedFormats: ['text_post'],
+        organizationId: scope.value.organizationId, departmentId: scope.value.departmentId, teamId: scope.value.teamId, communicationGoal: communicationGoal.value, requestedFormats: ['text_post'],
         mediaAssetIds: [...mediaAssetIds.value, ...additionalMediaAssetIds.value],
         ...profileChoice, sourceMaterial: sourceMaterial(), targetPlatforms: selectedPlatforms.value, ...occasionReference(occasion.value),
         // Ein weiterer Kandidat der serverseitigen Minimumbildung, keine Ueberschreibung -- die
@@ -433,7 +433,7 @@ async function reviseCandidate() {
 // gehoert zu genau diesem Bereich. Der Scope-Wechsel-Watcher oben remountet PhotoAttachmentList per
 // :key, ohne resumeMediaAssetId (siehe unten) neu auszuwerten; ohne diesen Vergleich wuerde jeder
 // Scope-Wechsel erneut versuchen, dasselbe (dann falsch-bereichte) Foto zu laden.
-const resumeMediaAssetScopeKey = `${scope.value?.organizationId ?? ''}:${scope.value?.departmentId ?? ''}`
+const resumeMediaAssetScopeKey = `${scope.value?.organizationId ?? ''}:${scopeKey.value}`
 restoringDraft = true
 const isInitialScope = isCurrentScope
 let hasUnsavedInput = false
@@ -474,10 +474,10 @@ onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
         <legend class="mb-2 text-xs font-semibold">Anhänge</legend>
         <p class="mb-3 text-xs text-[#727a75]">Ein Bild macht deinen Beitrag meist direkt lebendig.</p>
         <template v-if="scope?.organizationId">
-          <PhotoAttachmentList v-if="!composedPhotoPreview && additionalMediaAssetIds.length < 10" :key="`${scope.organizationId}:${scope.departmentId ?? 'org'}`" v-model:media-asset-ids="mediaAssetIds" :organization-id="scope.organizationId" :department-id="scope.departmentId" :max="10 - additionalMediaAssetIds.length" :initial-media-asset-ids="resumeMediaAssetId.success && `${scope.organizationId}:${scope.departmentId ?? ''}` === resumeMediaAssetScopeKey ? [resumeMediaAssetId.data] : undefined" />
+          <PhotoAttachmentList v-if="!composedPhotoPreview && additionalMediaAssetIds.length < 10" :key="`${scope.organizationId}:${scopeKey}`" v-model:media-asset-ids="mediaAssetIds" :organization-id="scope.organizationId" :department-id="scope.departmentId" :team-id="scope.teamId" :max="10 - additionalMediaAssetIds.length" :initial-media-asset-ids="resumeMediaAssetId.success && `${scope.organizationId}:${scopeKey}` === resumeMediaAssetScopeKey ? [resumeMediaAssetId.data] : undefined" />
           <p v-else-if="!composedPhotoPreview" class="text-xs text-[#727a75]">Die maximale Anzahl von zehn Anhängen ist erreicht.</p>
           <div class="mt-3 border-t border-[#e7e8e1] pt-3">
-            <MediaAttachmentUpload :key="`other-media:${scope.organizationId}:${scope.departmentId ?? 'org'}`" v-model="additionalMediaAssetIds" :organization-id="scope.organizationId" :department-id="scope.departmentId" :max="10 - mediaAssetIds.length" :allow-images="false" review-videos />
+            <MediaAttachmentUpload :key="`other-media:${scope.organizationId}:${scopeKey}`" v-model="additionalMediaAssetIds" :organization-id="scope.organizationId" :department-id="scope.departmentId" :team-id="scope.teamId" :max="10 - mediaAssetIds.length" :allow-images="false" review-videos />
           </div>
         </template>
       </fieldset>
@@ -523,7 +523,7 @@ onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
             </div>
             <p class="mt-1 text-[11px] font-normal text-[#9aa096]">{{ photoMode === 'carousel' ? 'Jedes Foto erscheint einzeln, wie mehrere Bilder zum Durchblättern.' : 'Die Fotos werden zu einem einzigen Bild zusammengefügt.' }}</p>
           </div>
-          <PhotoLayoutGallery v-if="photoMode === 'layout'" :key="`layout:${scope.organizationId}:${scope.departmentId}`" v-model:media-asset-ids="mediaAssetIds" v-model:composed-preview="composedPhotoPreview" :organization-id="scope.organizationId" :department-id="scope.departmentId" />
+          <PhotoLayoutGallery v-if="photoMode === 'layout'" :key="`layout:${scope.organizationId}:${scopeKey}`" v-model:media-asset-ids="mediaAssetIds" v-model:composed-preview="composedPhotoPreview" :organization-id="scope.organizationId" :department-id="scope.departmentId" :team-id="scope.teamId" />
         </template>
           </template>
       <fieldset>

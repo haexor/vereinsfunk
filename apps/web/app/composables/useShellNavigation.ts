@@ -22,6 +22,10 @@ const navigation: readonly ShellNavItem[] = [
   { label: 'Kalender', to: '/kalender', icon: CalendarDays },
 ]
 const organizationOnlyRoutes = new Set(frameworkNavigation.filter((item) => item.organizationOnly).map((item) => item.to))
+const notForTeamsRoutes = new Set(
+  [...frameworkNavigation, ...appModuleOrder.flatMap((module) => appModuleRegistry[module].managementNavigation)]
+    .filter((item) => item.notForTeams).map((item) => item.to),
+)
 
 export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: ScopeModules) {
   const route = useRoute()
@@ -35,7 +39,7 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
 
   // Modul- und Verwaltungslinks erscheinen nur mit einem der fuer die konkrete Seite noetigen
   // Rechte; Gruppen ohne sichtbaren Eintrag entfallen ganz.
-  const navItemVisible = (item: ModuleNavItem) => item.permissions.some((permission) =>
+  const navItemVisible = (item: ModuleNavItem) => !(item.notForTeams && scope.value?.teamId) && item.permissions.some((permission) =>
     item.activeScopeOnly ? canUseAtActiveScope(permission) : canUse(permission))
   const moduleGroups = computed(() =>
     appModuleOrder
@@ -50,6 +54,7 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
   // (modules/frameworkNavigation.ts); ohne einen Eintrag entfaellt die Ueberschrift.
   const organizationNavigation = computed(() => visibleFrameworkNavigation(frameworkNavigation, {
     inDepartment: Boolean(scope.value?.departmentId),
+    inTeam: Boolean(scope.value?.teamId),
     canUse,
     canUseAtActiveScope,
     isModuleVisible: isModuleEnabled,
@@ -83,11 +88,12 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
   )
 
   // Vereinsweite Vertrags- und Datenschutzthemen dürfen nicht im Arbeitsbereich einer
-  // Abteilung offen bleiben, auch nicht über einen alten Tab oder einen Direktlink.
+  // Abteilung offen bleiben, auch nicht über einen alten Tab oder einen Direktlink. Dasselbe gilt für
+  // Seiten ohne Mannschaftsebene: Sie würden dort unbemerkt die Abteilung bearbeiten.
   watch(
-    () => [scope.value?.departmentId, route.path] as const,
-    ([departmentId, path]) => {
-      if (departmentId && organizationOnlyRoutes.has(path)) void navigateTo('/')
+    () => [scope.value?.departmentId, scope.value?.teamId, route.path] as const,
+    ([departmentId, teamId, path]) => {
+      if ((departmentId && organizationOnlyRoutes.has(path)) || (teamId && notForTeamsRoutes.has(path))) void navigateTo('/')
     },
     { immediate: true },
   )

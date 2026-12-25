@@ -14,10 +14,10 @@ export function useScheduleOccasion(api: ReturnType<typeof useApiClient>) {
   const occasion = ref<ScheduleOccasion | null>(null)
   const { begin } = useLatestRequest()
 
-  async function loadOccasion(scope: { organizationId: string; departmentId: string | null }, reference: ScheduleOccasionReference): Promise<string | null> {
+  async function loadOccasion(scope: { organizationId: string; departmentId: string | null; teamId: string | null }, reference: ScheduleOccasionReference): Promise<string | null> {
     const isLatest = begin()
     try {
-      const loaded = await api.request('/v1/text-workshop/occasion', { query: { organizationId: scope.organizationId, departmentId: scope.departmentId ?? undefined, ...reference } }, ScheduleOccasionSchema)
+      const loaded = await api.request('/v1/text-workshop/occasion', { query: { organizationId: scope.organizationId, departmentId: scope.departmentId ?? undefined, teamId: scope.teamId ?? undefined, ...reference } }, ScheduleOccasionSchema)
       if (isLatest()) occasion.value = loaded
       return null
     } catch (error) {

@@ -9,6 +9,7 @@ import {
   Plus,
   ShieldCheck,
 } from '@lucide/vue'
+import { hasPermission } from '@vereinsfunk/authorization'
 import { OnboardingStateSchema, type OnboardingStep } from '@vereinsfunk/contracts'
 import type { PostStatus } from '@vereinsfunk/domain'
 import { buildDashboardWeek, type DashboardWeekDay } from '../utils/dashboardWeek'
@@ -18,6 +19,7 @@ const session = await useSession()
 const {
   organizationId: activeOrganizationId,
   departmentId: activeDepartmentId,
+  teamId: activeTeamId,
   organization: activeOrganization,
   organizationTimezone: timezone,
 } = await useActiveScope()
@@ -35,6 +37,13 @@ const socialMediaActive = computed(() => isModuleEnabled('social_media'))
 // "nicht aktiviert" -- das Modul betrifft die Person schlicht nicht.
 const socialMediaRelevant = computed(() => moduleAvailability('social_media') !== 'no_access')
 const canCreatePost = computed(() => socialMediaActive.value && canUseAtActiveScope('post.create'))
+// Einrichtungsschritte sind Aufgaben des Vereins, nur fuer Personen, die sie erledigen koennen. Die
+// Marke hat keine Mannschaftsebene, im Bereich einer Mannschaft fuehrte der Link hierher zurueck.
+const canSetUpOrganization = computed(
+  () =>
+    !activeTeamId.value &&
+    hasPermission(activeOrganization.value?.organizationRoles ?? [], 'organization.manage'),
+)
 // Die Ebene, auf der Social Media fuer diese Person abgewaehlt ist (z. B. ihre Mannschaft).
 const socialMediaBlockedIn = computed(
   () => moduleExplanation('social_media').explanation?.name ?? department.value,
@@ -46,13 +55,11 @@ const playerboardActive = computed(
   () => isModuleEnabled('playerboard') && playerboardTeams.value.length > 0,
 )
 
-const department = computed(
-  () =>
-    activeOrganization.value?.departments.find((item) => item.id === activeDepartmentId.value)
-      ?.name ??
-    activeOrganization.value?.organizationName ??
-    '',
-)
+const department = computed(() => {
+  const active = activeOrganization.value?.departments.find((item) => item.id === activeDepartmentId.value)
+  const team = active?.teams.find((item) => item.id === activeTeamId.value)
+  return team?.name ?? active?.name ?? activeOrganization.value?.organizationName ?? ''
+})
 const firstName = computed(() => session.value?.displayName.split(/\s+/)[0] ?? '')
 const todayLabel = computed(() =>
   new Intl.DateTimeFormat('de-DE', {
@@ -96,6 +103,7 @@ async function loadDashboard(isLatest: () => boolean) {
     return
   }
   const departmentId = activeDepartmentId.value
+  const teamId = activeTeamId.value
   const supabase = useSupabaseClient()
 
   let postsQuery = supabase
@@ -105,14 +113,16 @@ async function loadDashboard(isLatest: () => boolean) {
     .order('created_at', { ascending: false })
     .limit(RECENT_POSTS_LIMIT)
   if (departmentId) postsQuery = postsQuery.eq('department_id', departmentId)
+  if (teamId) postsQuery = postsQuery.eq('team_id', teamId)
 
   // Gezaehlt in der Datenbank statt aus geladenen Zeilen: PostgREST liefert hoechstens 1000.
   const countPosts = () => {
-    const query = supabase
+    let query = supabase
       .from('posts')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', organizationId)
-    return departmentId ? query.eq('department_id', departmentId) : query
+    if (departmentId) query = query.eq('department_id', departmentId)
+    return teamId ? query.eq('team_id', teamId) : query
   }
   const now = Date.now()
   const daysFromNow = (days: number) => new Date(now + days * 24 * 60 * 60 * 1000).toISOString()
@@ -126,6 +136,7 @@ async function loadDashboard(isLatest: () => boolean) {
     .gte('scheduled_for', daysFromNow(-8))
     .lte('scheduled_for', daysFromNow(8))
   if (departmentId) weekQuery = weekQuery.eq('department_id', departmentId)
+  if (teamId) weekQuery = weekQuery.eq('team_id', teamId)
 
   const [
     postsResult,
@@ -177,6 +188,10 @@ async function loadDashboard(isLatest: () => boolean) {
   weekDays.value = buildDashboardWeek(timezone.value, weekResult.data ?? [])
   recentPosts.value = (postsResult.data ?? []) as DashboardPost[]
 
+  if (!canSetUpOrganization.value) {
+    loadingDashboard.value = false
+    return
+  }
   const onboarding = await api
     .request('/v1/onboarding', { query: { organizationId } }, OnboardingStateSchema)
     .catch(() => ({ completedSteps: [] as OnboardingStep[] }))
@@ -213,7 +228,7 @@ function shortDateLabel(iso: string) {
 // socialMediaActive gehoert zum Schluessel: nach einem Vereinswechsel laedt useScopeModules die
 // Module neu, das Modul wird also womoeglich erst danach als aktiv erkannt.
 const { ready } = useScopedLoad(
-  () => `${activeOrganizationId.value}:${activeDepartmentId.value}:${socialMediaActive.value}`,
+  () => `${activeOrganizationId.value}:${activeDepartmentId.value}:${activeTeamId.value}:${socialMediaActive.value}`,
   (_key, isLatest) => loadDashboard(isLatest),
 )
 await ready
@@ -365,7 +380,10 @@ await ready
             </li>
           </ul>
         </article>
-        <article v-else-if="socialMediaActive && !loadingDashboard" class="card p-5 text-center">
+        <article
+          v-else-if="socialMediaActive && canSetUpOrganization && !loadingDashboard"
+          class="card p-5 text-center"
+        >
           <CheckCircle2 :size="22" class="mx-auto mb-2 text-forest" />
           <p class="text-xs font-semibold">Startklar. Alle Einrichtungsschritte sind erledigt.</p>
         </article>
@@ -373,6 +391,7 @@ await ready
           v-if="socialMediaActive"
           :organization-id="activeOrganizationId"
           :department-id="activeDepartmentId"
+          :team-id="activeTeamId"
           :timezone="timezone"
         />
       </aside>

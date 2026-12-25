@@ -3,7 +3,7 @@ import { MediaAssetSummarySchema, TextWorkshopDraftRowSchema, type MediaAssetSum
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
 const api = useApiClient()
-const { organizationId: activeOrganizationId, departmentId: activeDepartmentId } = await useActiveScope()
+const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId } = await useActiveScope()
 const posts = ref<{ id: string; status: string; created_at: string; current_version_id: string | null }[]>([])
 const workshopDrafts = ref<z.infer<typeof TextWorkshopDraftRowSchema>[]>([])
 const postsLoading = ref(true)
@@ -25,7 +25,7 @@ async function loadMedia() {
   mediaError.value = null
   try {
     const assets = await api.request('/v1/media-assets', {
-      query: { organizationId, departmentId: activeDepartmentId.value ?? undefined, createdBy: onlyMyMedia.value ? 'me' : undefined },
+      query: { organizationId, departmentId: activeDepartmentId.value ?? undefined, teamId: activeTeamId.value ?? undefined, createdBy: onlyMyMedia.value ? 'me' : undefined },
     }, z.array(MediaAssetSummarySchema))
     if (isLatest()) mediaAssets.value = assets
   } catch {
@@ -51,9 +51,10 @@ function draftLabel(draft: z.infer<typeof TextWorkshopDraftRowSchema>) {
   const firstFact = draft.payload.factsText.split('\n').find((line) => line.trim())
   return firstFact?.split(':').slice(1).join(':').trim() || draft.payload.observation.trim() || 'Textwerkstatt-Entwurf'
 }
-const { ready } = useScopedLoad(() => `${activeOrganizationId.value}:${activeDepartmentId.value}`, async (_key, isLatest) => {
+const { ready } = useScopedLoad(() => `${activeOrganizationId.value}:${activeDepartmentId.value}:${activeTeamId.value}`, async (_key, isLatest) => {
   const organizationId = activeOrganizationId.value
   const departmentId = activeDepartmentId.value
+  const teamId = activeTeamId.value
   // Auch laufende Medien-Anfragen des vorigen Bereichs verwerfen, bevor loadMedia() unten startet.
   mediaRuns.begin()
   posts.value = []; workshopDrafts.value = []; mediaAssets.value = []
@@ -63,6 +64,7 @@ const { ready } = useScopedLoad(() => `${activeOrganizationId.value}:${activeDep
   postsLoading.value = true
   const query = useSupabaseClient().from('posts').select('id, status, created_at, current_version_id').eq('organization_id', organizationId).order('created_at', { ascending: false })
   if (departmentId) query.eq('department_id', departmentId)
+  if (teamId) query.eq('team_id', teamId)
   const result = await query
   if (!isLatest()) return
   if (result.error) postsError.value = 'Beiträge konnten nicht geladen werden. Bitte versuche es erneut.'
@@ -70,7 +72,7 @@ const { ready } = useScopedLoad(() => `${activeOrganizationId.value}:${activeDep
   postsLoading.value = false
   workshopDraftsLoading.value = true
   try {
-    const result = await api.request('/v1/text-workshop/drafts', { query: { organizationId, departmentId: departmentId ?? undefined } }, z.object({ drafts: z.array(TextWorkshopDraftRowSchema) }))
+    const result = await api.request('/v1/text-workshop/drafts', { query: { organizationId, departmentId: departmentId ?? undefined, teamId: teamId ?? undefined } }, z.object({ drafts: z.array(TextWorkshopDraftRowSchema) }))
     if (!isLatest()) return
     workshopDrafts.value = result.drafts
   } catch { if (isLatest()) workshopDraftsError.value = 'Entwürfe konnten nicht geladen werden. Bitte versuche es erneut.' }

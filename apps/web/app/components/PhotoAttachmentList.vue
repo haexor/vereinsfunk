@@ -4,7 +4,7 @@
 // bleiben pro Foto exakt dieselbe, bereits funktionierende Einheit, hier nur mehrfach
 // nebeneinander gestellt. Die Reihenfolge der Slots wird zur Reihenfolge in mediaAssetIds und
 // spaeter zur position der post_media-Zeilen (routes/textWorkshop.ts).
-const props = withDefaults(defineProps<{ organizationId: string; departmentId: string | null; max?: number; initialMediaAssetIds?: string[] }>(), { max: 10 })
+const props = withDefaults(defineProps<{ organizationId: string; departmentId: string | null; teamId?: string | null; max?: number; initialMediaAssetIds?: string[] }>(), { max: 10 })
 const mediaAssetIds = defineModel<string[]>('mediaAssetIds', { required: true })
 
 // Deckelt jeden Aufrufwert auf die Contract-Obergrenze (CreateCompositionSessionSchema.mediaAssetIds,
@@ -59,7 +59,7 @@ function removeSlot(id: number) {
         <span class="text-xs font-semibold text-[#727a75]">Foto {{ index + 1 }}</span>
         <button type="button" class="text-xs text-red-700 underline" @click="removeSlot(slot.id)">Slot entfernen</button>
       </div>
-      <PhotoAttachment v-model="slot.value" :organization-id="organizationId" :department-id="departmentId" :initial-media-asset-id="slot.initialMediaAssetId" />
+      <PhotoAttachment v-model="slot.value" :organization-id="organizationId" :department-id="departmentId" :team-id="teamId" :initial-media-asset-id="slot.initialMediaAssetId" />
     </div>
     <button v-if="slots.length < effectiveMax" type="button" class="rounded-xl border px-4 py-2 text-sm font-semibold" @click="addSlot">+ Weiteres Foto</button>
   </div>

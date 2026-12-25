@@ -1,6 +1,6 @@
-// Paket 052, PR 3: Mannschaftsauswahl fuer die PlayerBoard-Seiten. Die Sidebar kennt nur Verein
-// und Abteilung als Arbeitsbereich; PlayerBoard arbeitet aber je Mannschaft. Auf Abteilungsebene
-// stehen deren Mannschaften zur Wahl, auf Vereinsebene alle sichtbaren Mannschaften.
+// Paket 052, PR 3: Mannschaftsauswahl fuer die PlayerBoard-Seiten. PlayerBoard arbeitet
+// je Mannschaft: Ist eine der Arbeitsbereich, gilt sie. Auf Abteilungsebene stehen deren
+// Mannschaften zur Wahl, auf Vereinsebene alle sichtbaren Mannschaften.
 
 export interface PlayerboardTeamOption {
   id: string
@@ -15,13 +15,13 @@ interface ScopeLike {
 }
 
 /** Listet sichtbare Mannschaften des aktiven Vereins bzw. der Abteilung; ohne passenden Verein bleibt die Liste leer. */
-export function teamsInScope(scopes: readonly ScopeLike[], active: { organizationId: string; departmentId: string | null } | null): PlayerboardTeamOption[] {
+export function teamsInScope(scopes: readonly ScopeLike[], active: { organizationId: string; departmentId: string | null; teamId?: string | null } | null): PlayerboardTeamOption[] {
   if (!active) return []
   const organization = scopes.find((item) => item.organizationId === active.organizationId)
   if (!organization) return []
   const departments = active.departmentId ? organization.departments.filter((department) => department.id === active.departmentId) : organization.departments
   return departments.flatMap((department) =>
-    department.teams.map((team) => ({ id: team.id, name: team.name, departmentId: department.id, departmentName: department.name })),
+    department.teams.filter((team) => !active.teamId || team.id === active.teamId).map((team) => ({ id: team.id, name: team.name, departmentId: department.id, departmentName: department.name })),
   )
 }
 

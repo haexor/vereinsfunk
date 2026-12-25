@@ -18,14 +18,16 @@ export interface FrameworkNavItem {
   module?: AppModule
   // Nur im Arbeitsbereich "Verein" (Vertrag und Datenschutz des ganzen Vereins).
   organizationOnly?: boolean
-  // Rechte muessen am aktiven Vereins-/Abteilungsscope gelten statt nur auf irgendeiner Ebene.
+  // Rechte muessen am aktiven Arbeitsbereich gelten statt nur auf irgendeiner Ebene.
   activeScopeOnly?: boolean
+  // Die Seite kennt keine Mannschaftsebene (siehe modules/registry.ts).
+  notForTeams?: boolean
 }
 
 const STRUCTURE_MANAGE: readonly Permission[] = ['organization.manage', 'department.manage', 'team.manage']
 
 export const frameworkNavigation: readonly FrameworkNavItem[] = [
-  { label: 'Marke', to: '/marke', icon: Palette, permissions: ['brand.manage'], activeScopeOnly: true },
+  { label: 'Marke', to: '/marke', icon: Palette, permissions: ['brand.manage'], activeScopeOnly: true, notForTeams: true },
   { label: 'Struktur', to: '/struktur', icon: Building2, permissions: STRUCTURE_MANAGE },
   { label: 'Mitglieder', to: '/mitglieder', icon: Users, permissions: ['organization.manage'] },
   { label: 'Verzeichnis', to: '/verzeichnis', icon: BookUser, permissions: ['directory.read'] },
@@ -45,6 +47,7 @@ export function visibleFrameworkNavigation(
   items: readonly FrameworkNavItem[],
   context: {
     inDepartment: boolean
+    inTeam: boolean
     canUse: (permission: Permission) => boolean
     canUseAtActiveScope: (permission: Permission) => boolean
     isModuleVisible: (module: AppModule) => boolean
@@ -52,6 +55,7 @@ export function visibleFrameworkNavigation(
 ): FrameworkNavItem[] {
   return items.filter((item) =>
     (!item.organizationOnly || !context.inDepartment)
+    && (!item.notForTeams || !context.inTeam)
     && (!item.module || context.isModuleVisible(item.module))
     && item.permissions.some((permission) =>
       item.activeScopeOnly ? context.canUseAtActiveScope(permission) : context.canUse(permission)))

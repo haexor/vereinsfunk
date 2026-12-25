@@ -9,13 +9,14 @@ const scopeModules = await useScopeModules()
 const { isEnabled: isModuleEnabled, canUseAtActiveScope } = scopeModules
 
 const { brand: scopeBrand, logoUrl: scopeLogoUrl } = useScopeBrand(scope)
-const activeDepartmentRoles = computed(
-  () =>
-    activeOrganization.value?.departments.find((item) => item.id === scope.value?.departmentId)
-      ?.roles ?? [],
+const activeDepartment = computed(() =>
+  activeOrganization.value?.departments.find((item) => item.id === scope.value?.departmentId),
+)
+const activeTeamRoles = computed(
+  () => activeDepartment.value?.teams.find((item) => item.id === scope.value?.teamId)?.roles ?? [],
 )
 const topRoleLabel = computed(() => {
-  const role = activeOrganization.value?.organizationRoles[0] ?? activeDepartmentRoles.value[0]
+  const role = activeOrganization.value?.organizationRoles[0] ?? activeDepartment.value?.roles[0] ?? activeTeamRoles.value[0]
   return role ? (roleLabels[role] ?? role) : ''
 })
 

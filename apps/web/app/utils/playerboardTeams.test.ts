@@ -19,6 +19,10 @@ describe('teamsInScope', () => {
       .toEqual(['Fussball/U13', 'Fussball/U15', 'Handball/Herren'])
   })
 
+  it('lists only the active team', () => {
+    expect(teamsInScope(scopes, { organizationId: 'org', departmentId: 'football', teamId: 'u15' }).map((team) => team.id)).toEqual(['u15'])
+  })
+
   it('knows no teams without an active scope', () => {
     expect(teamsInScope(scopes, null)).toEqual([])
   })

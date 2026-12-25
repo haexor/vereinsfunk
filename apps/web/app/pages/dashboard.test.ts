@@ -34,6 +34,14 @@ describe('Dashboard', () => {
     expect(page).toContain("href: '/einstellungen/recht'")
   })
 
+  it('zeigt Vereinsaufgaben nur Personen, die sie erledigen koennen', () => {
+    const page = readFileSync(join(PAGES_DIR, 'index.vue'), 'utf8')
+
+    expect(page).toContain("!activeTeamId.value &&\n    hasPermission(activeOrganization.value?.organizationRoles ?? [], 'organization.manage')")
+    expect(page).toContain('if (!canSetUpOrganization.value) {')
+    expect(page).toContain('v-else-if="socialMediaActive && canSetUpOrganization && !loadingDashboard"')
+  })
+
   it('protokolliert beim Verwerfen eines Vorschlags nur den Statuscode, nie den FetchError', () => {
     const list = readFileSync(join(PAGES_DIR, '../components/ContentSuggestionList.vue'), 'utf8')
 
@@ -67,11 +75,11 @@ describe('Dashboard', () => {
 
     // Ohne NuxtPage-Key bleibt die Seite beim Wechsel in der Sidebar montiert; geladen wurde nur
     // einmal beim Setup, die Kennzahlen gehoerten danach zum vorigen Bereich.
-    expect(page).toContain('() => `${activeOrganizationId.value}:${activeDepartmentId.value}:${socialMediaActive.value}`,\n  (_key, isLatest) => loadDashboard(isLatest),')
+    expect(page).toContain('() => `${activeOrganizationId.value}:${activeDepartmentId.value}:${activeTeamId.value}:${socialMediaActive.value}`,\n  (_key, isLatest) => loadDashboard(isLatest),')
     expect(page.match(/if \(!isLatest\(\)\) return/g)).toHaveLength(2)
     // Die Vorschlaege laden mit Verein und Abteilung neu und haengen am aktiven Modul.
     expect(page).toContain('<ContentSuggestionList\n          v-if="socialMediaActive"')
-    expect(list).toContain('useScopedLoad(() => `${props.organizationId}:${props.departmentId}`')
+    expect(list).toContain('useScopedLoad(() => `${props.organizationId}:${props.departmentId}:${props.teamId}`')
     expect(list).toContain('if (!isLatest()) return\n    suggestions.value = response.suggestions')
   })
 })

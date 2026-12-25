@@ -7,6 +7,7 @@ import { uploadMediaAsset } from '../utils/mediaUpload'
 const props = withDefaults(defineProps<{
   organizationId: string
   departmentId: string | null
+  teamId?: string | null
   /** Videos need an explicit visual review before they can be used in a post. */
   reviewVideos?: boolean
   allowImages?: boolean
@@ -57,7 +58,7 @@ function syncModel() {
 }
 async function upload(attachment: PendingAttachment & { file: File }) {
   try {
-    const completed = await uploadMediaAsset(api, { organizationId: props.organizationId, departmentId: props.departmentId, file: attachment.file })
+    const completed = await uploadMediaAsset(api, { organizationId: props.organizationId, departmentId: props.departmentId, teamId: props.teamId, file: attachment.file })
     attachment.assetId = completed.assetId
     if (completed.uploadStatus !== 'ready') {
       attachment.state = 'failed'
@@ -95,7 +96,7 @@ async function openExistingPicker() {
     // (reviewVideos=true, siehe erstellen.vue) -- Chat-Anhaenge (assistent.vue) werden nie
     // veroeffentlicht, siehe agent.ts "never multimodal context for the model".
     const fetched = await api.request('/v1/media-assets', {
-      query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined, reviewedOnly: props.reviewVideos || undefined },
+      query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined, teamId: props.teamId ?? undefined, reviewedOnly: props.reviewVideos || undefined },
     }, z.array(MediaAssetSummarySchema))
     existingAssets.value = props.allowImages ? fetched : fetched.filter((asset) => !asset.mimeType.startsWith('image/'))
   } catch {

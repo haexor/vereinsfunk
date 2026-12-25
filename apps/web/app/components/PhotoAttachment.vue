@@ -7,7 +7,7 @@ import { uploadMediaAsset } from '~/utils/mediaUpload'
 // Foto-Anhang-Steuerung für die Textwerkstatt. Der lokale Editor läuft bewusst VOR dem Upload und
 // vor der Personenprüfung: Gesichtsfelder und Einwilligungen beziehen sich dadurch auf den
 // endgültigen Ausschnitt. Rahmen, Logo und Filter bleiben serverseitige, reproduzierbare Presets.
-const props = defineProps<{ organizationId: string; departmentId: string | null; initialMediaAssetId?: string | null }>()
+const props = defineProps<{ organizationId: string; departmentId: string | null; teamId?: string | null; initialMediaAssetId?: string | null }>()
 const mediaAssetId = defineModel<string | null>({ required: true })
 
 type Phase = 'idle' | 'uploading' | 'processing' | 'failed' | 'marking' | 'reviewed' | 'hydrating'
@@ -148,7 +148,7 @@ async function uploadEditedFile(file: File) {
   errorMessage.value = ''
   try {
     const completed = await uploadMediaAsset(api, {
-      organizationId: props.organizationId, departmentId: props.departmentId, file,
+      organizationId: props.organizationId, departmentId: props.departmentId, teamId: props.teamId, file,
       onUploaded: () => { phase.value = 'processing' },
     })
     if (completed.uploadStatus !== 'ready') throw new Error('image_processing_failed')
@@ -189,7 +189,7 @@ function reopenImageEditor() {
 
 async function loadConsents() {
   try {
-    const rows = await api.request('/v1/consents', { query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined } }, z.array(z.object({ id: z.string(), signerName: z.string().nullable(), scope: z.string(), status: z.string() })))
+    const rows = await api.request('/v1/consents', { query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined, teamId: props.teamId ?? undefined } }, z.array(z.object({ id: z.string(), signerName: z.string().nullable(), scope: z.string(), status: z.string() })))
     consents.value = rows.map((row) => ({ id: row.id, label: `${row.signerName ?? 'Unbenannt'} — ${row.scope} (${row.status})` }))
   } catch {
     consents.value = []

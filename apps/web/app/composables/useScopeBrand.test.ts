@@ -47,7 +47,7 @@ describe('useScopeBrand', () => {
   })
 
   it('lays the department colours over the club brand and signs the explicitly linked club logo', async () => {
-    const { brand, logoUrl } = useScopeBrand(ref({ organizationId: ORGANIZATION_ID, departmentId: DEPARTMENT_ID }))
+    const { brand, logoUrl } = useScopeBrand(ref({ organizationId: ORGANIZATION_ID, departmentId: DEPARTMENT_ID, teamId: null }))
 
     await vi.waitFor(() => expect(logoUrl.value).not.toBe(''))
 
@@ -58,7 +58,7 @@ describe('useScopeBrand', () => {
   it('keeps the default brand when the club row fails validation', async () => {
     rows.organization_brand_profiles = { primary_color: 'red', accent_color: '#a0b0c0', logo_asset_id: null }
 
-    const { brand, logoUrl } = useScopeBrand(ref({ organizationId: ORGANIZATION_ID, departmentId: null }))
+    const { brand, logoUrl } = useScopeBrand(ref({ organizationId: ORGANIZATION_ID, departmentId: null, teamId: null }))
 
     await vi.waitFor(() => expect(queriedTables).toContain('organization_brand_profiles'))
     await new Promise((resolve) => setTimeout(resolve, 0))
