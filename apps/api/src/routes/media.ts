@@ -9,17 +9,23 @@ import { mapMediaAssetSummaryRow, MEDIA_ASSET_SUMMARY_COLUMNS } from '../apiMapp
 import type { ApiRouteContext } from './context.js'
 import { isAnyMemberOfOrganization, resolveDirectoryScope, toPermissionScope } from '../services/scopeAuthorization.js'
 
-const CompletionAssetScopeSchema = z.object({ organization_id: UuidSchema, department_id: UuidSchema.nullable() })
+const CompletionAssetScopeSchema = z.object({ organization_id: UuidSchema, department_id: UuidSchema.nullable(), team_id: UuidSchema.nullable() })
 
 export function registerMediaRoutes(app: FastifyInstance, context: ApiRouteContext): void {
   const { requireAuth, requirePermission, supabaseClients, uploads } = context
 
-  const UploadInitiateSchema = z.object({ organizationId: UuidSchema, departmentId: UuidSchema.nullable(), filename: z.string().min(1).max(120).regex(/^[^/\\]+$/), mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'audio/mpeg', 'audio/mp4']), byteSize: z.int().positive().max(100 * 1024 * 1024) })
+  const UploadInitiateSchema = z.object({ organizationId: UuidSchema, departmentId: UuidSchema.nullable(), teamId: UuidSchema.nullable().optional(), filename: z.string().min(1).max(120).regex(/^[^/\\]+$/), mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'audio/mpeg', 'audio/mp4']), byteSize: z.int().positive().max(100 * 1024 * 1024) })
   app.post('/v1/media/uploads', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
     const input = UploadInitiateSchema.parse(request.body); const assetId = randomUUID()
-    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(input.organizationId, input.departmentId)))) return
     const service = supabaseClients.forService()
+    // Nur eine Mannschaft muss vorab aufgeloest werden: ihre Rollen gelten sonst fuer jede vom Client
+    // genannte Abteilung. Abteilung und Verein sichert die Berechtigung selbst ab.
+    const scope = input.teamId
+      ? await resolveDirectoryScope(service, input.organizationId, input.departmentId, input.teamId)
+      : toPermissionScope(input.organizationId, input.departmentId)
+    if (scope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
+    if (!(await requirePermission(request, reply, 'post.create', scope))) return
     // Plan 021: geprueft wird VOR dem Ausstellen der signierten URL, nicht erst nach dem Hochladen
     // -- sonst laege das Objekt schon im Bucket, wenn die Grenze auffiel. reserve_storage_upload()
     // prueft und reserviert atomar unter einer Vereinssperre (dieselbe Begruendung wie
@@ -34,7 +40,7 @@ export function registerMediaRoutes(app: FastifyInstance, context: ApiRouteConte
     const reservation = await service.rpc('reserve_storage_upload', {
       target_organization: input.organizationId, target_department: input.departmentId, target_asset_id: assetId,
       target_bucket_id: 'raw-media', target_object_path: objectPath,
-      target_mime_type: input.mimeType, announced_bytes: input.byteSize, target_created_by: request.auth!.userId,
+      target_mime_type: input.mimeType, announced_bytes: input.byteSize, target_created_by: request.auth!.userId, target_team: input.teamId ?? null,
     })
     if (reservation.error) {
       const match = reservation.error.message.match(/storage_limit_reached: (organization|department)\/(\d+)\/(\d+)/)
@@ -53,11 +59,11 @@ export function registerMediaRoutes(app: FastifyInstance, context: ApiRouteConte
     // beim Start: mit 'post.edit' bekam ein contributor die signierte URL, scheiterte nach dem
     // Hochladen aber mit 403, und das Asset blieb mit reserviertem Kontingent auf 'initiated'.
     const service = supabaseClients.forService()
-    const asset = await service.from('media_assets').select('organization_id, department_id').eq('id', params.assetId).maybeSingle()
+    const asset = await service.from('media_assets').select('organization_id, department_id, team_id').eq('id', params.assetId).maybeSingle()
     if (asset.error) throw asset.error
     if (!asset.data) return reply.code(404).send({ error: 'media_asset_not_found', correlationId: request.id })
     const parsedAsset = parseSupabaseData(CompletionAssetScopeSchema, asset.data)
-    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(parsedAsset.organization_id, parsedAsset.department_id)))) return
+    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(parsedAsset.organization_id, parsedAsset.department_id, parsedAsset.team_id)))) return
     return reply.code(202).send(await uploads.complete({ ...params, ...body }))
   })
   // Signed URLs koennen nicht ueber den Nutzer-Client erzeugt werden (kein Storage-Grant fuer
@@ -101,6 +107,7 @@ export function registerMediaRoutes(app: FastifyInstance, context: ApiRouteConte
   const MediaAssetListQuerySchema = z.object({
     organizationId: UuidSchema,
     departmentId: UuidSchema.optional(),
+    teamId: UuidSchema.optional(),
     mimeTypePrefix: z.enum(['image/', 'video/', 'audio/']).optional(),
     createdBy: z.literal('me').optional(),
     // reviewedOnly=true grenzt auf Assets ein, deren Personen-/Einwilligungspruefung bereits
@@ -113,7 +120,9 @@ export function registerMediaRoutes(app: FastifyInstance, context: ApiRouteConte
     if (!(await requireAuth(request, reply))) return
     const query = MediaAssetListQuerySchema.parse(request.query)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const validatedScope = await resolveDirectoryScope(client, query.organizationId, query.departmentId ?? null, null)
+    // Ueber die Service Role: RLS zeigt einer reinen Mannschaftsrolle die Abteilung nicht. Welche Medien
+    // sie sieht, entscheidet unten weiterhin media_assets_select.
+    const validatedScope = await resolveDirectoryScope(supabaseClients.forService(), query.organizationId, query.departmentId ?? null, query.teamId ?? null)
     if (!validatedScope || !(await isAnyMemberOfOrganization(client, request.auth!.userId, query.organizationId))) {
       return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     }
@@ -123,6 +132,7 @@ export function registerMediaRoutes(app: FastifyInstance, context: ApiRouteConte
       .eq('organization_id', query.organizationId)
       .eq('upload_status', 'ready')
     if (query.departmentId !== undefined) builder = builder.eq('department_id', query.departmentId)
+    if (query.teamId !== undefined) builder = builder.eq('team_id', query.teamId)
     if (query.mimeTypePrefix) builder = builder.like('mime_type', `${query.mimeTypePrefix}%`)
     if (query.createdBy === 'me') builder = builder.eq('created_by', request.auth!.userId)
     // reviewedOnly gilt nur fuer Bild/Video: nur diese beiden durchlaufen ueberhaupt eine

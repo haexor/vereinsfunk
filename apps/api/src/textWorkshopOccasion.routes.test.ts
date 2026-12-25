@@ -6,6 +6,7 @@ import { chain, DEPARTMENT_ID, grantingRoleProvider, ORGANIZATION_ID, signAccess
 const FIXTURE_ID = '3f000000-6000-4000-8000-000000000001'
 const CLUB_EVENT_ID = '3f000000-7000-4000-8000-000000000001'
 const OTHER_DEPARTMENT_ID = '3f000000-1100-4000-8000-000000000002'
+const OTHER_TEAM_ID = '3f000000-1200-4000-8000-000000000002'
 const OTHER_ORGANIZATION_ID = '3f000000-1000-4000-8000-000000000002'
 const OTHER_USER_ID = '3f000000-0000-4000-8000-000000000009'
 const SESSION_ID = '3f000000-0000-4000-8000-000000000001'
@@ -40,6 +41,7 @@ function clientsFor(options: { fixture?: Record<string, unknown>; clubEvent?: Re
       from: (table: string) => {
         if (table === 'fixtures') return chain({ data: options.fixture ?? null, error: null })
         if (table === 'club_events') return chain({ data: options.clubEvent ?? null, error: null })
+        if (table === 'teams') return chain({ data: null, error: null })
         // organizations_select_member verlangt eine Vereinsrolle, die Abteilungsmitglieder nicht haben.
         if (table === 'organizations') return chain({ data: null, error: { code: 'PGRST116', message: 'no rows' } })
         if (table === 'policy_settings') {
@@ -100,6 +102,18 @@ describe('Textwerkstatt: Anlass aus dem Kalender', () => {
     const response = await inject(clientsFor({ fixture: fixtureRow({ department_id: OTHER_DEPARTMENT_ID }) }), { method: 'GET', url: `/v1/text-workshop/occasion?organizationId=${ORGANIZATION_ID}&departmentId=${DEPARTMENT_ID}&fixtureId=${FIXTURE_ID}` })
     expect(response.statusCode).toBe(404)
     expect(response.json()).toMatchObject({ error: 'fixture_not_found_in_department' })
+  })
+
+  it('offers a team only its own fixture and events nobody else owns', async () => {
+    const preview = async (options: Parameters<typeof clientsFor>[0], reference: string) =>
+      (await inject(clientsFor(options), { method: 'GET', url: `/v1/text-workshop/occasion?organizationId=${ORGANIZATION_ID}&departmentId=${DEPARTMENT_ID}&teamId=${TEAM_ID}&${reference}` })).statusCode
+    const fixture = `fixtureId=${FIXTURE_ID}`
+    const event = `clubEventId=${CLUB_EVENT_ID}`
+    expect(await preview({ fixture: fixtureRow({ team_id: TEAM_ID }) }, fixture)).toBe(200)
+    expect(await preview({ fixture: fixtureRow({ team_id: OTHER_TEAM_ID }) }, fixture)).toBe(404)
+    expect(await preview({ fixture: fixtureRow() }, fixture)).toBe(404)
+    expect(await preview({ clubEvent: clubEventRow() }, event)).toBe(200)
+    expect(await preview({ clubEvent: clubEventRow({ department_id: DEPARTMENT_ID, team_id: OTHER_TEAM_ID }) }, event)).toBe(404)
   })
 
   it('links the session to the fixture and generates from the facts the API derived itself', async () => {

@@ -18,7 +18,7 @@ import { hashAgentProposalInput } from '@vereinsfunk/domain'
 import type { AgentResponder } from '../agent.js'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
-import { isAnyMemberOfOrganization, resolveDirectoryScope } from '../services/scopeAuthorization.js'
+import { areMediaAssetsVisible, isAnyMemberOfOrganization, resolveDirectoryScope } from '../services/scopeAuthorization.js'
 import { AGENT_CONVERSATION_COLUMNS, AGENT_PROPOSAL_COLUMNS, insertActionProposal, loadConversation, loadMessages, mapConversation, mapMessage, mapProposal, MediaAssetScopeRowSchema, PersistedMessagesRowSchema, scopeForConversation } from '../services/agentConversationStore.js'
 import { loadWorkspaceOrEmpty } from '../services/agentWorkspace.js'
 import { resolveAgentProposalAuthorization, type AgentProposalAuthorization } from '../services/agentProposalAuthorization.js'
@@ -305,6 +305,9 @@ export function registerAgentRoutes(
       if (assets.error) throw assets.error
       const assetRows = z.array(MediaAssetScopeRowSchema).parse(assets.data)
       if (assetRows.length !== input.mediaAssetIds.length || assetRows.some((asset) => asset.organization_id !== conversation.organizationId || asset.department_id !== (conversation.departmentId ?? null) || asset.upload_status !== 'ready')) {
+        return reply.code(422).send({ error: 'agent_media_not_ready_or_out_of_scope', correlationId: request.id })
+      }
+      if (conversation.teamId && !(await areMediaAssetsVisible(client, input.mediaAssetIds))) {
         return reply.code(422).send({ error: 'agent_media_not_ready_or_out_of_scope', correlationId: request.id })
       }
     }

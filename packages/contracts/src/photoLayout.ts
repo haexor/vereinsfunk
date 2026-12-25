@@ -70,6 +70,7 @@ export const UpdatePhotoLayoutPresetRequestSchema = PhotoLayoutPresetFieldsSchem
 export const RenderPhotoLayoutRequestSchema = z.object({
   organizationId: UuidSchema,
   departmentId: UuidSchema,
+  teamId: UuidSchema.nullable().optional(),
   presetId: UuidSchema,
   mediaAssetIds: z.array(UuidSchema).min(PHOTO_LAYOUT_MIN_PHOTOS).max(PHOTO_LAYOUT_MAX_PHOTOS),
 })

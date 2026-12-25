@@ -17,7 +17,7 @@ import { computeTilePlacements, PHOTO_LAYOUT_CANVAS_SIZE_PX, renderPhotoLayout, 
 import { isSelectableInScope } from '../services/brandAssetSelection.js'
 import type { ApiRouteContext } from './context.js'
 import { loadResolvedBrandColors } from '../services/brandResolution.js'
-import { resolveDirectoryScope, toPermissionScope } from '../services/scopeAuthorization.js'
+import { areMediaAssetsVisible, resolveDirectoryScope, toPermissionScope } from '../services/scopeAuthorization.js'
 
 // Dieselbe Pruefung wie der mediaAssetIds-Loop in POST /v1/text-workshop/sessions
 // (routes/textWorkshop.ts) -- absichtlich wortgleiche Fehlercodes, weil erstellen.vue deren
@@ -141,13 +141,13 @@ export function registerPhotoLayoutRoutes(app: FastifyInstance, context: ApiRout
   // Anders als POST /v1/post-media/:id/style-render gibt es hier noch keinen Beitrag/keine
   // post_media-Zeile -- die Komposition passiert in erstellen.vue, BEVOR ueberhaupt eine
   // Textwerkstatt-Sitzung angelegt wird. Die Berechtigung folgt deshalb demselben Muster wie POST
-  // /v1/media/uploads bzw. POST /v1/text-workshop/sessions: 'post.create' auf Vereins-/
-  // Abteilungsebene, kein Mannschafts-Scope (die Foto-Anhang-UI kennt heute keine Mannschaftsebene).
+  // /v1/media/uploads bzw. POST /v1/text-workshop/sessions: 'post.create' im
+  // Bereich des Beitrags, also Abteilung oder Mannschaft.
   app.post('/v1/photo-layout-presets/render', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
     const input = RenderPhotoLayoutRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const resolvedScope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId, null)
+    const resolvedScope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId, input.teamId ?? null)
     if (resolvedScope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'post.create', resolvedScope))) return
 
@@ -156,17 +156,15 @@ export function registerPhotoLayoutRoutes(app: FastifyInstance, context: ApiRout
     if (!presetRow.data) return reply.code(404).send({ error: 'photo_layout_preset_not_found', correlationId: request.id })
     const preset = PhotoLayoutPresetSchema.parse(mapPhotoLayoutPresetRow(presetRow.data))
     if (!preset.isActive) return reply.code(400).send({ error: 'photo_layout_preset_not_active', correlationId: request.id })
-    // Die Render-Route kennt nur den Abteilungs-Scope (die Foto-Anhang-UI kennt keine
-    // Mannschaftsebene) -- ein mannschaftsgebundenes Preset ist von hier aus deshalb nie
-    // waehlbar, auch nicht innerhalb der eigenen Abteilung (dieselbe Richtung wie
-    // isSelectableInScope es fuer jede andere Ebene durchsetzt).
-    if (!isSelectableInScope(preset, { departmentId: input.departmentId })) return reply.code(400).send({ error: 'photo_layout_preset_not_selectable', correlationId: request.id })
+    // Ein mannschaftsgebundenes Preset ist nur im Bereich dieser Mannschaft waehlbar.
+    if (!isSelectableInScope(preset, { departmentId: input.departmentId, teamId: input.teamId })) return reply.code(400).send({ error: 'photo_layout_preset_not_selectable', correlationId: request.id })
 
     const photoCountRange = PHOTO_LAYOUT_PHOTO_COUNTS[preset.kind]
     if (input.mediaAssetIds.length < photoCountRange.min || input.mediaAssetIds.length > photoCountRange.max) {
       return reply.code(422).send({ error: 'photo_layout_wrong_photo_count', correlationId: request.id })
     }
 
+    if (input.teamId && !(await areMediaAssetsVisible(client, input.mediaAssetIds))) return reply.code(404).send({ error: 'media_asset_not_found', correlationId: request.id })
     const service = supabaseClients.forService()
     const sources: { buffer: Buffer; width: number; height: number; faceRegions: SourceFaceRegion[] }[] = []
     for (const mediaAssetId of input.mediaAssetIds) {
@@ -175,7 +173,7 @@ export function registerPhotoLayoutRoutes(app: FastifyInstance, context: ApiRout
       sources.push(source)
     }
 
-    const brandColors = await loadResolvedBrandColors(service, input.organizationId, input.departmentId, null)
+    const brandColors = await loadResolvedBrandColors(service, input.organizationId, input.departmentId, input.teamId ?? null)
     const rendered = await renderPhotoLayout({ sourceBuffers: sources.map((source) => source.buffer), preset, brandColors })
 
     // Dieselbe Umrechnung, mit der auch gerendert wurde (computeTilePlacements) -- Sharp-Ergebnis
@@ -189,10 +187,10 @@ export function registerPhotoLayoutRoutes(app: FastifyInstance, context: ApiRout
     const outputSha256 = hashLogoBuffer(rendered.buffer)
     const extension = rendered.contentType === 'image/jpeg' ? 'jpg' : 'png'
     // create_photo_layout_media_asset gibt zu einem bekannten Pfad das vorhandene Medium samt dessen
-    // Gesichtsangaben zurueck. Der Pfad unterscheidet deshalb auch Abteilung und Gesichtsangaben, nicht
+    // Gesichtsangaben zurueck. Der Pfad unterscheidet deshalb auch Bereich und Gesichtsangaben, nicht
     // nur die Bytes; sortiert, weil face_regions ohne Reihenfolge gelesen werden.
     const faceRegionsHash = hashLogoBuffer(Buffer.from(transformedFaceRegions.map((region) => JSON.stringify(region)).sort().join('\n')))
-    const objectPath = `organizations/${input.organizationId}/departments/${input.departmentId}/photo-layouts/${preset.id}/${outputSha256}-${faceRegionsHash}.${extension}`
+    const objectPath = `organizations/${input.organizationId}/departments/${input.departmentId}${input.teamId ? `/teams/${input.teamId}` : ''}/photo-layouts/${preset.id}/${outputSha256}-${faceRegionsHash}.${extension}`
     const upload = await service.storage.from('rendered-media').upload(objectPath, rendered.buffer, { contentType: rendered.contentType, upsert: true })
     if (upload.error) throw upload.error
 
@@ -204,7 +202,7 @@ export function registerPhotoLayoutRoutes(app: FastifyInstance, context: ApiRout
     const created = await service.rpc('create_photo_layout_media_asset', {
       p_organization_id: input.organizationId, p_department_id: input.departmentId, p_actor_user_id: request.auth!.userId,
       p_object_path: objectPath, p_sha256: outputSha256, p_mime_type: rendered.contentType, p_byte_size: rendered.buffer.length,
-      p_width: rendered.width, p_height: rendered.height, p_recipe: recipe, p_face_regions: transformedFaceRegions,
+      p_width: rendered.width, p_height: rendered.height, p_recipe: recipe, p_face_regions: transformedFaceRegions, p_team_id: input.teamId ?? null,
     })
     if (created.error) throw created.error
     const mediaAssetId = UuidSchema.parse(created.data)

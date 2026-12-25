@@ -13,6 +13,7 @@ import { parseSupabaseData } from '../supabase.js'
 import { resolveTextGenerationPlatformAvailability } from './channelAvailability.js'
 import { resolveScopedEffectiveConfig } from './policyRules.js'
 import { loadScheduleOccasion } from './scheduleOccasion.js'
+import { areMediaAssetsVisible } from './scopeAuthorization.js'
 
 export const SYSTEM_STYLE_PROFILES: Record<string, { name: string; description: string; styleRules: StyleProfileRules; avoidRules: string[]; doRules: string[] }> = {
   klar_erklaerend: { name: 'Klar erklärend', description: 'Sachlich, verständlich und direkt.', styleRules: { toneTags: ['klar', 'sachlich'], catchphrases: [], examples: [{ input: '3:1 Sieg im Lokalderby, Tore: Müller, Meier, 500 Zuschauer', output: '3:1 gegen den Lokalrivalen. Müller und Meier trafen vor 500 Zuschauern – ein klarer Auftritt unserer Mannschaft.' }], additionalInstructions: '' }, avoidRules: ['Superlative ohne Beleg'], doRules: [] },
@@ -81,7 +82,7 @@ export async function createTextGenerationSession(
   }
   // Fakten aus dem Kalender-Anlass leitet die API selbst her und legt sie ueber gleichnamige
   // Client-Angaben -- die Werkstatt zeigt sie vorab nur an (GET /v1/text-workshop/occasion).
-  const occasion = await loadScheduleOccasion(userClient, getServiceClient, { organizationId: input.organizationId, departmentId: input.departmentId }, input)
+  const occasion = await loadScheduleOccasion(userClient, getServiceClient, { organizationId: input.organizationId, departmentId: input.departmentId, teamId: input.teamId }, input)
   if (occasion && !occasion.ok) return { ok: false, statusCode: 404, error: occasion.error }
   const occasionFacts = occasion?.occasion.view.facts ?? {}
   const sourceMaterial = { ...input.sourceMaterial, facts: { ...input.sourceMaterial.facts, ...occasionFacts }, forbiddenTopics: Array.from(new Set(config.policies.forbiddenTopics)) }
@@ -98,6 +99,7 @@ export async function createTextGenerationSession(
   const sessionHash = createHash('sha256').update(JSON.stringify({ organizationId: input.organizationId, departmentId: input.departmentId, teamId: input.teamId ?? null, actorUserId, goal: input.communicationGoal, sourceMaterial, styleSnapshot, sourceRevision: input.sourceRevision, targetPlatforms, maxCharacters: input.maxCharacters ?? null, temperature: input.temperature, mediaAssetIds, occasion: occasionReference })).digest('hex')
   const candidateHash = createHash('sha256').update(`${sessionHash}:initial`).digest('hex')
   const serviceClient = getServiceClient()
+  if (input.teamId && !(await areMediaAssetsVisible(userClient, mediaAssetIds))) return { ok: false, statusCode: 404, error: 'media_asset_not_found' }
   for (const mediaAssetId of mediaAssetIds) {
     const asset = await serviceClient.from('media_assets').select('organization_id, department_id, mime_type, upload_status, people_reviewed_at').eq('id', mediaAssetId).maybeSingle()
     if (asset.error) throw asset.error

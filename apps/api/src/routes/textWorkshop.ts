@@ -73,11 +73,11 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
   // POST /v1/text-workshop/sessions gleich selbst herleitet.
   app.get('/v1/text-workshop/occasion', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
-    const query = z.object({ organizationId: UuidSchema, departmentId: UuidSchema.optional(), fixtureId: UuidSchema.optional(), clubEventId: UuidSchema.optional() })
+    const query = z.object({ organizationId: UuidSchema, departmentId: UuidSchema.optional(), teamId: UuidSchema.optional(), fixtureId: UuidSchema.optional(), clubEventId: UuidSchema.optional() })
       .refine((value) => Boolean(value.fixtureId) !== Boolean(value.clubEventId), { message: 'exactly one of fixtureId or clubEventId is required' })
       .parse(request.query)
-    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(query.organizationId, query.departmentId ?? null)))) return
-    const occasion = await loadScheduleOccasion(supabaseClients.forUser(request.auth!.accessToken), () => supabaseClients.forService(), { organizationId: query.organizationId, departmentId: query.departmentId ?? null }, query)
+    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(query.organizationId, query.departmentId ?? null, query.teamId ?? null)))) return
+    const occasion = await loadScheduleOccasion(supabaseClients.forUser(request.auth!.accessToken), () => supabaseClients.forService(), { organizationId: query.organizationId, departmentId: query.departmentId ?? null, teamId: query.teamId ?? null }, query)
     if (!occasion?.ok) return reply.code(404).send({ error: occasion?.error ?? 'not_found', correlationId: request.id })
     return reply.send(ScheduleOccasionSchema.parse(occasion.occasion.view))
   })
