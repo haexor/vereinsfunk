@@ -62,6 +62,17 @@ export async function resolveDirectoryScope(
   return (await resolveInvitationScope(client, { organizationId, departmentId, teamId }))?.scope ?? null
 }
 
+// Auf Mannschaftsebene reicht "gehoert zur Abteilung" fuer ein Medium nicht: media_assets_select zeigt
+// dort nur eigene Uploads und Medien an Beitraegen der Mannschaft (Migration 2026122508). Wer ein
+// Medium ueber die Service Role liest, prueft damit vorher, ob die Person es ueberhaupt sehen darf.
+export async function areMediaAssetsVisible(userClient: SupabaseClient, mediaAssetIds: readonly string[]): Promise<boolean> {
+  const ids = [...new Set(mediaAssetIds)]
+  if (ids.length === 0) return true
+  const visible = await userClient.from('media_assets').select('id').in('id', ids)
+  if (visible.error) throw visible.error
+  return visible.data.length === ids.length
+}
+
 // Deckt dieselbe Mitgliedschaft ab wie authz.is_any_member_of_organization (RLS-Grundlage von
 // policy_settings_select): Organisationsrolle ODER Abteilungs- ODER Teammitgliedschaft, nicht
 // nur eine Organisationsrolle wie roleProvider.rolesForScope(..., { organizationId }) allein

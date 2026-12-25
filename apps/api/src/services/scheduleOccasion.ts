@@ -36,21 +36,22 @@ function resolved(kind: ScheduleOccasion['kind'], id: string, label: string, sug
 
 /**
  * Laedt den Anlass im Bereich des Beitrags. Ein Spiel gehoert immer zu einer Abteilung; eine
- * Veranstaltung ohne Abteilung ist vereinsweit und passt zu jedem Bereich des Vereins.
+ * Veranstaltung ohne Abteilung ist vereinsweit und passt zu jedem Bereich des Vereins. Im Bereich einer
+ * Mannschaft passt nur ihr eigenes Spiel und keine Veranstaltung einer anderen Mannschaft.
  * Die Zeitzone kommt ueber die Service Role, weil organizations_select_member eine Vereinsrolle
  * verlangt; der Aufrufer muss die Berechtigung fuer scope deshalb vorher geprueft haben.
  */
 export async function loadScheduleOccasion(
   client: SupabaseClient,
   getServiceClient: () => SupabaseClient,
-  scope: { organizationId: string; departmentId: string | null },
+  scope: { organizationId: string; departmentId: string | null; teamId?: string | null | undefined },
   reference: ScheduleOccasionReference,
 ): Promise<ScheduleOccasionResult | null> {
   if (reference.fixtureId) {
     const fixtureRow = await client.from('fixtures').select(FIXTURE_COLUMNS)
       .eq('organization_id', scope.organizationId).eq('id', reference.fixtureId).maybeSingle()
     if (fixtureRow.error) throw fixtureRow.error
-    if (!fixtureRow.data || scope.departmentId === null || fixtureRow.data.department_id !== scope.departmentId) {
+    if (!fixtureRow.data || scope.departmentId === null || fixtureRow.data.department_id !== scope.departmentId || (scope.teamId && fixtureRow.data.team_id !== scope.teamId)) {
       return { ok: false, error: 'fixture_not_found_in_department' }
     }
     const fixture = mapFixtureRow(fixtureRow.data)
@@ -71,7 +72,7 @@ export async function loadScheduleOccasion(
     const eventRow = await client.from('club_events').select(CLUB_EVENT_COLUMNS)
       .eq('organization_id', scope.organizationId).eq('id', reference.clubEventId).maybeSingle()
     if (eventRow.error) throw eventRow.error
-    if (!eventRow.data || (eventRow.data.department_id !== null && eventRow.data.department_id !== scope.departmentId)) {
+    if (!eventRow.data || (eventRow.data.department_id !== null && eventRow.data.department_id !== scope.departmentId) || (scope.teamId && eventRow.data.team_id !== null && eventRow.data.team_id !== scope.teamId)) {
       return { ok: false, error: 'event_not_found_in_department' }
     }
     const clubEvent = mapClubEventRow(eventRow.data)

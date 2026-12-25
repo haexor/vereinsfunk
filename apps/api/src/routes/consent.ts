@@ -187,7 +187,9 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
 
   app.get('/v1/consents', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
-    const query = z.object({ organizationId: UuidSchema, departmentId: UuidSchema.optional(), directoryPersonId: UuidSchema.optional() }).parse(request.query)
+    const query = z.object({ organizationId: UuidSchema, departmentId: UuidSchema.optional(), teamId: UuidSchema.optional(), directoryPersonId: UuidSchema.optional() })
+      .refine((value) => !(value.teamId && value.directoryPersonId), { message: 'teamId and directoryPersonId are mutually exclusive' })
+      .parse(request.query)
     // Resolve an explicitly requested person before authorizing. Otherwise a caller with post.edit
     // in department A could authorize against A while reading consents for a person in department B.
     const client = supabaseClients.forUser(request.auth!.accessToken)
@@ -200,7 +202,11 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       }
       effectiveDepartmentId = person.data.department_id
     }
-    const scope = toPermissionScope(query.organizationId, effectiveDepartmentId)
+    // Im Bereich einer Mannschaft nur die Einwilligungen ihrer eigenen Personen, nicht die der Abteilung.
+    const scope = query.teamId
+      ? await resolveDirectoryScope(supabaseClients.forService(), query.organizationId, query.departmentId ?? null, query.teamId)
+      : toPermissionScope(query.organizationId, effectiveDepartmentId)
+    if (scope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     // Plan 045, PR 0 Schritt 3: zusaetzlich zu consent.manage (Vereinsverwaltung) auch post.edit --
     // wer beim Markieren einer Gesichtsregion eine bestehende Einwilligung verknuepfen darf
     // (foto-anhaengende Autor:innen), muss dieselbe Liste einsehen koennen, nicht nur eine
@@ -212,9 +218,10 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     if (query.directoryPersonId) {
       directoryPersonIds = [query.directoryPersonId]
     } else if (query.departmentId) {
-      const people = await fetchAllRows<{ id: string }>((from, to) =>
-        service.from('directory_people').select('id').eq('organization_id', query.organizationId).eq('department_id', query.departmentId!).order('id', { ascending: true }).range(from, to),
-      )
+      const people = await fetchAllRows<{ id: string }>((from, to) => {
+        const inDepartment = service.from('directory_people').select('id').eq('organization_id', query.organizationId).eq('department_id', query.departmentId!)
+        return (query.teamId ? inDepartment.eq('team_id', query.teamId) : inDepartment).order('id', { ascending: true }).range(from, to)
+      })
       directoryPersonIds = people.map((person) => person.id)
       if (directoryPersonIds.length === 0) return reply.code(200).send([])
     }

@@ -1615,7 +1615,7 @@ describe('POST /v1/media/:assetId/complete', () => {
     const clients: SupabaseClientFactory = {
       forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => ({ from: (table: string) => {
-        if (table === 'media_assets') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }, error: null })
+        if (table === 'media_assets') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: null }, error: null })
         throw new Error(`unexpected service table: ${table}`)
       } }) as unknown as SupabaseClient,
     }
@@ -1637,7 +1637,7 @@ describe('POST /v1/media/:assetId/complete', () => {
     const clients: SupabaseClientFactory = {
       forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => ({ from: (table: string) => {
-        if (table === 'media_assets') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }, error: null })
+        if (table === 'media_assets') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: null }, error: null })
         throw new Error(`unexpected service table: ${table}`)
       } }) as unknown as SupabaseClient,
     }

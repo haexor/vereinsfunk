@@ -59,10 +59,10 @@ export function registerClubScheduleRoutes(app: FastifyInstance, context: ApiRou
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const existing = await client.from('fixtures').select('organization_id, department_id').eq('id', params.id).maybeSingle()
+    const existing = await client.from('fixtures').select('organization_id, department_id, team_id').eq('id', params.id).maybeSingle()
     if (existing.error) throw existing.error
     if (!existing.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string)))) return
+    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string, existing.data.team_id as string | null)))) return
     const update = await supabaseClients.forService().from('fixtures').update({ announcement_dismissed_at: new Date().toISOString() }).eq('id', params.id).select(FIXTURE_COLUMNS).single()
     if (update.error) throw update.error
     return reply.code(200).send(mapFixtureRow(update.data))
@@ -72,10 +72,10 @@ export function registerClubScheduleRoutes(app: FastifyInstance, context: ApiRou
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const existing = await client.from('fixtures').select('organization_id, department_id').eq('id', params.id).maybeSingle()
+    const existing = await client.from('fixtures').select('organization_id, department_id, team_id').eq('id', params.id).maybeSingle()
     if (existing.error) throw existing.error
     if (!existing.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string)))) return
+    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string, existing.data.team_id as string | null)))) return
     const update = await supabaseClients.forService().from('fixtures').update({ result_dismissed_at: new Date().toISOString() }).eq('id', params.id).select(FIXTURE_COLUMNS).single()
     if (update.error) throw update.error
     return reply.code(200).send(mapFixtureRow(update.data))
@@ -85,10 +85,10 @@ export function registerClubScheduleRoutes(app: FastifyInstance, context: ApiRou
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const existing = await client.from('club_events').select('organization_id, department_id').eq('id', params.id).maybeSingle()
+    const existing = await client.from('club_events').select('organization_id, department_id, team_id').eq('id', params.id).maybeSingle()
     if (existing.error) throw existing.error
     if (!existing.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string | null)))) return
+    if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string | null, existing.data.team_id as string | null)))) return
     const update = await supabaseClients.forService().from('club_events').update({ invitation_dismissed_at: new Date().toISOString() }).eq('id', params.id).select(CLUB_EVENT_COLUMNS).single()
     if (update.error) throw update.error
     return reply.code(200).send(mapClubEventRow(update.data))
@@ -104,12 +104,22 @@ export function registerClubScheduleRoutes(app: FastifyInstance, context: ApiRou
   app.get('/v1/departments/:id/content-suggestions', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ id: UuidSchema }).parse(request.params)
+    const { teamId } = z.object({ teamId: UuidSchema.optional() }).parse(request.query)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const department = await client.from('departments').select('organization_id').eq('id', params.id).maybeSingle()
-    if (department.error) throw department.error
-    if (!department.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    const scope = toPermissionScope(department.data.organization_id as string, params.id)
+    // Mit teamId die Vorschlaege einer Mannschaft: nur ihre eigenen Spiele und Veranstaltungen. Die
+    // Abteilung bleibt fuer eine reine Mannschaftsrolle unsichtbar, die Mannschaft selbst nicht.
+    const target = teamId
+      ? await client.from('teams').select('organization_id').eq('id', teamId).eq('department_id', params.id).maybeSingle()
+      : await client.from('departments').select('organization_id').eq('id', params.id).maybeSingle()
+    if (target.error) throw target.error
+    if (!target.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
+    const scope = toPermissionScope(target.data.organization_id as string, params.id, teamId)
     if (!(await requirePermission(request, reply, 'post.create', scope))) return
+    // Ob es zu einem Termin schon einen Beitrag gibt, darf nicht davon abhaengen, ob die Mannschaft ihn
+    // sehen kann -- sonst schlaegt die Liste vor, was die Abteilung laengst erstellt hat. Gelesen werden
+    // nur Termin-IDs und Zeitpunkte.
+    const linkClient = teamId ? supabaseClients.forService() : client
+    const [targetColumn, targetId] = teamId ? ['team_id', teamId] : ['department_id', params.id]
 
     const now = new Date()
     const in3Days = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString()
@@ -123,19 +133,19 @@ export function registerClubScheduleRoutes(app: FastifyInstance, context: ApiRou
     // (eine Sitzung, deren Kandidat uebernommen wurde, also mit post_id).
     const [upcomingFixtures, playedFixtures, upcomingEvents, submissionFixtures, sessionFixtures, submissionEvents, sessionEvents] = await Promise.all([
       client.from('fixtures').select('id, opponent_name, kickoff_at, source_updated_at, announcement_dismissed_at')
-        .eq('department_id', params.id).neq('status', 'cancelled').gte('kickoff_at', nowIso).lte('kickoff_at', in3Days),
+        .eq(targetColumn, targetId).neq('status', 'cancelled').gte('kickoff_at', nowIso).lte('kickoff_at', in3Days),
       client.from('fixtures').select('id, opponent_name, kickoff_at, home_score, away_score, source_updated_at, result_dismissed_at')
-        .eq('department_id', params.id).eq('status', 'played').gte('kickoff_at', past48Hours).lte('kickoff_at', nowIso),
+        .eq(targetColumn, targetId).eq('status', 'played').gte('kickoff_at', past48Hours).lte('kickoff_at', nowIso),
       client.from('club_events').select('id, title, starts_at, source_updated_at, invitation_dismissed_at')
-        .eq('department_id', params.id).neq('status', 'cancelled').gte('starts_at', nowIso).lte('starts_at', in14Days),
+        .eq(targetColumn, targetId).neq('status', 'cancelled').gte('starts_at', nowIso).lte('starts_at', in14Days),
       fetchAllRows<Record<string, unknown>>((from, to) =>
-        client.from('submissions').select('fixture_id, created_at').eq('department_id', params.id).not('fixture_id', 'is', null).order('id', { ascending: true }).range(from, to)),
+        linkClient.from('submissions').select('fixture_id, created_at').eq('department_id', params.id).not('fixture_id', 'is', null).order('id', { ascending: true }).range(from, to)),
       fetchAllRows<Record<string, unknown>>((from, to) =>
-        client.from('composition_sessions').select('fixture_id, posts!inner(created_at)').eq('department_id', params.id).not('fixture_id', 'is', null).order('id', { ascending: true }).range(from, to)),
+        linkClient.from('composition_sessions').select('fixture_id, posts!inner(created_at)').eq('department_id', params.id).not('fixture_id', 'is', null).order('id', { ascending: true }).range(from, to)),
       fetchAllRows<Record<string, unknown>>((from, to) =>
-        client.from('submissions').select('club_event_id, created_at').eq('department_id', params.id).not('club_event_id', 'is', null).order('id', { ascending: true }).range(from, to)),
+        linkClient.from('submissions').select('club_event_id, created_at').eq('department_id', params.id).not('club_event_id', 'is', null).order('id', { ascending: true }).range(from, to)),
       fetchAllRows<Record<string, unknown>>((from, to) =>
-        client.from('composition_sessions').select('club_event_id').eq('department_id', params.id).not('club_event_id', 'is', null).not('post_id', 'is', null).order('id', { ascending: true }).range(from, to)),
+        linkClient.from('composition_sessions').select('club_event_id').eq('department_id', params.id).not('club_event_id', 'is', null).not('post_id', 'is', null).order('id', { ascending: true }).range(from, to)),
     ])
     if (upcomingFixtures.error) throw upcomingFixtures.error
     if (playedFixtures.error) throw playedFixtures.error

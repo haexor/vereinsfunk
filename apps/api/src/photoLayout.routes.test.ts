@@ -162,7 +162,7 @@ describe('POST /v1/photo-layout-presets/render', () => {
     expect(response.json()).toMatchObject({ error: 'photo_layout_preset_not_active' })
   })
 
-  it('rejects a team-scoped preset -- the attach flow has no team scope to select it from', async () => {
+  it('rejects a team-scoped preset outside of that team', async () => {
     const teamPreset = { ...PRESET_ROW, department_id: DEPARTMENT_ID, team_id: '10000000-1200-4000-8000-000000000001' }
     const clients: SupabaseClientFactory = {
       forUser: () => userClient({ photo_layout_presets: chain({ data: teamPreset, error: null }) }),
