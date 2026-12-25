@@ -17,6 +17,11 @@ export function playerLabel(player: { jerseyNumber: number | null; firstName: st
   return `${player.jerseyNumber !== null ? `#${player.jerseyNumber} ` : ''}${player.firstName} ${player.lastName}`
 }
 
+/** Auswahl fuer eine Zuordnung: aktive Spieler und der bereits zugeordnete, auch wenn er inaktiv ist. */
+export function assignablePlayers<T extends { id: string; active: boolean }>(roster: readonly T[], assignedPlayerId: string | null): T[] {
+  return roster.filter((player) => player.active || player.id === assignedPlayerId)
+}
+
 export type RankingPeriodKind = 'season' | 'month' | 'all' | 'custom'
 
 export interface RankingRange {

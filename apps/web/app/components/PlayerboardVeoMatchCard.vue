@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PlayerboardPlayer, PlayerboardVeoTeamStat } from '@vereinsfunk/contracts'
 import { playerboardErrorMessage } from '../utils/playerboardErrors'
-import { playerLabel } from '../utils/playerboardRanking'
+import { assignablePlayers, playerLabel } from '../utils/playerboardRanking'
 import { categoryLabel, formatStatValue, matchOutcome, scoreLabel, statLabel, statValues, teamStatsByCategory } from '../utils/playerboardVeo'
 import type { VeoPlayerTableRow } from './PlayerboardVeoPlayerTable.vue'
 
@@ -51,9 +51,6 @@ const rows = computed<VeoPlayerTableRow[]>(() => props.match.players.map((player
 // Zeilenschluessel = Rueckennummer; daraus die aktuelle Zuordnung fuer die Auswahl.
 const assignedPlayer = computed(() => new Map(props.match.players.map((player) => [`${player.jerseyNumber}`, player.playerId ?? null])))
 const canAssign = computed(() => Boolean(props.roster && props.match.fixtureId))
-const rosterOptions = computed(() => (props.roster ?? [])
-  .filter((player) => player.active)
-  .map((player) => ({ id: player.id, label: playerLabel(player) })))
 
 /** Speichert die Wahl fuer eine Rueckennummer und meldet, wie viele Spiele sich geaendert haben. */
 async function choose(jerseyNumber: number, select: HTMLSelectElement) {
@@ -134,7 +131,7 @@ async function choose(jerseyNumber: number, select: HTMLSelectElement) {
               @change="choose(Number(row.key), $event.target as HTMLSelectElement)"
             >
               <option value="">Nicht zugeordnet</option>
-              <option v-for="option in rosterOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
+              <option v-for="player in assignablePlayers(roster ?? [], assignedPlayer.get(row.key) ?? null)" :key="player.id" :value="player.id">{{ playerLabel(player) }}</option>
             </select>
           </label>
         </template>

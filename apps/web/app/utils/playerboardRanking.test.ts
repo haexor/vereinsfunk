@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { monthRange, placementBadgeClass, placementRowClass, playerLabel, rankingRange } from './playerboardRanking'
+import { assignablePlayers, monthRange, placementBadgeClass, placementRowClass, playerLabel, rankingRange } from './playerboardRanking'
 
 const base = { seasonFrom: '2026-08-01', month: '2026-02', customFrom: '', customTo: '' }
 
@@ -46,5 +46,17 @@ describe('playerLabel', () => {
   it('prefixes the jersey number and leaves it out when there is none', () => {
     expect(playerLabel({ jerseyNumber: 7, firstName: 'Max', lastName: 'Muster' })).toBe('#7 Max Muster')
     expect(playerLabel({ jerseyNumber: null, firstName: 'Max', lastName: 'Muster' })).toBe('Max Muster')
+  })
+})
+
+describe('assignablePlayers', () => {
+  const roster = [{ id: 'active', active: true }, { id: 'left', active: false }, { id: 'left-too', active: false }]
+
+  it('keeps the assigned player selectable after leaving the squad', () => {
+    expect(assignablePlayers(roster, 'left').map((player) => player.id)).toEqual(['active', 'left'])
+  })
+
+  it('offers only active players for an open number', () => {
+    expect(assignablePlayers(roster, null).map((player) => player.id)).toEqual(['active'])
   })
 })
