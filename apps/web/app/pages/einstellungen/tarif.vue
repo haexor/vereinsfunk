@@ -4,12 +4,16 @@ import {
   StorageUsageResponseSchema,
   SubscriptionPlanSchema,
   SubscriptionSummarySchema,
+  type AppModule,
   type MediaOrigin,
   type StorageUsageResponse,
   type SubscriptionPlan,
   type SubscriptionSummary,
 } from '@vereinsfunk/contracts'
-import { MEDIA_ORIGIN_LABELS } from '../../utils/planLimits'
+import { appModuleOrder, appModuleRegistry } from '../../modules/registry'
+import { modulesOutsidePlan } from '../../modules/moduleOffer'
+import { ApiRequestError } from '../../utils/apiClient'
+import { formatPlanPrice, MEDIA_ORIGIN_LABELS } from '../../utils/planLimits'
 
 // Plan 021: Tarif, Speicher- und Beitragskontingente des eigenen Vereins -- Balken mit
 // absoluten Zahlen daneben, keine Instagram-Fachbegriffe, keine Kosten-/Tokenzahl (siehe
@@ -19,6 +23,7 @@ const MEDIA_ORIGIN_AVAILABLE: Record<MediaOrigin, boolean> = { own_upload: true,
 
 const api = useApiClient()
 const { organizationId, level: activeScopeLevel } = await useActiveScope()
+const { entries: moduleEntries, refresh: refreshModules } = await useScopeModules()
 const isOrganizationScope = computed(() => activeScopeLevel.value === 'organization')
 const canView = computed(() => useCan('organization.manage', { organizationId: organizationId.value ?? '' }) || useCan('billing.manage', { organizationId: organizationId.value ?? '' }))
 // Der Tarif gehoert zum Verein, nicht zu einer Abteilung. Auch eine Person mit
@@ -35,6 +40,15 @@ const plans = ref<SubscriptionPlan[]>([])
 const storageBreakdown = ref<StorageUsageResponse | null>(null)
 const selectedPlanKey = ref('')
 
+// Der eigene Tarif kann ein individueller sein, der in der Liste der waehlbaren fehlt.
+const ownModules = computed(() => {
+  const missing = modulesOutsidePlan(moduleEntries.value)
+  return moduleLabels(appModuleOrder.filter((module) => !missing.includes(module)))
+})
+
+function moduleLabels(modules: readonly AppModule[]): string {
+  return modules.map((module) => appModuleRegistry[module].label).join(', ') || 'keine'
+}
 function formatQuota(value: number): string {
   return new Intl.NumberFormat('de-DE').format(value)
 }
@@ -69,17 +83,15 @@ async function changePlan() {
   try {
     const body = ChangeSubscriptionPlanRequestSchema.parse({ planKey: selectedPlanKey.value })
     await api.request('/v1/subscription/plan', { method: 'POST', body: { organizationId: organizationId.value, ...body } })
-    await reload()
-  } catch {
-    actionError.value = 'Tarifwechsel fehlgeschlagen.'
+    // Die Module haengen am Tarif: Schloesser und Bereiche in der Leiste gelten sofort.
+    await Promise.all([reload(), refreshModules()])
+  } catch (error) {
+    actionError.value = error instanceof ApiRequestError && error.code === 'module_has_active_publications'
+      ? 'Dieser Tarif enthält Social Media nicht. Der Wechsel geht erst, wenn keine Veröffentlichungen mehr eingeplant sind oder laufen.'
+      : 'Tarifwechsel fehlgeschlagen.'
   } finally {
     saving.value = false
   }
-}
-
-function formatPrice(cents: number | null, currency: string): string {
-  if (cents === null) return 'Individuell'
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(cents / 100)
 }
 </script>
 
@@ -95,7 +107,8 @@ function formatPrice(cents: number | null, currency: string): string {
     <template v-else-if="summary">
       <section class="card mb-6 p-6">
         <h2 class="mb-1 font-display text-base font-bold">{{ summary.plan.displayName }}</h2>
-        <p class="mb-4 text-sm text-[#727a75]">{{ formatPrice(summary.plan.monthlyPriceCents, summary.plan.currency) }} / Monat</p>
+        <p class="mb-4 text-sm text-[#727a75]">{{ formatPlanPrice(summary.plan.monthlyPriceCents, summary.plan.currency) }} / Monat</p>
+        <p v-if="moduleEntries" class="mb-4 text-sm"><span class="font-semibold">Module:</span> {{ ownModules }}</p>
         <p v-if="summary.isStorageOverridden || summary.isStructureOverridden" class="mb-4 text-xs text-amber-800">
           Für euren Verein gelten individuell angepasste Grenzen.
         </p>
@@ -136,7 +149,7 @@ function formatPrice(cents: number | null, currency: string): string {
             <Select v-model="selectedPlanKey">
               <SelectTrigger class="mt-1 rounded-xl px-4 py-2.5 text-sm font-normal"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem v-for="plan in plans" :key="plan.key" :value="plan.key">{{ plan.displayName }} · {{ formatPrice(plan.monthlyPriceCents, plan.currency) }}</SelectItem>
+                <SelectItem v-for="plan in plans" :key="plan.key" :value="plan.key">{{ plan.displayName }} · {{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}</SelectItem>
               </SelectContent>
             </Select>
           </label>
@@ -154,6 +167,7 @@ function formatPrice(cents: number | null, currency: string): string {
             <tr class="text-[#7b827d]">
               <th class="pb-2 pr-4 font-semibold">Tarif</th>
               <th class="pb-2 pr-4 font-semibold">Preis</th>
+              <th class="pb-2 pr-4 font-semibold">Module</th>
               <th class="pb-2 pr-4 font-semibold">Speicher</th>
               <th v-for="origin in (['own_upload', 'ai_image', 'ai_video'] as const)" :key="origin" class="pb-2 pr-4 font-semibold">
                 {{ MEDIA_ORIGIN_LABELS[origin] }}<span v-if="!MEDIA_ORIGIN_AVAILABLE[origin]" class="ml-1 font-normal text-[#9aa096]">(bald)</span>
@@ -163,7 +177,8 @@ function formatPrice(cents: number | null, currency: string): string {
           <tbody>
             <tr v-for="plan in plans" :key="plan.key" class="border-t border-[#e9ebe4]" :class="{ 'font-semibold': plan.key === summary.plan.key }">
               <td class="py-2 pr-4">{{ plan.displayName }}</td>
-              <td class="py-2 pr-4">{{ formatPrice(plan.monthlyPriceCents, plan.currency) }}</td>
+              <td class="py-2 pr-4">{{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}</td>
+              <td class="py-2 pr-4">{{ moduleLabels(plan.includedModules) }}</td>
               <td class="py-2 pr-4">{{ formatBytes(plan.storageBytes) }}</td>
               <td v-for="origin in (['own_upload', 'ai_image', 'ai_video'] as const)" :key="origin" class="py-2 pr-4">
                 {{ plan.contentLimits.find((limit) => limit.mediaOrigin === origin)?.maxPerMonth ?? 'unbegrenzt' }}

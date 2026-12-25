@@ -1,3 +1,4 @@
+import type { AppModule } from '@vereinsfunk/contracts'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ActiveScope } from './useScope'
@@ -21,10 +22,10 @@ describe('useShellNavigation', () => {
   })
 
   // Alle Rechte und Module: unterschieden wird hier nur nach dem Arbeitsbereich.
-  function shell(active: ActiveScope, path = '/') {
-    vi.stubGlobal('useRoute', () => reactive({ path, fullPath: path }))
+  function shell(active: ActiveScope, path = '/', locked: AppModule[] = [], query = {}) {
+    vi.stubGlobal('useRoute', () => reactive({ path, fullPath: path, query }))
     const scope = ref<ActiveScope | null>(active)
-    const modules = { enabled: ref(null), isEnabled: () => true, canUse: () => true, canUseAtActiveScope: () => true, ensureLoaded: vi.fn() }
+    const modules = { enabled: ref(null), locked: ref(locked), isEnabled: (module: AppModule) => !locked.includes(module), canUse: () => true, canUseAtActiveScope: () => true, ensureLoaded: vi.fn() }
     const navigation = useShellNavigation(scope, modules as unknown as Parameters<typeof useShellNavigation>[1])
     const labels = () => navigation.areas.value.flatMap((area) => area.menu.flatMap((item) => item.pages.map((page) => page.label)))
     return { scope, labels, ...navigation }
@@ -68,5 +69,18 @@ describe('useShellNavigation', () => {
     expect(navigateTo).not.toHaveBeenCalled()
     shell(DEPARTMENT, '/einstellungen/tarif')
     expect(navigateTo).toHaveBeenCalledWith('/')
+  })
+
+  it('shows a locked module as an entry that leads to the offer', () => {
+    const { areas, activeArea } = shell(ORGANIZATION, '/modul-inaktiv', ['playerboard'], { modul: 'playerboard' })
+    expect(areas.value.at(-1)).toMatchObject({ key: 'playerboard', locked: true, to: '/modul-inaktiv?modul=playerboard', menu: [] })
+    expect(activeArea.value?.key).toBe('playerboard')
+    expect(areas.value.filter((area) => area.locked)).toHaveLength(1)
+  })
+
+  it('shows no lock and no active area without locked modules', () => {
+    const { areas, activeArea } = shell(ORGANIZATION, '/modul-inaktiv', [], { modul: 'unbekannt' })
+    expect(areas.value.some((area) => area.locked)).toBe(false)
+    expect(activeArea.value).toBeNull()
   })
 })
