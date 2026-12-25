@@ -23,6 +23,24 @@ export function selectableTeams<T extends { roles: readonly unknown[] }>(departm
   return department.teams.filter((team) => team.roles.length > 0)
 }
 
+/** Auswahlwert des Bereichsumschalters; Gegenstueck zu fromScopeSelection. */
+export function toScopeSelection(scope: ActiveScope | null): string {
+  if (scope?.teamId) return `team:${scope.teamId}`
+  return scope?.departmentId ? `department:${scope.departmentId}` : 'organization'
+}
+
+/** Bereich zum Auswahlwert; null bei einer Mannschaft, die es im Verein nicht gibt. */
+export function fromScopeSelection(
+  organization: { organizationId: string; departments: readonly { id: string; teams: readonly { id: string }[] }[] },
+  selection: string,
+): ActiveScope | null {
+  const { organizationId } = organization
+  const [level, id = null] = selection.split(':')
+  if (level !== 'team') return { organizationId, departmentId: level === 'department' ? id : null, teamId: null }
+  const department = organization.departments.find((item) => item.teams.some((team) => team.id === id))
+  return department ? { organizationId, departmentId: department.id, teamId: id } : null
+}
+
 export function findValidScope(scopes: readonly { organizationId: string; departments: readonly { id: string; teams: readonly { id: string; roles: readonly unknown[] }[] }[] }[], candidate: ActiveScope | null): ActiveScope | null {
   if (!candidate) return null
   const organization = scopes.find((item) => item.organizationId === candidate.organizationId)

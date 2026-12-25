@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { chain, DEPARTMENT_ID, denyingRoleProvider, grantingRoleProvider, organizationManagerRoleProvider, ORGANIZATION_ID, signAccessToken, startApp, USER_ID } from './testSupport.js'
+import { chain, DEPARTMENT_ID, denyingRoleProvider, grantingRoleProvider, organizationManagerRoleProvider, ORGANIZATION_ID, signAccessToken, startApp, TEAM_ID, USER_ID } from './testSupport.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SupabaseClientFactory } from './app.js'
 
@@ -180,7 +180,7 @@ describe('POST /v1/photo-layout-presets/render', () => {
 })
 
 describe('POST /v1/photo-layout-presets/render -- Ablagepfad der Komposition', () => {
-  async function renderedPath(departmentId: string, faceRegions: readonly Record<string, unknown>[]): Promise<string> {
+  async function renderedPath(departmentId: string, faceRegions: readonly Record<string, unknown>[], teamId: string | null = null): Promise<string> {
     const photo = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#336699' } }).jpeg().toBuffer()
     const asset = {
       organization_id: ORGANIZATION_ID, department_id: departmentId, upload_status: 'ready', people_reviewed_at: '2026-08-20T10:00:00+00:00',
@@ -189,11 +189,15 @@ describe('POST /v1/photo-layout-presets/render -- Ablagepfad der Komposition', (
     const service = {
       from: (table: string) => {
         if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID, name: 'Fußball' }, error: null })
+        if (table === 'teams') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: departmentId, name: 'U13' }, error: null })
         if (table === 'media_assets') return chain({ data: asset, error: null })
         if (table === 'face_regions') return chain({ data: faceRegions, error: null })
         return chain({ data: null, error: null })
       },
-      rpc: async () => ({ data: MEDIA_ASSET_ID_1, error: null }),
+      rpc: async (_name: string, params: Record<string, unknown>) => {
+        expect(params).toMatchObject({ p_department_id: departmentId, p_team_id: teamId })
+        return { data: MEDIA_ASSET_ID_1, error: null }
+      },
       storage: {
         from: () => ({
           download: async () => ({ data: new Blob([new Uint8Array(photo)]), error: null }), upload: async () => ({ error: null }),
@@ -203,13 +207,15 @@ describe('POST /v1/photo-layout-presets/render -- Ablagepfad der Komposition', (
     } as unknown as SupabaseClient
     // departments liefert einer reinen Mannschaftsrolle unter RLS keine Zeile.
     const clients: SupabaseClientFactory = {
-      forUser: () => userClient({ departments: chain({ data: null, error: null }), photo_layout_presets: chain({ data: PRESET_ROW, error: null }) }),
+      forUser: () => userClient({ departments: chain({ data: null, error: null }), photo_layout_presets: chain({ data: teamId ? { ...PRESET_ROW, department_id: departmentId, team_id: teamId } : PRESET_ROW, error: null }),
+        media_assets: chain({ data: [{ id: MEDIA_ASSET_ID_1 }, { id: MEDIA_ASSET_ID_2 }], error: null }),
+      }),
       forService: () => service,
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const response = await app.inject({
       method: 'POST', url: '/v1/photo-layout-presets/render', headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` },
-      payload: { organizationId: ORGANIZATION_ID, departmentId, presetId: PRESET_ID, mediaAssetIds: [MEDIA_ASSET_ID_1, MEDIA_ASSET_ID_2] },
+      payload: { organizationId: ORGANIZATION_ID, departmentId, teamId, presetId: PRESET_ID, mediaAssetIds: [MEDIA_ASSET_ID_1, MEDIA_ASSET_ID_2] },
     })
     expect(response.statusCode).toBe(201)
     return (response.json() as { objectPath: string }).objectPath
@@ -231,5 +237,11 @@ describe('POST /v1/photo-layout-presets/render -- Ablagepfad der Komposition', (
       await renderedPath('10000000-1100-4000-8000-000000000002', [region]),
     ]
     expect(new Set(paths).size).toBe(3)
+  })
+
+  it('composes for a team with its own preset and keeps the result apart from the department', async () => {
+    const path = await renderedPath(DEPARTMENT_ID, [region], TEAM_ID)
+    expect(path).toContain(`/departments/${DEPARTMENT_ID}/teams/${TEAM_ID}/`)
+    expect(path).not.toBe(await renderedPath(DEPARTMENT_ID, [region]))
   })
 })

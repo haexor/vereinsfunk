@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultScope, findValidScope, parseActiveScope } from './useScope'
+import { defaultScope, findValidScope, fromScopeSelection, parseActiveScope, selectableTeams, toScopeSelection } from './useScope'
 
 const SCOPES = [
   {
@@ -29,6 +29,24 @@ describe('useScope', () => {
       departmentId: 'fussball',
       teamId: null,
     })
+  })
+
+  it('offers only teams with an own role in the sidebar', () => {
+    expect(selectableTeams(SCOPES[0]!.departments[0]!).map((team) => team.id)).toEqual(['u13'])
+  })
+
+  it.each([
+    ['organization', { departmentId: null, teamId: null }],
+    ['department:handball', { departmentId: 'handball', teamId: null }],
+    ['team:u13', { departmentId: 'fussball', teamId: 'u13' }],
+  ])('turns the selection %s into its scope and back', (selection, expected) => {
+    const scope = fromScopeSelection(SCOPES[0]!, selection)
+    expect(scope).toEqual({ organizationId: 'verein-1', ...expected })
+    expect(toScopeSelection(scope)).toBe(selection)
+  })
+
+  it('ignores a selected team that does not exist in the organization', () => {
+    expect(fromScopeSelection(SCOPES[0]!, 'team:unknown')).toBeNull()
   })
 
   it('accepts a team only with an own role and inside its department', () => {
