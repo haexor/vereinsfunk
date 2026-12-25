@@ -223,14 +223,12 @@ describe('module toggles', () => {
 describe('app shell wiring', () => {
   const appDirectory = join(import.meta.dirname, '..')
 
-  it('builds the sidebar from the registry and hides post creation without social media', () => {
+  it('filters the area menus by the rights of each page', () => {
     const layout = readFileSync(join(appDirectory, 'layouts/default.vue'), 'utf8')
     const shellNavigation = readFileSync(join(appDirectory, 'composables/useShellNavigation.ts'), 'utf8')
     expect(shellNavigation).toContain('appModuleRegistry[module].navigation')
     expect(shellNavigation).toContain('item.activeScopeOnly ? canUseAtActiveScope(permission) : canUse(permission)')
-    expect(layout).toContain(
-      `v-if="isModuleEnabled('social_media') && canUseAtActiveScope('post.create')"`,
-    )
+    expect(layout).toContain(':areas="areas"')
     expect(layout).not.toContain("to: '/beitraege'")
   })
 

@@ -36,7 +36,7 @@ kurz und sagen, was als Nächstes zu tun ist.
 
 **Marke der Gruppe:** `primary` zeigt in Vereinsseiten die Hauptfarbe der gewählten Gruppe, in Anmeldung und
 Plattformverwaltung `forest`. Ist die Farbe für weiße Schrift oder als Schrift auf einer Karte zu hell (unter
-4,5:1), tritt `ink` an ihre Stelle; die Seitenleiste zeigt die Marke trotzdem (`utils/sidebarBrand.ts`).
+4,5:1), tritt `ink` an ihre Stelle; die Hauptleiste zeigt die Marke trotzdem (`utils/sidebarBrand.ts`).
 Eine aktive Auswahl ist gefüllt (`bg-primary` mit weißer Schrift) oder umrandet
 (`border-primary bg-primary/10 text-ink`). Farben für Zustände und Diagramme folgen nie der Marke.
 
@@ -83,6 +83,8 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `PageHeader` | Kopf jeder Seite | Bereich, Titel, ein Satz; `note` für einen Verweis darunter | `components/PageHeader.vue` |
 | `EmptyState` | Leere Liste oder fehlende Auswahl | ein Satz, optional Symbol; nie für Ladefehler | `components/EmptyState.vue` |
 | `GroupLogo` | Logo von Verein, Abteilung oder Mannschaft | Initialen ohne Logo, leere Kachel beim Laden | `components/GroupLogo.vue` |
+| `PageTabs` | Unterseiten eines Menüpunkts | die Shell setzt sie über den Seitenkopf, nie selbst einsetzen; auf Detailseiten fehlen sie | `components/PageTabs.vue` |
+| `AreaMenu` | Menü des aktiven Bereichs | Spalte, auf dem Telefon eine Zeile zum Wischen | `components/AreaMenu.vue` |
 | `KpiCard` | Eine Kennzahl | optional Symbol und Trend | `components/KpiCard.vue` |
 | `UsageBar` | Verbrauch gegen eine Grenze | ohne Grenze nur der Wert | `components/UsageBar.vue` |
 | `PlatformIcon` | Zeichen einer Zielplattform | Farbe der Plattform | `components/PlatformIcon.vue` |
@@ -99,11 +101,12 @@ dann verwendet.** Er entsteht nicht lokal in einer Seite.
 
 | Layout | Verwendung | Bereiche | Pfad |
 | ------ | ---------- | -------- | ---- |
-| `default` | Alle Seiten eines Vereins | Seitenleiste mit Bereichswahl, Inhalt, Speichern-Knopf | `apps/web/app/layouts/default.vue` |
-| `admin` | Plattformverwaltung | Seitenleiste, Inhalt | `apps/web/app/layouts/admin.vue` |
+| `default` | Alle Seiten eines Vereins | Hauptleiste (auf dem Telefon unten), Gruppenwahl und Konto oben, Bereichsmenü, Inhalt, Speichern-Knopf | `apps/web/app/layouts/default.vue` |
+| `admin` | Plattformverwaltung | wie `default`, mit nur einem Bereich | `apps/web/app/layouts/admin.vue` |
 | `auth` | Anmeldung und Einladung | eine zentrierte Karte | `apps/web/app/layouts/auth.vue` |
 
-`default` und `admin` setzen auf `components/AppShell.vue` auf. Die Inhaltsbreite legt das Layout fest,
+`default` und `admin` setzen auf `components/AppShell.vue` auf. Eine neue Seite bekommt ihren Platz in
+`modules/areas.ts`: Bereich, Menüpunkt und bei mehreren Seiten ein Reiter, höchstens sechs Menüpunkte je Bereich. Die Inhaltsbreite legt das Layout fest,
 nicht die Seite. Jede Seite muss auf dem Telefon ohne waagerechtes Scrollen bedienbar sein.
 
 ## 6. Interaktion und Rückmeldung

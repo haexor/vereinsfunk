@@ -40,7 +40,7 @@ describe('framework navigation', () => {
 
   it('hides the organization-wide member page from a department admin', () => {
     expect(labelsFor({ department: ['department_admin'] })).toEqual([
-      'Struktur', 'Verzeichnis', 'Einwilligungen', 'Integrationen', 'Module', 'Einstellungen',
+      'Struktur', 'Verzeichnis', 'Einwilligungen', 'Integrationen', 'Module', 'Richtlinien',
     ])
   })
 
@@ -68,7 +68,7 @@ describe('framework navigation', () => {
   })
 
   it('hides the post policies when social media is not visible', () => {
-    expect(labelsFor({ organization: ['organization_owner'] }, { socialMedia: false })).not.toContain('Einstellungen')
+    expect(labelsFor({ organization: ['organization_owner'] }, { socialMedia: false })).not.toContain('Richtlinien')
   })
 
   it('shows a billing admin only the plan', () => {

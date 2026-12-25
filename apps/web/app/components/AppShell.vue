@@ -1,28 +1,22 @@
 <script setup lang="ts">
-import { Menu, X } from '@lucide/vue'
+import type { ShellArea, ShellPage } from '../modules/areas'
 
 withDefaults(
   defineProps<{
-    // Flaeche von Kopfzeile und Sidebar: Vereinsmarke oder Produktfarbe.
+    // Flaeche der Hauptleiste: Vereinsmarke oder Produktfarbe.
     surfaceClass: string
     // Steht die Flaeche schon beim ersten Bild fest? Sonst bleibt der Platzhalter neutral.
     surfaceKnown?: boolean
-    // Lesbare Vordergrundfarbe auf dieser Flaeche (Logo-Schriftzug, Menue-Knopf).
-    textClass?: string
     // Breite des Inhaltsrahmens.
     contentClass?: string
+    areas: readonly ShellArea[]
+    activeArea: ShellArea | null
+    // Beschriftung des aktiven Menuepunkts im Bereich.
+    activeItem: string | null
+    // Reiter der Unterseiten; leer, wenn es keine gibt.
+    tabs?: readonly ShellPage[]
   }>(),
-  { surfaceKnown: true, textClass: 'text-white', contentClass: 'max-w-[1280px]' },
-)
-
-const mobileOpen = ref(false)
-const route = useRoute()
-
-watch(
-  () => route.path,
-  () => {
-    mobileOpen.value = false
-  },
+  { surfaceKnown: true, contentClass: 'max-w-[1280px]', tabs: () => [] },
 )
 </script>
 
@@ -33,53 +27,61 @@ watch(
     which differs from the first client render and causes Vue hydration mismatches.
   -->
   <ClientOnly>
-    <div class="min-h-screen bg-oat lg:flex lg:h-screen lg:overflow-hidden">
-      <header
-        class="sticky top-0 z-40 flex h-16 items-center justify-between px-4 lg:hidden"
-        :class="surfaceClass"
-      >
-        <AppLogo :text-class="textClass" />
-        <button
-          class="focus-ring rounded-lg p-2"
-          :class="textClass"
-          aria-label="Navigation öffnen"
-          @click="mobileOpen = !mobileOpen"
-        >
-          <X v-if="mobileOpen" :size="22" />
-          <Menu v-else :size="22" />
-        </button>
-      </header>
-
+    <div class="min-h-screen bg-oat lg:flex lg:h-screen lg:overflow-hidden" :class="{ 'pb-20 lg:pb-0': areas.length > 1 }">
+      <!-- Hauptleiste: links, auf dem Telefon unten. Mit nur einem Bereich gibt es dort nichts zu wechseln. -->
       <div
-        v-if="mobileOpen"
-        class="fixed inset-0 z-30 bg-ink/40 backdrop-blur-sm lg:hidden"
-        @click="mobileOpen = false"
-      />
-      <aside
-        class="fixed bottom-0 left-0 top-0 z-30 flex w-[268px] flex-col overflow-y-auto px-4 py-5 transition-transform duration-200 lg:sticky lg:h-screen lg:min-h-0 lg:translate-x-0"
-        :class="[surfaceClass, mobileOpen ? 'translate-x-0 pt-20' : '-translate-x-full']"
+        class="fixed inset-x-0 bottom-0 z-30 h-20 lg:static lg:flex lg:h-screen lg:w-28 lg:shrink-0 lg:flex-col lg:overflow-y-auto"
+        :class="[surfaceClass, { 'hidden lg:flex': areas.length < 2 }]"
       >
-        <div class="hidden px-2 pb-7 lg:block"><AppLogo :text-class="textClass" /></div>
-        <slot name="sidebar" />
-      </aside>
+        <div v-if="$slots.logo" class="hidden justify-center pt-4 lg:flex"><slot name="logo" /></div>
+        <nav aria-label="Bereiche" class="flex h-full gap-1 p-2 lg:h-auto lg:flex-col lg:gap-2 lg:pt-5">
+          <NuxtLink
+            v-for="area in areas"
+            :key="area.key"
+            :to="area.to"
+            class="focus-ring flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border px-1 text-xs font-semibold transition lg:min-h-16 lg:flex-none"
+            :class="area.key === activeArea?.key ? 'border-current/30 bg-brand-accent text-on-brand-accent' : 'border-transparent hover:bg-current/10'"
+            :aria-current="area.key === activeArea?.key ? 'true' : undefined"
+          >
+            <component :is="area.icon" :size="21" />
+            <span class="max-w-full truncate">{{ area.label }}</span>
+          </NuxtLink>
+        </nav>
+      </div>
 
-      <!-- relative: absolut positionierte Inhalte (sr-only, versteckte Datei-Inputs) muessen in
-           main bleiben; sonst verlaengern sie das Dokument und die Shell scrollt als Ganzes. -->
-      <main class="relative min-w-0 flex-1 lg:h-screen lg:min-h-0 lg:overflow-y-auto">
-        <div class="mx-auto w-full px-5 py-8 sm:px-10" :class="contentClass">
-          <slot />
+      <div class="flex min-w-0 flex-1 flex-col lg:h-screen">
+        <header class="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-oat px-3 lg:px-6">
+          <slot name="topbar" />
+        </header>
+        <div class="min-h-0 flex-1 lg:flex">
+          <AreaMenu
+            v-if="activeArea && activeArea.menu.length > 1"
+            :key="activeArea.key"
+            :heading="activeArea.label"
+            :items="activeArea.menu"
+            :active-label="activeItem"
+          />
+          <!-- relative: absolut positionierte Inhalte (sr-only, versteckte Datei-Inputs) muessen in
+               main bleiben; sonst verlaengern sie das Dokument und die Shell scrollt als Ganzes. -->
+          <main class="relative min-w-0 flex-1 lg:overflow-y-auto">
+            <div class="mx-auto w-full px-5 py-8 sm:px-10" :class="contentClass">
+              <PageTabs v-if="tabs.length && activeItem" :label="activeItem" :pages="tabs" />
+              <slot />
+            </div>
+          </main>
         </div>
-      </main>
+      </div>
       <slot name="overlay" />
     </div>
     <template #fallback>
       <div class="min-h-screen bg-oat lg:flex">
-        <template v-if="surfaceKnown">
-          <div class="h-16 lg:hidden" :class="surfaceClass" />
-          <div class="hidden w-[268px] shrink-0 lg:block" :class="surfaceClass" />
-        </template>
+        <div
+          v-if="surfaceKnown"
+          class="fixed inset-x-0 bottom-0 h-20 lg:static lg:h-auto lg:w-28 lg:shrink-0"
+          :class="surfaceClass"
+        />
         <main
-          class="grid min-h-[calc(100vh-4rem)] flex-1 place-items-center px-5 text-sm text-muted-foreground"
+          class="grid min-h-[calc(100vh-5rem)] flex-1 place-items-center px-5 text-sm text-muted-foreground"
           aria-busy="true"
         >
           Anwendung wird geladen …

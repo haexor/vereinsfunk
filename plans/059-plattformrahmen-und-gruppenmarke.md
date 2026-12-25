@@ -189,3 +189,18 @@ Nachgezogen: `loadResolvedBrandColors` (`apps/api/src/services/brandResolution.t
 - **Verschoben:** Unterseiten-Reiter nach PR 3 und Listenzeile nach PR 4, wo sie zuerst gebraucht werden. Seitenköpfe mit einer Aktion neben dem Titel folgen mit den Modulpaketen.
 - **`--brand-tint` entfällt**, `primary/10` leistet dasselbe.
 - **Lesbarkeit:** Bei mittelhellen Farben reicht weder Weiß noch `ink` für 4,5:1. Die Schrift auf der Markenfläche ist dann schwarz. Das gilt auch für die öffentliche Mannschaftsseite.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 3, 2026-12-25)
+
+- **Gliederung:** `modules/areas.ts` ordnet die Seiten, die Rechteprüfung in `useShellNavigation()` ist unverändert. Ein Test hält fest, dass jede Navigationsadresse in genau einem Menüpunkt liegt.
+- **Reiter** (`PageTabs`) stehen nur auf den Unterseiten selbst. Detailseiten und `/erstellen` haben ihren eigenen Rückweg.
+- **Bereichsmenü** entfällt, wenn es nur einen Eintrag hätte, zum Beispiel bei einer Spielerin im Bereich Verein.
+- **Gruppenwahl** ist eine Liste über alle Vereine der Person statt zweier Felder.
+- **„Beitrag erstellen“** steht nicht mehr in der Leiste, sondern auf Start und Beiträge.
+- **Umbenannt:** Die Reiter `/einstellungen` und `/playerboard/einstellungen` heißen „Richtlinien“ und „Allgemein“, weil sie unter dem Menüpunkt „Einstellungen“ liegen.
+- **Plattformverwaltung** hat einen Bereich mit ihren sieben Einträgen als Menü, auf dem Telefon ohne untere Leiste.
+- **`UsageBar`** bricht auf dem Telefon um; `/struktur` lief dort über den Rand.
+
+Geprüft mit Playwright auf ausgewählten Seiten als Inhaberin, Trainer, Spielerin und Plattform-Admin, je Desktop und 390 px: kein waagerechtes Scrollen. Hauptleiste, Menü, Reiter, Gruppenwahl und Konto sind mit der Tastatur bedienbar. Das war ein einmaliger lokaler Lauf.
+
+Offen, schon vorher vorhanden: Landet ein Plattform-Admin auf einer Vereinsadresse (auch direkt nach der Anmeldung), bleibt die Verwaltung leer, bis die Seite neu geladen wird. Die Umleitung wechselt das Layout während der Hydration.

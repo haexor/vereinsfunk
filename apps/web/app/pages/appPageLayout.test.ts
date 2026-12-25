@@ -32,10 +32,10 @@ describe('standard app page layout', () => {
 
   it('offers the organization itself as a first-class working context and renders page save actions as a FAB', () => {
     const layout = readFileSync(join(appDirectory, 'layouts/default.vue'), 'utf8')
-    const scopeSwitcher = readFileSync(join(appDirectory, 'components/SidebarScopeSwitcher.vue'), 'utf8')
+    const scopeSwitcher = readFileSync(join(appDirectory, 'components/ScopeSwitcher.vue'), 'utf8')
 
     expect(scopeSwitcher).toContain('SelectItem')
-    expect(scopeSwitcher).toContain('value="organization"')
+    expect(scopeSwitcher).toContain("selectionValue(item.organizationId, 'organization')")
     expect(layout).toContain('<PageSaveFab />')
   })
 
