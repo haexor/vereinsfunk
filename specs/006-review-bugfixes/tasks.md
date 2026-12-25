@@ -62,7 +62,7 @@
 
 ## Phase 9: Polish
 
-- [ ] T033 Quickstart ausführen, Ledger abschließen, vorhandene Dokumentation anpassen
+- [X] T033 Quickstart ausführen, Ledger abschließen, vorhandene Dokumentation anpassen
 
 ## Dependencies & Execution Order
 
