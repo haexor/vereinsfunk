@@ -8,12 +8,12 @@ const ID = '10000000-1000-4000-8000-000000000001'
 const PLAYED = { id: ID, department_id: ID, team_id: ID, opponent_name: 'TuS', own_team_label: 'U13', kickoff_at: '2026-03-14T14:00:00Z', is_home: true, home_score: 3, away_score: 1 }
 
 describe('useStartSchedule', () => {
-  let failing = false
+  let failing = ''
   let calls: string[] = []
   let recordings: unknown[] = []
 
   beforeEach(() => {
-    failing = false
+    failing = ''
     calls = []
     recordings = []
     vi.stubGlobal('ref', ref)
@@ -31,7 +31,7 @@ describe('useStartSchedule', () => {
         }
         query.not = (column: string, operator: string, value: unknown) => { calls.push(`${table}:${column} not ${operator} ${value}`); return query }
         query.or = (filter: string) => { calls.push(`${table}:${filter}`); return query }
-        query.limit = async () => { calls.push(`sent:${table}`); return (failing && table === 'club_events' ? { data: null, error: new Error('offline') } : { data: rows, error: null }) }
+        query.limit = async () => { calls.push(`sent:${table}`); return (failing === table ? { data: null, error: new Error('offline') } : { data: rows, error: null }) }
         return query
       },
     }))
@@ -64,7 +64,7 @@ describe('useStartSchedule', () => {
     await load({ departmentId: null, teamId: null })
     vi.useRealTimers()
     expect(calls).toContain('club_events:starts_at.gte.2026-08-09T07:00:00.000Z,and(all_day.eq.true,starts_at.gte.2026-08-08T22:00:00.000Z)')
-    expect(calls).toContain('fixtures:kickoff_at.gte.2026-08-09T07:00:00.000Z,and(kickoff_time_confirmed.eq.false,kickoff_at.gte.2026-08-08T22:00:00.000Z)')
+    expect(calls).toContain('fixtures:kickoff_at.gte.2026-08-09T07:00:00.000Z,and(kickoff_time_confirmed.eq.false,kickoff_at.eq.2026-08-08T22:00:00.000Z)')
   })
 
   it('knows whether the match has an analysis for the selected team', async () => {
@@ -75,8 +75,14 @@ describe('useStartSchedule', () => {
   })
 
   it('reports a failure instead of an empty calendar', async () => {
-    failing = true
+    failing = 'club_events'
     const { failed, dates, loading } = await load({ departmentId: null, teamId: null })
     expect([failed.value, loading.value, dates.value]).toEqual([true, false, []])
+  })
+
+  it('keeps the schedule when only the analysis cannot be looked up', async () => {
+    failing = 'playerboard_veo_matches'
+    const { failed, lastMatch, hasAnalysis } = await load({ departmentId: ID, teamId: ID })
+    expect([failed.value, lastMatch.value?.id, hasAnalysis.value]).toEqual([false, ID, false])
   })
 })

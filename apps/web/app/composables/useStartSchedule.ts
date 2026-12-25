@@ -26,7 +26,7 @@ export function useStartSchedule({ organizationId, departmentId, teamId, organiz
     let upcoming = supabase
       .from('fixtures')
       .select('id, opponent_name, own_team_label, kickoff_at, kickoff_time_confirmed, venue_name, is_home')
-      .eq('organization_id', organization).in('status', ['scheduled', 'unknown']).or(`kickoff_at.gte.${now},and(kickoff_time_confirmed.eq.false,kickoff_at.gte.${today})`)
+      .eq('organization_id', organization).in('status', ['scheduled', 'unknown']).or(`kickoff_at.gte.${now},and(kickoff_time_confirmed.eq.false,kickoff_at.eq.${today})`)
     let played = supabase
       .from('fixtures')
       .select('id, department_id, team_id, opponent_name, own_team_label, kickoff_at, is_home, home_score, away_score')
@@ -60,11 +60,11 @@ export function useStartSchedule({ organizationId, departmentId, teamId, organiz
     const lastMatch = z.array(PlayedFixtureSchema).parse(playedRows.data)[0] ?? null
     const recordings = lastMatch && team
       ? await supabase.from('playerboard_veo_matches').select('fixture_id').eq('fixture_id', lastMatch.id).eq('team_id', team).limit(1)
-      : { data: [], error: null }
-    if (recordings.error) throw recordings.error
+      : { data: [] }
     return {
       lastMatch,
-      hasAnalysis: recordings.data.length > 0,
+      // Schlaegt nur diese Abfrage fehl, fehlt der Knopf, nicht der Spielplan.
+      hasAnalysis: Boolean(recordings.data?.length),
       dates: upcomingDates({
         fixtures: z.array(UpcomingFixtureSchema).parse(fixtureRows.data),
         events: z.array(UpcomingEventSchema).parse(eventRows.data),
