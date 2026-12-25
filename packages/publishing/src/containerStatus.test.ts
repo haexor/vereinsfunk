@@ -59,13 +59,20 @@ describe.each([['ein Foto', 1, 'object-1'], ['ein Karussell', 2, 'object-3']])('
     ['ERROR', status('ERROR')],
     ['EXPIRED', status('EXPIRED')],
     ['einem dauerhaft laufenden Container', status('IN_PROGRESS')],
-  ])('does not publish on %s and carries the container, without an HTTP status in the message', async (_case, answer) => {
+  ])('does not publish on %s and reports that nothing went out, with the container', async (_case, answer) => {
     const { publisher, published } = meta([answer])
     const error = await publisher.publish(input(photos)).catch((err: unknown) => err)
     expect(error).toBeInstanceOf(MetaPublishError)
     expect((error as MetaPublishError).completedSteps.at(-1)?.externalId).toBe(containerId)
-    expect((error as MetaPublishError).message).not.toMatch(/\(\d{3}\)/)
+    expect((error as MetaPublishError).nothingPublished).toBe(true)
     expect(published()).toBe(false)
+  })
+
+  it('leaves the outcome open when media_publish itself does not answer', async () => {
+    const { publisher, fetchImpl } = meta([status('FINISHED')])
+    const answer = fetchImpl.getMockImplementation()!
+    fetchImpl.mockImplementation(async (url) => { if (url.endsWith('/media_publish')) throw new TypeError('fetch failed'); return answer(url) })
+    await expect(publisher.publish(input(photos))).rejects.toMatchObject({ nothingPublished: false })
   })
 
   it('stops at once when Meta refuses the status query', async () => {

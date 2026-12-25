@@ -309,7 +309,7 @@ export function registerPublishingRoutes(app: FastifyInstance, context: ApiRoute
       // Retry entsteht dadurch nicht -- der CAS oben laesst nur eine bewusste Neuveroeffentlichung zu.
       const completedSteps = err instanceof MetaPublishError ? err.completedSteps : []
       const classification: { errorClass: 'non_retryable' | 'retryable' | 'unknown'; status: 'failed' | 'action_required' } =
-        httpStatus && Number(httpStatus) >= 400 && Number(httpStatus) < 500 ? { errorClass: 'non_retryable', status: 'failed' }
+        (err instanceof MetaPublishError && err.nothingPublished) || (httpStatus && Number(httpStatus) >= 400 && Number(httpStatus) < 500) ? { errorClass: 'non_retryable', status: 'failed' }
         : httpStatus && Number(httpStatus) >= 500 ? { errorClass: 'retryable', status: 'action_required' }
         : { errorClass: 'unknown', status: 'action_required' }
       const markStatus = await service.from('publications').update({ status: classification.status }).eq('id', params.id)
