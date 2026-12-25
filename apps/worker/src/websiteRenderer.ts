@@ -2,8 +2,9 @@ import { OutboundFetchError } from '@vereinsfunk/outbound-fetch'
 import { chromium } from 'playwright'
 import { z } from 'zod'
 import { assertNavigableUrl, newGuardedContext } from './browserGuard.js'
+import { proxiedLaunchOptions, startOutboundProxy } from './outboundProxy.js'
 import { captureScreenshot } from './screenshotCapture.js'
-import { WorkflowExecutionError } from './workflows.js'
+import { classifyOutboundFetchError, WorkflowExecutionError } from './workflows.js'
 
 export interface LogoCandidate {
   url: string
@@ -247,22 +248,26 @@ export function scoreLogoCandidates(): LogoCandidate[] {
 
 /**
  * Rendert die Startseite eines Vereins per echtem, headless Chromium (Paket 048). Die
- * SSRF-Pruefung laeuft zweifach: einmal vor der Navigation (assertNavigableUrl) und einmal je
- * Sub-Request der Seite selbst (guardOutboundRequests) -- Playwrights eigenes Networking laeuft
- * nicht durch fetch()/fetchPublicUrl(). Schrift- und Logo-Kandidaten werden deterministisch aus
- * dem DOM gelesen, nie von der Vision-KI geraten (siehe packages/content-engine/visionAnalysis.ts).
+ * SSRF-Pruefung laeuft dreifach: vor der Navigation (assertNavigableUrl), je Sub-Request der Seite
+ * selbst (guardOutboundRequests) und je Verbindung (outboundProxy.ts, auch fuer Umleitungen) --
+ * Playwrights eigenes Networking laeuft nicht durch fetch()/fetchPublicUrl(). Schrift- und
+ * Logo-Kandidaten werden deterministisch aus dem DOM gelesen, nie von der Vision-KI geraten (siehe
+ * packages/content-engine/visionAnalysis.ts).
  */
 export class PlaywrightWebsiteRenderer implements WebsiteRenderer {
   async render(url: string): Promise<WebsiteRenderResult> {
     try {
       await assertNavigableUrl(url)
     } catch (error) {
-      if (error instanceof OutboundFetchError)
-        throw new WorkflowExecutionError('blocked_url', false)
+      if (error instanceof OutboundFetchError) throw classifyOutboundFetchError(error)
       throw error
     }
 
-    const browser = await chromium.launch({ headless: true })
+    const proxy = await startOutboundProxy()
+    const browser = await chromium.launch(proxiedLaunchOptions(proxy.server)).catch(async (error: unknown) => {
+      await proxy.close()
+      throw error
+    })
     try {
       // Eigener Context statt browser.newPage(), damit der Guard fuer jede Seite darin gilt --
       // auch fuer ein per window.open() geoeffnetes Fenster (siehe guardOutboundRequests).
@@ -294,7 +299,7 @@ export class PlaywrightWebsiteRenderer implements WebsiteRenderer {
         detectedFontFamily,
       }
     } finally {
-      await browser.close()
+      await browser.close().finally(() => proxy.close())
     }
   }
 }

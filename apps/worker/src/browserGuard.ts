@@ -19,9 +19,11 @@ type RequestRouter = Pick<BrowserContext, 'route'>
 
 /**
  * Blockiert jeden Sub-Request der Seite gegen ein internes Ziel, bevor Chromium ihn absendet.
- * Pro Hostname gecacht (dieselbe Domain taucht auf einer Homepage typischerweise mehrfach auf --
+ * Pro Origin gecacht (dieselbe Domain taucht auf einer Homepage typischerweise mehrfach auf --
  * Logo, Icons, Skripte vom selben Host), damit nicht jede einzelne Ressource eine eigene
- * DNS-Aufloesung ausloest.
+ * DNS-Aufloesung ausloest. Nicht je Hostname: das Urteil haengt auch am Schema.
+ *
+ * Umleitungsziele meldet Playwright hier nicht; die prueft outboundProxy.ts.
  *
  * Am BrowserContext statt an der einzelnen Seite: `page.route()` deckt nur diese eine Seite ab, ein
  * per window.open() geoeffnetes Fenster waere eine zweite, ungeschuetzte Seite -- und damit genau
@@ -34,14 +36,14 @@ export async function guardOutboundRequests(target: RequestRouter, lookupImpl: A
   await target.route('**/*', async (route) => {
     const url = route.request().url()
     let allowed = false
-    let hostname: string | null = null
+    let origin: string | null = null
     try {
-      hostname = new URL(url).hostname
+      origin = new URL(url).origin
     } catch {
-      hostname = null // eine URL, die sich nicht einmal parsen laesst, wird nie zugelassen
+      origin = null // eine URL, die sich nicht einmal parsen laesst, wird nie zugelassen
     }
-    if (hostname !== null) {
-      const cached = decided.get(hostname)
+    if (origin !== null) {
+      const cached = decided.get(origin)
       if (cached !== undefined) {
         allowed = cached
       } else {
@@ -51,7 +53,7 @@ export async function guardOutboundRequests(target: RequestRouter, lookupImpl: A
         } catch {
           allowed = false
         }
-        decided.set(hostname, allowed)
+        decided.set(origin, allowed)
       }
     }
     // continue()/abort() scheitert, sobald Seite oder Browser bereits geschlossen sind -- ein

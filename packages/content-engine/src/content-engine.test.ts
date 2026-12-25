@@ -97,6 +97,11 @@ describe('structured content generator', () => {
     })
     await expect(generator.generateText(input)).resolves.toMatchObject({ caption: 'Passen' })
   })
+  it('passes a correction appended to a revision instruction of maximum length on to the provider', () => {
+    const correction = 'Der vorige Entwurf war 120 Zeichen zu lang.'
+    const prompt = buildStructuredTextPrompt({ ...input, revisionInstruction: `${'x'.repeat(500)}\n${correction}` })
+    expect(prompt.user).toContain(correction)
+  })
   it('fails closed for an ungrounded or prohibited provider answer', async () => {
     const generator = new OpenAiCompatibleStructuredContentGenerator(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ ...grounded, caption: 'Sponsor X', generatedClaims: [{ sourceId: 'made-up', text: 'Sponsor X' }] }) } }] }), { status: 200 }))
     await expect(generator.generateText(input)).rejects.toMatchObject({ errorClass: 'ungrounded', retryable: false } satisfies Partial<ContentGenerationError>)

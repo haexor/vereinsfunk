@@ -165,6 +165,14 @@ describe('BrandWebsiteAnalysisExecutor', () => {
     expect(repo.markFailed).toHaveBeenCalledWith(payload.entityId, 1, 'blocked_url')
   })
 
+  it('lets a target whose name cannot be resolved right now be retried', async () => {
+    const repo = repository()
+    const unresolved: WebsiteRenderer = { render: vi.fn().mockRejectedValue(new OutboundFetchError('request_failed', 'lookup failed')) }
+    await expect(
+      new BrandWebsiteAnalysisExecutor(config, repo, unresolved, { analyzeBrand: vi.fn() }).execute(payload),
+    ).rejects.toMatchObject({ errorClass: 'website_unreachable', retryable: true })
+  })
+
   it('uploads a successfully processed logo candidate and records its object path and mime type', async () => {
     const repo = repository()
     const withLogo = renderer({
