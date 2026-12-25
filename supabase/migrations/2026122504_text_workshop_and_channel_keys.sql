@@ -41,6 +41,17 @@ begin
   if target.status not in ('draft', 'facts_required', 'generating', 'draft_ready', 'changes_requested') then
     raise exception 'post_not_deletable: %', target.status;
   end if;
+  -- Auch ein wieder bearbeitbarer Beitrag bleibt als Nachweis stehen, sobald er in der Freigabe oder
+  -- eingeplant war. Die Fremdschluessel hielten ihn ohnehin fest, aber als unerwarteter Fehler.
+  if exists (select 1 from public.approval_requests request where request.post_id = target_post_id)
+    or exists (
+      select 1 from public.publications publication
+        join public.post_versions version
+          on version.organization_id = publication.organization_id and version.id = publication.post_version_id
+       where version.post_id = target_post_id
+    ) then
+    raise exception 'post_not_deletable: has_history';
+  end if;
 
   -- Ein 'accepted' ohne Beitragsversion waere eine Sackgasse: dieselbe Eingabe fuehrt wieder zu
   -- diesem Textvorschlag, und accept_text_generation_candidate liefert dafuer keine Version mehr.
