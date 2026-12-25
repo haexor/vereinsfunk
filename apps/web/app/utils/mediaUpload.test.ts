@@ -29,10 +29,12 @@ describe('uploadMediaAsset', () => {
 
   it.each([['u13', 'u13'], [undefined, null]])('reserves the upload for the working area, team %s', async (teamId, expected) => {
     vi.stubGlobal('fetch', async () => new Response(null, { status: 200 }))
-    const request = vi.fn(async (_path: string, _options?: unknown) => ({ assetId: ASSET_ID, uploadUrl: 'https://storage.example/upload' }))
+    const request = vi.fn(async () => ({ assetId: ASSET_ID, uploadUrl: 'https://storage.example/upload' }))
 
     await uploadMediaAsset({ request } as never, { organizationId: 'org', departmentId: 'fussball', teamId, file: FILE })
-    expect(request.mock.calls[0]?.[1]).toMatchObject({ body: { organizationId: 'org', departmentId: 'fussball', teamId: expected } })
+    expect(request).toHaveBeenNthCalledWith(1, '/v1/media/uploads', expect.objectContaining({
+      body: expect.objectContaining({ organizationId: 'org', departmentId: 'fussball', teamId: expected }),
+    }), expect.anything())
   })
 
   it('fails without completing when the signed upload is rejected', async () => {
