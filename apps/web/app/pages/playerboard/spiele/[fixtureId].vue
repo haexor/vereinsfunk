@@ -212,7 +212,7 @@ const READ_ME = {
             <div v-if="selectedRow" class="fixed inset-0 z-30 bg-black/30 lg:hidden" aria-hidden="true" @click="selectedKey = null" />
             <div
               v-if="selectedRow"
-              class="fixed inset-x-0 bottom-0 z-40 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,.18)] lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-none"
+              class="fixed inset-x-0 bottom-0 z-40 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,.18)] lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:rounded-2xl lg:shadow-none"
             >
               <PlayerboardVeoPlayerCard :row="selectedRow" :source-label="`gegen ${opponentLabel} · ${playerPeriodLabel}`" @close="selectedKey = null">
                 <template #maps>

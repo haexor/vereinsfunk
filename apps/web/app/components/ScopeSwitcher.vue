@@ -17,8 +17,12 @@ const activeTeam = computed(
 const activeScopeName = computed(
   () => activeTeam.value?.name ?? activeDepartment.value?.name ?? props.organization.organizationName,
 )
+// Gleichnamige Abteilungen verschiedener Vereine unterscheidet nur der Vereinsname.
+const kindLabel = (kind: string, organization: SessionScope) =>
+  props.organizations.length > 1 ? `${kind} · ${organization.organizationName}` : kind
 const activeScopeKind = computed(() =>
-  activeTeam.value ? 'Mannschaft' : activeDepartment.value ? 'Abteilung' : 'Verein',
+  activeTeam.value ? kindLabel('Mannschaft', props.organization)
+    : activeDepartment.value ? kindLabel('Abteilung', props.organization) : 'Verein',
 )
 const hasChoice = computed(() => props.organizations.length > 1 || props.organization.departments.length > 0)
 
@@ -50,12 +54,12 @@ const selection = computed({
       <template v-for="item in organizations" :key="item.organizationId">
         <SelectItem :value="selectionValue(item.organizationId, 'organization')">{{ item.organizationName }} · Verein</SelectItem>
         <template v-for="department in item.departments" :key="department.id">
-          <SelectItem :value="selectionValue(item.organizationId, `department:${department.id}`)">{{ department.name }} · Abteilung</SelectItem>
+          <SelectItem :value="selectionValue(item.organizationId, `department:${department.id}`)">{{ department.name }} · {{ kindLabel('Abteilung', item) }}</SelectItem>
           <SelectItem
             v-for="team in selectableTeams(department)"
             :key="team.id"
             :value="selectionValue(item.organizationId, `team:${team.id}`)"
-            >{{ team.name }} · Mannschaft</SelectItem
+            >{{ team.name }} · {{ kindLabel('Mannschaft', item) }}</SelectItem
           >
         </template>
       </template>
