@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { MediaAssetSummarySchema, TextWorkshopDraftRowSchema, type MediaAssetSummary } from '@vereinsfunk/contracts'
 import { z } from 'zod'
+import { ApiRequestError } from '../utils/apiClient'
 const api = useApiClient()
 const { organizationId: activeOrganizationId, departmentId: activeDepartmentId } = await useActiveScope()
 const posts = ref<{ id: string; status: string; created_at: string; current_version_id: string | null }[]>([])
@@ -88,8 +89,10 @@ async function deletePost(post: { id: string }) {
   try {
     await api.request(`/v1/posts/${post.id}`, { method: 'DELETE' })
     posts.value = posts.value.filter((p) => p.id !== post.id)
-  } catch {
-    deleteError.value = 'Der Entwurf konnte nicht gelöscht werden.'
+  } catch (error) {
+    deleteError.value = error instanceof ApiRequestError && error.code === 'post_not_deletable'
+      ? 'Der Beitrag war bereits in der Freigabe oder eingeplant und bleibt als Nachweis erhalten.'
+      : 'Der Entwurf konnte nicht gelöscht werden.'
   } finally {
     deletingId.value = null
   }

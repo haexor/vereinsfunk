@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(18);
 
 set local role postgres;
 
@@ -94,6 +94,29 @@ select lives_ok(
 );
 select is((select count(*)::integer from public.social_connections where organization_id = '71000000-1000-4000-8000-000000000001' and external_account_id = 'page-1'), 2,
   'both archived rows are kept');
+
+-- 16-18: war der Beitrag schon in der Freigabe oder eingeplant, wird das Loeschen gemeldet abgelehnt.
+insert into public.posts (id, organization_id, department_id, status, created_by) values
+  ('71000000-2000-4000-8000-000000000001', '71000000-1000-4000-8000-000000000001', '71000000-1100-4000-8000-000000000001', 'changes_requested', '71000000-0000-4000-8000-000000000001'),
+  ('71000000-2000-4000-8000-000000000002', '71000000-1000-4000-8000-000000000001', '71000000-1100-4000-8000-000000000001', 'draft_ready', '71000000-0000-4000-8000-000000000001');
+insert into public.post_versions (id, organization_id, post_id, version_number, source_facts_snapshot, effective_config_snapshot, created_by_type, created_by_user_id) values
+  ('71000000-3000-4000-8000-000000000001', '71000000-1000-4000-8000-000000000001', '71000000-2000-4000-8000-000000000001', 1, '{}', '{}', 'user', '71000000-0000-4000-8000-000000000001'),
+  ('71000000-3000-4000-8000-000000000002', '71000000-1000-4000-8000-000000000001', '71000000-2000-4000-8000-000000000002', 1, '{}', '{}', 'user', '71000000-0000-4000-8000-000000000001');
+insert into public.approval_requests (organization_id, post_id, post_version_id) values
+  ('71000000-1000-4000-8000-000000000001', '71000000-2000-4000-8000-000000000001', '71000000-3000-4000-8000-000000000001');
+insert into public.publications (organization_id, post_version_id, social_connection_id, platform, status, idempotency_key)
+  select organization_id, '71000000-3000-4000-8000-000000000002', id, 'facebook', 'cancelled', 'pgtap-deletion-cancelled'
+    from public.social_connections where organization_id = '71000000-1000-4000-8000-000000000001' and display_name = 'Neu';
+select throws_ok(
+  $$select public.delete_post_if_deletable('71000000-2000-4000-8000-000000000001')$$,
+  'P0001', 'post_not_deletable: has_history', 'a post with an approval request is kept as evidence'
+);
+select throws_ok(
+  $$select public.delete_post_if_deletable('71000000-2000-4000-8000-000000000002')$$,
+  'P0001', 'post_not_deletable: has_history', 'a post with a cancelled publication is kept as evidence'
+);
+select is((select count(*)::integer from public.posts where id in ('71000000-2000-4000-8000-000000000001', '71000000-2000-4000-8000-000000000002')), 2,
+  'both posts still exist');
 
 select * from finish();
 rollback;
