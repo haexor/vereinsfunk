@@ -140,7 +140,7 @@ Prüfung: pgTAP für neue Version, mitgenommene Medien, entwertete Freigabe und 
 - **Echtes Veröffentlichen bleibt gesperrt**, bis das Sandbox-Gate aus 006 und ADR-007 nachgewiesen ist. Bis dahin läuft PR 3 nur im Modus `fake`.
 - **Altbestand:** Einträge, deren Zeit schon vorbei ist, dürfen mit dem ersten Lauf nicht gesendet werden. Die Regel zur Verspätung fängt das ab und braucht einen eigenen Test.
 
-## Offene Entscheidungen des Betreibers
+## Entscheidungen des Betreibers
 
-1. **Erscheint ein freigegebener und eingeplanter Beitrag zur gewählten Zeit von selbst?** Der Plan geht von Ja aus.
-2. **Werden mit KI geschriebene Texte gekennzeichnet?** Seit ADR-010 offen und eine Voraussetzung für den echten Betrieb. Das ist eine Rechtsfrage und blockiert keinen der vier PRs. Ein Hinweis auf der Beitragsseite lässt sich nachrüsten.
+- **Entschieden (2026-12-26):** Ein freigegebener und eingeplanter Beitrag erscheint zur gewählten Zeit von selbst.
+- **Offen:** Ob mit KI geschriebene Texte gekennzeichnet werden. Die Frage steht seit ADR-010 aus und ist eine Voraussetzung für den echten Betrieb. Das ist eine Rechtsfrage und blockiert keinen der vier PRs. Ein Hinweis auf der Beitragsseite lässt sich nachrüsten.

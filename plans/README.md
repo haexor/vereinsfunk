@@ -151,7 +151,7 @@ Stand: 2026-10-05, geplant auf `e3fb52d`. **Betreiberentscheidung 2026-10-05:** 
 | 057 | [Anmeldung per Magic Link statt Passwort](057-anmeldung-per-magic-link.md) | 053 | umgesetzt (#220); Mail-Vorlagen über ansible (vereinsfunk-supabase); Nachtrag: alte playerboard-Adressen leiten weiter |
 | 058 | [Spielerprofil auf Vereinsebene](058-spielerprofil.md) | 052, 053 | umgesetzt (#235, #236); Profil unter `/personen/[id]` je Verzeichnisperson, Spielernamen in PlayerBoard sind Links darauf; Nachträge: Klick auf Namen der öffentlichen Rangliste, veralteter Ladefehler auf der Profilseite |
 | 059 | [Plattformrahmen: Bereiche, Startseite und Marke ohne Aufblitzen](059-plattformrahmen-und-gruppenmarke.md) | 051, 055, 056 | umgesetzt (2026-12-25); Betreiberentscheidung 2026-12-25: SaaS-Plattform mit buchbaren Modulen auf dem Vereinsmanagement, Marke folgt der gewählten Gruppe |
-| 060 | [Social Media: eine Seite je Beitrag, vom Entwurf bis zur Veröffentlichung](060-social-media-beitragsseite.md) | 006, 059 | geplant (2026-12-26); vier PRs, wartet auf Freigabe des Betreibers |
+| 060 | [Social Media: eine Seite je Beitrag, vom Entwurf bis zur Veröffentlichung](060-social-media-beitragsseite.md) | 006, 059 | geplant (2026-12-26); vier PRs, vom Betreiber freigegeben |
 
 Reihenfolge: 051 zuerst und vollständig. Der Rahmen darf das Verhalten des Social-Media-Moduls nicht verändern, und das muss vor dem ersten neuen Modul nachgewiesen sein. 054 ist unabhängig von 051 und kann parallel laufen, muss aber vor 052 fertig sein. Danach 052 (PR 1–4) und 053. playerboard läuft bis zum Abschluss von 053 PR 3 unverändert weiter.
 
