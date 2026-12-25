@@ -12,6 +12,7 @@ Feste Sicherungen gelten für jeden Bereich, nicht nur für Personen:
 
 - Nichts wird gelöscht. Ein fehlender Datensatz wird stillgelegt, nie entfernt.
 - Eine Verlustschwelle (Standard 30 %) bricht einen Lauf ab, statt Massenänderungen zu erzeugen.
+- Eine Zeile, die nur einen Konflikt erzeugt (ungültiger Wert, unbekannte Struktur), gilt trotzdem als vorhanden: ihr Datensatz wird nicht stillgelegt. Ausgenommen sind Zeilen, aus denen sich keine Identität mehr lesen lässt.
 - Ein unscharfer Treffer ohne eindeutige externe ID wird ein Konflikt, nie eine Vermutung.
 - Ein unbekannter Struktur-Bezug (z. B. unbekannte Abteilung) erzeugt einen Konflikt, ändert nie die Vereinsstruktur.
 - Eine lokale Korrektur gewinnt, wenn sie neuer ist als die Quelle.

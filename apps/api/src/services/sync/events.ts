@@ -30,7 +30,7 @@ export async function handleEventsSync(ctx: SyncDomainContext): Promise<FastifyR
     updatedAt: new Date(row.updated_at as string),
   }))
 
-  const { incoming, invalidRecords } = parseIncomingRows<ExternalClubEvent>({
+  const { incoming, invalid, invalidRecords } = parseIncomingRows<ExternalClubEvent>({
     rawRows, fieldMapping: sourceFieldMapping, normalize: clubEventDomainAdapter.normalize, schema: ExternalClubEventSchema,
     labelOf: (normalized, rowIndex) => (typeof normalized.title === 'string' ? normalized.title : `Zeile ${rowIndex}`),
   })
@@ -39,7 +39,7 @@ export async function handleEventsSync(ctx: SyncDomainContext): Promise<FastifyR
     resolveDateTime: (rawValue, tzid) => resolveScheduleDateTime(rawValue, tzid, organizationTimezone),
     now: new Date(),
   })
-  const plan = planSync({ existing: existingLocals, incoming, match, policy: { lossThresholdPercent: sourceLossThresholdPercent } })
+  const plan = planSync({ existing: existingLocals, incoming, invalid, match, policy: { lossThresholdPercent: sourceLossThresholdPercent } })
   if (plan.aborted) {
     return reply.code(200).send(await handleAbortedSync({ service, request, runId, sourceId, idempotencyKey }))
   }
@@ -48,19 +48,23 @@ export async function handleEventsSync(ctx: SyncDomainContext): Promise<FastifyR
   const pendingConflicts = buildPendingConflicts({ plan, sourceId, domain, identityOf: match.identityOf, invalidRecords, ignoredFingerprints })
 
   // Eine Veranstaltung ohne aufloesbaren Start-Zeitpunkt (kaputtes Datumsformat) wuerde an der
-  // not-null-Spalte starts_at scheitern -- als Konflikt behandeln statt ungefangen zu werfen.
-  const applicableCreated: { entity: ExternalClubEvent; startsAt: string; startsAtConfirmed: boolean }[] = []
+  // not-null-Spalte starts_at scheitern, ein Ende vor dem Beginn am CHECK auf ends_at -- als Konflikt
+  // behandeln statt ungefangen zu werfen.
+  const applicableCreated: { entity: ExternalClubEvent; startsAt: string; endsAt: string | null }[] = []
   for (const entity of plan.created) {
-    const resolved = resolveScheduleDateTime(entity.startsAt, entity.startsAtTzid, organizationTimezone)
-    if (!resolved) {
+    const start = resolveScheduleDateTime(entity.startsAt, entity.startsAtTzid, organizationTimezone)
+    const end = entity.endsAt ? resolveScheduleDateTime(entity.endsAt, entity.endsAtTzid, organizationTimezone) : undefined
+    const endInvalid = entity.endsAt !== undefined && (!end || (start !== undefined && end.iso < start.iso))
+    if (!start || endInvalid) {
+      const field = start ? 'endsAt' : 'startsAt'
       addUniquePendingConflict(pendingConflicts, {
-        kind: 'invalid_record', label: entity.title, field: 'startsAt', externalId: entity.externalId ?? null, localId: null,
-        currentValue: null, incomingValue: entity.startsAt,
-        fingerprint: conflictFingerprint([sourceId, domain, 'invalid_record', 'startsAt', entity.externalId ?? entity.title]),
+        kind: 'invalid_record', label: entity.title, field, externalId: entity.externalId ?? null, localId: null,
+        currentValue: null, incomingValue: entity[field] ?? null,
+        fingerprint: conflictFingerprint([sourceId, domain, 'invalid_record', field, entity.externalId ?? entity.title]),
       })
       continue
     }
-    applicableCreated.push({ entity, startsAt: resolved.iso, startsAtConfirmed: resolved.confirmed })
+    applicableCreated.push({ entity, startsAt: start.iso, endsAt: end?.iso ?? null })
   }
 
   // Wie beim Anlegen (oben): ein nicht aufloesbares Datum wird schon hier, VOR dem apply-Zweig,
@@ -83,6 +87,10 @@ export async function handleEventsSync(ctx: SyncDomainContext): Promise<FastifyR
       if (resolved) endsAt = resolved
       else unresolvedDateField = 'endsAt'
     }
+    // Der CHECK vergleicht die Zeile nach dem Schreiben: was die Quelle nicht liefert, bleibt der Bestand.
+    const nextStart = startsAt?.iso ?? update.local.startsAt.toISOString()
+    const nextEnd = endsAt?.iso ?? update.local.endsAt?.toISOString()
+    if (!unresolvedDateField && nextEnd !== undefined && nextEnd < nextStart) unresolvedDateField = 'endsAt'
     if (unresolvedDateField) {
       const incomingValue = unresolvedDateField === 'startsAt' ? update.external.startsAt : update.external.endsAt
       addUniquePendingConflict(pendingConflicts, {
@@ -99,12 +107,11 @@ export async function handleEventsSync(ctx: SyncDomainContext): Promise<FastifyR
 
   if (mode === 'apply') {
     if (applicableCreated.length > 0) {
-      const insertRows = applicableCreated.map(({ entity, startsAt }) => {
-        const end = entity.endsAt ? resolveScheduleDateTime(entity.endsAt, entity.endsAtTzid, organizationTimezone) : undefined
+      const insertRows = applicableCreated.map(({ entity, startsAt, endsAt }) => {
         return {
           organization_id: organizationId, department_id: sourceDepartmentId,
           title: entity.title, description: entity.description ?? null, category: entity.category ?? 'other',
-          starts_at: startsAt, ends_at: end?.iso ?? null, all_day: entity.allDay ?? false,
+          starts_at: startsAt, ends_at: endsAt, all_day: entity.allDay ?? false,
           location_name: entity.locationName ?? null, location_address: entity.locationAddress ?? null,
           registration_url: entity.registrationUrl ?? null, status: entity.status ?? 'scheduled',
           source_id: sourceId, external_id: entity.externalId ?? null, recurrence_key: entity.recurrenceKey ?? null,

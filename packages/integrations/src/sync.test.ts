@@ -221,6 +221,43 @@ describe('planSync', () => {
     expect(plan.conflicts[0]?.reason).toBe('Schach')
   })
 
+  it('keeps the matched local record of a row with an unknown structure instead of retiring it', () => {
+    const plan = ok(
+      planSync<LocalPerson, ExternalPerson>({
+        existing: [
+          { id: 'local-1', externalId: 'ext-1', firstName: 'Anna', lastName: 'Beck', birthYear: 2010 },
+          { id: 'local-2', firstName: 'Tom', lastName: 'Meyer', birthYear: 2005 },
+        ],
+        incoming: [
+          { externalId: 'ext-1', firstName: 'Anna', lastName: 'Beck', birthYear: 2010, department: 'Schach' },
+          { firstName: 'Tom', lastName: 'Meyer', birthYear: 2005, department: 'Schach' },
+        ],
+        match,
+        policy: { lossThresholdPercent: 30 },
+      }),
+    )
+    expect(plan.conflicts.map((conflict) => conflict.kind)).toEqual(['unknown_structure', 'unknown_structure'])
+    expect(plan.retired).toHaveLength(0)
+    expect(plan.updated).toHaveLength(0)
+  })
+
+  it('keeps the local record of an invalid row, and still retires one that is missing from the source', () => {
+    const plan = ok(
+      planSync<LocalPerson, ExternalPerson>({
+        existing: [
+          { id: 'local-1', externalId: 'ext-1', firstName: 'Anna', lastName: 'Beck', birthYear: 2010 },
+          { id: 'local-2', externalId: 'ext-2', firstName: 'Tom', lastName: 'Meyer', birthYear: 2005 },
+        ],
+        incoming: [],
+        invalid: [{ externalId: 'ext-1', firstName: 'Anna', lastName: 'Beck', birthYear: undefined }],
+        match,
+        policy: { lossThresholdPercent: 50 },
+      }),
+    )
+    expect(plan.retired.map((local) => local.id)).toEqual(['local-2'])
+    expect(plan.skipped).toHaveLength(0)
+  })
+
   it('reports a repeated externalId as a conflict instead of proposing it twice', () => {
     // Zwei Anlagen mit derselben externen ID liefen in den Unique-Index auf
     // (organization_id, source_id, external_id) und liessen den halb geschriebenen Lauf abbrechen.

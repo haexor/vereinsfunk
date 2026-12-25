@@ -29,6 +29,12 @@ describe('FileSourceTransport', () => {
     ])
   })
 
+  it('reads umlauts from a Windows-1252 CSV, in the header as well as in the values', async () => {
+    const csv = 'Vorname;Straße\r\nJürgen;Müllerweg\r\n'
+    const transport = new FileSourceTransport({ key: 'members.csv', format: 'csv', buffer: Buffer.from(csv, 'latin1') })
+    expect(await collect(transport)).toEqual([{ Vorname: 'Jürgen', Straße: 'Müllerweg' }])
+  })
+
   it('does not interpret column values -- everything stays a raw string', async () => {
     const csv = 'IBAN,Aktiv\nDE00000000000000000000,true\n'
     const transport = new FileSourceTransport({ key: 'members.csv', format: 'csv', buffer: Buffer.from(csv, 'utf-8') })

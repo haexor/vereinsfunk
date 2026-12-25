@@ -27,6 +27,8 @@ export interface DirectoryPersonLocal {
 export interface DepartmentResolver {
   resolveDepartmentId(name: string): string | undefined
   resolveTeamId(departmentId: string, name: string): string | undefined
+  /** Abteilung der Quelle: nennt eine Zeile nur die Mannschaft, wird diese hier gesucht. */
+  readonly defaultDepartmentId?: string | undefined
 }
 
 function isLocal(entity: DirectoryPersonLocal | PersonExternal): entity is DirectoryPersonLocal {
@@ -41,7 +43,9 @@ function isLocal(entity: DirectoryPersonLocal | PersonExternal): entity is Direc
  */
 export function createPeopleMatchStrategy(resolver: DepartmentResolver): MatchStrategy<DirectoryPersonLocal, PersonExternal> {
   const resolveIds = (entity: PersonExternal) => {
-    const departmentId = entity.departmentName ? resolver.resolveDepartmentId(entity.departmentName) : undefined
+    const departmentId = entity.departmentName
+      ? resolver.resolveDepartmentId(entity.departmentName)
+      : entity.teamName ? resolver.defaultDepartmentId : undefined
     const teamId = entity.teamName && departmentId ? resolver.resolveTeamId(departmentId, entity.teamName) : undefined
     return { departmentId, teamId }
   }
@@ -102,10 +106,7 @@ export function createPeopleMatchStrategy(resolver: DepartmentResolver): MatchSt
     unknownStructureRefs(entity) {
       const refs: string[] = []
       if (entity.departmentName && !resolver.resolveDepartmentId(entity.departmentName)) refs.push(entity.departmentName)
-      if (entity.teamName) {
-        const departmentId = entity.departmentName ? resolver.resolveDepartmentId(entity.departmentName) : undefined
-        if (!departmentId || !resolver.resolveTeamId(departmentId, entity.teamName)) refs.push(entity.teamName)
-      }
+      if (entity.teamName && !resolveIds(entity).teamId) refs.push(entity.teamName)
       return refs
     },
     // Nur Personen mit echter Quellenbindung koennen "aus der Quelle verschwunden" sein. Eine von

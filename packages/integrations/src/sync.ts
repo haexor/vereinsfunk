@@ -29,10 +29,15 @@ function diffFields(
 export function planSync<TLocal, TExternal>(input: {
   existing: readonly TLocal[]
   incoming: readonly TExternal[]
+  /**
+   * Zeilen, die das Bereichsschema ablehnt, soweit sie noch eine Identitaet tragen. Sie werden nicht
+   * uebernommen, stehen aber in der Quelle -- ihr lokaler Datensatz gilt deshalb nicht als verschwunden.
+   */
+  invalid?: readonly TExternal[]
   match: MatchStrategy<TLocal, TExternal>
   policy: SyncPolicy
 }): SyncPlan<TLocal, TExternal> {
-  const { existing, incoming, match, policy } = input
+  const { existing, incoming, invalid = [], match, policy } = input
 
   const created: TExternal[] = []
   const updated: SyncUpdate<TLocal, TExternal>[] = []
@@ -64,9 +69,21 @@ export function planSync<TLocal, TExternal>(input: {
     updated.push({ local, external, changedFields })
   }
 
+  // Eine Zeile, die nur ein Konflikt wird, steht trotzdem in der Quelle: ihr lokaler Datensatz darf
+  // nicht im selben Lauf als verschwunden gelten.
+  const markPresent = (external: TExternal): void => {
+    const identity = match.identityOf(external)
+    for (const local of existing) {
+      const present = 'externalId' in identity ? match.externalIdOf(local) === identity.externalId : sameFuzzyKey(match.fuzzyKeyOf(local), identity.fuzzy)
+      if (present) matchedLocals.add(local)
+    }
+  }
+  for (const external of invalid) markPresent(external)
+
   for (const external of incoming) {
     const unknownRefs = match.unknownStructureRefs?.(external) ?? []
     if (unknownRefs.length > 0) {
+      markPresent(external)
       conflicts.push({
         kind: 'unknown_structure',
         label: match.labelOf(external),
