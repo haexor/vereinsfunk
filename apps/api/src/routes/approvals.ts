@@ -18,6 +18,7 @@ import { computeMediaGateBlockersForPostVersion } from '../services/mediaGate.js
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
 import { computeScopedEffectiveConfig, fetchMemberTrust, fetchPolicyRuleRows } from '../services/policyRules.js'
+import { toPermissionScope } from '../services/scopeAuthorization.js'
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
 
 export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteContext): void {
@@ -34,7 +35,7 @@ export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteCo
     const post = await client.from('posts').select('id, organization_id, department_id, team_id, status').eq('id', version.data.post_id).maybeSingle()
     if (post.error) throw post.error
     if (!post.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'post.submit', { organizationId: post.data.organization_id, departmentId: post.data.department_id }))) return
+    if (!(await requirePermission(request, reply, 'post.submit', toPermissionScope(post.data.organization_id, post.data.department_id, post.data.team_id)))) return
 
     const departmentId = post.data.department_id as string
     const teamId = post.data.team_id as string | null
