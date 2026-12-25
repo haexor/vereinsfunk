@@ -1,19 +1,33 @@
 <script setup lang="ts">
 import { ArrowRight, Plus } from '@lucide/vue'
-import { taskDetail } from '../utils/startPage'
+import { withScope } from '../composables/useScope'
+import { anchorScopes, canUsePermissionAtScope } from '../modules/registry'
+import { nearestGroup, taskDetail } from '../utils/startPage'
 
 // Plan 059, PR 4: Aufgaben aus allen Gruppen der Person, daneben Spiel und Termine der gewaehlten Gruppe.
 const session = await useSession()
 const activeScope = await useActiveScope()
-const { scope, teamId, organizationTimezone: timezone } = activeScope
-const { isEnabled: isModuleEnabled, canUseAtActiveScope } = await useScopeModules()
+const { organization, teamId, organizationTimezone: timezone } = activeScope
+const { entries: moduleEntries, isEnabled: isModuleEnabled, canUseAtActiveScope } = await useScopeModules()
 const canCreatePost = computed(() => isModuleEnabled('social_media') && canUseAtActiveScope('post.create'))
 
 const groupLogo = useGroupLogo()
 const { tasks, loading: tasksLoading, failed: tasksFailed, ready: tasksReady } = useStartTasks(session)
-const { lastMatch, dates, loading: scheduleLoading, failed: scheduleFailed, ready: scheduleReady } = useStartSchedule(activeScope)
+const { lastMatch, hasAnalysis, dates, loading: scheduleLoading, failed: scheduleFailed, ready: scheduleReady } = useStartSchedule(activeScope)
 await Promise.all([tasksReady, scheduleReady])
 
+const matchDetailsTo = computed(() =>
+  lastMatch.value && hasAnalysis.value && isModuleEnabled('playerboard') ? `/playerboard/spiele/${lastMatch.value.id}?team=${teamId.value}` : null,
+)
+// Ein Spiel gehoert zu einer Abteilung; auf Vereinsebene faende die Textwerkstatt es nicht.
+const matchPostTo = computed(() => {
+  const match = lastMatch.value
+  if (!match?.department_id || !organization.value) return null
+  const target = nearestGroup(organization.value, { departmentId: match.department_id, teamId: match.team_id }).scope
+  const anchors = anchorScopes(organization.value, target)
+  if (!target.departmentId || !canUsePermissionAtScope(moduleEntries.value, anchors, target, 'post.create')) return null
+  return withScope(`/erstellen?fixtureId=${match.id}`, target)
+})
 const hasSeveralClubs = computed(() => (session.value?.scopes.length ?? 0) > 1)
 const firstName = computed(() => session.value?.displayName.split(/\s+/)[0] ?? '')
 const todayLabel = computed(() =>
@@ -49,8 +63,8 @@ const todayLabel = computed(() =>
         <p v-if="tasksLoading" class="p-8 text-center text-sm text-muted-foreground">Aufgaben werden geladen …</p>
         <ul v-else-if="tasks.length" class="divide-y divide-border">
           <li v-for="task in tasks" :key="task.key">
-            <!-- Oeffnen wechselt in die Gruppe der Aufgabe, damit Seite und Marke zusammenpassen. -->
-            <ListRow :title="task.title" :detail="taskDetail(task, hasSeveralClubs)" :action="task.action" :to="task.to" @click.exact="scope = task.scope">
+            <!-- Der Link bringt die Gruppe der Aufgabe mit, damit Seite und Marke zusammenpassen. -->
+            <ListRow :title="task.title" :detail="taskDetail(task, hasSeveralClubs)" :action="task.action" :to="withScope(task.to, task.scope)">
               <GroupLogo :name="task.groupName" :logo-url="groupLogo(task.scope)" />
               <template v-if="task.isOverdue" #note>, <span class="font-semibold text-warning">überfällig</span></template>
             </ListRow>
@@ -63,8 +77,8 @@ const todayLabel = computed(() =>
         v-if="lastMatch"
         :match="lastMatch"
         :timezone="timezone"
-        :can-create-post="canCreatePost"
-        :show-details="isModuleEnabled('playerboard') && lastMatch.team_id !== null && lastMatch.team_id === teamId"
+        :details-to="matchDetailsTo"
+        :post-to="matchPostTo"
       />
     </div>
 

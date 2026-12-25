@@ -14,6 +14,7 @@ import { resolveReviewRoute, type MediaGateBlocker, type resolveEffectiveConfig 
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { buildStageDefinitions, filterAdultUserIds, isAuthorMinor, membersWithApprovePermission } from '../services/approvalRouting.js'
+import { decidableStageIds, type DecidableStageCandidate } from '../services/decidableStages.js'
 import { computeMediaGateBlockersForPostVersion } from '../services/mediaGate.js'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
@@ -328,11 +329,11 @@ export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteCo
     )
     const userId = request.auth!.userId
     const now = Date.now()
-    const mine = stageRows.filter((row) => (row.reviewer_snapshot as { userId: string }[]).some((entry) => entry.userId === userId))
+    const assigned = stageRows.filter((row) => (row.reviewer_snapshot as { userId: string }[]).some((entry) => entry.userId === userId))
 
-    const approvalRequestIds = Array.from(new Set(mine.map((row) => row.approval_request_id as string | undefined).filter((id): id is string => Boolean(id))))
-    const approvalRequestRows = await fetchAllRowsForIds<{ id: string; post_id: string; post_version_id: string }>(approvalRequestIds, (batch, from, to) =>
-      client.from('approval_requests').select('id, post_id, post_version_id').in('id', batch).order('id', { ascending: true }).range(from, to),
+    const approvalRequestIds = Array.from(new Set(assigned.map((row) => row.approval_request_id as string | undefined).filter((id): id is string => Boolean(id))))
+    const approvalRequestRows = await fetchAllRowsForIds<DecidableStageCandidate['request'] & { post_id: string; post_version_id: string }>(approvalRequestIds, (batch, from, to) =>
+      client.from('approval_requests').select('id, post_id, post_version_id, invalidated_at, self_approval_allowed, allow_same_reviewer_across_stages').in('id', batch).order('id', { ascending: true }).range(from, to),
     )
     const postVersionByRequestId = new Map(approvalRequestRows.map((row) => [row.id, row.post_version_id]))
     const postIds = Array.from(new Set(approvalRequestRows.map((row) => row.post_id)))
@@ -341,11 +342,28 @@ export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteCo
     )
     const postById = new Map(postRows.map((row) => [row.id, row]))
     // Der Titel der vorgelegten Fassung, nicht der aktuellen: ueber sie wird entschieden.
-    const versionRows = await fetchAllRowsForIds<{ id: string; title: string }>([...new Set(postVersionByRequestId.values())], (batch, from, to) =>
-      client.from('post_versions').select('id, title').in('id', batch).order('id', { ascending: true }).range(from, to),
+    const versionRows = await fetchAllRowsForIds<{ id: string; title: string; created_by_user_id: string | null }>([...new Set(postVersionByRequestId.values())], (batch, from, to) =>
+      client.from('post_versions').select('id, title, created_by_user_id').in('id', batch).order('id', { ascending: true }).range(from, to),
     )
-    const titleByVersionId = new Map(versionRows.map((row) => [row.id, row.title]))
+    const versionById = new Map(versionRows.map((row) => [row.id, row]))
     const postIdByRequestId = new Map(approvalRequestRows.map((row) => [row.id, row.post_id]))
+
+    // "Wartet auf mich" heisst: die Person kann noch entscheiden. Ohne lesbaren Antrag laesst sich das
+    // nicht beurteilen, die Stufe bleibt dann stehen.
+    const requestById = new Map(approvalRequestRows.map((row) => [row.id, row]))
+    const candidates = assigned.flatMap((row): DecidableStageCandidate[] => {
+      const approvalRequest = requestById.get(row.approval_request_id ?? '')
+      if (!approvalRequest) return []
+      return [{
+        id: row.id, position: row.position, request: approvalRequest,
+        authorId: versionById.get(approvalRequest.post_version_id)?.created_by_user_id ?? null,
+        post: postById.get(approvalRequest.post_id) ?? null,
+      }]
+    })
+    const decidable = candidates.length > 0
+      ? await decidableStageIds(supabaseClients.forService(), { organizationId: query.organizationId, userId }, candidates)
+      : new Set<string>()
+    const mine = assigned.filter((row) => decidable.has(row.id) || !requestById.has(row.approval_request_id ?? ''))
 
     // Kein unnoetiger Roundtrip auf policy_settings, wenn es (noch) keine einzige aufloesbare
     // Stufe gibt -- betrifft insbesondere den erwarteten Normalfall ohne Inhalts-Pipeline (siehe
@@ -409,7 +427,7 @@ export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteCo
           deadlineAt: row.deadline_at, isOverdue: row.deadline_at !== null && new Date(row.deadline_at as string).getTime() < now,
           mediaGateBlockers: blockersByStage[index] ?? [],
           post: post
-            ? { id: post.id, title: titleByVersionId.get(postVersionByRequestId.get(row.approval_request_id!) ?? '') ?? '', departmentId: post.department_id, teamId: post.team_id }
+            ? { id: post.id, title: versionById.get(postVersionByRequestId.get(row.approval_request_id!) ?? '')?.title ?? '', departmentId: post.department_id, teamId: post.team_id }
             : null,
         })
       }),

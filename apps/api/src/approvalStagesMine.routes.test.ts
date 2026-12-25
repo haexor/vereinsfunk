@@ -81,6 +81,8 @@ describe('GET /v1/approval-stages/mine', () => {
             if (table === 'media_derivatives') return chain({ data: [{ id: '11000000-6000-4000-8000-000000000001', media_asset_id: '11000000-6100-4000-8000-000000000001', status: 'ready' }], error: null })
             if (table === 'media_assets') return chain({ data: [{ id: '11000000-6100-4000-8000-000000000001', mime_type: 'image/png', scan_status: 'pending', people_reviewed_at: '2026-08-01T00:00:00+00:00' }], error: null })
             if (table === 'face_regions') return chain({ data: [], error: null })
+            if (table === 'approval_decisions' || table === 'policy_settings') return chain({ data: [], error: null })
+            if (table === 'organization_subscriptions') return chain({ data: null, error: null })
             throw new Error(`unexpected table in service fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
@@ -129,6 +131,8 @@ describe('GET /v1/approval-stages/mine', () => {
             if (table === 'media_derivatives') return chain({ data: [{ id: '11000000-6000-4000-8000-000000000002', media_asset_id: '11000000-6100-4000-8000-000000000002', status: 'ready' }], error: null })
             if (table === 'media_assets') return chain({ data: [{ id: '11000000-6100-4000-8000-000000000002', mime_type: 'image/png', scan_status: 'pending', people_reviewed_at: '2026-08-01T00:00:00+00:00' }], error: null })
             if (table === 'face_regions') return chain({ data: [], error: null })
+            if (table === 'approval_decisions' || table === 'policy_settings') return chain({ data: [], error: null })
+            if (table === 'organization_subscriptions') return chain({ data: null, error: null })
             throw new Error(`unexpected table in service fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
@@ -143,6 +147,53 @@ describe('GET /v1/approval-stages/mine', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject([{ id: STAGE_ID, mediaGateBlockers: ['scan_pending'] }])
     expect(response.json()[0].post).toEqual({ id: STAGE_POST_ID, title: 'Heimsieg', departmentId: null, teamId: null })
+  })
+
+  describe('leaves out stages the caller cannot decide', () => {
+    const POST_ID = '12000000-2000-4000-8000-000000000001'
+    const VERSION_ID = '12000000-3000-4000-8000-000000000001'
+    const REQUEST_ID = '12000000-4000-4000-8000-000000000001'
+    const INNER_STAGE_ID = '12000000-5000-4000-8000-000000000001'
+    const DEPARTMENT_MODULES = { scope: 'department', department_id: DEPARTMENT_ID, team_id: null, enabled_modules: ['playerboard'] }
+
+    it.each([
+      ['an open stage', {}, 1],
+      ['a stage they already decided', { decisions: [STAGE_ID] }, 0],
+      ['an invalidated request', { request: { invalidated_at: '2026-08-01T00:00:00Z' } }, 0],
+      ['their own post', { author: USER_ID }, 0],
+      ['their own post when self approval is allowed', { author: USER_ID, request: { self_approval_allowed: true } }, 1],
+      ['a request they decided at an earlier stage', { decisions: [INNER_STAGE_ID] }, 0],
+      ['an earlier decision when one person may review several stages', { decisions: [INNER_STAGE_ID], request: { allow_same_reviewer_across_stages: true } }, 1],
+      ['a department without Social Media', { modules: [DEPARTMENT_MODULES] }, 0],
+    ] as [string, { decisions?: string[]; request?: object; author?: string; modules?: object[] }, number][])('%s', async (_label, state, count) => {
+      const stage = {
+        id: STAGE_ID, position: 2, scope: 'department', label: 'Abteilung', mode: 'named', minimum_approvals: 2, is_minor_stage: false,
+        status: 'open', reviewer_snapshot: [{ userId: USER_ID }], deadline_at: null, approval_request_id: REQUEST_ID,
+      }
+      const tables = (rows: Record<string, unknown>) => ({ from: (table: string) => chain({ data: table in rows ? rows[table] : [], error: null }) }) as unknown as SupabaseClient
+      const clients: SupabaseClientFactory = {
+        forUser: () => tables({
+          approval_stages: [stage],
+          approval_requests: [{ id: REQUEST_ID, post_id: POST_ID, post_version_id: VERSION_ID, invalidated_at: null, self_approval_allowed: false, allow_same_reviewer_across_stages: false, ...state.request }],
+          posts: [{ id: POST_ID, department_id: DEPARTMENT_ID, team_id: null }],
+          post_versions: [{ id: VERSION_ID, title: 'Heimsieg', created_by_user_id: state.author ?? null }],
+        }),
+        forService: () => tables({
+          post_versions: { title: '', caption: '' },
+          organization_subscriptions: null,
+          approval_decisions: (state.decisions ?? []).map((id) => ({ id, approval_request_id: REQUEST_ID, approval_stage_id: id })),
+          approval_stages: [{ id: STAGE_ID, position: 2 }, { id: INNER_STAGE_ID, position: 1 }],
+          policy_settings: state.modules ?? [],
+        }),
+      }
+      const app = await startApp({ supabaseClients: clients })
+      const response = await app.inject({
+        method: 'GET', url: `/v1/approval-stages/mine?organizationId=${ORGANIZATION_ID}`,
+        headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` },
+      })
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toHaveLength(count)
+    })
   })
 
   it('requires an organizationId when listing the stages waiting for the caller', async () => {

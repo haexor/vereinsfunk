@@ -4,8 +4,9 @@ import { fixtureScore, formatDay, matchTitle, type PlayedFixture } from '../util
 defineProps<{
   match: PlayedFixture
   timezone: string
-  canCreatePost: boolean
-  showDetails: boolean
+  // Adressen der beiden Aktionen; ohne Adresse fehlt der Knopf.
+  detailsTo: string | null
+  postTo: string | null
 }>()
 </script>
 
@@ -20,16 +21,16 @@ defineProps<{
       <p class="font-display text-5xl font-extrabold">{{ fixtureScore(match) }}</p>
       <h2 class="mt-2 font-display text-base font-bold">{{ matchTitle(match) }}</h2>
     </div>
-    <div v-if="showDetails || canCreatePost" class="relative flex flex-wrap gap-2 text-sm font-bold">
+    <div v-if="detailsTo || postTo" class="relative flex flex-wrap gap-2 text-sm font-bold">
       <NuxtLink
-        v-if="showDetails"
-        :to="`/playerboard/spiele/${match.id}?team=${match.team_id}`"
+        v-if="detailsTo"
+        :to="detailsTo"
         class="focus-ring inline-flex min-h-11 items-center rounded-xl bg-brand-accent px-4 text-on-brand-accent"
         >Spiel öffnen</NuxtLink
       >
       <NuxtLink
-        v-if="canCreatePost"
-        :to="`/erstellen?fixtureId=${match.id}`"
+        v-if="postTo"
+        :to="postTo"
         class="focus-ring inline-flex min-h-11 items-center rounded-xl border border-current px-4"
         >Beitrag schreiben</NuxtLink
       >

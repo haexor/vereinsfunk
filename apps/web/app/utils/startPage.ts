@@ -84,7 +84,7 @@ export const UpcomingFixtureSchema = z.object({
 })
 export const PlayedFixtureSchema = UpcomingFixtureSchema
   .omit({ venue_name: true, kickoff_time_confirmed: true })
-  .extend({ team_id: z.uuid().nullable(), home_score: z.int(), away_score: z.int() })
+  .extend({ is_home: z.boolean(), department_id: z.uuid().nullable(), team_id: z.uuid().nullable(), home_score: z.int(), away_score: z.int() })
 export const UpcomingEventSchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -109,8 +109,8 @@ export function matchTitle(fixture: { opponent_name: string | null; own_team_lab
 }
 
 /** Ergebnis aus Sicht der eigenen Mannschaft, passend zu matchTitle(). */
-export function fixtureScore(fixture: { is_home: boolean | null; home_score: number; away_score: number }): string {
-  return fixture.is_home === false ? `${fixture.away_score}:${fixture.home_score}` : `${fixture.home_score}:${fixture.away_score}`
+export function fixtureScore(fixture: { is_home: boolean; home_score: number; away_score: number }): string {
+  return fixture.is_home ? `${fixture.home_score}:${fixture.away_score}` : `${fixture.away_score}:${fixture.home_score}`
 }
 
 /** Tag eines Zeitpunkts oder eines reinen Datums (YYYY-MM-DD), z. B. "Sa., 14. März". */

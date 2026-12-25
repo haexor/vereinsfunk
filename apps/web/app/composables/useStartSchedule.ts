@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { localDateKey, startOfDayIso } from '../utils/memberDates'
 import {
   PlayedFixtureSchema, UPCOMING_LIMIT, upcomingDates, UpcomingEventSchema, UpcomingFixtureSchema,
   type PlayedFixture, type UpcomingDate,
@@ -8,6 +9,8 @@ import type { ActiveScopeContext } from './useActiveScope'
 /** Letztes Spiel und naechste Termine der gewaehlten Gruppe. */
 export function useStartSchedule({ organizationId, departmentId, teamId, organizationTimezone }: ActiveScopeContext) {
   const lastMatch = ref<PlayedFixture | null>(null)
+  // Veo-Auswertung des letzten Spiels fuer die gewaehlte Mannschaft.
+  const hasAnalysis = ref(false)
   const dates = ref<UpcomingDate[]>([])
   const loading = ref(true)
   const failed = ref(false)
@@ -17,19 +20,23 @@ export function useStartSchedule({ organizationId, departmentId, teamId, organiz
     const department = departmentId.value
     const team = teamId.value
     const now = new Date().toISOString()
+    // Ohne Uhrzeit steht Mitternacht in der Zeile; solche Termine gelten den ganzen Tag.
+    const today = startOfDayIso(localDateKey(new Date(), organizationTimezone.value), organizationTimezone.value)
 
     let upcoming = supabase
       .from('fixtures')
       .select('id, opponent_name, own_team_label, kickoff_at, kickoff_time_confirmed, venue_name, is_home')
-      .eq('organization_id', organization).in('status', ['scheduled', 'unknown']).gte('kickoff_at', now)
+      .eq('organization_id', organization).in('status', ['scheduled', 'unknown']).or(`kickoff_at.gte.${now},and(kickoff_time_confirmed.eq.false,kickoff_at.gte.${today})`)
     let played = supabase
       .from('fixtures')
-      .select('id, team_id, opponent_name, own_team_label, kickoff_at, is_home, home_score, away_score')
+      .select('id, department_id, team_id, opponent_name, own_team_label, kickoff_at, is_home, home_score, away_score')
       .eq('organization_id', organization).eq('status', 'played').lte('kickoff_at', now)
+      // Ohne Heim oder Auswaerts ist offen, welches Ergebnis das eigene ist.
+      .not('is_home', 'is', null)
     let events = supabase
       .from('club_events')
       .select('id, title, starts_at, all_day, location_name')
-      .eq('organization_id', organization).eq('status', 'scheduled').gte('starts_at', now)
+      .eq('organization_id', organization).eq('status', 'scheduled').or(`starts_at.gte.${now},and(all_day.eq.true,starts_at.gte.${today})`)
     if (department) {
       upcoming = upcoming.eq('department_id', department)
       played = played.eq('department_id', department)
@@ -50,8 +57,14 @@ export function useStartSchedule({ organizationId, departmentId, teamId, organiz
     const error = results.find((result) => result.error)?.error
     if (error) throw error
     const [fixtureRows, playedRows, eventRows] = results
+    const lastMatch = z.array(PlayedFixtureSchema).parse(playedRows.data)[0] ?? null
+    const recordings = lastMatch && team
+      ? await supabase.from('playerboard_veo_matches').select('fixture_id').eq('fixture_id', lastMatch.id).eq('team_id', team).limit(1)
+      : { data: [], error: null }
+    if (recordings.error) throw recordings.error
     return {
-      lastMatch: z.array(PlayedFixtureSchema).parse(playedRows.data)[0] ?? null,
+      lastMatch,
+      hasAnalysis: recordings.data.length > 0,
       dates: upcomingDates({
         fixtures: z.array(UpcomingFixtureSchema).parse(fixtureRows.data),
         events: z.array(UpcomingEventSchema).parse(eventRows.data),
@@ -66,11 +79,13 @@ export function useStartSchedule({ organizationId, departmentId, teamId, organiz
       loading.value = true
       failed.value = false
       lastMatch.value = null
+      hasAnalysis.value = false
       dates.value = []
       try {
         const schedule = await fetchSchedule(organizationId.value)
         if (!isLatest()) return
         lastMatch.value = schedule.lastMatch
+        hasAnalysis.value = schedule.hasAnalysis
         dates.value = schedule.dates
       } catch {
         if (isLatest()) failed.value = true
@@ -80,5 +95,5 @@ export function useStartSchedule({ organizationId, departmentId, teamId, organiz
     },
   )
 
-  return { lastMatch, dates, loading, failed, ready }
+  return { lastMatch, hasAnalysis, dates, loading, failed, ready }
 }

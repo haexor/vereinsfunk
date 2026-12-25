@@ -41,6 +41,12 @@ export function fromScopeSelection(
   return department ? { organizationId, departmentId: department.id, teamId: id } : null
 }
 
+/** Adresse, die ihre Gruppe mitbringt; middleware/groupLink.global.ts wechselt dorthin, auch in einem neuen Tab. */
+export function withScope(path: string, scope: ActiveScope): string {
+  const query = new URLSearchParams({ verein: scope.organizationId, bereich: toScopeSelection(scope) })
+  return `${path}${path.includes('?') ? '&' : '?'}${query}`
+}
+
 export function findValidScope(scopes: readonly { organizationId: string; departments: readonly { id: string; teams: readonly { id: string; roles: readonly unknown[] }[] }[] }[], candidate: ActiveScope | null): ActiveScope | null {
   if (!candidate) return null
   const organization = scopes.find((item) => item.organizationId === candidate.organizationId)
