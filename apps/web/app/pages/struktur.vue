@@ -192,7 +192,7 @@ async function toggleDepartmentArchived(department: DepartmentRow) {
 }
 
 async function deleteDepartment(department: DepartmentRow) {
-  if (!confirm(`"${department.name}" wirklich löschen? Das geht nur, wenn die Abteilung leer ist.`)) return
+  if (!(await confirmAction({ title: `„${department.name}“ löschen?`, description: 'Das geht nur, wenn die Abteilung leer ist.', action: 'Löschen' }))) return
   try {
     await api.request(`/v1/departments/${department.id}`, { method: 'DELETE' })
     await reload()
@@ -227,7 +227,7 @@ async function toggleTeamArchived(team: TeamRow) {
 }
 
 async function deleteTeam(team: TeamRow) {
-  if (!confirm(`"${team.name}" wirklich löschen? Das geht nur, wenn das Team leer ist.`)) return
+  if (!(await confirmAction({ title: `„${team.name}“ löschen?`, description: 'Das geht nur, wenn das Team leer ist.', action: 'Löschen' }))) return
   try {
     await api.request(`/v1/teams/${team.id}`, { method: 'DELETE' })
     await reload()

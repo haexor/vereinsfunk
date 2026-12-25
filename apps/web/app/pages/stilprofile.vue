@@ -195,7 +195,7 @@ async function saveEdit() {
 const deletingId = ref<string | null>(null)
 const deleteError = ref('')
 async function deleteProfile(profile: CustomStyleProfile) {
-  if (!confirm(`"${profile.name}" wirklich löschen?`)) return
+  if (!(await confirmAction({ title: `„${profile.name}“ löschen?`, action: 'Löschen' }))) return
   deletingId.value = profile.id
   deleteError.value = ''
   try {
