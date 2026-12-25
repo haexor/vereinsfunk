@@ -474,8 +474,8 @@ onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
         <legend class="mb-2 text-xs font-semibold">Anhänge</legend>
         <p class="mb-3 text-xs text-[#727a75]">Ein Bild macht deinen Beitrag meist direkt lebendig.</p>
         <template v-if="scope?.organizationId">
-          <PhotoAttachmentList v-if="additionalMediaAssetIds.length < 10" :key="`${scope.organizationId}:${scope.departmentId ?? 'org'}`" v-model:media-asset-ids="mediaAssetIds" :organization-id="scope.organizationId" :department-id="scope.departmentId" :max="10 - additionalMediaAssetIds.length" :initial-media-asset-ids="resumeMediaAssetId.success && `${scope.organizationId}:${scope.departmentId ?? ''}` === resumeMediaAssetScopeKey ? [resumeMediaAssetId.data] : undefined" />
-          <p v-else class="text-xs text-[#727a75]">Die maximale Anzahl von zehn Anhängen ist erreicht.</p>
+          <PhotoAttachmentList v-if="!composedPhotoPreview && additionalMediaAssetIds.length < 10" :key="`${scope.organizationId}:${scope.departmentId ?? 'org'}`" v-model:media-asset-ids="mediaAssetIds" :organization-id="scope.organizationId" :department-id="scope.departmentId" :max="10 - additionalMediaAssetIds.length" :initial-media-asset-ids="resumeMediaAssetId.success && `${scope.organizationId}:${scope.departmentId ?? ''}` === resumeMediaAssetScopeKey ? [resumeMediaAssetId.data] : undefined" />
+          <p v-else-if="!composedPhotoPreview" class="text-xs text-[#727a75]">Die maximale Anzahl von zehn Anhängen ist erreicht.</p>
           <div class="mt-3 border-t border-[#e7e8e1] pt-3">
             <MediaAttachmentUpload :key="`other-media:${scope.organizationId}:${scope.departmentId ?? 'org'}`" v-model="additionalMediaAssetIds" :organization-id="scope.organizationId" :department-id="scope.departmentId" :max="10 - mediaAssetIds.length" :allow-images="false" review-videos />
           </div>

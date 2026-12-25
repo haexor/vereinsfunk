@@ -284,6 +284,7 @@ const session = await useSession()
         <!-- Schritt 4: Verantwortung und Team -->
         <template v-else>
           <div class="mb-6"><div class="eyebrow mb-3">Schritt 4 von 4 · überspringbar</div><h1 class="font-display text-2xl font-extrabold tracking-[-.03em]">Verantwortung und Team</h1><p class="mt-2 text-sm text-[#6c756f]">Die verantwortliche Person zeichnet rechtlich für veröffentlichte Inhalte verantwortlich.</p></div>
+          <p v-if="logoSanitizedNotice" class="mb-4 flex items-center gap-1.5 text-[11px] text-amber-800"><AlertTriangle :size="13" /> Euer Logo ist gespeichert. Das SVG enthielt nicht unterstützte Elemente, die entfernt wurden.</p>
           <div class="flex items-start gap-3 rounded-xl border border-[#e1e2db] bg-[#f7f8f3] p-4">
             <ShieldCheck :size="18" class="mt-0.5 shrink-0 text-forest" />
             <div><p class="text-sm font-semibold">{{ session?.displayName }}</p><p class="mt-1 text-[11px] text-[#7b827d]">Als Ersteller:in seid ihr vorbelegt. Weitere Vereinsmitglieder können sich erst einladen lassen, sobald Paket 010 fertig ist — bis dahin bleibt diese Wahl auf euch beschränkt.</p></div>
