@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { menuForPath, visibleAreas, type ShellPage } from '../modules/areas'
+import { lockedArea, menuForPath, visibleAreas, type ShellPage } from '../modules/areas'
 import { frameworkNavigation, visibleFrameworkNavigation } from '../modules/frameworkNavigation'
 import { appModuleOrder, appModuleRegistry, moduleForPath, type ModuleNavItem } from '../modules/registry'
 import type { ActiveScope } from './useScope'
@@ -24,6 +24,7 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
   const route = useRoute()
   const {
     enabled: enabledModules,
+    locked: lockedModules,
     isEnabled: isModuleEnabled,
     canUse,
     canUseAtActiveScope,
@@ -34,7 +35,7 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
   // Bereiche ohne sichtbare Seite entfallen ganz.
   const navItemVisible = (item: ModuleNavItem) => !(item.notForTeams && scope.value?.teamId) && item.permissions.some((permission) =>
     item.activeScopeOnly ? canUseAtActiveScope(permission) : canUse(permission))
-  const areas = computed(() => visibleAreas([
+  const areas = computed(() => [...visibleAreas([
     ...corePages,
     ...visibleFrameworkNavigation(frameworkNavigation, {
       inDepartment: Boolean(scope.value?.departmentId),
@@ -45,9 +46,10 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
     }),
     ...appModuleOrder.filter((module) => isModuleEnabled(module)).flatMap((module) =>
       [...appModuleRegistry[module].navigation, ...appModuleRegistry[module].managementNavigation].filter(navItemVisible)),
-  ]))
+  ]), ...lockedModules.value.map(lockedArea)])
   const location = computed(() => menuForPath(route.path))
-  const activeArea = computed(() => areas.value.find((area) => area.key === location.value?.area) ?? null)
+  const activeArea = computed(() => areas.value.find((area) =>
+    route.path === '/modul-inaktiv' ? area.locked && area.key === route.query.modul : area.key === location.value?.area) ?? null)
   const activeItem = computed(() => activeArea.value?.menu.find((item) => item.label === location.value?.item) ?? null)
   // Reiter stehen auf den Unterseiten selbst, nicht auf Detailseiten: die haben ihren eigenen Rueckweg.
   const tabs = computed(() => {

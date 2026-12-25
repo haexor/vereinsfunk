@@ -1,5 +1,6 @@
-import type { Permission } from '@vereinsfunk/authorization'
+import { hasPermission, type Permission } from '@vereinsfunk/authorization'
 import { ScopeModulesSchema, type AppModule, type ScopeModules } from '@vereinsfunk/contracts'
+import { modulesOutsidePlan } from '../modules/moduleOffer'
 import {
   anchorScopes,
   appModuleOrder,
@@ -31,7 +32,11 @@ export async function useScopeModules() {
     const generation = ++refreshGeneration.value
     // Do not let the previous organization's modules affect navigation while this request is
     // in flight. This also makes an organization switch fail open (unknown) as documented.
-    entries.value = null
+    // Reloading the same organization keeps its modules, so the navigation does not flicker.
+    if (loadedFor.value !== organizationId) {
+      entries.value = null
+      loadedFor.value = null
+    }
     try {
       const result = await api.request(
         `/v1/organizations/${organizationId}/scope-modules`,
@@ -62,6 +67,10 @@ export async function useScopeModules() {
 
   await ensureLoaded()
 
+  // Geladen oder daran gescheitert; davor heisst entries = null nur "noch unterwegs".
+  const loaded = computed(
+    () => loadedFor.value !== null && loadedFor.value === scope.value?.organizationId,
+  )
   const active = computed(() =>
     scope.value ? scopeModulesFor(entries.value ?? [], scope.value) : null,
   )
@@ -69,13 +78,20 @@ export async function useScopeModules() {
   // Paket 055: ausgewertet je Person -- auf den Ebenen, auf denen sie eine Rolle hat, und nur mit
   // einem Recht des Moduls (modules/registry.ts). Die Rechte haengen an der Sitzung und gelten
   // deshalb auch, solange die Modulliste unbekannt ist.
-  const anchors = computed(() => {
-    if (!scope.value) return []
-    const membership =
+  const membership = computed(
+    () =>
       session.value?.scopes.find((item) => item.organizationId === scope.value?.organizationId) ??
-      null
-    return anchorScopes(membership, scope.value)
-  })
+      null,
+  )
+  const anchors = computed(() => (scope.value ? anchorScopes(membership.value, scope.value) : []))
+  // Der Tarif gilt fuer den ganzen Verein, deshalb zaehlt nur die Vereinsrolle.
+  const canChangePlan = computed(() =>
+    hasPermission(membership.value?.organizationRoles ?? [], 'billing.manage'),
+  )
+  // Nicht gebuchte Module mit Schloss sieht nur, wer den Tarif aendern kann.
+  const locked = computed<AppModule[]>(() =>
+    canChangePlan.value ? modulesOutsidePlan(entries.value) : [],
+  )
   const availability = (module: AppModule) =>
     moduleAvailability(entries.value, anchors.value, module).state
   const isEnabled = (module: AppModule) => availability(module) === 'visible'
@@ -92,10 +108,13 @@ export async function useScopeModules() {
 
   return {
     entries,
+    loaded,
     active,
     enabled,
     isEnabled,
     availability,
+    canChangePlan,
+    locked,
     canUse,
     canUseAtActiveScope,
     explanation,

@@ -1,62 +1,98 @@
 <script setup lang="ts">
-import { ArrowLeft, Blocks } from '@lucide/vue'
-import { AppModuleSchema } from '@vereinsfunk/contracts'
-import { appModuleRegistry, blockedByLabel, responsibleForBlock } from '../modules/registry'
+import { ArrowLeft, Blocks, CreditCard } from '@lucide/vue'
+import { AppModuleSchema, SubscriptionPlanSchema, type SubscriptionPlan } from '@vereinsfunk/contracts'
+import { withScope } from '../composables/useScope'
+import { moduleOffer, plansWithModule } from '../modules/moduleOffer'
+import { appModuleRegistry, responsibleForBlock } from '../modules/registry'
+import { formatPlanPrice } from '../utils/planLimits'
 import { resolveSafeRedirect } from '../utils/safeRedirect'
 
-// Paket 051, PR 3: Ziel von middleware/module.global.ts, wenn eine Seite zu einem Modul gehoert,
-// das im aktiven Arbeitsbereich nicht wirkt. Erklaert, wo es abgeschaltet ist und wer es wieder
-// einschalten kann -- statt eines leeren Bildschirms oder einer Kette von 403-Fehlern.
+// Ziel von middleware/module.global.ts und der Schloesser in der Hauptleiste. Unterscheidet, ob das
+// Modul im Tarif fehlt, auf einer Ebene abgeschaltet ist oder die Person dort keine Aufgabe hat.
 const route = useRoute()
+const api = useApiClient()
+const { organizationId } = await useActiveScope()
+const { entries, loaded, isEnabled, explanation, canChangePlan } = await useScopeModules()
 const module = computed(() => AppModuleSchema.safeParse(route.query.modul).data ?? null)
 const definition = computed(() => (module.value ? appModuleRegistry[module.value] : null))
-const { active, isEnabled, explanation } = await useScopeModules()
-// Paket 055: erklaert wird die Ebene, auf der die Person Rechte haette (bei einem reinen
-// Mannschaftsmitglied die Mannschaft), sonst der Arbeitsbereich. Ohne Recht im Modul gibt es nichts
-// "einzuschalten" -- dann sagt die Seite das.
-const availability = computed(() => (module.value ? explanation(module.value) : null))
-const noAccess = computed(() => availability.value?.state === 'no_access')
-const entry = computed(() => availability.value?.explanation ?? active.value)
-const state = computed(() => entry.value?.modules.find((item) => item.module === module.value) ?? null)
-const scopeName = computed(() => entry.value?.name ?? 'diesem Bereich')
-const reason = computed(() => (entry.value && state.value ? blockedByLabel(state.value.blockedBy, entry.value.scope) : ''))
-// Abwaehlen kann nur die Ebene selbst rueckgaengig machen; ein Tarif oder eine hoehere Ebene
-// liegt ausserhalb dessen, was die Seite "Module" hier aendern kann.
-const canFixHere = computed(() => !noAccess.value && entry.value?.canEdit === true && state.value?.blockedBy === entry.value.scope)
+const label = computed(() => definition.value?.label ?? 'Dieses Modul')
+const offer = computed(() => (module.value
+  ? moduleOffer({ entries: entries.value, availability: explanation(module.value), module: module.value, canChangePlan: canChangePlan.value })
+  : null))
 
-// Wechselt die Person in einen Bereich, in dem das Modul wirkt, geht es zur urspruenglichen Seite.
+// Nur wer den Tarif aendern kann, sieht Tarife. Schlaegt das Laden fehl, bleibt der Weg zur Tarifseite.
+const plans = ref<SubscriptionPlan[] | null>(null)
+watch(() => offer.value?.kind === 'plan' && offer.value.canChangePlan, async (show) => {
+  if (!show || plans.value || import.meta.server) return
+  try {
+    plans.value = await api.request('/v1/subscription/plans', {}, SubscriptionPlanSchema.array())
+  } catch {
+    plans.value = null
+  }
+}, { immediate: true })
+const matchingPlans = computed(() => (plans.value && module.value ? plansWithModule(plans.value, module.value) : null))
+// Der Tarif gehoert zum Verein; aus einer Abteilung heraus wechselt der Link den Bereich mit.
+const planTo = computed(() =>
+  organizationId.value ? withScope('/einstellungen/tarif', { organizationId: organizationId.value, departmentId: null, teamId: null }) : '/einstellungen/tarif')
+
+// Wirkt das Modul (Bereich gewechselt, Tarif geaendert), geht es zur urspruenglichen Seite, vom Schloss aus
+// ins Modul. Vor dem Laden gaelte jedes Modul als aktiv. replace: sonst fuehrte "Zurueck" immer wieder hierher.
 watch(
-  () => (module.value ? isEnabled(module.value) : false),
+  () => (module.value ? loaded.value && isEnabled(module.value) : false),
   (enabled) => {
-    if (enabled) void navigateTo(resolveSafeRedirect(route.query.von, '/'))
+    if (enabled) void navigateTo(resolveSafeRedirect(route.query.von, definition.value?.navigation[0]?.to ?? '/'), { replace: true })
   },
+  { immediate: true },
 )
 </script>
 
 <template>
-  <section class="card mx-auto max-w-xl p-8 text-center">
-    <span class="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-[#eef1ea] text-forest">
+  <p v-if="!loaded" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
+  <section v-else class="card mx-auto max-w-xl p-8 text-center">
+    <span class="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-muted text-foreground">
       <component :is="definition?.icon ?? Blocks" :size="22" />
     </span>
-    <template v-if="noAccess">
-      <h1 class="font-display text-xl font-extrabold tracking-[-.03em] text-ink">
-        {{ definition ? `Du hast hier keinen Zugriff auf ${definition.label}` : 'Du hast hier keinen Zugriff auf dieses Modul' }}
-      </h1>
-      <p class="mt-2 text-sm text-[#6c756f]">Deine Rolle umfasst keine Aufgaben in diesem Modul. Rollen vergibt die Vereins-, Abteilungs- oder Mannschaftsleitung.</p>
+
+    <template v-if="offer?.kind === 'plan'">
+      <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">{{ label }} gehört nicht zu eurem Tarif</h1>
+      <template v-if="offer.canChangePlan">
+        <p v-if="matchingPlans?.length === 0" class="mt-2 text-sm text-muted-foreground">Zurzeit gibt es keinen Tarif mit {{ label }}, den ihr selbst wählen könnt.</p>
+        <template v-else-if="matchingPlans">
+          <p class="mt-2 text-sm text-muted-foreground">In diesen Tarifen ist {{ label }} enthalten:</p>
+          <ul class="mt-4 divide-y divide-border rounded-2xl border border-border text-left text-sm">
+            <li v-for="plan in matchingPlans" :key="plan.key" class="flex justify-between gap-4 px-4 py-3">
+              <span class="font-semibold">{{ plan.displayName }}</span>
+              <span class="text-muted-foreground">{{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}{{ plan.monthlyPriceCents === null ? '' : ' / Monat' }}</span>
+            </li>
+          </ul>
+        </template>
+        <p v-else class="mt-2 text-sm text-muted-foreground">Auf der Tarifseite seht ihr, welche Tarife {{ label }} enthalten.</p>
+      </template>
+      <p v-else class="mt-2 text-sm text-muted-foreground">Den Tarif ändern können Vereinsinhaber und Personen mit der Rolle „Abrechnung“.</p>
     </template>
+
+    <template v-else-if="offer?.kind === 'no_access'">
+      <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Du hast hier keinen Zugriff auf {{ label }}</h1>
+      <p class="mt-2 text-sm text-muted-foreground">Deine Rolle umfasst keine Aufgaben in diesem Modul. Rollen vergibt die Vereins-, Abteilungs- oder Mannschaftsleitung.</p>
+    </template>
+
     <template v-else>
-      <h1 class="font-display text-xl font-extrabold tracking-[-.03em] text-ink">
-        {{ definition ? `${definition.label} ist in ${scopeName} nicht aktiviert` : 'Dieses Modul ist hier nicht aktiviert' }}
-      </h1>
-      <p v-if="reason" class="mt-2 text-sm text-[#6c756f]">Grund: {{ reason }}.</p>
-      <p class="mt-1 text-sm text-[#6c756f]">Zuständig: {{ responsibleForBlock(state?.blockedBy ?? null) }}.</p>
+      <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">{{ label }} ist {{ offer?.name ? `für ${offer.name}` : 'hier' }} abgeschaltet</h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        <template v-if="offer?.canEnable">Du kannst es unter „Module“ wieder einschalten.</template>
+        <template v-else>Einschalten kann es {{ responsibleForBlock(offer?.level ?? null) }}.</template>
+      </p>
     </template>
+
     <div class="mt-6 flex flex-wrap justify-center gap-3">
-      <NuxtLink v-if="canFixHere" to="/einstellungen/module" class="focus-ring inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white">
-        <Blocks :size="15" /> Module verwalten
+      <NuxtLink v-if="offer?.kind === 'plan' && offer.canChangePlan" :to="planTo" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
+        <CreditCard :size="16" /> Zum Tarif
       </NuxtLink>
-      <NuxtLink to="/" class="focus-ring inline-flex items-center gap-2 rounded-xl border border-[#dfe0d9] px-5 py-2.5 text-xs font-semibold text-ink">
-        <ArrowLeft :size="15" /> Zur Übersicht
+      <NuxtLink v-else-if="offer?.kind === 'deselected' && offer.canEnable" to="/einstellungen/module" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
+        <Blocks :size="16" /> Module verwalten
+      </NuxtLink>
+      <NuxtLink to="/" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-5 text-sm font-semibold">
+        <ArrowLeft :size="16" /> Zur Startseite
       </NuxtLink>
     </div>
   </section>

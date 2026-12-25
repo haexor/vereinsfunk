@@ -224,3 +224,12 @@ Nachgezogen:
 - **Kontrast auf `/marke`:** Die bisherigen Werte prüften `textColor` und `onPrimaryColor`, die niemand ändern kann und die App nicht verwendet. Geprüft wird nur noch, ob weiße Schrift auf der Primärfarbe lesbar ist (`primaryReadability`), mit dem nächsten passenden dunkleren Ton zum Übernehmen.
 - **Letztes Spiel:** Die Karte führt auch auf Vereins- und Abteilungsebene zur Auswertung. Ohne Veo-Auswertung gibt es weiterhin keine Seite für ein Spiel.
 - **Spielauswertung:** Das Spiel lässt sich im Kopf wechseln, der offene Reiter bleibt dabei stehen.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 5, 2026-12-25)
+
+- **`/modul-inaktiv`** unterscheidet drei Fälle (`modules/moduleOffer.ts`): nicht im Tarif, auf einer Ebene abgeschaltet, keine Aufgabe im Modul. Wer den Tarif ändern darf, sieht die Tarife mit dem Modul und den Weg zur Tarifseite. Alle anderen erfahren, wer den Tarif ändern kann. Bei einem abgeschalteten Modul nennt die Seite die Ebene und wer es dort einschaltet.
+- **Schloss in der Hauptleiste** nur mit `billing.manage` im Verein, auch ohne eigene Rolle im Modul. Ein abgeschaltetes, aber gebuchtes Modul bekommt keins: Dafür gibt es die Seite „Module“.
+- **Tarifseite** zeigt die Module des eigenen Tarifs und im Vergleich. Nach einem Wechsel lädt sie die Modulauswahl neu, sonst blieben Schloss und Bereiche auf dem alten Stand. Verhindern eingeplante Veröffentlichungen den Wechsel, steht das jetzt dort.
+- **Noch ohne Wirkung mit den ausgelieferten Tarifen:** Alle drei enthalten beide Module. Das Schloss erscheint, sobald die Plattformverwaltung ein Modul aus einem Tarif nimmt.
+
+Geprüft mit Playwright als Vereinsinhaber und Trainer, Desktop und 390 px: Angebot, Tarifwechsel, Wegfall des Schlosses, Direktaufruf einer gesperrten Seite. Das war ein einmaliger lokaler Lauf.

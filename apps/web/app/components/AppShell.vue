@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LockKeyhole } from '@lucide/vue'
 import type { ShellArea, ShellPage } from '../modules/areas'
 
 withDefaults(
@@ -43,8 +44,11 @@ withDefaults(
             :class="area.key === activeArea?.key ? 'border-current/30 bg-brand-accent text-on-brand-accent' : 'border-transparent hover:bg-current/10'"
             :aria-current="area.key === activeArea?.key ? 'true' : undefined"
           >
-            <component :is="area.icon" :size="21" />
-            <span class="max-w-full truncate">{{ area.label }}</span>
+            <span class="relative">
+              <component :is="area.icon" :size="21" />
+              <LockKeyhole v-if="area.locked" :size="13" :stroke-width="2.5" class="absolute -right-3.5 -top-1.5" aria-hidden="true" />
+            </span>
+            <span class="max-w-full truncate">{{ area.label }}<span v-if="area.locked" class="sr-only">, nicht im Tarif</span></span>
           </NuxtLink>
         </nav>
       </div>

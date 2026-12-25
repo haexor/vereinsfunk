@@ -113,7 +113,6 @@
   "pages/mannschaft/[orgSlug]/[departmentSlug]/[teamSlug].vue": 27,
   "pages/marke.vue": 4,
   "pages/mitglieder.vue": 6,
-  "pages/modul-inaktiv.vue": 5,
   "pages/onboarding/index.vue": 35,
   "pages/passwort-neu.vue": 1,
   "pages/personen/[id].vue": 12,

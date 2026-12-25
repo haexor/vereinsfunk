@@ -34,6 +34,14 @@ export interface ShellArea {
   icon: Component
   to: string
   menu: { label: string; to: string; pages: ShellPage[] }[]
+  // Modul ausserhalb des Tarifs: Der Eintrag fuehrt zum Angebot.
+  locked?: boolean
+}
+
+/** Eintrag der Hauptleiste fuer ein nicht gebuchtes Modul. */
+export function lockedArea(module: AppModule): ShellArea {
+  const { label, icon } = appModuleRegistry[module]
+  return { key: module, label, icon, to: `/modul-inaktiv?modul=${module}`, menu: [], locked: true }
 }
 
 function moduleArea(module: AppModule, menu: readonly AreaMenuDefinition[]): AreaDefinition {
