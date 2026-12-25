@@ -9,7 +9,7 @@ RUN corepack enable && corepack prepare pnpm@11.11.0 --activate
 WORKDIR /workspace
 
 FROM base AS build
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json turbo.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json turbo.json ./
 COPY packages ./packages
 COPY apps ./apps
 RUN pnpm install --frozen-lockfile --filter @vereinsfunk/worker...
