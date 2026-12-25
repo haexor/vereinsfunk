@@ -16,8 +16,17 @@ const STEP_BY_STATUS: Record<PostStatusValue, number | null> = {
 }
 
 /** Aktuelle Station in POST_STEPS; hinter der letzten, wenn der Beitrag erschienen ist; null, wenn er abgelehnt ist. */
-export function postStep(status: PostStatusValue): number | null {
-  return STEP_BY_STATUS[status]
+export function postStep(post: PostDetail): number | null {
+  return approvalLapsed(post) ? 0 : STEP_BY_STATUS[post.status]
+}
+
+type PublicationStatus = PostDetail['publications'][number]['status']
+const hasPublication = (post: PostDetail, ...statuses: PublicationStatus[]) => post.publications.some((item) => statuses.includes(item.status))
+
+/** Freigegeben oder eingeplant, aber die Freigabe gilt nicht mehr und der Beitrag steht sicher noch nirgends. */
+function approvalLapsed(post: PostDetail): boolean {
+  return post.approvalInvalidated && (post.status === 'approved' || post.status === 'scheduled')
+    && !hasPublication(post, 'uploading', 'processing', 'published', 'unknown', 'action_required')
 }
 
 const PUBLICATION_RESULTS: Record<PostDetail['publications'][number]['status'], string> = {
@@ -46,13 +55,27 @@ function reviewerNames(names: readonly string[]): string {
   return `${names.slice(0, 2).join(', ')} oder ${others === 1 ? 'einer weiteren Person' : `${others} weiteren`}`
 }
 
-function latest(post: PostDetail, kind: PostHistoryEntry['kind']): PostHistoryEntry | undefined {
-  return post.history.find((entry) => entry.kind === kind)
+/** Entscheidung seit dem letzten Einreichen; aeltere sind schon erledigt. Fehlt auch, wenn die Person sie nicht lesen darf. */
+function currentDecision(post: PostDetail, kind: 'changes_requested' | 'rejected'): PostHistoryEntry | undefined {
+  const submitted = post.history.findIndex((entry) => entry.kind === 'approval_requested' || entry.kind === 'version_created')
+  return post.history.slice(0, submitted === -1 ? undefined : submitted).find((entry) => entry.kind === kind)
 }
+
+function decisionReason(entry: PostHistoryEntry | undefined): string {
+  if (!entry) return 'Den Grund kannst du hier nicht sehen. Frag bitte bei der Person nach, die geprüft hat.'
+  return entry.reason ?? 'Eine Begründung wurde nicht angegeben.'
+}
+
+const SOMETHING_CHANGED = 'hat sich etwas geändert, zum Beispiel ein Bild, der Spielplan oder eine Einwilligung.'
 
 export interface PostSummary {
   title: string
   text: string
+}
+
+const APPROVAL_LAPSED: PostSummary = {
+  title: 'Die Freigabe gilt nicht mehr',
+  text: `Seit der Freigabe ${SOMETHING_CHANGED} Der Beitrag braucht eine neue Fassung und eine neue Freigabe.`,
 }
 
 /** Was gerade ist und was als Naechstes passiert. */
@@ -68,17 +91,20 @@ export function postSummary(post: PostDetail, timeZone: string): PostSummary {
     case 'draft_ready':
       return { title: 'Noch nicht zur Freigabe geschickt', text: 'Erst mit einer Freigabe kann der Beitrag erscheinen.' }
     case 'changes_requested': {
-      const request = latest(post, 'changes_requested')
+      const request = currentDecision(post, 'changes_requested')
+      if (!request && post.approvalInvalidated) {
+        return { title: 'Der Beitrag braucht eine neue Freigabe', text: `Seit dem Einreichen ${SOMETHING_CHANGED} Prüfe den Beitrag und schick ihn noch einmal zur Freigabe.` }
+      }
       return {
         title: request?.actorName ? `${request.actorName} wünscht eine Änderung` : 'Eine Änderung ist gewünscht',
-        text: request?.reason ?? 'Eine Begründung wurde nicht angegeben.',
+        text: decisionReason(request),
       }
     }
     case 'awaiting_approval':
       if (post.approvalInvalidated) {
         return {
           title: 'Die Freigabe muss neu starten',
-          text: 'Seit dem Einreichen hat sich etwas geändert, zum Beispiel ein Bild oder eine Einwilligung. Die Leitung kann die Freigabe unter „Freigaben“ neu auflösen.',
+          text: `Seit dem Einreichen ${SOMETHING_CHANGED} Die Leitung kann die Freigabe unter „Freigaben“ neu auflösen.`,
         }
       }
       if (post.decision) {
@@ -90,8 +116,17 @@ export function postSummary(post: PostDetail, timeZone: string): PostSummary {
         text: 'Du musst gerade nichts tun.',
       }
     case 'approved':
+      if (approvalLapsed(post)) return APPROVAL_LAPSED
       return { title: 'Freigegeben', text: 'Der Beitrag ist noch nicht eingeplant. Das geht im Moment über den Assistenten.' }
     case 'scheduled': {
+      if (approvalLapsed(post)) return APPROVAL_LAPSED
+      // Der Beitrag selbst bleibt eingeplant, wenn das Veroeffentlichen scheitert; was war, steht an der Veroeffentlichung.
+      if (hasPublication(post, 'unknown', 'action_required')) {
+        return { title: 'Unklar, ob der Beitrag erschienen ist', text: `${publicationResults(post)} Veröffentliche ihn nicht noch einmal, bevor du nachgesehen hast.` }
+      }
+      if (hasPublication(post, 'failed')) return { title: 'Das Veröffentlichen hat nicht geklappt', text: publicationResults(post) }
+      if (hasPublication(post, 'uploading', 'processing')) return { title: 'Wird gerade veröffentlicht', text: publicationResults(post) }
+      if (hasPublication(post, 'cancelled') && !hasPublication(post, 'queued')) return { title: 'Nicht mehr eingeplant', text: publicationResults(post) }
       const time = post.scheduledFor
         ? `${formatDay(post.scheduledFor, timeZone)}, ${new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(post.scheduledFor))} Uhr`
         : null
@@ -106,7 +141,7 @@ export function postSummary(post: PostDetail, timeZone: string): PostSummary {
     case 'published':
       return { title: 'Der Beitrag ist erschienen', text: publicationResults(post) }
     case 'cancelled':
-      return { title: 'Abgelehnt', text: latest(post, 'rejected')?.reason ?? 'Eine Begründung wurde nicht angegeben.' }
+      return { title: 'Abgelehnt', text: decisionReason(currentDecision(post, 'rejected')) }
   }
 }
 

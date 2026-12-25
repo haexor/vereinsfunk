@@ -37,6 +37,7 @@ const visible: Rows = {
   approval_decisions: [{ id: '60000000-0000-4000-8000-00000000000c', approval_stage_id: '60000000-0000-4000-8000-00000000000d', decided_by: USER_ID, decision: 'changes_requested', reason: 'Bitte das Ergebnis nennen.', created_at: at(9) }],
   approval_route_changes: [],
   publications: [],
+  composition_sessions: { id: '60000000-0000-4000-8000-000000000012' },
   profiles: [{ id: AUTHOR_ID, display_name: 'Mika' }, { id: USER_ID, display_name: 'Alex' }, { id: LATER_REVIEWER_ID, display_name: 'Sam' }],
   policy_settings: [],
 }
@@ -53,7 +54,7 @@ const media: Rows = {
   face_regions: [], approval_decisions: [], approval_stages: [], policy_settings: [], organization_subscriptions: null,
 }
 
-async function load(options: { visibleRows?: Rows; roles?: readonly string[] } = {}) {
+async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[] } = {}) {
   const rows: Rows = { ...visible, ...options.visibleRows }
   const signedPaths: string[] = []
   const serviceTables: string[] = []
@@ -74,7 +75,8 @@ async function load(options: { visibleRows?: Rows; roles?: readonly string[] } =
         },
         storage: { from: () => ({ createSignedUrls: async (paths: string[]) => {
           signedPaths.push(...paths)
-          return { data: paths.map((path) => ({ path, signedUrl: `https://storage.example/${path}`, error: null })), error: null }
+          if (options.storageError) return { data: null, error: options.storageError }
+          return { data: paths.map((path) => (options.missingPaths?.includes(path) ? { path, signedUrl: '', error: 'not found' } : { path, signedUrl: `https://storage.example/${path}`, error: null })), error: null }
         } }) },
       }) as unknown as SupabaseClient,
     },
@@ -140,6 +142,54 @@ describe('GET /v1/posts/:id', () => {
 
     expect(returned.response.json().canEdit).toBe(true)
     expect(waiting.response.json().canEdit).toBe(false)
+  })
+
+  it('lets contributors continue their own post, but nobody without its text session', async () => {
+    const returned = { posts: { ...post, status: 'changes_requested' } }
+    const own = await load({ roles: ['contributor'], visibleRows: returned })
+    const foreign = await load({ roles: ['contributor'], visibleRows: { ...returned, composition_sessions: null } })
+    const viewer = await load({ roles: ['viewer'], visibleRows: returned })
+
+    expect(own.response.json().canEdit).toBe(true)
+    expect(foreign.response.json().canEdit).toBe(false)
+    expect(viewer.response.json().canEdit).toBe(false)
+  })
+
+  it('offers a new version when an approval no longer counts, unless publishing has started', async () => {
+    const publication = { id: '60000000-0000-4000-8000-000000000013', platform: 'facebook', scheduled_for: null }
+    const invalidated = { posts: { ...post, status: 'scheduled' }, approval_requests: [{ ...(visible.approval_requests as Rows[])[0], invalidated_at: at(12) }] }
+    const planned = await load({ roles: ['editor'], visibleRows: { ...invalidated, publications: [{ ...publication, status: 'queued' }] } })
+    const unclear = await load({ roles: ['editor'], visibleRows: { ...invalidated, publications: [{ ...publication, status: 'action_required' }] } })
+    const valid = await load({ roles: ['editor'], visibleRows: { posts: { ...post, status: 'approved' } } })
+
+    expect(planned.response.json().canEdit).toBe(true)
+    expect(unclear.response.json().canEdit).toBe(false)
+    expect(valid.response.json().canEdit).toBe(false)
+  })
+
+  it('names only people who may still decide', async () => {
+    const reviewers = [{ userId: AUTHOR_ID }, { userId: USER_ID }, { userId: LATER_REVIEWER_ID }]
+    const second = {
+      approval_stages: [{ ...stage, status: 'approved' }, { ...stage, id: LATER_STAGE_ID, position: 2, reviewer_snapshot: reviewers }],
+      approval_decisions: [{ id: '60000000-0000-4000-8000-00000000000c', approval_stage_id: STAGE_ID, decided_by: USER_ID, decision: 'approved', reason: null, created_at: at(11) }],
+    }
+    const strict = await load({ visibleRows: second })
+    const open = await load({ visibleRows: { ...second, approval_requests: [{ ...(visible.approval_requests as Rows[])[0], self_approval_allowed: true, allow_same_reviewer_across_stages: true }] } })
+
+    expect(strict.response.json().waitingFor).toEqual(['Sam'])
+    expect(open.response.json().waitingFor).toEqual(['Mika', 'Alex', 'Sam'])
+  })
+
+  it('tells a file that cannot be fetched from one that is still being prepared', async () => {
+    const { response } = await load({ missingPaths: ['fertig.jpg'] })
+
+    expect(response.json().media).toMatchObject([{ isReady: true, signedUrl: null }, { isReady: false, signedUrl: null }])
+  })
+
+  it('fails instead of hiding the media when the storage is down', async () => {
+    const { response } = await load({ storageError: new Error('storage down') })
+
+    expect(response.statusCode).toBe(500)
   })
 
   it('works for a post without a text', async () => {

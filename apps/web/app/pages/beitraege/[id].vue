@@ -39,7 +39,7 @@ const group = computed(() => {
   return organization && post.value ? nearestGroup(organization, post.value) : null
 })
 const summary = computed(() => (post.value ? postSummary(post.value, organizationTimezone.value) : null))
-const step = computed(() => (post.value ? postStep(post.value.status) : null))
+const step = computed(() => (post.value ? postStep(post.value) : null))
 
 const reason = ref('')
 const returning = ref(false)
@@ -68,6 +68,11 @@ async function decide(decision: 'approved' | 'changes_requested' | 'rejected') {
   } catch (error) {
     if (error instanceof ApiRequestError && error.code === 'approval_invalidated') {
       decisionError.value = 'Der Beitrag wurde inzwischen geändert. Die Freigabe muss neu starten.'
+      await reload()
+    } else if (error instanceof ApiRequestError && error.statusCode !== undefined && [403, 409].includes(error.statusCode)) {
+      // Jemand anderes hat schon entschieden oder es gibt eine neue Fassung: Erneut versuchen hilft nicht.
+      decisionError.value = 'Deine Entscheidung wurde nicht gespeichert, weil sich der Stand inzwischen geändert hat.'
+      returning.value = false
       await reload()
     } else {
       decisionError.value = 'Die Entscheidung konnte nicht gespeichert werden. Bitte versuche es erneut.'
@@ -142,7 +147,7 @@ function formatTime(value: string): string {
               Weiter bearbeiten
             </NuxtLink>
             <NuxtLink
-              v-else-if="post.status === 'approved' || post.status === 'scheduled'"
+              v-else-if="!post.approvalInvalidated && (post.status === 'approved' || post.status === 'scheduled')"
               to="/assistent"
               class="focus-ring mt-5 inline-flex min-h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold"
             >

@@ -14,6 +14,8 @@ export function registerPostRoutes(app: FastifyInstance, context: ApiRouteContex
     const auth = request.auth!
     const detail = await loadPostDetail({ client: supabaseClients.forUser(auth.accessToken), service: supabaseClients.forService(), roleProvider }, auth, params.id)
     if (!detail) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
+    const missing = detail.media.filter((item) => item.isReady && !item.signedUrl).map((item) => item.id)
+    if (missing.length > 0) request.log.error({ postId: detail.id, postMediaIds: missing, correlationId: request.id }, 'rendered media could not be signed')
     return reply.code(200).send(detail)
   })
 }

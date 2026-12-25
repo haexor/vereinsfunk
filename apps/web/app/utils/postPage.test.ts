@@ -11,7 +11,7 @@ const publication = (platform: string, status: string) => ({ id: platform, platf
 
 describe('postStep', () => {
   it('places every status on the way from draft to published, a rejected post on none', () => {
-    const steps = Object.fromEntries(PostStatusSchema.options.map((status) => [status, postStep(status)]))
+    const steps = Object.fromEntries(PostStatusSchema.options.map((status) => [status, postStep(post({ status }))]))
     expect(steps).toEqual({
       draft: 0, facts_required: 0, generating: 0, draft_ready: 0, render_queued: 0, rendering: 0, changes_requested: 0,
       awaiting_approval: 1, approved: 2, scheduled: 3, publishing: 3, partially_published: 3, failed: 3, published: 4, cancelled: null,
@@ -39,6 +39,38 @@ describe('postSummary', () => {
     const entry = (reason: string, kind = 'changes_requested') => ({ id: reason, kind, actorName: 'Alex', reason, createdAt: '' }) as PostDetail['history'][number]
     expect(summary({ status: 'changes_requested', history: [entry('Neu'), entry('Alt')] })).toEqual({ title: 'Alex wünscht eine Änderung', text: 'Neu' })
     expect(summary({ status: 'cancelled', history: [entry('Passt nicht', 'rejected')] })).toEqual({ title: 'Abgelehnt', text: 'Passt nicht' })
+  })
+
+  it('ignores requests that belong to an earlier version or submission', () => {
+    const history = ['approval_requested', 'version_created', 'changes_requested'].map((kind) => ({ id: kind, kind, actorName: 'Alex', reason: 'Alt', createdAt: '' })) as PostDetail['history']
+    const result = summary({ status: 'changes_requested', approvalInvalidated: true, history })
+    expect(result.title).toBe('Der Beitrag braucht eine neue Freigabe')
+    expect(result.text).toContain('Einwilligung')
+  })
+
+  it('does not claim that a reason is missing when the person may not read it', () => {
+    for (const status of ['changes_requested', 'cancelled'] as const) {
+      expect(summary({ status }).text, status).toContain('nicht sehen')
+      expect(summary({ status }).text, status).not.toContain('nicht angegeben')
+    }
+  })
+
+  it('asks for a new version when an approval no longer counts', () => {
+    for (const status of ['approved', 'scheduled'] as const) {
+      const values = { status, approvalInvalidated: true, publications: [publication('facebook', 'cancelled')] }
+      expect(summary(values).title, status).toBe('Die Freigabe gilt nicht mehr')
+      expect(postStep(post(values)), status).toBe(0)
+    }
+  })
+
+  it('shows what became of a planned post once publishing has started', () => {
+    const planned = (status: string, values: Partial<PostDetail> = {}) => summary({ status: 'scheduled', scheduledFor: '2027-03-13T09:00:00+00:00', publications: [publication('facebook', status)], ...values })
+    expect(planned('action_required').title).toBe('Unklar, ob der Beitrag erschienen ist')
+    expect(planned('action_required').text).toContain('nicht noch einmal')
+    expect(planned('action_required', { approvalInvalidated: true }).title).toBe('Unklar, ob der Beitrag erschienen ist')
+    expect(planned('failed')).toEqual({ title: 'Das Veröffentlichen hat nicht geklappt', text: 'Facebook: nicht erschienen.' })
+    expect(planned('uploading').title).toBe('Wird gerade veröffentlicht')
+    expect(planned('cancelled').title).toBe('Nicht mehr eingeplant')
   })
 
   it('does not promise that a planned post appears on its own', () => {

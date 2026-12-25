@@ -35,11 +35,12 @@ export const PostDetailSchema = z.object({
     caption: z.string(),
     authorName: z.string().nullable(),
   }).nullable(),
-  // signedUrl ist null, wenn das Bild noch nicht fertig oder nicht abrufbar ist.
+  // signedUrl ist null, solange die Datei nicht fertig ist (isReady) oder wenn sie nicht abrufbar ist.
   media: z.array(z.object({
     id: UuidSchema,
     mimeType: z.string().nullable(),
     altText: z.string(),
+    isReady: z.boolean(),
     signedUrl: z.url().nullable(),
   })),
   // Die Stufe, die die aufrufende Person jetzt entscheiden kann.
@@ -54,6 +55,7 @@ export const PostDetailSchema = z.object({
   waitingFor: z.array(z.string()),
   // Die Freigabe gilt nicht mehr, weil sich etwas geaendert hat; der Beitrag muss neu eingereicht werden.
   approvalInvalidated: z.boolean(),
+  // Die Person kann in der Textwerkstatt an diesem Beitrag weiterarbeiten.
   canEdit: z.boolean(),
   publications: z.array(z.object({
     id: UuidSchema,

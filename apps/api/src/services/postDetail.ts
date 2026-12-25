@@ -18,6 +18,8 @@ interface DecisionRow { id: string; approval_stage_id: string; decided_by: strin
 interface RouteChangeRow { id: string; changed_by: string; reason: string; created_at: string }
 
 const SIGNED_URL_SECONDS = 600
+// Ab hier kann der Beitrag beim Anbieter stehen; accept_text_generation_candidate lehnt eine neue Fassung ab.
+const POSSIBLY_PUBLISHED = ['uploading', 'processing', 'published', 'unknown', 'action_required']
 
 /**
  * Bilder einer Fassung zum Ansehen. post_media und media_derivatives verlangen per RLS eine
@@ -34,12 +36,13 @@ async function signedPostMedia(service: SupabaseClient, organizationId: string, 
   if (derivatives.error) throw derivatives.error
   const paths = derivatives.data.filter((row) => row.status === 'ready').map((row) => row.object_path as string)
   const signed = paths.length > 0 ? await service.storage.from('rendered-media').createSignedUrls(paths, SIGNED_URL_SECONDS) : null
+  if (signed?.error) throw signed.error
   const urlByPath = new Map((signed?.data ?? []).map((entry) => [entry.path, entry.signedUrl]))
   return media.data.map((row) => {
     const derivative = derivatives.data.find((item) => item.id === row.media_derivative_id)
     return {
       id: row.id as string, altText: row.alt_text as string, mimeType: (derivative?.mime_type as string | undefined) ?? null,
-      signedUrl: urlByPath.get(derivative?.object_path as string) || null,
+      isReady: derivative?.status === 'ready', signedUrl: urlByPath.get(derivative?.object_path as string) || null,
     }
   })
 }
@@ -69,14 +72,17 @@ export async function loadPostDetail(
   const version = versions.find((row) => row.id === post.data!.current_version_id) ?? null
   const currentRequest = requests.filter((row) => row.post_version_id === version?.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const requestIds = requests.map((row) => row.id)
-  const [decisions, routeChanges, stages, publications] = await Promise.all([
+  const [decisions, routeChanges, stages, publications, workshopSession] = await Promise.all([
     fetchAllRowsForIds<DecisionRow>(requestIds, (batch, from, to) => client.from('approval_decisions').select('id, approval_stage_id, decided_by, decision, reason, created_at').in('approval_request_id', batch).order('id').range(from, to)),
     fetchAllRowsForIds<RouteChangeRow>(requestIds, (batch, from, to) => client.from('approval_route_changes').select('id, changed_by, reason, created_at').in('approval_request_id', batch).order('id').range(from, to)),
     fetchAllRowsForIds<StageRow>(currentRequest ? [currentRequest.id] : [], (batch, from, to) =>
       client.from('approval_stages').select('id, position, label, is_minor_stage, status, reviewer_snapshot, deadline_at').in('approval_request_id', batch).order('position').range(from, to)),
     fetchAllRowsForIds<{ id: string; platform: string; status: string; scheduled_for: string | null }>(version ? [version.id] : [], (batch, from, to) =>
       client.from('publications').select('id, platform, status, scheduled_for').in('post_version_id', batch).order('platform').order('id').range(from, to)),
+    // Lesbar fuer die Person, die ihn schreibt, und fuer alle mit post.edit.
+    client.from('composition_sessions').select('id').eq('post_id', postId).limit(1).maybeSingle(),
   ])
+  if (workshopSession.error) throw workshopSession.error
 
   // Nur die gerade offene Stufe: Wer in einer spaeteren prueft, erfaehrt der Autor erst, wenn sie offen ist.
   const openStage = currentRequest && !currentRequest.invalidated_at ? stages.find((row) => row.status === 'open' || row.status === 'stalled') : undefined
@@ -89,7 +95,13 @@ export async function loadPostDetail(
     : new Set<string>()
   const canDecide = openStage !== undefined && decidable.has(openStage.id)
 
-  const waitingIds = reviewerIds.filter((id) => !decisions.some((row) => row.approval_stage_id === openStage?.id && row.decided_by === id))
+  // Wer noch entscheiden kann, nach denselben Regeln wie authz.can_decide_stage().
+  const closedStageIds = stages
+    .filter((row) => openStage && (row.id === openStage.id || (!currentRequest?.allow_same_reviewer_across_stages && row.position < openStage.position)))
+    .map((row) => row.id)
+  const waitingIds = reviewerIds.filter((id) =>
+    (currentRequest?.self_approval_allowed || id !== version?.created_by_user_id)
+    && !decisions.some((row) => closedStageIds.includes(row.approval_stage_id) && row.decided_by === id))
   const userIds = [...new Set([...versions.map((row) => row.created_by_user_id), ...decisions.map((row) => row.decided_by), ...routeChanges.map((row) => row.changed_by), ...waitingIds])]
     .filter((id): id is string => id !== null)
   const [profiles, media, blockers, roles] = await Promise.all([
@@ -113,8 +125,12 @@ export async function loadPostDetail(
     ...versions.map((row) => ({ id: row.id, kind: 'version_created' as const, actorName: nameOf(row.created_by_user_id), reason: null, createdAt: row.created_at })),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
+  const status = post.data.status as string
+  const approvalInvalidated = Boolean(currentRequest?.invalidated_at)
+  const approvalLapsed = approvalInvalidated && ['approved', 'scheduled'].includes(status) && !publications.some((row) => POSSIBLY_PUBLISHED.includes(row.status))
+
   return PostDetailSchema.parse({
-    id: postId, organizationId, departmentId, teamId, status: post.data.status, scheduledFor: post.data.scheduled_for,
+    id: postId, organizationId, departmentId, teamId, status, scheduledFor: post.data.scheduled_for,
     version: version ? { id: version.id, title: version.title, caption: version.caption, authorName: nameOf(version.created_by_user_id) } : null,
     media,
     decision: openStage && canDecide
@@ -124,8 +140,8 @@ export async function loadPostDetail(
         }
       : null,
     waitingFor: waitingIds.map(nameOf).filter((name) => name !== null),
-    approvalInvalidated: Boolean(currentRequest?.invalidated_at),
-    canEdit: ['draft_ready', 'changes_requested'].includes(post.data.status as string) && hasPermission(roles, 'post.edit'),
+    approvalInvalidated,
+    canEdit: (['draft_ready', 'changes_requested'].includes(status) || approvalLapsed) && workshopSession.data !== null && hasPermission(roles, 'post.create'),
     publications: publications.map((row) => ({ id: row.id, platform: row.platform, status: row.status, scheduledFor: row.scheduled_for })),
     history,
   })
