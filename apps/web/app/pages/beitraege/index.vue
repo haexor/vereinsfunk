@@ -2,7 +2,7 @@
 import { CheckCircle2, Clock3, FileText } from '@lucide/vue'
 import { MediaAssetSummarySchema, TextWorkshopDraftRowSchema, type MediaAssetSummary } from '@vereinsfunk/contracts'
 import { z } from 'zod'
-import { ApiRequestError } from '../utils/apiClient'
+import { ApiRequestError } from '../../utils/apiClient'
 const api = useApiClient()
 const activeScope = await useActiveScope()
 const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organizationTimezone: timezone } = activeScope
@@ -38,18 +38,9 @@ async function loadMedia() {
   }
 }
 watch(onlyMyMedia, () => void loadMedia())
-// draft_ready/changes_requested haben noch keine (gueltige) Freigabeanfrage laufen -- /freigaben
-// zeigt nur, was gerade auf eine Entscheidung der aufrufenden Person wartet, und wertet
-// postVersionId nicht aus. Fuer diese beiden Stati fuehrt der Weg zurueck in die Textwerkstatt,
-// wo die Sitzung des Beitrags vorausgefuellt weitergefuehrt werden kann.
-const RESUMABLE_IN_TEXTWORKSHOP = new Set(['draft_ready', 'changes_requested'])
 // Deckungsgleich mit delete_post_if_deletable (Migration 2026082408): loeschbar ist nur, was noch
 // keine Freigabeanfrage durchlaufen hat.
 const DELETABLE_POST_STATUSES = new Set(['draft', 'facts_required', 'generating', 'draft_ready', 'changes_requested'])
-function postHref(post: { id: string; status: string; current_version_id: string | null }) {
-  if (RESUMABLE_IN_TEXTWORKSHOP.has(post.status)) return `/erstellen?postId=${post.id}`
-  return post.current_version_id ? `/freigaben?postVersionId=${post.current_version_id}` : '/erstellen'
-}
 function draftLabel(draft: z.infer<typeof TextWorkshopDraftRowSchema>) {
   const firstFact = draft.payload.factsText.split('\n').find((line) => line.trim())
   return firstFact?.split(':').slice(1).join(':').trim() || draft.payload.observation.trim() || 'Textwerkstatt-Entwurf'
@@ -137,7 +128,7 @@ async function deleteWorkshopDraft(draft: z.infer<typeof TextWorkshopDraftRowSch
       <p v-if="postsLoading" class="p-8 text-sm text-[#727a75]">Lade Beiträge …</p>
       <p v-else-if="postsError" class="p-5 text-sm text-red-700">{{ postsError }}</p>
       <div v-for="post in posts" :key="post.id" class="flex items-center justify-between gap-3 p-5 hover:bg-[#fafaf7]">
-        <NuxtLink :to="postHref(post)" class="min-w-0 flex-1">
+        <NuxtLink :to="`/beitraege/${post.id}`" class="min-w-0 flex-1">
           <strong class="text-sm">Entwurf</strong>
           <span class="ml-3 text-xs text-[#737a75]">{{ post.status }}</span>
           <time class="ml-3 text-xs text-[#737a75]">{{ new Date(post.created_at).toLocaleDateString('de-DE') }}</time>

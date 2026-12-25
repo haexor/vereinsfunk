@@ -88,6 +88,8 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `ListRow` | Zeile einer Liste, die zu etwas führt | Zeichen links, Titel, zweite Zeile, Aktion als Wort; die ganze Zeile ist der Link | `components/ListRow.vue` |
 | `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |
 | `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Datum, Gegner, Ergebnis; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört | `components/PlayerboardMatchPicker.vue` |
+| `PostPreview` | Beitrag, wie er erscheint | Gruppe, Bilder und genau der Text, der veröffentlicht wird | `components/PostPreview.vue` |
+| `PostProgress` | Stand eines Beitrags | vier Stationen; bei einem abgelehnten Beitrag weglassen | `components/PostProgress.vue` |
 | `KpiCard` | Eine Kennzahl | optional Symbol (nicht auf dem Telefon) und Trend | `components/KpiCard.vue` |
 | `UsageBar` | Verbrauch gegen eine Grenze | ohne Grenze nur der Wert | `components/UsageBar.vue` |
 | `PlatformIcon` | Zeichen einer Zielplattform | Farbe der Plattform | `components/PlatformIcon.vue` |

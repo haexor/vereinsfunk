@@ -418,7 +418,7 @@ function formatDate(value: string | null) {
         <section class="card p-5">
           <div class="mb-4 flex items-center gap-2"><CheckCircle2 :size="17" class="text-forest" /><h2 class="font-display text-base font-bold">Deine offenen Freigaben</h2></div>
           <div v-if="workspace?.pendingApprovals.length" class="space-y-3">
-            <NuxtLink v-for="item in workspace.pendingApprovals" :key="item.stageId" to="/freigaben" class="block rounded-xl border border-[#e2e5de] p-3 transition hover:bg-[#f6f8f3]">
+            <NuxtLink v-for="item in workspace.pendingApprovals" :key="item.stageId" :to="`/beitraege/${item.postId}`" class="block rounded-xl border border-[#e2e5de] p-3 transition hover:bg-[#f6f8f3]">
               <p class="text-sm font-semibold">{{ item.title || item.label }}</p><p class="mt-1 text-xs text-[#727a75]">{{ item.label }} · {{ formatDate(item.deadlineAt) }}</p>
             </NuxtLink>
           </div>
