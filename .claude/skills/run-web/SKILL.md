@@ -21,10 +21,12 @@ Antwortet Supabase nicht: `pnpm db:start`.
 `.env` ist gitignored und fehlt deshalb in **jedem frisch angelegten Worktree**. Ohne sie startet der Server, liefert aber auf jeder Route eine Nuxt-500-Seite mit `supabaseUrl is required`. Die 500-Seite nutzt das App-CSS nicht — sie sieht aus wie ein kaputtes Stylesheet, ist aber ein fehlendes Env.
 
 ```bash
-cp /home/haex/Projekte/vereinsfunk/apps/web/.env apps/web/.env
+cp apps/web/.env.example apps/web/.env
+eval "$(pnpm exec supabase status -o env | grep '^ANON_KEY=')"
+sed -i "s|^NUXT_PUBLIC_SUPABASE_ANON_KEY=.*|NUXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY|" apps/web/.env
 ```
 
-Die Datei enthält `NUXT_PUBLIC_API_BASE`, `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_ANON_KEY`. Vorlage: `apps/web/.env.example`.
+Die Datei enthält `NUXT_PUBLIC_API_BASE`, `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_ANON_KEY`.
 
 ## Starten und stoppen
 
@@ -45,20 +47,32 @@ Seed-User aus `supabase/seed.sql`, Passwort für alle: `local-demo-password`
 | E-Mail | Rolle |
 |---|---|
 | `lena@example.local` | Vereinsinhaberin — voller Zugriff, für die meisten Seiten die richtige Wahl |
-| `jonas@example.local` | Mitglied |
+| `jonas@example.local` | Inhaber eines zweiten Vereins (TSV Südstadt), für Fragen der Mandantentrennung |
 | `betreiber@example.local` | Plattform-Admin, bewusst **ohne** Vereinsmitgliedschaft (für `/plattform-admin/*`) |
 
-**Direkt `/anmelden` ansteuern, nicht `/`.** Von `/` aus läuft die Umleitung client-seitig, und `networkidle` ist durch, bevor das Formular im DOM steht — `fill` scheitert dann still und man landet wieder auf der Anmeldung.
-
-Nach dem Klick auf das Ende der Umleitung warten, nicht auf `networkidle`:
+`/anmelden` verschickt nur einen Anmeldelink, ein Passwortfeld gibt es nicht. Die Seed-Konten haben aber ein Passwort: Die Sitzung direkt bei Supabase holen und in den `localStorage` legen, wo die App sie erwartet.
 
 ```js
-await page.goto('http://localhost:4200/anmelden', { waitUntil: 'networkidle' })
-await page.fill('input[type="email"]', 'lena@example.local')
-await page.fill('input[type="password"]', 'local-demo-password')
-await page.click('button:has-text("Anmelden")')
-await page.waitForURL((u) => !u.pathname.startsWith('/anmelden'), { timeout: 60000 })
+const response = await fetch('http://127.0.0.1:4260/auth/v1/token?grant_type=password', {
+  method: 'POST',
+  headers: { apikey: process.env.ANON_KEY, 'content-type': 'application/json' },
+  body: JSON.stringify({ email: 'lena@example.local', password: 'local-demo-password' }),
+})
+const session = await response.json()
+if (!session.access_token) throw new Error('Anmeldung fehlgeschlagen')
+// Sofort benutzt, lehnt PostgREST das frische Token gelegentlich mit 401 ab.
+await new Promise((resolve) => setTimeout(resolve, 2500))
+
+const context = await browser.newContext()
+// Der Schlüssel folgt aus dem Host in NUXT_PUBLIC_SUPABASE_URL (127.0.0.1 -> sb-127-auth-token).
+await context.addInitScript((value) => localStorage.setItem('sb-127-auth-token', value), JSON.stringify(session))
+const page = await context.newPage()
+await page.goto('http://localhost:4200/', { waitUntil: 'networkidle' })
 ```
+
+Bleibt die Seite auf `/anmelden`, passt der Schlüssel im `localStorage` nicht zur Supabase-URL. `ANON_KEY` liefert `pnpm exec supabase status -o env`.
+
+Den Anmeldelink selbst prüfen: Er geht lokal an kein echtes Postfach, sondern an den Mail-Fänger von Supabase (`supabase status` nennt die Adresse).
 
 Die Session hängt am Browser-Context, ein Login pro Lauf reicht für alle Routen.
 
