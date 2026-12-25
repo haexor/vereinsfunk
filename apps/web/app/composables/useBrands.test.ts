@@ -2,7 +2,7 @@ import { computed, effectScope, nextTick, ref, watch, type EffectScope, type Ref
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ActiveScope } from './useScope'
 import type { SessionState } from './useSession'
-import { clearBrandVariables, forgetBrands, useBrands } from './useBrands'
+import { forgetBrands, useBrands } from './useBrands'
 import { useScopedLoad } from './useLatestRequest'
 
 const ORGANIZATION_ID = '10000000-0000-4000-8000-000000000001'
@@ -165,15 +165,6 @@ describe('useBrands', () => {
     scope.value = team
     await nextTick()
     expect(rootStyle.get('--brand')).toBe('#304050')
-  })
-
-  it('can take every brand colour off the page again', async () => {
-    await mountBrands(ref(club)).ready
-    await nextTick()
-    expect(rootStyle.size).toBeGreaterThan(0)
-
-    clearBrandVariables()
-    expect([...rootStyle.keys()]).toEqual([])
   })
 
   it('remembers the colours of the active group', async () => {

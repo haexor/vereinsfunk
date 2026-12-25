@@ -37,18 +37,21 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
 
+  // Beim ersten Seitenaufruf hat der Server die angefragte Seite schon gerendert. Ein Wechsel auf ein
+  // anderes Layout waehrend der Hydration liesse die Seite leer -- dann laedt der Browser das Ziel neu.
+  const options = useNuxtApp().isHydrating ? { external: true, replace: true } : undefined
   const session = await useSession()
-  if (!session.value) return navigateTo({ path: '/anmelden', query: { redirect: to.fullPath } })
+  if (!session.value) return navigateTo({ path: '/anmelden', query: { redirect: to.fullPath } }, options)
 
   // Der Plattform-Admin ist der Betreiber, kein Vereinsnutzer: sein Konto kann seit
   // 2026080602_platform_admin_separation.sql ueberhaupt keine Vereinsmitgliedschaft mehr
   // halten. Damit hat es weder in der Vereinsoberflaeche noch im Onboarding-Wizard etwas
   // verloren -- der gesamte Vereinsteil der App liegt hinter dieser Weiche.
   if (session.value.isPlatformAdmin) {
-    if (!to.path.startsWith('/plattform-admin')) return navigateTo('/plattform-admin')
+    if (!to.path.startsWith('/plattform-admin')) return navigateTo('/plattform-admin', options)
     return
   }
-  if (to.path.startsWith('/plattform-admin')) return navigateTo('/')
+  if (to.path.startsWith('/plattform-admin')) return navigateTo('/', options)
 
-  if (to.path !== '/onboarding' && session.value.scopes.length === 0) return navigateTo('/onboarding')
+  if (to.path !== '/onboarding' && session.value.scopes.length === 0) return navigateTo('/onboarding', options)
 })

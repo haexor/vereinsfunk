@@ -175,11 +175,6 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
   return { colors, logoUrl, remembered: rememberedColors !== null, ready }
 }
 
-/** Fuer Seiten ohne Vereinsmarke, wenn der Server die Farben schon an <html> geschrieben hat. */
-export function clearBrandVariables() {
-  for (const name of Object.keys(brandVariables(DEFAULT_BRAND))) document.documentElement.style.removeProperty(name)
-}
-
 /** Beim Abmelden: nichts von der Marke bleibt auf einem geteilten Geraet zurueck. */
 export async function forgetBrands() {
   const logoUrls = useLogoUrls()
