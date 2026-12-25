@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { selectableTeams, type ActiveScope } from '../composables/useScope'
+import { fromScopeSelection, selectableTeams, toScopeSelection, type ActiveScope } from '../composables/useScope'
 import type { SessionScope } from '../composables/useSession'
 import { initialsOf } from '../utils/initials'
 import type { SidebarClasses } from '../utils/sidebarBrand'
@@ -34,22 +34,10 @@ function selectOrganization(organizationId: string) {
 }
 
 const scopeSelection = computed({
-  get: () =>
-    scope.value?.teamId
-      ? `team:${scope.value.teamId}`
-      : scope.value?.departmentId
-        ? `department:${scope.value.departmentId}`
-        : 'organization',
+  get: () => toScopeSelection(scope.value),
   set: (value: string) => {
-    if (!scope.value) return
-    const { organizationId } = scope.value
-    const [level, id = null] = value.split(':')
-    if (level === 'team') {
-      const department = props.organization.departments.find((item) => item.teams.some((team) => team.id === id))
-      if (department) scope.value = { organizationId, departmentId: department.id, teamId: id }
-    } else {
-      scope.value = { organizationId, departmentId: level === 'department' ? id : null, teamId: null }
-    }
+    const selected = scope.value && fromScopeSelection(props.organization, value)
+    if (selected) scope.value = selected
   },
 })
 </script>

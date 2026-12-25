@@ -35,13 +35,14 @@ function clubEventRow(overrides: Record<string, unknown> = {}) {
 const SOCIAL_CONNECTIONS = [{ id: 'channel-instagram', platform: 'instagram', status: 'active', archived_at: null, responsible_profile_id: null }]
 const CHANNEL_SCOPES = [{ social_connection_id: 'channel-instagram', scope: 'organization', department_id: null, team_id: null, can_schedule: true }]
 
-function clientsFor(options: { fixture?: Record<string, unknown>; clubEvent?: Record<string, unknown>; onRpc?: (params: Record<string, unknown>) => void; onSessionUpdate?: (values: Record<string, unknown>) => void }): SupabaseClientFactory {
+function clientsFor(options: { fixture?: Record<string, unknown>; clubEvent?: Record<string, unknown>; visibleMedia?: unknown[]; onRpc?: (params: Record<string, unknown>) => void; onSessionUpdate?: (values: Record<string, unknown>) => void }): SupabaseClientFactory {
   return {
     forUser: () => ({
       from: (table: string) => {
         if (table === 'fixtures') return chain({ data: options.fixture ?? null, error: null })
         if (table === 'club_events') return chain({ data: options.clubEvent ?? null, error: null })
         if (table === 'teams') return chain({ data: null, error: null })
+        if (table === 'media_assets') return chain({ data: options.visibleMedia ?? [], error: null })
         // organizations_select_member verlangt eine Vereinsrolle, die Abteilungsmitglieder nicht haben.
         if (table === 'organizations') return chain({ data: null, error: { code: 'PGRST116', message: 'no rows' } })
         if (table === 'policy_settings') {
@@ -56,9 +57,11 @@ function clientsFor(options: { fixture?: Record<string, unknown>; clubEvent?: Re
     forService: () => ({
       from: (table: string) => {
         if (table === 'organizations') return chain({ data: { timezone: 'Europe/Berlin' }, error: null })
+        if (table === 'media_assets') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, mime_type: 'image/jpeg', upload_status: 'ready', people_reviewed_at: '2026-10-20T04:00:00Z' }, error: null })
         if (table === 'platform_settings') return chain({ data: null, error: null })
         if (table === 'llm_provider_configurations') return chain({ data: [{ id: '3f000000-9000-4000-8000-000000000001' }], error: null })
         if (table === 'composition_sessions') return { update: (values: Record<string, unknown>) => { options.onSessionUpdate?.(values); return chain({ data: null, error: null }) } }
+        if (table === 'composition_session_post_media') return { upsert: async () => ({ error: null }) }
         throw new Error(`unexpected service table: ${table}`)
       },
       rpc: async (_name: string, params: Record<string, unknown>) => {
@@ -144,6 +147,24 @@ describe('Textwerkstatt: Anlass aus dem Kalender', () => {
     expect(response.statusCode).toBe(404)
     expect(response.json()).toMatchObject({ error: 'fixture_not_found_in_department' })
     expect(rpcCalled).toBe(false)
+  })
+
+  it('starts a session of a team only with its own fixture', async () => {
+    const start = async (teamId: string) =>
+      (await inject(clientsFor({ fixture: fixtureRow({ team_id: teamId }) }), { method: 'POST', url: '/v1/text-workshop/sessions', payload: { ...sessionPayload, teamId: TEAM_ID, fixtureId: FIXTURE_ID } })).statusCode
+    expect(await start(TEAM_ID)).toBe(202)
+    expect(await start(OTHER_TEAM_ID)).toBe(404)
+  })
+
+  it('starts a session of a team only with media the person can see', async () => {
+    const mediaAssetId = '3f000000-0000-4000-8000-000000000006'
+    const start = async (visibleMedia: unknown[]) => {
+      let started = false
+      const response = await inject(clientsFor({ visibleMedia, onRpc: () => { started = true } }), { method: 'POST', url: '/v1/text-workshop/sessions', payload: { ...sessionPayload, teamId: TEAM_ID, mediaAssetIds: [mediaAssetId] } })
+      return { statusCode: response.statusCode, started }
+    }
+    expect(await start([{ id: mediaAssetId }])).toEqual({ statusCode: 202, started: true })
+    expect(await start([])).toEqual({ statusCode: 404, started: false })
   })
 
   it('keeps a session without occasion unlinked', async () => {

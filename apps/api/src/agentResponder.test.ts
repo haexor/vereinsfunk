@@ -8,7 +8,7 @@ import { createSecretBox } from '@vereinsfunk/secrets'
 import type * as AgentModule from './agent.js'
 import type { SupabaseClientFactory } from './app.js'
 import { ciphertextToBytea } from '@vereinsfunk/secrets'
-import { chain, DEPARTMENT_ID, ORGANIZATION_ID, signAccessToken, startApp, USER_ID } from './testSupport.js'
+import { chain, DEPARTMENT_ID, ORGANIZATION_ID, signAccessToken, startApp, TEAM_ID, USER_ID } from './testSupport.js'
 
 const capturedProviderOptions: { apiKey: string; model: string; baseUrl?: string }[] = []
 
@@ -68,10 +68,11 @@ function messageRow(role: 'user' | 'assistant', content: string): Record<string,
 // loadWorkspace ab -- posts/club_events/approval_stages/composition_sessions/publications leer zu
 // lassen vermeidet die jeweiligen Folgeabfragen (post_versions, approval_requests,
 // generation_candidates, publication_attempts).
-function userClientForMessagesRoute(): SupabaseClient {
+function userClientForMessagesRoute(conversation: Record<string, unknown> = {}, visibleMedia: unknown[] = []): SupabaseClient {
   return {
     from: (table: string) => {
-      if (table === 'agent_conversations') return chain({ data: conversationRow(), error: null })
+      if (table === 'agent_conversations') return chain({ data: { ...conversationRow(), ...conversation }, error: null })
+      if (table === 'media_assets') return chain({ data: visibleMedia, error: null })
       if (table === 'agent_messages') return chain({ data: [], error: null })
       if (table === 'posts' || table === 'club_events' || table === 'approval_stages' || table === 'composition_sessions' || table === 'publications') {
         return chain({ data: [], error: null })
@@ -212,5 +213,19 @@ describe('POST /v1/agent/conversations/:id/messages without an agentResponder ov
     const response = await postMessage(clients, UNMATCHED_QUESTION, [MEDIA_ASSET_ID])
     expect(response.statusCode).toBe(422)
     expect(response.json()).toMatchObject({ error: 'agent_media_not_ready_or_out_of_scope' })
+  })
+
+  // Die Abteilung stimmt auch bei Medien, die die Mannschaft nicht sehen darf.
+  it.each([
+    ['accepts an attachment the person sees', [{ id: MEDIA_ASSET_ID }], 201],
+    ['rejects department media the person cannot see', [], 422],
+  ])('%s in the conversation of a team', async (_name, visibleMedia, expected) => {
+    const clients: SupabaseClientFactory = {
+      forUser: () => userClientForMessagesRoute({ department_id: DEPARTMENT_ID, team_id: TEAM_ID }, visibleMedia),
+      forService: () => serviceClientForMessagesRoute({ data: null, error: null }, { data: null, error: null }, [
+        { id: MEDIA_ASSET_ID, organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, upload_status: 'ready' },
+      ]),
+    }
+    expect((await postMessage(clients, UNMATCHED_QUESTION, [MEDIA_ASSET_ID])).statusCode).toBe(expected)
   })
 })
