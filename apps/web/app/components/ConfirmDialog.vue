@@ -4,6 +4,9 @@ const route = useRoute()
 // Wer die Seite verlaesst, hat nicht bestaetigt.
 watch(() => route.fullPath, () => pendingConfirm.value?.settle(false))
 
+const reason = ref('')
+watch(pendingConfirm, () => { reason.value = '' })
+
 // Escape schliesst ueber update:open; ein Klick daneben schliesst einen AlertDialog nicht.
 function onOpenChange(open: boolean) {
   if (!open) pendingConfirm.value?.settle(false)
@@ -17,9 +20,10 @@ function onOpenChange(open: boolean) {
         <ShadcnAlertDialogTitle class="font-display">{{ pendingConfirm.title }}</ShadcnAlertDialogTitle>
         <ShadcnAlertDialogDescription :class="{ 'sr-only': !pendingConfirm.description }">{{ pendingConfirm.description ?? 'Bitte bestätigen oder abbrechen.' }}</ShadcnAlertDialogDescription>
       </ShadcnAlertDialogHeader>
+      <UiTextarea v-if="pendingConfirm.reason" v-model="reason" :label="pendingConfirm.reason.label" :maxlength="pendingConfirm.reason.maxLength" rows="3" />
       <ShadcnAlertDialogFooter>
         <ShadcnAlertDialogCancel class="border-input">Abbrechen</ShadcnAlertDialogCancel>
-        <ShadcnButton variant="destructive" @click="pendingConfirm.settle(true)">{{ pendingConfirm.action }}</ShadcnButton>
+        <ShadcnButton variant="destructive" @click="pendingConfirm.settle(true, reason)">{{ pendingConfirm.action }}</ShadcnButton>
       </ShadcnAlertDialogFooter>
     </ShadcnAlertDialogContent>
   </ShadcnAlertDialog>

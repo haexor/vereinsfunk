@@ -67,7 +67,7 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | ---------- | ---------- | --------- | ---- |
 | `ShadcnButton` | Jede Aktion | `default` für die Hauptaktion, `outline` und `ghost` für ruhige, `destructive` für Löschen | `@haex-space/ui` |
 | `UiInput`, `UiTextarea` | Eingaben in neuer Oberfläche | Beschriftung und Fehlertext gehören zum Feld | `@haex-space/ui` |
-| `ConfirmDialog` | Bestätigung vor Löschen und Widerrufen | über `confirmAction()` öffnen, nie selbst einsetzen | `components/ConfirmDialog.vue` |
+| `ConfirmDialog` | Bestätigung vor Löschen, Widerrufen und Verwerfen | über `confirmAction()` öffnen, mit freiwilligem Grund über `confirmWithReason()`; nie selbst einsetzen | `components/ConfirmDialog.vue` |
 | `Select*` | Auswahl aus einer festen Liste | Tastatur und Fokus über reka-ui | `components/ui/select/` |
 | `SearchableSelect` | Auswahl aus einer langen oder gruppierten Liste | Suchfeld, Gruppen | `components/SearchableSelect.vue` |
 | `PageSaveFab` | Speichern einer ganzen Seite | über `usePageSaveFab` anmelden, nie selbst einsetzen | `components/PageSaveFab.vue` |
@@ -102,8 +102,8 @@ nicht die Seite. Jede Seite muss auf dem Telefon ohne waagerechtes Scrollen bedi
 - **Falsche Eingabe**: roter Text direkt am Feld.
 - **Hinweis**: gelber Text dort, wo die Person nach der Aktion hinsieht. Wechselt die Ansicht, steht er in der neuen.
 - **Leer**: ein Satz, was hier erscheinen wird. Ein Ladefehler sieht nie wie eine leere Liste aus.
-- **Löschen und Widerrufen**: `confirmAction()` nennt, was gelöscht wird und welche Folgen das hat. Der Knopf
-  trägt die Aktion als Text. Das `confirm()` des Browsers wird nicht verwendet.
+- **Löschen, Widerrufen und Verwerfen**: `confirmAction()` nennt, was verloren geht und welche Folgen das hat.
+  Der Knopf trägt die Aktion als Text. Das `confirm()` des Browsers wird nicht verwendet.
 - **Tastatur und Fokus**: jedes bedienbare Element zeigt `.focus-ring`.
 
 ## 7. Gebote und Verbote
@@ -126,8 +126,6 @@ halten sich sofort daran:
 - Die meisten Seiten nutzen feste Farbwerte statt der Rollen, besonders für Nebentext und Linien.
 - Die meisten Buttons und Felder sind noch rohe Elemente.
 - Viele Fehlermeldungen sind gelb statt rot.
-- `pages/einwilligungen.vue` und `components/PlayerboardPointEntry.vue` nutzen noch `confirm()`. Das erste braucht
-  ein Feld für den Grund, das zweite fragt beim Verlassen der Seite.
 - Mehrere Seiten nutzen ein natives `<select>`.
 
 ## 9. Prüfungen
