@@ -121,8 +121,8 @@ describe('Paket 020: Rechtliche Pflichten und Datenschutzbetrieb', () => {
               }
               throw new Error(`unexpected table: ${table}`)
             },
-            rpc: async (fn: string) => {
-              if (fn === 'select_expired_raw_media' || fn === 'select_expired_consent_evidence') return { data: [], error: null }
+            rpc: (fn: string) => {
+              if (fn === 'select_expired_raw_media' || fn === 'select_expired_consent_evidence') return chain({ data: [], error: null })
               throw new Error(`unexpected rpc: ${fn}`)
             },
             storage: { from: () => ({ list: async () => ({ data: [], error: null }) }) },
@@ -153,8 +153,8 @@ describe('Paket 020: Rechtliche Pflichten und Datenschutzbetrieb', () => {
               if (table === 'retention_deletions') return { insert: async () => ({ error: null }) }
               throw new Error(`unexpected table: ${table}`)
             },
-            rpc: async (fn: string) => {
-              if (fn === 'select_expired_raw_media' || fn === 'select_expired_consent_evidence') return { data: [], error: null }
+            rpc: (fn: string) => {
+              if (fn === 'select_expired_raw_media' || fn === 'select_expired_consent_evidence') return chain({ data: [], error: null })
               throw new Error(`unexpected rpc: ${fn}`)
             },
             storage: { from: () => ({ list: async () => ({ data: [], error: null }) }) },
@@ -189,11 +189,11 @@ describe('Paket 020: Rechtliche Pflichten und Datenschutzbetrieb', () => {
               if (table === 'retention_deletions') return { insert: async () => { retentionDeletionsLogged = true; return { error: null } } }
               throw new Error(`unexpected table: ${table}`)
             },
-            rpc: async (fn: string) => {
+            rpc: (fn: string) => {
               if (fn === 'select_expired_raw_media') {
-                return { data: [{ media_asset_id: '20000000-4000-4000-8000-000000000001', bucket_id: 'raw-media', object_path: 'organizations/x/departments/y/submissions/z/old.jpg' }], error: null }
+                return chain({ data: [{ media_asset_id: '20000000-4000-4000-8000-000000000001', bucket_id: 'raw-media', object_path: 'organizations/x/departments/y/submissions/z/old.jpg' }], error: null })
               }
-              if (fn === 'select_expired_consent_evidence') return { data: [], error: null }
+              if (fn === 'select_expired_consent_evidence') return chain({ data: [], error: null })
               throw new Error(`unexpected rpc: ${fn}`)
             },
             storage: {

@@ -32,6 +32,8 @@ export function registerConsentRequestRoutes(app: FastifyInstance, context: ApiR
     if (departmentId === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const scope = toPermissionScope(input.organizationId, departmentId)
     if (!(await requirePermission(request, reply, 'consent.manage', scope))) return
+    // consent_requests.department_id ist Pflicht: die Anfrage gehoert der Abteilung der Person.
+    if (departmentId === null) return reply.code(422).send({ error: 'person_without_department', correlationId: request.id })
 
     const person = await client.from('directory_people').select('first_name, last_name, is_minor').eq('id', input.directoryPersonId).single()
     if (person.error) throw person.error
