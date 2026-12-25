@@ -601,15 +601,15 @@ describe('structure, memberships and invitations', () => {
   // zusammengesetzte Fremdschluessel auf invitations die Kombination auf null Zeilen filtert).
   it('rejects listing invitations for a department that does not belong to the organization', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () =>
+      forUser: () => ({}) as unknown as SupabaseClient,
+      forService: () =>
         ({
           from: (table: string) => {
             if (table === 'departments') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => ({}) as unknown as SupabaseClient,
-    }
+          }
     const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
@@ -658,16 +658,6 @@ describe('structure, memberships and invitations', () => {
         ({
           rpc: async (fn: string) => (fn === 'email_has_membership' ? { data: false, error: null } : { data: invitationRow, error: null }),
           from: (table: string) => {
-            if (table === 'teams') {
-              return {
-                select: () => ({
-                  eq: () => ({
-                    maybeSingle: async () => ({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, name: 'Erste Mannschaft' }, error: null }),
-                  }),
-                }),
-              }
-            }
-            if (table === 'organizations') return { select: () => ({ eq: () => ({ single: async () => ({ data: { name: 'SV Test' }, error: null }) }) }) }
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
@@ -685,7 +675,7 @@ describe('structure, memberships and invitations', () => {
           },
         },
       },
-      from: auditService.from,
+      from: (table: string) => (table === 'teams' ? chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, name: 'Erste Mannschaft' }, error: null }) : auditService.from(table)),
     }) as unknown as SupabaseClient
     const app = await startApp({
       roleProvider: organizationManagerRoleProvider,

@@ -132,7 +132,7 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
     if (!(await requireAuth(request, reply))) return
     const input = CreateMembershipRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveMembershipScope(client, input.scope, input.scopeId)
+    const scope = await resolveMembershipScope(supabaseClients.forService(), input.scope, input.scopeId)
     if (!scope) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'member.invite', scope))) return
     const roles = await roleProvider.rolesForScope(request.auth!, scope)
@@ -209,6 +209,7 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
       target_role: input.role,
     })
     if (rpc.error) {
+      if (rpc.error.code === '23505') return reply.code(409).send({ error: 'already_a_member', correlationId: request.id })
       if (rpc.error.message.includes('cannot be removed')) return reply.code(409).send({ error: 'cannot_remove_last_owner', correlationId: request.id })
       if (rpc.error.message.includes('not_found')) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
       throw rpc.error

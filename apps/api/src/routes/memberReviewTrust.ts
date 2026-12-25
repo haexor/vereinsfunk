@@ -43,7 +43,7 @@ export function registerMemberReviewTrustRoutes(app: FastifyInstance, context: A
     if (!(await requireAuth(request, reply))) return
     const input = SetMemberReviewTrustRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveMembershipScope(client, input.scope, input.scopeId)
+    const scope = await resolveMembershipScope(supabaseClients.forService(), input.scope, input.scopeId)
     if (!scope) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, POLICY_MANAGE_PERMISSION[input.scope], scope))) return
     const rpc = await client.rpc('set_member_review_trust', {

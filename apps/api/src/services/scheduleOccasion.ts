@@ -19,8 +19,8 @@ export type ScheduleOccasionResult =
   | { ok: true; occasion: ResolvedScheduleOccasion }
   | { ok: false; error: 'fixture_not_found_in_department' | 'event_not_found_in_department' }
 
-async function organizationTimezone(client: SupabaseClient, organizationId: string): Promise<string> {
-  const organization = await client.from('organizations').select('timezone').eq('id', organizationId).single()
+async function organizationTimezone(service: SupabaseClient, organizationId: string): Promise<string> {
+  const organization = await service.from('organizations').select('timezone').eq('id', organizationId).single()
   if (organization.error) throw organization.error
   return organization.data.timezone as string
 }
@@ -37,9 +37,12 @@ function resolved(kind: ScheduleOccasion['kind'], id: string, label: string, sug
 /**
  * Laedt den Anlass im Bereich des Beitrags. Ein Spiel gehoert immer zu einer Abteilung; eine
  * Veranstaltung ohne Abteilung ist vereinsweit und passt zu jedem Bereich des Vereins.
+ * Die Zeitzone kommt ueber die Service Role, weil organizations_select_member eine Vereinsrolle
+ * verlangt; der Aufrufer muss die Berechtigung fuer scope deshalb vorher geprueft haben.
  */
 export async function loadScheduleOccasion(
   client: SupabaseClient,
+  getServiceClient: () => SupabaseClient,
   scope: { organizationId: string; departmentId: string | null },
   reference: ScheduleOccasionReference,
 ): Promise<ScheduleOccasionResult | null> {
@@ -59,7 +62,7 @@ export async function loadScheduleOccasion(
       if (teamRow.error) throw teamRow.error
       team = teamRow.data ? TeamSchema.parse(mapTeamRow(teamRow.data)) : null
     }
-    const factsResult = factsFromFixture(fixture, team, await organizationTimezone(client, scope.organizationId))
+    const factsResult = factsFromFixture(fixture, team, await organizationTimezone(getServiceClient(), scope.organizationId))
     const isResult = fixture.status === 'played' && fixture.homeScore !== null && fixture.awayScore !== null
     const label = fixture.opponentName ? `Spiel gegen ${fixture.opponentName}` : 'Spiel'
     return { ok: true, occasion: resolved('fixture', fixture.id, label, isResult ? 'inform' : 'invite', factsResult, fixture.sourceUpdatedAt ?? fixture.updatedAt) }
@@ -72,7 +75,7 @@ export async function loadScheduleOccasion(
       return { ok: false, error: 'event_not_found_in_department' }
     }
     const clubEvent = mapClubEventRow(eventRow.data)
-    const factsResult = factsFromClubEvent(clubEvent, await organizationTimezone(client, scope.organizationId))
+    const factsResult = factsFromClubEvent(clubEvent, await organizationTimezone(getServiceClient(), scope.organizationId))
     return { ok: true, occasion: resolved('club_event', clubEvent.id, clubEvent.title || 'Veranstaltung', 'invite', factsResult, clubEvent.sourceUpdatedAt ?? clubEvent.updatedAt) }
   }
   return null

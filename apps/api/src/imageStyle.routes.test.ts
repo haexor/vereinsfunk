@@ -149,8 +149,8 @@ describe('POST /v1/image-style-presets', () => {
 
   it('rejects a departmentId that does not belong to the organization', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => userClient({ departments: chain({ data: null, error: null }) }),
-      forService: () => ({}) as unknown as SupabaseClient,
+      forUser: () => ({}) as unknown as SupabaseClient,
+      forService: () => userClient({ departments: chain({ data: null, error: null }) }),
     }
     const app = await startApp({
       roleProvider: organizationManagerRoleProvider,

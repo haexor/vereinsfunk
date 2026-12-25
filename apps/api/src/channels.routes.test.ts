@@ -640,15 +640,14 @@ describe('Paket 012: Kanaele und Social-Accounts', () => {
 
   it('maps the organization_only_flag rejection to 422 when a department tries to set a channel-only policy flag', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () =>
+      forUser: () => ({ rpc: async () => ({ data: null, error: { message: 'organization_only_flag' } }) }) as unknown as SupabaseClient,
+      forService: () =>
         ({
           from: (table: string) => {
             if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             throw new Error(`unexpected table in test fake: ${table}`)
           },
-          rpc: async () => ({ data: null, error: { message: 'organization_only_flag' } }),
         }) as unknown as SupabaseClient,
-      forService: () => ({ from: () => { throw new Error('forService should not be used') } }) as unknown as SupabaseClient,
     }
     const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)

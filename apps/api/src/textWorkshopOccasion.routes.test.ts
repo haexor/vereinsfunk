@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SupabaseClientFactory } from './app.js'
-import { chain, DEPARTMENT_ID, grantingRoleProvider, ORGANIZATION_ID, signAccessToken, startApp, USER_ID } from './testSupport.js'
+import { chain, DEPARTMENT_ID, grantingRoleProvider, ORGANIZATION_ID, signAccessToken, startApp, TEAM_ID, USER_ID } from './testSupport.js'
 
 const FIXTURE_ID = '3f000000-6000-4000-8000-000000000001'
 const CLUB_EVENT_ID = '3f000000-7000-4000-8000-000000000001'
 const OTHER_DEPARTMENT_ID = '3f000000-1100-4000-8000-000000000002'
+const OTHER_ORGANIZATION_ID = '3f000000-1000-4000-8000-000000000002'
+const OTHER_USER_ID = '3f000000-0000-4000-8000-000000000009'
 const SESSION_ID = '3f000000-0000-4000-8000-000000000001'
 
 function fixtureRow(overrides: Record<string, unknown> = {}) {
@@ -38,7 +40,8 @@ function clientsFor(options: { fixture?: Record<string, unknown>; clubEvent?: Re
       from: (table: string) => {
         if (table === 'fixtures') return chain({ data: options.fixture ?? null, error: null })
         if (table === 'club_events') return chain({ data: options.clubEvent ?? null, error: null })
-        if (table === 'organizations') return chain({ data: { timezone: 'Europe/Berlin' }, error: null })
+        // organizations_select_member verlangt eine Vereinsrolle, die Abteilungsmitglieder nicht haben.
+        if (table === 'organizations') return chain({ data: null, error: { code: 'PGRST116', message: 'no rows' } })
         if (table === 'policy_settings') {
           return { select: (columns: string) => chain({ data: columns === 'require_channel_responsible' ? { require_channel_responsible: false } : [], error: null }) }
         }
@@ -50,6 +53,7 @@ function clientsFor(options: { fixture?: Record<string, unknown>; clubEvent?: Re
     }) as unknown as SupabaseClient,
     forService: () => ({
       from: (table: string) => {
+        if (table === 'organizations') return chain({ data: { timezone: 'Europe/Berlin' }, error: null })
         if (table === 'platform_settings') return chain({ data: null, error: null })
         if (table === 'llm_provider_configurations') return chain({ data: [{ id: '3f000000-9000-4000-8000-000000000001' }], error: null })
         if (table === 'composition_sessions') return { update: (values: Record<string, unknown>) => { options.onSessionUpdate?.(values); return chain({ data: null, error: null }) } }
@@ -63,9 +67,9 @@ function clientsFor(options: { fixture?: Record<string, unknown>; clubEvent?: Re
   }
 }
 
-async function inject(clients: SupabaseClientFactory, request: { method: 'GET' | 'POST'; url: string; payload?: Record<string, unknown> }) {
+async function inject(clients: SupabaseClientFactory, request: { method: 'GET' | 'POST'; url: string; payload?: Record<string, unknown> }, userId = USER_ID) {
   const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
-  const token = await signAccessToken(USER_ID)
+  const token = await signAccessToken(userId)
   return app.inject({ ...request, headers: { authorization: `Bearer ${token}` } })
 }
 
@@ -133,5 +137,23 @@ describe('Textwerkstatt: Anlass aus dem Kalender', () => {
     const response = await inject(clientsFor({ onSessionUpdate: () => { sessionUpdated = true } }), { method: 'POST', url: '/v1/text-workshop/sessions', payload: sessionPayload })
     expect(response.statusCode).toBe(202)
     expect(sessionUpdated).toBe(false)
+  })
+
+  // create_text_generation_session findet eine bestehende Sitzung allein ueber diesen Hash im Verein.
+  it('recognizes only a repeated request of the same person in the same scope', async () => {
+    const hashFor = async (payload: Record<string, unknown>, userId = USER_ID) => {
+      let hash: unknown
+      const response = await inject(clientsFor({ onRpc: (params) => { hash = params.p_input_hash } }), { method: 'POST', url: '/v1/text-workshop/sessions', payload: { ...sessionPayload, ...payload } }, userId)
+      expect(response.statusCode).toBe(202)
+      return hash
+    }
+    const original = await hashFor({})
+    expect(original).toMatch(/^[a-f0-9]{64}$/)
+    expect(await hashFor({})).toBe(original)
+    const others = [
+      await hashFor({ departmentId: OTHER_DEPARTMENT_ID }), await hashFor({ teamId: TEAM_ID }),
+      await hashFor({ organizationId: OTHER_ORGANIZATION_ID }), await hashFor({}, OTHER_USER_ID),
+    ]
+    expect(new Set([original, ...others]).size).toBe(5)
   })
 })

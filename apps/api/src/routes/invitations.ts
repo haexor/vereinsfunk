@@ -64,7 +64,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
     // dadurch nur nicht, weil der zusammengesetzte Fremdschluessel auf invitations eine solche
     // Kombination ohnehin auf null Zeilen filtert -- die Sicherheit haengt damit an einem
     // Fremdschluessel statt an einer Pruefung (im Nachfolge-Review dieses PRs gefunden).
-    const resolved = await resolveInvitationScope(client, {
+    const resolved = await resolveInvitationScope(supabaseClients.forService(), {
       organizationId: params.id,
       departmentId: query.departmentId ?? null,
       teamId: query.teamId ?? null,
@@ -88,7 +88,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
     if (!(await requireAuth(request, reply))) return
     const input = CreateInvitationRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const resolved = await resolveInvitationScope(client, input)
+    const resolved = await resolveInvitationScope(supabaseClients.forService(), input)
     if (!resolved) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const { scope } = resolved
     if (!(await requirePermission(request, reply, 'member.invite', scope))) return
@@ -161,9 +161,13 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
       .from('invitations')
       .update({ revoked_at: new Date().toISOString() })
       .eq('id', params.id)
+      // Zwischen dem Lesen oben und diesem Schreiben kann die Einladung angenommen worden sein.
+      .is('accepted_at', null)
+      .is('revoked_at', null)
       .select('id, organization_id, department_id, team_id, email, role, invited_by, expires_at, accepted_at, revoked_at, last_sent_at, send_count, created_at')
-      .single()
+      .maybeSingle()
     if (update.error) throw update.error
+    if (!update.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     await recordAuditEvent(request, {
       organizationId: scope.organizationId,
       action: 'invitation.revoked',

@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, chain, denyingRoleProvider, organizationManagerRoleProvider, signAccessToken, startApp } from './testSupport.js'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { RoleProvider } from './auth.js'
+
+const PERSON_ID = '14000000-3000-4000-8000-000000000021'
+const teamManagerRoleProvider: RoleProvider = { async rolesForScope(_auth, scope) { return scope.teamId === TEAM_ID ? ['team_manager'] : [] } }
+
+function personRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: PERSON_ID, organization_id: ORGANIZATION_ID, department_id: null, team_id: null, first_name: 'Mia', last_name: 'Muster', birth_year: null, is_minor: false,
+    status: 'active', left_at: null, joined_at: null, email: null, profile_id: null, became_adult_at: null, source_id: null, created_at: '2026-08-01T00:00:00Z', ...overrides,
+  }
+}
+
+async function send(input: { method: 'POST' | 'PATCH'; payload: Record<string, unknown>; stored?: Record<string, unknown>; roleProvider?: RoleProvider; team?: Record<string, unknown> | null }) {
+  let written: Record<string, unknown> | undefined
+  const write = (row: Record<string, unknown>) => { written = row; return chain({ data: personRow(row), error: null }) }
+  const service = {
+    from: (table: string) => {
+      if (table === 'directory_people') return { insert: write, update: write }
+      if (table === 'teams') return chain({ data: input.team === undefined ? { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, name: 'U13' } : input.team, error: null })
+      return { insert: async () => ({ error: null }) }
+    },
+  } as unknown as SupabaseClient
+  // teams/departments liefern einer reinen Mannschaftsrolle unter RLS keine Zeile.
+  const user = { from: (table: string) => chain({ data: table === 'directory_people' ? personRow(input.stored) : null, error: null }) } as unknown as SupabaseClient
+  const app = await startApp({ roleProvider: input.roleProvider ?? organizationManagerRoleProvider, supabaseClients: { forUser: () => user, forService: () => service } })
+  const response = await app.inject({
+    method: input.method, url: input.method === 'POST' ? `/v1/organizations/${ORGANIZATION_ID}/directory-people` : `/v1/directory-people/${PERSON_ID}`,
+    headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` }, payload: input.payload,
+  })
+  return { statusCode: response.statusCode, written }
+}
+
+describe('PATCH /v1/directory-people/:id -- Minderjaehrigkeit', () => {
+  it.each([
+    ['the birth year is cleared', { birthYear: null, email: 'mia@example.local' }, { birth_year: 2015, is_minor: true }, true],
+    ['the person never had a birth year', { birthYear: null, email: 'mia@example.local' }, { is_minor: true }, true],
+    ['an adult birth year becomes known', { birthYear: 1980 }, { is_minor: true }, false],
+    ['the caller lowers it explicitly without a birth year', { birthYear: null, isMinor: false }, { is_minor: true }, false],
+    ['the caller raises it', { isMinor: true }, { birth_year: 1980, is_minor: false }, true],
+    ['an adult loses the birth year', { birthYear: null }, { birth_year: 1980, is_minor: false }, false],
+  ])('stores the right flag when %s', async (_case, payload, stored, expected) => {
+    const result = await send({ method: 'PATCH', payload, stored })
+    expect(result.statusCode).toBe(200)
+    expect(result.written).toMatchObject({ is_minor: expected })
+  })
+})
+
+describe('Verzeichnis mit reiner Mannschaftsrolle', () => {
+  const target = { departmentId: DEPARTMENT_ID, teamId: TEAM_ID }
+
+  it('creates and moves a person in the own team although RLS hides the team row', async () => {
+    const created = await send({ method: 'POST', payload: { firstName: 'Mia', lastName: 'Muster', ...target }, roleProvider: teamManagerRoleProvider })
+    expect(created.statusCode).toBe(201)
+    const patched = await send({ method: 'PATCH', payload: target, stored: { department_id: DEPARTMENT_ID, team_id: TEAM_ID }, roleProvider: teamManagerRoleProvider })
+    expect(patched.statusCode).toBe(200)
+  })
+
+  it('still refuses a caller without a role, and a team of another club', async () => {
+    const denied = await send({ method: 'POST', payload: { firstName: 'Mia', lastName: 'Muster', ...target }, roleProvider: denyingRoleProvider })
+    expect(denied.statusCode).toBe(403)
+    const foreign = await send({
+      method: 'POST', payload: { firstName: 'Mia', lastName: 'Muster', ...target }, roleProvider: teamManagerRoleProvider,
+      team: { organization_id: '90000000-1000-4000-8000-000000000099', department_id: DEPARTMENT_ID, name: 'U13' },
+    })
+    expect(foreign.statusCode).toBe(400)
+    expect([denied.written, foreign.written]).toEqual([undefined, undefined])
+  })
+})

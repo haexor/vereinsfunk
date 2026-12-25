@@ -126,7 +126,7 @@ export function registerPolicyRoutes(app: FastifyInstance, context: ApiRouteCont
     if (!(await requireAuth(request, reply))) return
     const input = UpdatePolicySettingRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveMembershipScope(client, input.scope, input.scopeId)
+    const scope = await resolveMembershipScope(supabaseClients.forService(), input.scope, input.scopeId)
     if (!scope) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, POLICY_MANAGE_PERMISSION[input.scope], scope))) return
     const rpc = await client.rpc('set_policy_setting', {
@@ -149,7 +149,8 @@ export function registerPolicyRoutes(app: FastifyInstance, context: ApiRouteCont
     await recordAuditEvent(request, { organizationId: scope.organizationId, action: 'policy_setting.changed', entityType: 'policy_settings', entityId: rpc.data.id, metadata: { scope: input.scope, scopeId: input.scopeId, flag: input.flag, value: input.value } })
 
     // Service-Client aus demselben Grund wie im GET-Pendant oben: organizations_select_member
-    // verlangt eine Organisationsrolle, die ein Abteilungs-/Team-Admin hier nicht hat.
+    // verlangt eine Organisationsrolle, die ein Abteilungs-/Team-Admin hier nicht hat; die Zeilen von
+    // Abteilung und Mannschaft sieht ein Team-Admin ebenso wenig.
     const [organization, policyRows] = await Promise.all([
       supabaseClients.forService().from('organizations').select('name').eq('id', scope.organizationId).single(),
       fetchPolicyRows(client, scope.organizationId),
@@ -163,14 +164,14 @@ export function registerPolicyRoutes(app: FastifyInstance, context: ApiRouteCont
     let ancestorInviteAllowed = true
     let ancestorPostsVisible = true
     if (input.scope !== 'organization') {
-      const department = await client.from('departments').select('name').eq('id', scope.departmentId!).single()
+      const department = await supabaseClients.forService().from('departments').select('name').eq('id', scope.departmentId!).single()
       if (department.error) throw department.error
       name = department.data.name as string
       ownRow = policyRows.deptRowById.get(scope.departmentId!) ?? null
       ancestorInviteAllowed = orgInviteAllowed
       ancestorPostsVisible = orgPostsVisible
       if (input.scope === 'team') {
-        const team = await client.from('teams').select('name').eq('id', scope.teamId!).single()
+        const team = await supabaseClients.forService().from('teams').select('name').eq('id', scope.teamId!).single()
         if (team.error) throw team.error
         name = team.data.name as string
         ownRow = policyRows.teamRowById.get(scope.teamId!) ?? null

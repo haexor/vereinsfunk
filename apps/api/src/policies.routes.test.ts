@@ -55,8 +55,8 @@ describe('policy settings', () => {
 
   it('rejects setting a department-level policy without department.manage', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { organization_id: ORGANIZATION_ID }, error: null }) }) }) }) }) as unknown as SupabaseClient,
-      forService: () => ({}) as unknown as SupabaseClient,
+      forUser: () => ({}) as unknown as SupabaseClient,
+      forService: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { organization_id: ORGANIZATION_ID }, error: null }) }) }) }) }) as unknown as SupabaseClient,
     }
     const app = await startApp({ roleProvider: denyingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)

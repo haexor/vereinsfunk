@@ -66,7 +66,8 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const input = CreateDirectoryPersonRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveDirectoryScope(client, params.id, input.departmentId ?? null, input.teamId ?? null)
+    // Ueber die Service Role: RLS zeigt einer reinen Mannschaftsrolle weder teams noch departments.
+    const scope = await resolveDirectoryScope(supabaseClients.forService(), params.id, input.departmentId ?? null, input.teamId ?? null)
     if (scope === null) return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'directory.read', scope))) return
     if (input.profileId && !(await isAnyMemberOfOrganization(client, input.profileId, params.id))) {
@@ -99,7 +100,7 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const input = UpdateDirectoryPersonRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const existing = await client.from('directory_people').select('organization_id, department_id, team_id, birth_year').eq('id', params.id).maybeSingle()
+    const existing = await client.from('directory_people').select('organization_id, department_id, team_id, birth_year, is_minor').eq('id', params.id).maybeSingle()
     if (existing.error) throw existing.error
     if (!existing.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const currentScope = toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string | null, existing.data.team_id as string | null)
@@ -108,7 +109,7 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     if (input.departmentId !== undefined || input.teamId !== undefined) {
       const targetDepartmentId = input.departmentId !== undefined ? input.departmentId : (existing.data.department_id as string | null)
       const targetTeamId = input.teamId !== undefined ? input.teamId : (existing.data.team_id as string | null)
-      const resolved = await resolveDirectoryScope(client, existing.data.organization_id as string, targetDepartmentId, targetTeamId)
+      const resolved = await resolveDirectoryScope(supabaseClients.forService(), existing.data.organization_id as string, targetDepartmentId, targetTeamId)
       if (resolved === null) return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
       if (!(await requirePermission(request, reply, 'directory.read', resolved))) return
     }
@@ -132,7 +133,9 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     // siehe resolveIsMinor. Bleibt das Geburtsjahr unberuehrt, zaehlt das gespeicherte.
     const effectiveBirthYear = input.birthYear !== undefined ? input.birthYear : (existing.data.birth_year as number | null)
     if (input.isMinor !== undefined || input.birthYear !== undefined) {
-      update.is_minor = resolveIsMinor(input.isMinor, effectiveBirthYear, referenceYear)
+      // Ohne Geburtsjahr sagt eine Aenderung nichts ueber das Alter: dann bleibt die gespeicherte Angabe.
+      const requested = input.isMinor ?? (effectiveBirthYear === null ? (existing.data.is_minor as boolean) : undefined)
+      update.is_minor = resolveIsMinor(requested, effectiveBirthYear, referenceYear)
     }
 
     // createPeopleMatchStrategy.localUpdatedAtOf (packages/member-directory) vergleicht

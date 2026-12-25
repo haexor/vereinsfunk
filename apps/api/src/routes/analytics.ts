@@ -50,10 +50,9 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
   // vor jeder Rechtepruefung sicher, dass departmentId zu organizationId gehoert und teamId zu
   // departmentId. Ohne departmentId (teamId verlangt eins, Schema) gibt es nichts zu pruefen.
   //
-  // Ueber den Nutzer-Client (RLS), nicht die Service Role: departments_select_member/
-  // teams_select_member lassen jedes Mitglied die eigene Abteilung/das eigene Team sehen -- fuer eine
-  // vorgetaeuschte Kombination liefert RLS eine ANDERE organization_id oder gar keine Zeile, beides
-  // wird erkannt. Kein Service-Role-Zugriff, bevor requirePermission entschieden hat.
+  // Nur die Aufloesung des Scopes laeuft vor requirePermission ueber die Service Role: wer
+  // ausschliesslich eine Mannschaftsrolle hat, sieht per RLS nicht einmal die Zeile der eigenen
+  // Mannschaft. Eine vorgetaeuschte Kombination erkennt resolveDirectoryScope selbst.
   //
   // Gemeinsamer Vorspann aller Kennzahl-Routen; null heisst: die Antwort ist bereits gesendet.
   async function openAnalyticsScope(
@@ -62,7 +61,7 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
     query: { organizationId: string; departmentId?: string | undefined; teamId?: string | undefined },
   ): Promise<{ service: SupabaseClient; scope: AnalyticsScope; timezone: string; measurementStartsAt: string | null } | null> {
     const scope = query.departmentId
-      ? await resolveDirectoryScope(supabaseClients.forUser(request.auth!.accessToken), query.organizationId, query.departmentId, query.teamId ?? null)
+      ? await resolveDirectoryScope(supabaseClients.forService(), query.organizationId, query.departmentId, query.teamId ?? null)
       : { organizationId: query.organizationId }
     if (!scope) {
       reply.code(404).send({ error: 'not_found', correlationId: request.id })
@@ -111,7 +110,7 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
 
   async function loadPostsInScope(service: SupabaseClient, scope: AnalyticsScope): Promise<{ id: string; createdAt: string; departmentId: string }[]> {
     const rows = await fetchAllRows<{ id: string; created_at: string; department_id: string }>((from, to) =>
-      filterToScope(service.from('posts').select('id, created_at, department_id').eq('organization_id', scope.organizationId), scope).range(from, to),
+      filterToScope(service.from('posts').select('id, created_at, department_id').eq('organization_id', scope.organizationId), scope).order('id', { ascending: true }).range(from, to),
     )
     return rows.map((row) => ({ id: row.id, createdAt: row.created_at, departmentId: row.department_id }))
   }
@@ -125,7 +124,7 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
       filterToScope(
         service.from('post_status_events').select('post_id, to_status, occurred_at').eq('organization_id', scope.organizationId).in('to_status', RELEVANT_TRANSITION_STATUSES),
         scope,
-      ).range(from, to),
+      ).order('id', { ascending: true }).range(from, to),
     )
     return rows.map((row) => ({ postId: row.post_id, toStatus: row.to_status, occurredAt: row.occurred_at }))
   }
@@ -133,11 +132,11 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
   async function loadApprovalDecisionsInScope(service: SupabaseClient, postIds: readonly string[]): Promise<{ decision: 'approved' | 'changes_requested' | 'rejected'; createdAt: string }[]> {
     if (postIds.length === 0) return []
     const requestIds = (
-      await fetchAllRowsForIds<{ id: string }>(postIds, (batch, from, to) => service.from('approval_requests').select('id').in('post_id', batch).range(from, to))
+      await fetchAllRowsForIds<{ id: string }>(postIds, (batch, from, to) => service.from('approval_requests').select('id').in('post_id', batch).order('id', { ascending: true }).range(from, to))
     ).map((row) => row.id)
     if (requestIds.length === 0) return []
     const decisions = await fetchAllRowsForIds<{ decision: 'approved' | 'changes_requested' | 'rejected'; created_at: string }>(requestIds, (batch, from, to) =>
-      service.from('approval_decisions').select('decision, created_at').in('approval_request_id', batch).range(from, to),
+      service.from('approval_decisions').select('decision, created_at').in('approval_request_id', batch).order('id', { ascending: true }).range(from, to),
     )
     return decisions.map((row) => ({ decision: row.decision, createdAt: row.created_at }))
   }
@@ -156,12 +155,12 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
     since: string,
   ): Promise<{ postId: string; socialConnectionId: string; status: string; updatedAt: string }[]> {
     if (postIds.length === 0) return []
-    const versions = await fetchAllRowsForIds<{ id: string; post_id: string }>(postIds, (batch, from, to) => service.from('post_versions').select('id, post_id').in('post_id', batch).range(from, to))
+    const versions = await fetchAllRowsForIds<{ id: string; post_id: string }>(postIds, (batch, from, to) => service.from('post_versions').select('id, post_id').in('post_id', batch).order('id', { ascending: true }).range(from, to))
     const versionToPost = new Map(versions.map((version) => [version.id, version.post_id]))
     const versionIds = versions.map((version) => version.id)
     if (versionIds.length === 0) return []
     const publications = await fetchAllRowsForIds<{ post_version_id: string; social_connection_id: string; status: string; updated_at: string }>(versionIds, (batch, from, to) =>
-      service.from('publications').select('post_version_id, social_connection_id, status, updated_at').in('post_version_id', batch).gte('updated_at', since).range(from, to),
+      service.from('publications').select('post_version_id, social_connection_id, status, updated_at').in('post_version_id', batch).gte('updated_at', since).order('id', { ascending: true }).range(from, to),
     )
     return publications.map((row) => ({
       postId: versionToPost.get(row.post_version_id) ?? '',
@@ -173,7 +172,7 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
 
   async function loadPostVersionsForPosts(service: SupabaseClient, postIds: readonly string[]): Promise<{ postId: string; versionNumber: number }[]> {
     if (postIds.length === 0) return []
-    const rows = await fetchAllRowsForIds<{ post_id: string; version_number: number }>(postIds, (batch, from, to) => service.from('post_versions').select('post_id, version_number').in('post_id', batch).range(from, to))
+    const rows = await fetchAllRowsForIds<{ post_id: string; version_number: number }>(postIds, (batch, from, to) => service.from('post_versions').select('post_id, version_number').in('post_id', batch).order('id', { ascending: true }).range(from, to))
     return rows.map((row) => ({ postId: row.post_id, versionNumber: row.version_number }))
   }
 
@@ -190,7 +189,7 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
     const rows = await fetchAllRows<{ technical_status: string; updated_at: string }>((from, to) => {
       let query = service.from('workflow_runs').select('technical_status, updated_at').eq('organization_id', scope.organizationId).gte('updated_at', since)
       if (scope.departmentId) query = query.eq('department_id', scope.departmentId)
-      return query.range(from, to)
+      return query.order('id', { ascending: true }).range(from, to)
     })
     return rows.map((row) => ({ technicalStatus: row.technical_status, updatedAt: row.updated_at }))
   }
@@ -271,7 +270,7 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
     const quotaRows = await fetchAllRows<{
       id: string; scope: string; department_id: string | null; team_id: string | null; social_connection_id: string | null; period: 'day' | 'week' | 'month'; max_publications: number
     }>((from, to) =>
-      filterToScope(service.from('channel_quotas').select('id, scope, department_id, team_id, social_connection_id, period, max_publications').eq('organization_id', query.organizationId), scope).range(from, to),
+      filterToScope(service.from('channel_quotas').select('id, scope, department_id, team_id, social_connection_id, period, max_publications').eq('organization_id', query.organizationId), scope).order('id', { ascending: true }).range(from, to),
     )
     const nowIso = new Date().toISOString()
     // Ein Aufruf fuer alle Kontingente statt einer je Zeile: count_publications_for_quotas
@@ -390,7 +389,7 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
       const submissions = await fetchAllRows<{
         id: string; department_id: string; team_id: string | null; preset_slug: string; communication_goal: string; requested_formats: string[]; created_at: string
       }>((from, to) =>
-        filterToScope(service.from('submissions').select('id, department_id, team_id, preset_slug, communication_goal, requested_formats, created_at').eq('organization_id', query.organizationId), scope).range(from, to),
+        filterToScope(service.from('submissions').select('id, department_id, team_id, preset_slug, communication_goal, requested_formats, created_at').eq('organization_id', query.organizationId), scope).order('id', { ascending: true }).range(from, to),
       )
       const inWindow = submissions.filter((submission) => isInWindow(submission.created_at, window))
       const counts = new Map<string, number>()

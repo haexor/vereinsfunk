@@ -253,7 +253,7 @@ export function registerChannelRoutes(app: FastifyInstance, context: ApiRouteCon
     // Verteidigung in der Tiefe, kein zweiter Weg).
     const ownerScope = channelOwnerScope(connection.data)
     if (!(await requirePermission(request, reply, 'social_account.manage', ownerScope))) return
-    const targetScope = await resolveMembershipScope(client, input.scope, input.scopeId)
+    const targetScope = await resolveMembershipScope(supabaseClients.forService(), input.scope, input.scopeId)
     if (!targetScope || targetScope.organizationId !== connection.data.organization_id) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const insert = await client
       .from('channel_scopes')

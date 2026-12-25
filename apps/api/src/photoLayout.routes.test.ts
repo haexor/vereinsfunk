@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { chain, DEPARTMENT_ID, denyingRoleProvider, grantingRoleProvider, organizationManagerRoleProvider, ORGANIZATION_ID, signAccessToken, startApp, USER_ID } from './testSupport.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -70,8 +71,8 @@ describe('POST /v1/photo-layout-presets', () => {
 
   it('rejects a departmentId that does not belong to the organization', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => userClient({ departments: chain({ data: null, error: null }) }),
-      forService: () => ({}) as unknown as SupabaseClient,
+      forUser: () => userClient({}),
+      forService: () => userClient({ departments: chain({ data: null, error: null }) }),
     }
     const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -115,8 +116,8 @@ describe('POST /v1/photo-layout-presets/render', () => {
 
   it('rejects without post.create on the department scope', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => userClient({ departments: departmentsTable }),
-      forService: () => ({}) as unknown as SupabaseClient,
+      forUser: () => userClient({}),
+      forService: () => userClient({ departments: departmentsTable }),
     }
     const app = await startApp({ roleProvider: denyingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -132,8 +133,8 @@ describe('POST /v1/photo-layout-presets/render', () => {
     // Contract-Minimum von 2, faellt also nicht schon an der Zod-Validierung durch).
     const gridPreset = { ...PRESET_ROW, kind: 'grid_2x2' }
     const clients: SupabaseClientFactory = {
-      forUser: () => userClient({ departments: departmentsTable, photo_layout_presets: chain({ data: gridPreset, error: null }) }),
-      forService: () => ({}) as unknown as SupabaseClient,
+      forUser: () => userClient({ photo_layout_presets: chain({ data: gridPreset, error: null }) }),
+      forService: () => userClient({ departments: departmentsTable }),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -148,8 +149,8 @@ describe('POST /v1/photo-layout-presets/render', () => {
   it('rejects an inactive preset', async () => {
     const inactivePreset = { ...PRESET_ROW, is_active: false }
     const clients: SupabaseClientFactory = {
-      forUser: () => userClient({ departments: departmentsTable, photo_layout_presets: chain({ data: inactivePreset, error: null }) }),
-      forService: () => ({}) as unknown as SupabaseClient,
+      forUser: () => userClient({ photo_layout_presets: chain({ data: inactivePreset, error: null }) }),
+      forService: () => userClient({ departments: departmentsTable }),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -164,8 +165,8 @@ describe('POST /v1/photo-layout-presets/render', () => {
   it('rejects a team-scoped preset -- the attach flow has no team scope to select it from', async () => {
     const teamPreset = { ...PRESET_ROW, department_id: DEPARTMENT_ID, team_id: '10000000-1200-4000-8000-000000000001' }
     const clients: SupabaseClientFactory = {
-      forUser: () => userClient({ departments: departmentsTable, photo_layout_presets: chain({ data: teamPreset, error: null }) }),
-      forService: () => ({}) as unknown as SupabaseClient,
+      forUser: () => userClient({ photo_layout_presets: chain({ data: teamPreset, error: null }) }),
+      forService: () => userClient({ departments: departmentsTable }),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -175,5 +176,60 @@ describe('POST /v1/photo-layout-presets/render', () => {
     })
     expect(response.statusCode).toBe(400)
     expect(response.json()).toMatchObject({ error: 'photo_layout_preset_not_selectable' })
+  })
+})
+
+describe('POST /v1/photo-layout-presets/render -- Ablagepfad der Komposition', () => {
+  async function renderedPath(departmentId: string, faceRegions: readonly Record<string, unknown>[]): Promise<string> {
+    const photo = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#336699' } }).jpeg().toBuffer()
+    const asset = {
+      organization_id: ORGANIZATION_ID, department_id: departmentId, upload_status: 'ready', people_reviewed_at: '2026-08-20T10:00:00+00:00',
+      bucket_id: 'raw-media', object_path: 'organizations/x/foto.jpg', mime_type: 'image/jpeg', width: 40, height: 40,
+    }
+    const service = {
+      from: (table: string) => {
+        if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID, name: 'Fußball' }, error: null })
+        if (table === 'media_assets') return chain({ data: asset, error: null })
+        if (table === 'face_regions') return chain({ data: faceRegions, error: null })
+        return chain({ data: null, error: null })
+      },
+      rpc: async () => ({ data: MEDIA_ASSET_ID_1, error: null }),
+      storage: {
+        from: () => ({
+          download: async () => ({ data: new Blob([new Uint8Array(photo)]), error: null }), upload: async () => ({ error: null }),
+          createSignedUrl: async () => ({ data: { signedUrl: 'https://storage.example.local/komposition' }, error: null }),
+        }),
+      },
+    } as unknown as SupabaseClient
+    // departments liefert einer reinen Mannschaftsrolle unter RLS keine Zeile.
+    const clients: SupabaseClientFactory = {
+      forUser: () => userClient({ departments: chain({ data: null, error: null }), photo_layout_presets: chain({ data: PRESET_ROW, error: null }) }),
+      forService: () => service,
+    }
+    const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
+    const response = await app.inject({
+      method: 'POST', url: '/v1/photo-layout-presets/render', headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` },
+      payload: { organizationId: ORGANIZATION_ID, departmentId, presetId: PRESET_ID, mediaAssetIds: [MEDIA_ASSET_ID_1, MEDIA_ASSET_ID_2] },
+    })
+    expect(response.statusCode).toBe(201)
+    return (response.json() as { objectPath: string }).objectPath
+  }
+
+  const region = { x: 0.6, y: 0.1, width: 0.2, height: 0.2, source: 'manual', confidence: null, subject_kind: 'adult', decision: 'consented', consent_record_id: null, obscuring_style: null }
+  const secondRegion = { ...region, x: 0.1, y: 0.6 }
+
+  it('stays the same for a retry, whatever order the face regions are read in', async () => {
+    const first = await renderedPath(DEPARTMENT_ID, [region, secondRegion])
+    expect(await renderedPath(DEPARTMENT_ID, [secondRegion, region])).toBe(first)
+    expect(first.startsWith(`organizations/${ORGANIZATION_ID}/`)).toBe(true)
+  })
+
+  it('changes with a new face decision and with the department, so no stale or foreign asset is reused', async () => {
+    const paths = [
+      await renderedPath(DEPARTMENT_ID, [region]),
+      await renderedPath(DEPARTMENT_ID, [{ ...region, decision: 'exclude' }]),
+      await renderedPath('10000000-1100-4000-8000-000000000002', [region]),
+    ]
+    expect(new Set(paths).size).toBe(3)
   })
 })

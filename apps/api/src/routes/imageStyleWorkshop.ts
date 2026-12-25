@@ -89,8 +89,7 @@ export function registerImageStyleWorkshopRoutes(app: FastifyInstance, context: 
     if (!upload.ok) return reply.code(upload.status).send({ error: upload.error, correlationId: request.id })
     const { buffer: sourceBuffer, fields: input } = upload
 
-    const client = supabaseClients.forUser(request.auth!.accessToken)
-    const resolvedScope = await resolveDirectoryScope(client, input.organizationId, input.departmentId ?? null, null)
+    const resolvedScope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId ?? null, null)
     if (resolvedScope === null)
       return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'post.create', resolvedScope))) return
@@ -132,8 +131,7 @@ export function registerImageStyleWorkshopRoutes(app: FastifyInstance, context: 
     if (!upload.ok) return reply.code(upload.status).send({ error: upload.error, correlationId: request.id })
     const { buffer: sourceBuffer, fields: input } = upload
 
-    const client = supabaseClients.forUser(request.auth!.accessToken)
-    const resolvedScope = await resolveDirectoryScope(client, input.organizationId, input.departmentId ?? null, null)
+    const resolvedScope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId ?? null, null)
     if (resolvedScope === null)
       return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'post.create', resolvedScope))) return

@@ -129,13 +129,13 @@ export function registerClubScheduleRoutes(app: FastifyInstance, context: ApiRou
       client.from('club_events').select('id, title, starts_at, source_updated_at, invitation_dismissed_at')
         .eq('department_id', params.id).neq('status', 'cancelled').gte('starts_at', nowIso).lte('starts_at', in14Days),
       fetchAllRows<Record<string, unknown>>((from, to) =>
-        client.from('submissions').select('fixture_id, created_at').eq('department_id', params.id).not('fixture_id', 'is', null).range(from, to)),
+        client.from('submissions').select('fixture_id, created_at').eq('department_id', params.id).not('fixture_id', 'is', null).order('id', { ascending: true }).range(from, to)),
       fetchAllRows<Record<string, unknown>>((from, to) =>
-        client.from('composition_sessions').select('fixture_id, posts!inner(created_at)').eq('department_id', params.id).not('fixture_id', 'is', null).range(from, to)),
+        client.from('composition_sessions').select('fixture_id, posts!inner(created_at)').eq('department_id', params.id).not('fixture_id', 'is', null).order('id', { ascending: true }).range(from, to)),
       fetchAllRows<Record<string, unknown>>((from, to) =>
-        client.from('submissions').select('club_event_id, created_at').eq('department_id', params.id).not('club_event_id', 'is', null).range(from, to)),
+        client.from('submissions').select('club_event_id, created_at').eq('department_id', params.id).not('club_event_id', 'is', null).order('id', { ascending: true }).range(from, to)),
       fetchAllRows<Record<string, unknown>>((from, to) =>
-        client.from('composition_sessions').select('club_event_id').eq('department_id', params.id).not('club_event_id', 'is', null).not('post_id', 'is', null).range(from, to)),
+        client.from('composition_sessions').select('club_event_id').eq('department_id', params.id).not('club_event_id', 'is', null).not('post_id', 'is', null).order('id', { ascending: true }).range(from, to)),
     ])
     if (upcomingFixtures.error) throw upcomingFixtures.error
     if (playedFixtures.error) throw playedFixtures.error

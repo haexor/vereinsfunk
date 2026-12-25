@@ -32,6 +32,12 @@ const CONFIRM_LICENSE_ERROR_STATUS: Record<string, number> = {
   brand_asset_not_pending_license: 409,
 }
 
+const StoredBrandAssetFilesSchema = z.object({
+  object_path: z.string().min(1),
+  source_object_path: z.string().min(1).nullable(),
+  raster_derivative_paths: z.record(z.string(), z.string()),
+})
+
 export function registerBrandAssetRoutes(app: FastifyInstance, context: ApiRouteContext): void {
   const { requireAuth, requirePermission, supabaseClients } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
@@ -309,6 +315,25 @@ export function registerBrandAssetRoutes(app: FastifyInstance, context: ApiRoute
       return reply.code(404).send({ error: 'not_found', correlationId: request.id })
 
     await recordAuditEvent(request, { organizationId: existing.data.organization_id, action: 'brand_asset.deleted', entityType: 'brand_assets', entityId: params.id, metadata: {} })
+
+    // Pfade sind je Zeile eindeutig (unique(bucket_id, object_path), Inhalts-Hash im Namen). Nur ein
+    // erneutes Hochladen derselben Datei belebt die Zeile wieder -- dann bleiben die Dateien. Ein
+    // Fehler macht die Loeschung nicht rueckgaengig, das Log nennt das Asset zum Nachholen.
+    const stored = await service
+      .from('brand_assets')
+      .select('object_path, source_object_path, raster_derivative_paths')
+      .eq('id', params.id)
+      .eq('status', 'deleted')
+      .maybeSingle()
+    if (stored.error) request.log.error({ err: stored.error, correlationId: request.id, assetId: params.id }, 'brand asset files lookup failed')
+    if (stored.data) {
+      const files = StoredBrandAssetFilesSchema.parse(stored.data)
+      const removals = [service.storage.from('brand-assets').remove([files.object_path, ...Object.values(files.raster_derivative_paths)])]
+      if (files.source_object_path) removals.push(service.storage.from('raw-media').remove([files.source_object_path]))
+      for (const removal of await Promise.all(removals)) {
+        if (removal.error) request.log.error({ err: removal.error, correlationId: request.id, assetId: params.id }, 'brand asset files removal failed')
+      }
+    }
 
     return reply.code(204).send()
   })

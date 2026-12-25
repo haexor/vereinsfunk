@@ -28,6 +28,8 @@ describe('Paket 016: Auswertung: interne Kennzahlen', () => {
       from: (table: string) => {
         if (table === 'organizations') return chain({ data: { timezone }, error: null })
         if (table === 'submissions') return emptySubmissions()
+        // Dieselbe Tabelle traegt die Aufloesung des Scopes (eine Zeile) und die Listen der Auswertung.
+        if (table === 'departments') return { ...chain({ data: [], error: null }), select: (columns: string) => chain({ data: columns.startsWith('organization_id') ? { organization_id: ORGANIZATION_ID } : [], error: null }) }
         if (
           ['posts', 'post_status_events', 'approval_requests', 'approval_decisions', 'post_versions', 'publications', 'workflow_runs', 'channel_quotas', 'departments', 'teams', 'social_connections'].includes(
             table,
@@ -43,20 +45,10 @@ describe('Paket 016: Auswertung: interne Kennzahlen', () => {
       },
     } as unknown as SupabaseClient
   }
-  // Fuer openAnalyticsScope (resolveDirectoryScope): departments_select_member laesst ein Mitglied die eigene
-  // Abteilung sehen (RLS) -- der Fake bildet nur genau das ab, was fuer DEPARTMENT_ID/TEAM_ID in
-  // diesen Tests gebraucht wird.
-  function membershipClient(): SupabaseClient {
-    return {
-      from: (table: string) => {
-        if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
-        if (table === 'teams') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }, error: null })
-        throw new Error(`unexpected table: ${table}`)
-      },
-    } as unknown as SupabaseClient
-  }
+  // Auch die Aufloesung des Scopes laeuft ueber den Service-Client (openAnalyticsScope).
+  const unusedUserClient = { from: (table: string) => { throw new Error(`unexpected user table: ${table}`) } } as unknown as SupabaseClient
   function analyticsClients(timezone = 'Europe/Berlin'): SupabaseClientFactory {
-    return { forUser: () => membershipClient(), forService: () => emptyAnalyticsService(timezone) }
+    return { forUser: () => unusedUserClient, forService: () => emptyAnalyticsService(timezone) }
   }
 
   describe('GET /v1/analytics/summary', () => {
@@ -117,16 +109,15 @@ describe('Paket 016: Auswertung: interne Kennzahlen', () => {
     it('rejects a departmentId that belongs to a different organization than the one requested', async () => {
       const foreignOrganizationId = '90000000-1000-4000-8000-000000000099'
       const clients: SupabaseClientFactory = {
-        forUser: () =>
+        forUser: () => unusedUserClient,
+        // Nur die Aufloesung selbst darf lesen -- die Konsistenzpruefung muss VOR jeder Kennzahl ablehnen.
+        forService: () =>
           ({
             from: (table: string) => {
               if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
               throw new Error(`unexpected table: ${table}`)
             },
           }) as unknown as SupabaseClient,
-        // Darf gar nicht aufgerufen werden -- die Konsistenzpruefung muss VOR jedem
-        // Service-Role-Zugriff ablehnen.
-        forService: (): SupabaseClient => { throw new Error('service client must not be constructed before the scope-consistency check rejects the request') },
       }
       const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
       const token = await signAccessToken(USER_ID)
@@ -164,7 +155,7 @@ describe('Paket 016: Auswertung: interne Kennzahlen', () => {
           throw new Error(`unexpected rpc: ${fn}`)
         },
       } as unknown as SupabaseClient
-      const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: { forUser: () => membershipClient(), forService: () => service } })
+      const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: { forUser: () => unusedUserClient, forService: () => service } })
       const token = await signAccessToken(USER_ID)
       const response = await app.inject({
         method: 'GET', url: `/v1/analytics/summary?organizationId=${ORGANIZATION_ID}&from=2026-07-01&to=2026-07-31`, headers: { authorization: `Bearer ${token}` },
