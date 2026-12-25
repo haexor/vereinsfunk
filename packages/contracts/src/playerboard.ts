@@ -382,7 +382,7 @@ export const PlayerboardVeoLoginResponseSchema = z.object({
 
 export const PlayerboardVeoLinkRequestSchema = z.object({
   teamId: UuidSchema,
-  linkToken: z.string().min(1).max(16_384),
+  linkToken: z.string().min(1).max(262_144), // traegt alle Mannschaften des Kontos
   veoClubSlug: VeoSlugSchema,
   veoTeamSlug: VeoSlugSchema,
 }).strict()

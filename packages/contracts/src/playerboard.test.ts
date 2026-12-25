@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DepartmentPublicSlugSchema,
   OrganizationPublicSlugSchema,
+  PlayerboardVeoLinkRequestSchema,
   PublicTeamAddressSchema,
   TeamPublicSlugSchema,
   UpdatePlayerboardPlayerRequestSchema,
@@ -58,5 +59,19 @@ describe('PublicTeamAddressSchema and publicTeamPath', () => {
 
   it('builds the three-segment page path', () => {
     expect(publicTeamPath(address)).toBe('/mannschaft/sv-musterstadt/handball/u13')
+  })
+})
+
+describe('PlayerboardVeoLinkRequestSchema', () => {
+  const request = { teamId: '57000000-1000-4000-8000-000000000001', veoClubSlug: 'tsv', veoTeamSlug: 'u13' }
+
+  it('accepts the link token of an account with many teams', () => {
+    // Das Token traegt alle Mannschaften des Kontos; 100 Mannschaften liegen schon ueber 19.000 Zeichen.
+    expect(PlayerboardVeoLinkRequestSchema.safeParse({ ...request, linkToken: 'v1.'.padEnd(100_000, 'a') }).success).toBe(true)
+  })
+
+  it('still rejects an empty or oversized link token', () => {
+    expect(PlayerboardVeoLinkRequestSchema.safeParse({ ...request, linkToken: '' }).success).toBe(false)
+    expect(PlayerboardVeoLinkRequestSchema.safeParse({ ...request, linkToken: 'a'.repeat(262_145) }).success).toBe(false)
   })
 })

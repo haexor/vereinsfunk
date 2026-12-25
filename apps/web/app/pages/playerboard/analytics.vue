@@ -46,6 +46,8 @@ const teamHeatmapsFailed = ref(false)
 // Namen fuer die Spielerlisten der Karten, je seasonPlayerKey; zuletzt getragene Nummer gewinnt.
 const playerNames = computed(() => new Map((teamHeatmaps.value ?? []).flatMap((heatmap) => (heatmap.name ? [[seasonPlayerKey(heatmap), heatmap.name] as const] : []))))
 const views = ref<PlayerboardVeoTeamViews>({ keyMetrics: [], radar: null })
+// Mannschaft, zu der views gehoert: nach einem Wechsel haelt views bis zum Laden noch die vorige.
+let viewsTeamId: string | null = null
 const loading = ref(false)
 const errorMessage = ref('')
 const saveMessage = ref('')
@@ -53,18 +55,20 @@ const runs = useLatestRequest()
 async function load() {
   const isLatest = runs.begin()
   errorMessage.value = ''
-  if (!teamId.value) return
+  const requestedTeamId = teamId.value
+  if (!requestedTeamId) return
   loading.value = true
   try {
     const [loaded, loadedViews, loadedHeatmaps] = await Promise.all([
-      loadSeason(teamId.value, seasonFilter(filter.value)),
-      loadViews(teamId.value),
+      loadSeason(requestedTeamId, seasonFilter(filter.value)),
+      loadViews(requestedTeamId),
       // Die Heatmap ist ein Zusatz; ohne sie bleibt die Seite vollstaendig.
-      loadTeamHeatmaps(teamId.value, seasonFilter(filter.value)).catch(() => null),
+      loadTeamHeatmaps(requestedTeamId, seasonFilter(filter.value)).catch(() => null),
     ])
     if (!isLatest()) return
     matches.value = loaded
     views.value = loadedViews
+    viewsTeamId = requestedTeamId
     teamHeatmaps.value = loadedHeatmaps
     teamHeatmapsFailed.value = loadedHeatmaps === null
   } catch (error) {
@@ -75,34 +79,49 @@ async function load() {
 }
 await load()
 watch([teamId, filter], () => { void load() }, { deep: true })
-// Ein Mannschaftswechsel setzt den Filter zurueck wie bei Veo; eine Auswahl gehoert zur alten Mannschaft.
-watch(teamId, () => { filter.value = filterFromQuery({}) })
 
 // Spiele fuer die Auswahl: die letzten 50 der Mannschaft, erst wenn die Auswahl geoeffnet wird.
 const selectionOptions = ref<{ fixtureId: string; label: string }[]>([])
+const selectionRuns = useLatestRequest()
+// Ein Mannschaftswechsel setzt den Filter zurueck wie bei Veo; eine Auswahl gehoert zur alten Mannschaft.
+watch(teamId, () => {
+  filter.value = filterFromQuery({})
+  selectionRuns.begin()
+  selectionOptions.value = []
+})
 const optionDate = computed(() => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: organizationTimezone.value }))
 async function loadSelectionOptions() {
   if (!teamId.value || selectionOptions.value.length) return
+  const isLatest = selectionRuns.begin()
   try {
     const latest = await loadSeason(teamId.value, { last: 50 })
+    if (!isLatest()) return
     selectionOptions.value = latest.reverse().map((match) => ({
       fixtureId: match.fixtureId,
       label: `${optionDate.value.format(new Date(match.kickoffAt))} · ${match.opponentName ?? 'unbekannt'} · ${scoreLabel(match)}`,
     }))
   } catch (error) {
-    errorMessage.value = playerboardErrorMessage(error, 'Die Spiele für die Auswahl konnten nicht geladen werden.')
+    if (isLatest()) errorMessage.value = playerboardErrorMessage(error, 'Die Spiele für die Auswahl konnten nicht geladen werden.')
   }
 }
 if (filter.value.mode === 'selection') void loadSelectionOptions()
 
 const keyMetrics = computed(() => (views.value.keyMetrics.length ? views.value.keyMetrics : [...DEFAULT_KEY_METRICS]))
 async function save(patch: Partial<PlayerboardVeoTeamViews>) {
-  if (!teamId.value) return
+  const savedTeamId = teamId.value
+  if (!savedTeamId) return
   saveMessage.value = ''
+  if (viewsTeamId !== savedTeamId) {
+    saveMessage.value = 'Die Auswahl konnte nicht gespeichert werden.'
+    return
+  }
   try {
-    views.value = await saveViews(teamId.value, { ...views.value, ...patch })
+    const saved = await saveViews(savedTeamId, { ...views.value, ...patch })
+    if (teamId.value !== savedTeamId) return
+    views.value = saved
     saveMessage.value = 'Gespeichert. Die Auswahl gilt für alle in der Mannschaft.'
   } catch (error) {
+    if (teamId.value !== savedTeamId) return
     saveMessage.value = playerboardErrorMessage(error, 'Die Auswahl konnte nicht gespeichert werden.')
   }
 }
