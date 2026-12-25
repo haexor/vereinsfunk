@@ -123,7 +123,7 @@ async function saveEdit(category: PlayerboardCategory) {
 }
 
 async function remove(category: PlayerboardCategory) {
-  if (!window.confirm(`Kategorie „${category.name}“ löschen?`)) return
+  if (!(await confirmAction({ title: `Kategorie „${category.name}“ löschen?`, action: 'Löschen' }))) return
   if (!level.value) return
   const isCurrent = isCurrentLevel
   busyId.value = category.id

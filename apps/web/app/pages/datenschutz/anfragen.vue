@@ -215,7 +215,7 @@ const eraseError = ref('')
 const eraseResults = reactive<Record<string, DataSubjectEraseResponse>>({})
 async function erasePerson(request: DataSubjectRequest) {
   if (!request.directoryPersonId) return
-  if (!confirm(`"${personLabel(request.directoryPersonId)}" wirklich aus dem Verzeichnis löschen? Das umfasst Verzeichniseintrag, E-Mail-Adresse und Gesichtszuordnung und lässt sich nicht zurücknehmen.`)) return
+  if (!(await confirmAction({ title: `„${personLabel(request.directoryPersonId)}“ aus dem Verzeichnis löschen?`, description: 'Das umfasst Verzeichniseintrag, E-Mail-Adresse und Gesichtszuordnung und lässt sich nicht zurücknehmen.', action: 'Löschen' }))) return
   erasingId.value = request.id
   eraseError.value = ''
   try {

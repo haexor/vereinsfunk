@@ -145,7 +145,7 @@ async function setPublic(photo: PlayerboardPhoto, value: boolean) {
 }
 
 async function remove(photo: PlayerboardPhoto) {
-  if (!window.confirm('Foto endgültig löschen?')) return
+  if (!(await confirmAction({ title: 'Foto endgültig löschen?', action: 'Löschen' }))) return
   busyPhotoId.value = photo.id
   actionError.value = ''
   try {

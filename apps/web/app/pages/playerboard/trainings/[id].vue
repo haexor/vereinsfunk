@@ -102,7 +102,7 @@ async function setStatus(status: 'draft' | 'saved') {
 }
 
 async function remove() {
-  if (!window.confirm('Training mit allen Punkten und Fotos löschen?')) return
+  if (!(await confirmAction({ title: 'Training mit allen Punkten und Fotos löschen?', action: 'Löschen' }))) return
   saving.value = true
   try {
     await api.request(`/v1/playerboard/trainings/${trainingId.value}`, { method: 'DELETE' })

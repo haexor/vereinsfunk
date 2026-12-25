@@ -216,7 +216,7 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
   }
 
   async function disconnectChannel(channel: SocialConnection) {
-    if (!confirm(`"${channel.displayName}" wirklich trennen? Geplante Beiträge auf diesem Kanal können danach nicht mehr veröffentlicht werden.`)) return
+    if (!(await confirmAction({ title: `„${channel.displayName}“ trennen?`, description: 'Geplante Beiträge auf diesem Kanal können danach nicht mehr veröffentlicht werden.', action: 'Trennen' }))) return
     busyChannelId.value = channel.id
     actionError.value = ''
     try {

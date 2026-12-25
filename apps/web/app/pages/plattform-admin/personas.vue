@@ -95,7 +95,7 @@ const { previewing, result: previewResult, error: previewError, preview: testPer
 })
 
 async function removePersona(persona: PlatformStylePersona) {
-  if (!confirm(`"${persona.name}" wirklich löschen? Bereits akzeptierte Textkandidaten bleiben davon unberührt.`)) return
+  if (!(await confirmAction({ title: `„${persona.name}“ löschen?`, description: 'Bereits akzeptierte Textkandidaten bleiben davon unberührt.', action: 'Löschen' }))) return
   saving.value = true
   errorMessage.value = ''
   try {

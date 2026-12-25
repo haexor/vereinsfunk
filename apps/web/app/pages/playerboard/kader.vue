@@ -158,7 +158,7 @@ async function saveEdit(player: PlayerboardPlayer) {
 }
 
 async function removePlayer(player: PlayerboardPlayer) {
-  if (!window.confirm(`${player.firstName} ${player.lastName} aus dem Kader entfernen? Zugehörige Punktestände werden ebenfalls gelöscht.`)) return
+  if (!(await confirmAction({ title: `${player.firstName} ${player.lastName} aus dem Kader entfernen?`, description: 'Zugehörige Punktestände werden ebenfalls gelöscht.', action: 'Entfernen' }))) return
   busyId.value = player.id
   removeError.value = null
   actionError.value = ''

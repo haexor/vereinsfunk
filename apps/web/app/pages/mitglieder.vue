@@ -232,7 +232,7 @@ async function sendInvitation() {
 }
 
 async function removeMembership(membershipId: string, scopeLevel: ScopeLevel) {
-  if (!confirm('Mitgliedschaft wirklich entfernen?')) return
+  if (!(await confirmAction({ title: 'Mitgliedschaft entfernen?', action: 'Entfernen' }))) return
   actionError.value = ''
   try {
     await api.request(`/v1/memberships/${membershipId}`, { method: 'DELETE', query: { scope: scopeLevel } })
@@ -408,7 +408,7 @@ async function resendInvitation(id: string) {
 }
 
 async function revokeInvitation(id: string) {
-  if (!confirm('Einladung wirklich widerrufen?')) return
+  if (!(await confirmAction({ title: 'Einladung widerrufen?', action: 'Widerrufen' }))) return
   actionError.value = ''
   try {
     await api.request(`/v1/invitations/${id}/revoke`, { method: 'POST' })

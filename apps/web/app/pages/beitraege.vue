@@ -83,7 +83,7 @@ await ready
 const deletingId = ref<string | null>(null)
 const deleteError = ref('')
 async function deletePost(post: { id: string }) {
-  if (!confirm('Entwurf wirklich löschen?')) return
+  if (!(await confirmAction({ title: 'Entwurf löschen?', action: 'Löschen' }))) return
   deletingId.value = post.id
   deleteError.value = ''
   try {
@@ -98,7 +98,7 @@ async function deletePost(post: { id: string }) {
   }
 }
 async function deleteWorkshopDraft(draft: z.infer<typeof TextWorkshopDraftRowSchema>) {
-  if (!confirm(`"${draftLabel(draft)}" wirklich löschen?`)) return
+  if (!(await confirmAction({ title: `„${draftLabel(draft)}“ löschen?`, action: 'Löschen' }))) return
   deletingId.value = draft.id
   deleteError.value = ''
   try {

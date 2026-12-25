@@ -101,7 +101,7 @@ const {
 })
 
 async function removeLogo(assetId: string) {
-  if (!confirm('Logo wirklich entfernen?')) return
+  if (!(await confirmAction({ title: 'Logo entfernen?', action: 'Entfernen' }))) return
   await deleteAsset(assetId)
 }
 

@@ -3,10 +3,14 @@
 Dieses Dokument nennt Tokens, Komponenten und Layouts mit ihrem Ort und wiederholt keine Werte. Die
 Werte stehen im Code. Abschnitt 8 nennt, was entschieden, im Code aber noch nicht umgesetzt ist.
 
-**Extends**: none
+**Extends**: `@haex-space/ui` (`DESIGN.md` im Paket)
 
-[OPEN: Soll die Oberfläche auf `@haex-space/ui` aufbauen? Dann verweist `Extends` auf dessen
-`DESIGN.md`, und hier stehen nur noch die Abweichungen. Bis dahin gelten die Regeln unten.]
+Von dort kommen die Bausteine `Shadcn*` und `Ui*` und die Rollen der Farben. Hier steht nur, was
+Vereinsfunk ergänzt oder anders macht. Drei Abweichungen gelten überall:
+
+- Die Farbwerte der Rollen sind die von Vereinsfunk, nicht die von haex.
+- Das `theme.css` des Pakets ist nicht eingebunden. Es würde Abstände und Schriftgrößen der ganzen App ändern.
+- Es gibt nur das helle Schema, und die Schriften sind eigene (Abschnitt 3).
 
 ## 1. Charakter
 
@@ -25,14 +29,17 @@ kurz und sagen, was als Nächstes zu tun ist.
 | `coral` | Seltener Akzent; kein Fehlerzeichen |
 | `oat` | Seitenhintergrund |
 | `ink` | Haupttext |
-| `--paper`, `--line` | Kartenfläche und feine Linien |
-| `--muted` | Der einzige Grauton für Nebentext |
+| `--paper`, `--line` | Kartenfläche und feine Linien im handgeschriebenen CSS |
+
+Die Rollen aus `@haex-space/ui` (`primary`, `muted`, `border`, `destructive` …) liegen in derselben Datei
+auf diesen Farben. Neue Oberflächen verwenden die Rollen. `muted-foreground` ist der einzige Grauton für
+Nebentext, `muted` eine ruhige Fläche.
 
 **Zustände:**
 
-- **Rot** (`red-700`) heißt Fehler: eine Aktion ist fehlgeschlagen oder eine Eingabe ist falsch.
-- **Gelb** (`amber-800`) heißt Hinweis oder Warnung: nichts ist fehlgeschlagen, etwas verdient Aufmerksamkeit.
-- **Grün** (`forest`) heißt Erfolg.
+- **Rot** (`destructive`, `error`) heißt Fehler: eine Aktion ist fehlgeschlagen oder eine Eingabe ist falsch.
+- **Gelb** (`warning`) heißt Hinweis oder Warnung: nichts ist fehlgeschlagen, etwas verdient Aufmerksamkeit.
+- **Grün** (`success`) heißt Erfolg.
 
 Neue Oberflächen schreiben keinen Farbwert als Literal. Ausnahmen stehen in Abschnitt 8.
 
@@ -53,10 +60,14 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 
 ## 4. Komponenten
 
-**Gemeinsame Komponenten liegen in**: `apps/web/app/components/` und `apps/web/app/components/ui/`
+**Gemeinsame Komponenten liegen in**: `@haex-space/ui`, `apps/web/app/components/` und
+`apps/web/app/components/ui/`
 
 | Komponente | Verwendung | Verhalten | Pfad |
 | ---------- | ---------- | --------- | ---- |
+| `ShadcnButton` | Jede Aktion | `default` für die Hauptaktion, `outline` und `ghost` für ruhige, `destructive` für Löschen | `@haex-space/ui` |
+| `UiInput`, `UiTextarea` | Eingaben in neuer Oberfläche | Beschriftung und Fehlertext gehören zum Feld | `@haex-space/ui` |
+| `ConfirmDialog` | Bestätigung vor Löschen und Widerrufen | über `confirmAction()` öffnen, nie selbst einsetzen | `components/ConfirmDialog.vue` |
 | `Select*` | Auswahl aus einer festen Liste | Tastatur und Fokus über reka-ui | `components/ui/select/` |
 | `SearchableSelect` | Auswahl aus einer langen oder gruppierten Liste | Suchfeld, Gruppen | `components/SearchableSelect.vue` |
 | `PageSaveFab` | Speichern einer ganzen Seite | über `usePageSaveFab` anmelden, nie selbst einsetzen | `components/PageSaveFab.vue` |
@@ -69,10 +80,7 @@ Symbole kommen aus `@lucide/vue`.
 
 Ein natives `<select>` kommt in neuer Oberfläche nicht vor, weil es `Select*` gibt.
 
-[OPEN: Woher kommen Button, Eingabefeld und Bestätigungsdialog, aus `@haex-space/ui` oder als eigene
-Komponenten? Bis zur Entscheidung folgen Buttons und Felder ihrer direkten Umgebung.]
-
-**Ein fehlender Baustein kommt zuerst in die gemeinsamen Komponenten und in diese Tabelle und wird erst
+**Ein fehlender Baustein kommt zuerst in die gemeinsamen Komponenten (allgemein nützliche in `@haex-space/ui`) und in diese Tabelle und wird erst
 dann verwendet.** Er entsteht nicht lokal in einer Seite.
 
 ## 5. Layouts
@@ -94,8 +102,8 @@ nicht die Seite. Jede Seite muss auf dem Telefon ohne waagerechtes Scrollen bedi
 - **Falsche Eingabe**: roter Text direkt am Feld.
 - **Hinweis**: gelber Text dort, wo die Person nach der Aktion hinsieht. Wechselt die Ansicht, steht er in der neuen.
 - **Leer**: ein Satz, was hier erscheinen wird. Ein Ladefehler sieht nie wie eine leere Liste aus.
-- **Löschen und Widerrufen**: ein eigener Bestätigungsdialog, der nennt, was gelöscht wird. Er ersetzt das
-  `confirm()` des Browsers.
+- **Löschen und Widerrufen**: `confirmAction()` nennt, was gelöscht wird und welche Folgen das hat. Der Knopf
+  trägt die Aktion als Text. Das `confirm()` des Browsers wird nicht verwendet.
 - **Tastatur und Fokus**: jedes bedienbare Element zeigt `.focus-ring`.
 
 ## 7. Gebote und Verbote
@@ -115,9 +123,11 @@ nicht die Seite. Jede Seite muss auf dem Telefon ohne waagerechtes Scrollen bedi
 **Entschieden, im Code noch nicht umgesetzt.** Bestehende Stellen werden schrittweise umgestellt, neue
 halten sich sofort daran:
 
-- `--muted` und `--line` sind noch keine Tailwind-Farben; Nebentext nutzt viele feste Grauwerte.
+- Die meisten Seiten nutzen feste Farbwerte statt der Rollen, besonders für Nebentext und Linien.
+- Die meisten Buttons und Felder sind noch rohe Elemente.
 - Viele Fehlermeldungen sind gelb statt rot.
-- Bestätigungen laufen über `confirm()`.
+- `pages/einwilligungen.vue` und `components/PlayerboardPointEntry.vue` nutzen noch `confirm()`. Das erste braucht
+  ein Feld für den Grund, das zweite fragt beim Verlassen der Seite.
 - Mehrere Seiten nutzen ein natives `<select>`.
 
 ## 9. Prüfungen

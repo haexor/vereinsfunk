@@ -146,7 +146,7 @@ async function savePlan() {
 }
 
 async function makeUnbookable(plan: SubscriptionPlan) {
-  if (!confirm(`"${plan.displayName}" nicht mehr buchbar machen? Vereine mit diesem Tarif behalten ihn, er erscheint nur nicht mehr in der Auswahl.`)) return
+  if (!(await confirmAction({ title: `„${plan.displayName}“ nicht mehr buchbar machen?`, description: 'Vereine mit diesem Tarif behalten ihn, er erscheint nur nicht mehr in der Auswahl.', action: 'Nicht mehr anbieten' }))) return
   saving.value = true
   errorMessage.value = ''
   try {

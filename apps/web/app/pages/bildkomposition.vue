@@ -150,7 +150,7 @@ async function saveEdit() {
 const deletingId = ref<string | null>(null)
 const deleteError = ref('')
 async function deletePreset(preset: PhotoLayoutPreset) {
-  if (!confirm(`"${preset.name}" wirklich löschen?`)) return
+  if (!(await confirmAction({ title: `„${preset.name}“ löschen?`, action: 'Löschen' }))) return
   deletingId.value = preset.id
   deleteError.value = ''
   try {

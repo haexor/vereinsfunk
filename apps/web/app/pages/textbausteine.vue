@@ -119,7 +119,7 @@ async function saveEdit() {
 const deletingId = ref<string | null>(null)
 const deleteError = ref('')
 async function deleteBlock(block: ContentSignatureBlock) {
-  if (!confirm(`"${block.name}" wirklich löschen?`)) return
+  if (!(await confirmAction({ title: `„${block.name}“ löschen?`, action: 'Löschen' }))) return
   deletingId.value = block.id
   deleteError.value = ''
   try {
