@@ -66,7 +66,6 @@ const todayLabel = computed(() =>
 interface DashboardPost {
   id: string
   status: PostStatus
-  scheduled_for: string | null
   created_at: string
 }
 // So viele der zuletzt angelegten Beitraege zeigt die Karte "Aktuelle Beitraege"; alle weiteren
@@ -101,22 +100,50 @@ async function loadDashboard(isLatest: () => boolean) {
 
   let postsQuery = supabase
     .from('posts')
-    .select('id, status, scheduled_for, created_at')
+    .select('id, status, created_at')
     .eq('organization_id', organizationId)
     .order('created_at', { ascending: false })
+    .limit(RECENT_POSTS_LIMIT)
   if (departmentId) postsQuery = postsQuery.eq('department_id', departmentId)
 
-  // Gezaehlt in der Datenbank: die Liste oben endet bei der Zeilengrenze von PostgREST.
-  let publishedQuery = supabase
-    .from('posts')
-    .select('id', { count: 'exact', head: true })
-    .eq('organization_id', organizationId)
-    .eq('status', 'published')
-  if (departmentId) publishedQuery = publishedQuery.eq('department_id', departmentId)
+  // Gezaehlt in der Datenbank statt aus geladenen Zeilen: PostgREST liefert hoechstens 1000.
+  const countPosts = () => {
+    const query = supabase
+      .from('posts')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+    return departmentId ? query.eq('department_id', departmentId) : query
+  }
+  const now = Date.now()
+  const daysFromNow = (days: number) => new Date(now + days * 24 * 60 * 60 * 1000).toISOString()
 
-  const [postsResult, publishedResult, brandResult, profileResult] = await Promise.all([
+  // Der Wochenplan zeigt Montag bis Sonntag in der Zeitzone des Vereins. Acht Tage in beide
+  // Richtungen decken jede Lage dieser Woche ab, buildDashboardWeek waehlt die Tage aus.
+  let weekQuery = supabase
+    .from('posts')
+    .select('id, scheduled_for')
+    .eq('organization_id', organizationId)
+    .gte('scheduled_for', daysFromNow(-8))
+    .lte('scheduled_for', daysFromNow(8))
+  if (departmentId) weekQuery = weekQuery.eq('department_id', departmentId)
+
+  const [
+    postsResult,
+    publishedResult,
+    openApprovalsResult,
+    scheduledResult,
+    weekResult,
+    brandResult,
+    profileResult,
+  ] = await Promise.all([
     postsQuery,
-    publishedQuery,
+    countPosts().eq('status', 'published'),
+    // approval_requests kennt keinen Status und keine Abteilung: gezaehlt wurden dort auch laengst
+    // entschiedene Anfragen des ganzen Vereins. Offen ist, was im gewaehlten Bereich auf eine
+    // Freigabe wartet.
+    countPosts().eq('status', 'awaiting_approval'),
+    countPosts().gte('scheduled_for', daysFromNow(0)).lte('scheduled_for', daysFromNow(7)),
+    weekQuery,
     supabase
       .from('organization_brand_profiles')
       .select('logo_asset_id')
@@ -130,29 +157,25 @@ async function loadDashboard(isLatest: () => boolean) {
   ])
   if (!isLatest()) return
 
-  if (postsResult.error || publishedResult.error) {
+  if (
+    postsResult.error ||
+    publishedResult.error ||
+    openApprovalsResult.error ||
+    scheduledResult.error ||
+    weekResult.error
+  ) {
     dashboardError.value = true
     loadingDashboard.value = false
     return
   }
 
-  const posts = (postsResult.data ?? []) as DashboardPost[]
-  const now = Date.now()
-  const in7Days = now + 7 * 24 * 60 * 60 * 1000
   stats.value = {
     published: publishedResult.count ?? 0,
-    // approval_requests kennt keinen Status und keine Abteilung: gezaehlt wurden dort auch laengst
-    // entschiedene Anfragen des ganzen Vereins. Offen ist, was im gewaehlten Bereich auf eine
-    // Freigabe wartet.
-    openApprovals: posts.filter((post) => post.status === 'awaiting_approval').length,
-    scheduledNext7Days: posts.filter((post) => {
-      if (!post.scheduled_for) return false
-      const time = new Date(post.scheduled_for).getTime()
-      return time >= now && time <= in7Days
-    }).length,
+    openApprovals: openApprovalsResult.count ?? 0,
+    scheduledNext7Days: scheduledResult.count ?? 0,
   }
-  weekDays.value = buildDashboardWeek(timezone.value, posts)
-  recentPosts.value = posts.slice(0, RECENT_POSTS_LIMIT)
+  weekDays.value = buildDashboardWeek(timezone.value, weekResult.data ?? [])
+  recentPosts.value = (postsResult.data ?? []) as DashboardPost[]
 
   const onboarding = await api
     .request('/v1/onboarding', { query: { organizationId } }, OnboardingStateSchema)
@@ -170,7 +193,7 @@ async function loadDashboard(isLatest: () => boolean) {
     steps.push({
       key: 'responsible_person',
       label: 'Verantwortliche Ansprechperson bestätigen',
-      href: '/onboarding',
+      href: '/einstellungen/recht',
     })
   }
   nextSteps.value = steps

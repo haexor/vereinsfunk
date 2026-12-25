@@ -13,8 +13,25 @@ describe('Dashboard', () => {
     // approval_requests hat keine Statusspalte und keinen Abteilungsbezug -- freigegebene Beitraege
     // blieben dort gezaehlt, und zwar fuer den ganzen Verein.
     expect(page).not.toContain(".from('approval_requests')")
-    expect(page).toContain("openApprovals: posts.filter((post) => post.status === 'awaiting_approval').length")
+    expect(page).toContain("countPosts().eq('status', 'awaiting_approval')")
     expect(page).toContain('status: PostStatus')
+  })
+
+  it('zaehlt in der Datenbank statt in der auf 1000 Zeilen begrenzten Beitragsliste', () => {
+    const page = readFileSync(join(PAGES_DIR, 'index.vue'), 'utf8')
+
+    expect(page).toContain(".select('id', { count: 'exact', head: true })")
+    expect(page).toContain('openApprovals: openApprovalsResult.count ?? 0')
+    expect(page).toContain('scheduledNext7Days: scheduledResult.count ?? 0')
+    expect(page).toContain('buildDashboardWeek(timezone.value, weekResult.data ?? [])')
+  })
+
+  it('fuehrt den Schritt zur Ansprechperson auf die Seite, auf der sie sich aendern laesst', () => {
+    const page = readFileSync(join(PAGES_DIR, 'index.vue'), 'utf8')
+
+    // /onboarding beginnt immer mit dem Anlegen eines neuen Vereins.
+    expect(page).not.toContain("href: '/onboarding'")
+    expect(page).toContain("href: '/einstellungen/recht'")
   })
 
   it('protokolliert beim Verwerfen eines Vorschlags nur den Statuscode, nie den FetchError', () => {
@@ -37,7 +54,8 @@ describe('Dashboard', () => {
 
     // Die Karte behauptete immer "Es liegen noch keine Beitraege vor", auch bei vorhandenen.
     expect(page).not.toContain('Diese Liste befüllt sich, sobald echte Beiträge')
-    expect(page).toContain("recentPosts.value = posts.slice(0, RECENT_POSTS_LIMIT)")
+    expect(page).toContain('recentPosts.value = (postsResult.data ?? []) as DashboardPost[]')
+    expect(page).toContain('.limit(RECENT_POSTS_LIMIT)')
     expect(page).toContain(".order('created_at', { ascending: false })")
     expect(page).toContain('v-for="post in recentPosts"')
     expect(page).toContain('v-else-if="!loadingDashboard"')
