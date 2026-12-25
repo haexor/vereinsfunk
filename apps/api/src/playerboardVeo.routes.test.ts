@@ -416,7 +416,11 @@ describe('veo link token', () => {
     expect(openVeoLinkToken(box, token, { teamId: TEAM_ID, userId: USER_ID }, now)?.cookie).toBe(COOKIE)
     expect(openVeoLinkToken(box, token, { teamId: DEPARTMENT_ID, userId: USER_ID }, now)).toBeNull()
     expect(openVeoLinkToken(box, token, { teamId: TEAM_ID, userId: USER_ID }, now + 16 * 60_000)).toBeNull()
-    expect(openVeoLinkToken(box, `${token.slice(0, -2)}AA`, { teamId: TEAM_ID, userId: USER_ID }, now)).toBeNull()
+    // Ein Bit kippen statt feste Zeichen anzuhaengen: die koennen zufaellig schon die echten sein.
+    const [version, body] = token.split('.') as [string, string]
+    const tampered = Buffer.from(body, 'base64url')
+    tampered[tampered.length - 1]! ^= 1
+    expect(openVeoLinkToken(box, `${version}.${tampered.toString('base64url')}`, { teamId: TEAM_ID, userId: USER_ID }, now)).toBeNull()
     expect(openVeoLinkToken(box, 'garbage', { teamId: TEAM_ID, userId: USER_ID }, now)).toBeNull()
   })
 })
