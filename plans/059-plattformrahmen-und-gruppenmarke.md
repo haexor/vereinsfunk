@@ -176,6 +176,7 @@ Abweichungen:
 - **Variablen doppelt gesetzt:** Der Head-Manager schreibt sie im Browser erst nach dem Rendern. `useBrands()` setzt sie deshalb zusätzlich selbst.
 - **Logo beim Laden:** Statt der Initialen steht bis dahin eine leere Kachel. Initialen heißen jetzt: Es gibt kein Logo, oder es lässt sich nicht laden.
 - **Logo-Pfad im `localStorage`** (`vf-brand-logo`), damit das Logo beim Neuladen aus dem Cache kommt, bevor die Marke geladen ist. Abmelden löscht ihn.
+- **Höchstens drei Sekunden Warten:** Lädt die Marke beim ersten Besuch länger, erscheint die Leiste zunächst in der Produktfarbe, statt die ganze App aufzuhalten.
 
 Zum Risiko „Logo-Dateien“: Die Upload-Route der API bildet den Pfad aus dem Hash des Inhalts, ein geändertes Logo bekommt also einen neuen Pfad.
 

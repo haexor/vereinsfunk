@@ -5,6 +5,8 @@ import { brandVariables, parseBrandColors, type BrandColors } from '../utils/sid
 import { selectableTeams, toScopeSelection, type ActiveScope } from './useScope'
 import type { SessionState } from './useSession'
 
+// Laenger haelt die Marke die App beim ersten Besuch nicht auf.
+const MAX_WAIT_MS = 3000
 const LOGO_PATH_KEY = 'vf-brand-logo'
 // Produktfarben, gleich den Standardwerten in main.css.
 const DEFAULT_BRAND: GroupBrand = { primaryColor: '#163a2c', accentColor: '#caff4a', logoPath: null }
@@ -133,16 +135,17 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
 
   const loadedFor = useState<string | null>('vf-brands-loaded-for', () => null)
   let loading = false
-  const { reload, ready } = useScopedLoad(
-    () => [revision.value, ...(session.value?.scopes ?? []).map((item) => item.organizationId)].join(),
+  const loadKey = () => [revision.value, ...(session.value?.scopes ?? []).map((item) => item.organizationId)].join()
+  const { reload, ready: loaded } = useScopedLoad(
+    loadKey,
     async (key, isLatest) => {
       const organizationIds = (session.value?.scopes ?? []).map((item) => item.organizationId)
       if (import.meta.server || organizationIds.length === 0 || loadedFor.value === key) return
       loading = true
       try {
-        const loaded = await fetchBrands(organizationIds)
+        const fetched = await fetchBrands(organizationIds)
         if (!isLatest()) return
-        rows.value = loaded
+        rows.value = fetched
         loadedFor.value = key
         preloadLogos()
       } catch (error) {
@@ -154,7 +157,7 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
   )
   // Nach einem Fehlschlag braucht es keinen Neustart der App: der naechste Wechsel versucht es erneut.
   watch(() => `${scope.value?.organizationId}:${toScopeSelection(scope.value)}`, () => {
-    if (!loadedBrand.value && !loading) void reload()
+    if (loadedFor.value !== loadKey() && !loading) void reload()
   })
 
   watch(loadedBrand, (value) => {
@@ -164,6 +167,10 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
     else localStorage.removeItem(LOGO_PATH_KEY)
   }, { immediate: true })
   watch(() => brand.value.logoPath, (objectPath) => { void showLogo(objectPath) }, { immediate: true })
+
+  const ready = import.meta.server
+    ? loaded
+    : Promise.race([loaded, new Promise<void>((resolve) => { setTimeout(resolve, MAX_WAIT_MS) })])
 
   return { colors, logoUrl, remembered: rememberedColors !== null, ready }
 }

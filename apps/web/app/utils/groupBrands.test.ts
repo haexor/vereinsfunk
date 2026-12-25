@@ -78,6 +78,35 @@ describe('resolveGroupBrand', () => {
     expect(resolveGroupBrand(foreign, club)).toMatchObject({ logoPath: null })
   })
 
+  describe('uploaded but not selected logos', () => {
+    const departmentLogo = { ...logoRow, id: TEAM_ID, department_id: DEPARTMENT_ID, object_path: 'logos/department.png' }
+    const teamLogo = { ...departmentLogo, id: DEPARTMENT_ID, team_id: TEAM_ID, object_path: 'logos/team.png' }
+    const unselected = { ...organizationRow, logo_asset_id: null }
+    const logos = [teamLogo, departmentLogo, logoRow]
+
+    it.each([
+      ['the club locks the logo', { ...unselected, locked_fields: ['logoAssetId'] }],
+      ['the club forbids own brands', { ...unselected, allow_department_overrides: false }],
+    ])('shows the club logo when %s', (_label, organization) => {
+      const locked = brands({ organizations: [organization], logos })
+
+      expect(resolveGroupBrand(locked, department)?.logoPath).toBe('logos/club.png')
+      expect(resolveGroupBrand(locked, team)?.logoPath).toBe('logos/club.png')
+    })
+
+    it.each([
+      ['locks the logo', { ...departmentRow, locked_fields: ['logoAssetId'] }],
+      ['forbids own brands', { ...departmentRow, allow_team_overrides: false }],
+    ])('shows the department logo to a team when the department %s', (_label, row) => {
+      expect(resolveGroupBrand(brands({ organizations: [unselected], departments: [row], logos }), team)?.logoPath)
+        .toBe('logos/department.png')
+    })
+
+    it('shows the own logo when nothing is locked', () => {
+      expect(resolveGroupBrand(brands({ organizations: [unselected], logos }), team)?.logoPath).toBe('logos/team.png')
+    })
+  })
+
   it('does not know the brand of a club that was not loaded', () => {
     expect(resolveGroupBrand(brands(), { ...club, organizationId: OTHER_ORGANIZATION_ID })).toBeNull()
     expect(resolveGroupBrand(null, club)).toBeNull()

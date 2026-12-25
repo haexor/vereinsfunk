@@ -28,6 +28,7 @@ function logoRow(id: string, teamId: string | null) {
 describe('useBrands', () => {
   let tables: Record<string, unknown[]>
   let queryError: Error | null
+  let queryGate: Promise<unknown> | null
   let queries: string[]
   let downloads: string[]
   let downloadError: Error | null
@@ -50,6 +51,7 @@ describe('useBrands', () => {
       brand_assets: [logoRow(CLUB_LOGO_ID, null), logoRow(TEAM_LOGO_ID, TEAM_ID)],
     }
     queryError = null
+    queryGate = null
     queries = []
     downloads = []
     downloadError = null
@@ -70,7 +72,10 @@ describe('useBrands', () => {
     const supabase = {
       from(table: string) {
         queries.push(table)
-        const result = async () => (queryError ? { data: null, error: queryError } : { data: tables[table], error: null })
+        const result = async () => {
+          if (queryGate) await queryGate
+          return queryError ? { data: null, error: queryError } : { data: tables[table], error: null }
+        }
         const query = {
           select: () => query, in: () => query, eq: () => query, order: () => query,
           then: (resolve: (value: unknown) => void, reject: (error: unknown) => void) => result().then(resolve, reject),
@@ -206,6 +211,38 @@ describe('useBrands', () => {
     await vi.waitFor(() => expect(colors.value.primaryColor).toBe('#00ff00'))
 
     expect(new Set(seen)).toEqual(new Set(['#00ff00']))
+  })
+
+  it('retries a failed reload after a save on the next change of group', async () => {
+    const scope = ref<ActiveScope | null>(club)
+    const { colors, ready } = mountBrands(scope)
+    await ready
+    tables.organization_brand_profiles = [{ ...(tables.organization_brand_profiles![0] as object), primary_color: '#00ff00' }]
+    queryError = new Error('offline')
+    revision.value += 1
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalled())
+    expect(colors.value).toEqual(CLUB_COLORS)
+
+    queryError = null
+    scope.value = team
+    await nextTick()
+    scope.value = club
+    await vi.waitFor(() => expect(colors.value.primaryColor).toBe('#00ff00'))
+  })
+
+  it('does not hold up the app when the brands take too long', async () => {
+    vi.useFakeTimers()
+    try {
+      queryGate = new Promise(() => undefined)
+      const done = vi.fn()
+      void mountBrands(ref(club)).ready.then(done)
+      await vi.advanceTimersByTimeAsync(2900)
+      expect(done).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(200)
+      expect(done).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('loads the logo of the active group first and the others in advance', async () => {

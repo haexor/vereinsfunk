@@ -107,6 +107,7 @@ export function useBrandAssets({
   activeTeamOverride: ComputedRef<BrandLevelOverride | null>
   reload: () => Promise<void>
 }) {
+  const { refreshBrandRevision } = useBrandRevision()
   const assets = ref<BrandAssetRow[]>([])
   const assetSignedUrls = ref<Record<string, string>>({})
   const inFlightSignatures = new Map<string, Promise<void>>()
@@ -222,6 +223,7 @@ export function useBrandAssets({
     deleteAssetError.value = ''
     try {
       await api.request(`/v1/brand/assets/${assetId}`, { method: 'DELETE' })
+      refreshBrandRevision()
       await reload()
     } catch {
       deleteAssetError.value = 'Das Logo konnte nicht entfernt werden.'
@@ -297,6 +299,7 @@ export function useBrandAssets({
       formData.append('kind', kind)
       formData.append('file', file)
       await api.request('/v1/brand/assets', { method: 'POST', body: formData })
+      refreshBrandRevision()
       await reload()
     } catch {
       uploadError.value =

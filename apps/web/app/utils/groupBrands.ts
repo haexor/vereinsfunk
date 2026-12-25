@@ -60,26 +60,31 @@ export function resolveGroupBrand(brands: GroupBrands | null, scope: ActiveScope
   const department = brands.departments.find((row) => row.department_id === scope.departmentId)
   const team = brands.teams.find((row) => row.team_id === scope.teamId)
 
+  // Ohne eigene Zeile gelten die Spaltenstandards: Abweichen ist erlaubt.
+  const organizationLevel = {
+    primaryColor: organization?.primary_color,
+    accentColor: organization?.accent_color,
+    logoAssetId: organization?.logo_asset_id,
+    allowDepartmentOverrides: organization?.allow_department_overrides ?? true,
+    lockedFields: organization?.locked_fields ?? [],
+  }
+  const departmentLevel = {
+    primaryColor: department?.primary_color,
+    accentColor: department?.accent_color,
+    logoAssetId: department?.logo_asset_id,
+    allowTeamOverrides: department?.allow_team_overrides ?? true,
+    lockedFields: department?.locked_fields ?? [],
+  }
   const resolved = resolveBrand(
-    {
-      primaryColor: organization?.primary_color,
-      accentColor: organization?.accent_color,
-      logoAssetId: organization?.logo_asset_id,
-      allowDepartmentOverrides: organization?.allow_department_overrides ?? true,
-      lockedFields: organization?.locked_fields ?? [],
-    },
-    // Ohne eigene Zeile gelten die Spaltenstandards: Abweichen ist erlaubt.
-    scope.departmentId
-      ? {
-          primaryColor: department?.primary_color,
-          accentColor: department?.accent_color,
-          logoAssetId: department?.logo_asset_id,
-          allowTeamOverrides: department?.allow_team_overrides ?? true,
-          lockedFields: department?.locked_fields ?? [],
-        }
-      : null,
+    organizationLevel,
+    scope.departmentId ? departmentLevel : null,
     team && { primaryColor: team.primary_color, accentColor: team.accent_color, logoAssetId: team.logo_asset_id },
   )
+  // Auch ein nur hochgeladenes, nicht ausgewaehltes Logo zaehlt bloss, wo die Gruppe eines fuehren darf.
+  const departmentLogoAllowed =
+    organizationLevel.allowDepartmentOverrides && !organizationLevel.lockedFields.includes('logoAssetId')
+  const teamLogoAllowed =
+    departmentLogoAllowed && departmentLevel.allowTeamOverrides && !departmentLevel.lockedFields.includes('logoAssetId')
   const logo = resolveSidebarLogoAsset(
     brands.logos
       .filter((row) => row.organization_id === scope.organizationId)
@@ -91,7 +96,10 @@ export function resolveGroupBrand(brands: GroupBrands | null, scope: ActiveScope
         objectPath: row.object_path,
         status: row.status,
       })),
-    scope,
+    {
+      departmentId: departmentLogoAllowed ? scope.departmentId : null,
+      teamId: teamLogoAllowed ? scope.teamId : null,
+    },
     resolved.logoAssetId,
   )
   return { primaryColor: resolved.primaryColor, accentColor: resolved.accentColor, logoPath: logo?.objectPath ?? null }
