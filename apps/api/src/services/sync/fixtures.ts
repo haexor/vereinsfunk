@@ -1,7 +1,7 @@
 import { createFixtureMatchStrategy, ExternalFixtureSchema, fixtureDomainAdapter, type ExternalFixture, type FixtureLocal, type FixtureStatus, type TeamNameResolver } from '@vereinsfunk/club-schedule'
 import { planSync } from '@vereinsfunk/integrations'
 import type { FastifyReply } from 'fastify'
-import { buildPendingConflicts, finishSyncRun, handleAbortedSync, loadIgnoredFingerprints, normalizeStructureName, parseIncomingRows, resolveScheduleDateTime, type SyncDomainContext } from '../integrationSync.js'
+import { addUniquePendingConflict, buildPendingConflicts, conflictFingerprint, finishSyncRun, handleAbortedSync, loadIgnoredFingerprints, normalizeStructureName, parseIncomingRows, resolveScheduleDateTime, type SyncDomainContext } from '../integrationSync.js'
 import { fetchAllRows } from '../../supabase.js'
 
 export async function handleFixturesSync(ctx: SyncDomainContext): Promise<FastifyReply> {
@@ -39,12 +39,12 @@ export async function handleFixturesSync(ctx: SyncDomainContext): Promise<Fastif
 
   // Mannschaftszuordnung ("wer sind wir") nur innerhalb der eigenen Abteilung -- dieselbe
   // Scope-Einschraenkung wie bei Personen/Mannschaften.
-  const teamRows = await service.from('teams').select('id, name').eq('department_id', sourceDepartmentId)
+  const teamRows = await service.from('teams').select('id, name').eq('department_id', sourceDepartmentId).is('archived_at', null)
   if (teamRows.error) throw teamRows.error
   const teamIdByName = new Map(teamRows.data.map((row) => [normalizeStructureName(row.name as string), row.id as string]))
   const resolver: TeamNameResolver = { resolveTeamId: (name) => teamIdByName.get(normalizeStructureName(name)) }
 
-  const { incoming, invalidRecords } = parseIncomingRows<ExternalFixture>({
+  const { incoming, invalid, invalidRecords } = parseIncomingRows<ExternalFixture>({
     rawRows, fieldMapping: sourceFieldMapping, normalize: fixtureDomainAdapter.normalize, schema: ExternalFixtureSchema,
     labelOf: (normalized, rowIndex) =>
       typeof normalized.opponentName === 'string' ? normalized.opponentName : typeof normalized.awayNameRaw === 'string' ? normalized.awayNameRaw : `Zeile ${rowIndex}`,
@@ -54,7 +54,7 @@ export async function handleFixturesSync(ctx: SyncDomainContext): Promise<Fastif
     resolveDateTime: (rawValue, tzid) => resolveScheduleDateTime(rawValue, tzid, organizationTimezone),
     now: new Date(),
   })
-  const plan = planSync({ existing: existingLocals, incoming, match, policy: { lossThresholdPercent: sourceLossThresholdPercent } })
+  const plan = planSync({ existing: existingLocals, incoming, invalid, match, policy: { lossThresholdPercent: sourceLossThresholdPercent } })
   if (plan.aborted) {
     return reply.code(200).send(await handleAbortedSync({ service, request, runId, sourceId, idempotencyKey }))
   }
@@ -62,10 +62,30 @@ export async function handleFixturesSync(ctx: SyncDomainContext): Promise<Fastif
   const ignoredFingerprints = await loadIgnoredFingerprints(service, sourceId)
   const pendingConflicts = buildPendingConflicts({ plan, sourceId, domain, identityOf: match.identityOf, invalidRecords, ignoredFingerprints })
 
-  let appliedUpdatedCount = plan.updated.length
+  // Vor dem apply-Zweig, damit die Vorschau dieselben Zeilen beanstandet: ein nicht lesbarer Anstoss
+  // ginge sonst still verloren, und 'played' ohne beide Torzahlen (fixtures_check) liesse den
+  // gesamten Batch scheitern.
+  const isWritable = (entity: ExternalFixture, local: FixtureLocal | null): boolean => {
+    const played = (entity.status ?? local?.status) === 'played'
+    const hasScores = (entity.homeScore ?? local?.homeScore ?? null) !== null && (entity.awayScore ?? local?.awayScore ?? null) !== null
+    const kickoffUnreadable = entity.kickoffAt !== undefined && !resolveScheduleDateTime(entity.kickoffAt, entity.kickoffAtTzid, organizationTimezone)
+    if (!kickoffUnreadable && (!played || hasScores)) return true
+    const field = kickoffUnreadable ? 'kickoffAt' : 'status'
+    const label = match.labelOf(entity)
+    addUniquePendingConflict(pendingConflicts, {
+      kind: 'invalid_record', label, field, externalId: entity.externalId ?? null, localId: local?.id ?? null,
+      currentValue: null, incomingValue: entity[field] ?? null,
+      fingerprint: conflictFingerprint([sourceId, domain, 'invalid_record', field, entity.externalId ?? local?.id ?? label]),
+    })
+    return false
+  }
+  const applicableCreated = plan.created.filter((entity) => isWritable(entity, null))
+  const applicableUpdated = plan.updated.filter((update) => isWritable(update.external, update.local))
+
+  let appliedUpdatedCount = applicableUpdated.length
   if (mode === 'apply') {
-    if (plan.created.length > 0) {
-      const insertRows = plan.created.map((entity) => {
+    if (applicableCreated.length > 0) {
+      const insertRows = applicableCreated.map((entity) => {
         const resolved = match.fieldsOf(entity) as { teamId: string | null; opponentName: string | null; isHome: boolean | null; competition: string | null }
         // Aus dem Rohwert, nicht aus fieldsOf: dessen kickoffAt ist nur ein Vergleichswert.
         const kickoff = entity.kickoffAt ? resolveScheduleDateTime(entity.kickoffAt, entity.kickoffAtTzid, organizationTimezone) : undefined
@@ -82,7 +102,7 @@ export async function handleFixturesSync(ctx: SyncDomainContext): Promise<Fastif
       const insert = await service.from('fixtures').insert(insertRows)
       if (insert.error) throw insert.error
     }
-    for (const update of plan.updated) {
+    for (const update of applicableUpdated) {
       const resolved = match.fieldsOf(update.external) as { teamId: string | null; opponentName: string | null; isHome: boolean | null; competition: string | null }
       const patch: Record<string, unknown> = {
         team_id: resolved.teamId ?? update.local.teamId, opponent_name: resolved.opponentName ?? update.local.opponentName,
@@ -101,8 +121,8 @@ export async function handleFixturesSync(ctx: SyncDomainContext): Promise<Fastif
       if (update.external.note !== undefined) patch.note = update.external.note
       const result = await service.from('fixtures').update(patch).eq('id', update.local.id)
       if (result.error) {
-        // 23514: status='played' ohne beide Torzahlen -- eine unvollstaendige Ergebniskorrektur
-        // bleibt unveraendert stehen statt den ganzen Lauf abzubrechen (dasselbe Muster wie bei
+        // 23514: status='played' ohne beide Torzahlen, weil die Zeile seit dem Einlesen geaendert
+        // wurde -- sie bleibt unveraendert stehen statt den ganzen Lauf abzubrechen (dasselbe Muster wie bei
         // Personen/Elternkontakt in Paket 014).
         if (result.error.code !== '23514') throw result.error
         appliedUpdatedCount -= 1
@@ -118,7 +138,7 @@ export async function handleFixturesSync(ctx: SyncDomainContext): Promise<Fastif
 
   return reply.code(200).send(await finishSyncRun({
     service, request, runId, organizationId, sourceId, domain, mode, idempotencyKey,
-    createdCount: plan.created.length, updatedCount: appliedUpdatedCount, retiredCount: plan.retired.length,
+    createdCount: applicableCreated.length, updatedCount: appliedUpdatedCount, retiredCount: plan.retired.length,
     skippedCount: plan.skipped.length, pendingConflicts,
   }))
 }

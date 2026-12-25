@@ -29,7 +29,9 @@ export function normalizeStructureName(name: string): string {
 // einer Uebernahme. Keine gemeinsame Exportstelle: zwei Zeilen Lookup rechtfertigen keine eigene
 // Paketschnittstelle.
 export function resolvePersonScope(entity: PersonExternal, resolver: DepartmentResolver) {
-  const departmentId = entity.departmentName ? resolver.resolveDepartmentId(entity.departmentName) : undefined
+  const departmentId = entity.departmentName
+    ? resolver.resolveDepartmentId(entity.departmentName)
+    : entity.teamName ? resolver.defaultDepartmentId : undefined
   const teamId = entity.teamName && departmentId ? resolver.resolveTeamId(departmentId, entity.teamName) : undefined
   return { departmentId, teamId }
 }
@@ -293,15 +295,21 @@ export function resolveScheduleDateTime(
 // die das Schema nicht erfuellt, wird ein invalid_record-Konflikt statt eines geworfenen Fehlers --
 // ein einzelner kaputter Datensatz darf den ganzen Import nicht abbrechen. Vorher stand diese
 // Schleife viermal fast wortgleich in den Domaenenhandlern; nur die Beschriftung einer ungueltigen
-// Zeile unterscheidet sich, deshalb `labelOf` als Parameter.
+// Zeile unterscheidet sich, deshalb `labelOf` als Parameter. `invalid` enthaelt die abgelehnten
+// Zeilen ohne ihre ungueltigen Felder, soweit daraus noch eine Identitaet zu lesen ist -- nur fuer
+// planSync, damit deren lokaler Datensatz nicht als verschwunden gilt.
 export function parseIncomingRows<TExternal>(input: {
   rawRows: readonly Readonly<Record<string, unknown>>[]
   fieldMapping: FieldMapping
   normalize: (raw: Readonly<Record<string, unknown>>, fieldMapping: FieldMapping) => unknown
-  schema: { safeParse(value: unknown): { success: true; data: TExternal } | { success: false; error: { issues: { message: string }[] } } }
+  schema: {
+    safeParse(value: unknown): { success: true; data: TExternal } | { success: false; error: { issues: { message: string; path: PropertyKey[] }[] } }
+    partial(): { safeParse(value: unknown): { data?: { externalId?: string | undefined } | undefined } }
+  }
   labelOf: (normalized: Record<string, unknown>, rowIndex: number) => string
-}): { incoming: TExternal[]; invalidRecords: { label: string; reason: string }[] } {
+}): { incoming: TExternal[]; invalid: TExternal[]; invalidRecords: { label: string; reason: string }[] } {
   const incoming: TExternal[] = []
+  const invalid: TExternal[] = []
   const invalidRecords: { label: string; reason: string }[] = []
   let rowIndex = 0
   for (const raw of input.rawRows) {
@@ -314,11 +322,21 @@ export function parseIncomingRows<TExternal>(input: {
         label: input.labelOf(normalized as Record<string, unknown>, rowIndex),
         reason: parsed.error.issues.map((issue) => issue.message).join('; '),
       })
+      const invalidFields = new Set(parsed.error.issues.map((issue) => issue.path[0]))
+      const validFields = Object.fromEntries(Object.entries(normalized as Record<string, unknown>).filter(([field]) => !invalidFields.has(field)))
+      const remaining = input.schema.safeParse(validFields)
+      if (remaining.success) {
+        invalid.push(remaining.data)
+      } else {
+        // Fehlt ein Pflichtfeld, traegt nur noch die externe ID; der unscharfe Schluessel braucht die Pflichtfelder.
+        const identified = input.schema.partial().safeParse(validFields).data
+        if (identified?.externalId) invalid.push(identified as TExternal)
+      }
       continue
     }
     incoming.push(parsed.data)
   }
-  return { incoming, invalidRecords }
+  return { incoming, invalid, invalidRecords }
 }
 
 export interface SyncDomainContext {

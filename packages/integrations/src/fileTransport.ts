@@ -47,8 +47,9 @@ export class FileSourceTransport implements SourceTransport {
   // fehlen im Datensatz, und das Bereichsschema meldet die Zeile gezielt als invalid_record. bom: ein
   // Excel-Export "CSV UTF-8" beginnt mit einem BOM, der sonst am ersten Spaltennamen haengt.
   private readCsv(): Record<string, string>[] {
-    return parse(this.buffer, {
-      columns: true, skip_empty_lines: true, trim: true, relax_column_count: true, bom: true, delimiter: detectCsvDelimiter(this.buffer),
+    const text = decodeCsv(this.buffer)
+    return parse(text, {
+      columns: true, skip_empty_lines: true, trim: true, relax_column_count: true, bom: true, delimiter: detectCsvDelimiter(text),
     }) as Record<string, string>[]
   }
 
@@ -87,12 +88,21 @@ export class FileSourceTransport implements SourceTransport {
   }
 }
 
+// Ein deutsches Excel speichert "CSV (Trennzeichen-getrennt)" in Windows-1252; als UTF-8 gelesen
+// wuerde jeder Umlaut still zum Ersatzzeichen. Umlaute aus Windows-1252 sind kein gueltiges UTF-8.
+function decodeCsv(buffer: Buffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+  } catch {
+    return new TextDecoder('windows-1252').decode(buffer)
+  }
+}
+
 // Ein deutsches Excel speichert CSV mit ';', andere Werkzeuge mit ',' oder Tab. Entschieden wird
 // an der Kopfzeile: Spaltennamen enthalten das Trennzeichen praktisch nie, Datenzellen ("Beck,
 // Anna", Dezimalkomma) dagegen schon. Ohne Treffer bleibt es beim Standard ','.
-function detectCsvDelimiter(buffer: Buffer): string {
-  const text = buffer.toString('utf8', 0, Math.min(buffer.length, 64 * 1024))
-  const headerLine = text.split(/\r\n|\n|\r/).find((line) => line.trim().length > 0) ?? ''
+function detectCsvDelimiter(text: string): string {
+  const headerLine = text.slice(0, 64 * 1024).split(/\r\n|\n|\r/).find((line) => line.trim().length > 0) ?? ''
   let best = ','
   let bestCount = 0
   for (const candidate of [',', ';', '\t']) {

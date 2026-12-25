@@ -39,18 +39,18 @@ export async function handleTeamsSync(ctx: SyncDomainContext): Promise<FastifyRe
   // abteilungsgebundene Quelle loest Abteilungsnamen nur innerhalb der eigenen Abteilung auf.
   const departmentRows = sourceDepartmentId
     ? await service.from('departments').select('id, name').eq('id', sourceDepartmentId)
-    : await service.from('departments').select('id, name').eq('organization_id', organizationId)
+    : await service.from('departments').select('id, name').eq('organization_id', organizationId).is('archived_at', null)
   if (departmentRows.error) throw departmentRows.error
   const departmentIdByName = new Map(departmentRows.data.map((row) => [normalizeStructureName(row.name as string), row.id as string]))
   const resolver: TeamDepartmentResolver = { resolveDepartmentId: (name) => departmentIdByName.get(normalizeStructureName(name)) }
 
-  const { incoming, invalidRecords } = parseIncomingRows<ExternalTeam>({
+  const { incoming, invalid, invalidRecords } = parseIncomingRows<ExternalTeam>({
     rawRows, fieldMapping: sourceFieldMapping, normalize: teamDomainAdapter.normalize, schema: ExternalTeamSchema,
     labelOf: (normalized, rowIndex) => (typeof normalized.name === 'string' ? normalized.name : `Zeile ${rowIndex}`),
   })
 
   const match = createTeamMatchStrategy(resolver)
-  const plan = planSync({ existing: existingLocals, incoming, match, policy: { lossThresholdPercent: sourceLossThresholdPercent } })
+  const plan = planSync({ existing: existingLocals, incoming, invalid, match, policy: { lossThresholdPercent: sourceLossThresholdPercent } })
   if (plan.aborted) {
     return reply.code(200).send(await handleAbortedSync({ service, request, runId, sourceId, idempotencyKey }))
   }

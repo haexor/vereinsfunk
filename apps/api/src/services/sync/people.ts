@@ -64,13 +64,14 @@ export async function handlePeopleSync(ctx: PeopleSyncContext): Promise<FastifyR
   // als Bestaetigung/Mannschaftshinweis, nie als Ziel fuer eine ANDERE Abteilung; jeder
   // abweichende Name wird zur unknown_structure-Konfliktzeile statt stillschweigend uebernommen
   // zu werden.
+  // Archivierte Struktur ist kein Ziel: ihr Name darf wieder vergeben sein (teams_active_url_slug_unique).
   const [departmentRows, teamRows] = await Promise.all([
     sourceDepartmentId
       ? service.from('departments').select('id, name').eq('id', sourceDepartmentId)
-      : service.from('departments').select('id, name').eq('organization_id', organizationId),
+      : service.from('departments').select('id, name').eq('organization_id', organizationId).is('archived_at', null),
     sourceDepartmentId
-      ? service.from('teams').select('id, name, department_id').eq('department_id', sourceDepartmentId)
-      : service.from('teams').select('id, name, department_id').eq('organization_id', organizationId),
+      ? service.from('teams').select('id, name, department_id').eq('department_id', sourceDepartmentId).is('archived_at', null)
+      : service.from('teams').select('id, name, department_id').eq('organization_id', organizationId).is('archived_at', null),
   ])
   if (departmentRows.error) throw departmentRows.error
   if (teamRows.error) throw teamRows.error
@@ -79,6 +80,7 @@ export async function handlePeopleSync(ctx: PeopleSyncContext): Promise<FastifyR
   const resolver: DepartmentResolver = {
     resolveDepartmentId: (name) => departmentIdByName.get(normalizeStructureName(name)),
     resolveTeamId: (departmentId, name) => teamIdByName.get(`${departmentId}:${normalizeStructureName(name)}`),
+    defaultDepartmentId: sourceDepartmentId ?? undefined,
   }
 
   const parsedRows = parseIncomingRows<PersonExternal>({
@@ -87,12 +89,14 @@ export async function handlePeopleSync(ctx: PeopleSyncContext): Promise<FastifyR
       [normalized.firstName, normalized.lastName].filter((value) => typeof value === 'string').join(' ').trim() || `Zeile ${rowIndex}`,
   })
   const invalidRecords = parsedRows.invalidRecords
+  const invalid = parsedRows.invalid
   const incoming = parsedRows.incoming
 
   const match = createPeopleMatchStrategy(resolver)
   const plan = planSync({
     existing: existingLocals,
     incoming,
+    invalid,
     match,
     policy: { lossThresholdPercent: sourceLossThresholdPercent },
   })

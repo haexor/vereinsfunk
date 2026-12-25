@@ -115,6 +115,25 @@ describe('createPeopleMatchStrategy with planSync', () => {
     expect(plan.updated[0]?.changedFields).toContain('teamId')
   })
 
+  it('resolves a team without a department name inside the default department of the source', () => {
+    const strategy = createPeopleMatchStrategy({ ...resolver(), defaultDepartmentId: DEPARTMENT_FUSSBALL })
+    const external = PersonExternalSchema.parse({ externalId: 'ext-1', firstName: 'Anna', lastName: 'Beck', teamName: 'Team A' })
+    expect(strategy.unknownStructureRefs?.(external)).toEqual([])
+    expect(strategy.fieldsOf(external)).toMatchObject({ departmentId: DEPARTMENT_FUSSBALL, teamId: TEAM_A })
+  })
+
+  it('makes no statement about the department when a row names neither department nor team', () => {
+    const strategy = createPeopleMatchStrategy({ ...resolver(), defaultDepartmentId: DEPARTMENT_FUSSBALL })
+    const external = PersonExternalSchema.parse({ externalId: 'ext-1', firstName: 'Anna', lastName: 'Beck' })
+    expect(strategy.fieldsOf(external)).toMatchObject({ departmentId: undefined, teamId: undefined })
+  })
+
+  it('does not fall back to the default department when the row names a different one', () => {
+    const strategy = createPeopleMatchStrategy({ ...resolver(), defaultDepartmentId: DEPARTMENT_FUSSBALL })
+    const external = PersonExternalSchema.parse({ externalId: 'ext-1', firstName: 'Anna', lastName: 'Beck', departmentName: 'Tischtennis', teamName: 'Team A' })
+    expect(strategy.unknownStructureRefs?.(external)).toEqual(['Tischtennis', 'Team A'])
+  })
+
   it('turns an unresolvable department name into an unknown_structure conflict, never a new department', () => {
     const external = PersonExternalSchema.parse({ externalId: 'ext-2', firstName: 'Tom', lastName: 'Neu', departmentName: 'Tischtennis' })
     const plan = planSync({
