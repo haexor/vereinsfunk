@@ -61,6 +61,16 @@ describe('useChannels', () => {
     expect(channels.loading.value).toBe(false)
   })
 
+  it('drops the chosen owner department when the club changes', async () => {
+    const channels = await useChannels()
+    channels.connectDepartmentId.value = 'department-of-A'
+
+    scope.value = { organizationId: 'C', departmentId: null }
+    await nextTick()
+
+    expect(channels.connectDepartmentId.value).toBe('')
+  })
+
   it('stops reloading after the owning page is gone', async () => {
     const page = effectScope()
     await page.run(() => useChannels())

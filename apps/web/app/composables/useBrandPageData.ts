@@ -255,7 +255,8 @@ export function useBrandPageData({
   }
 
   async function save() {
-    if (!organizationId.value) return
+    // Bis ein Laden gelingt, stehen im Formular noch die Werte des vorigen Bereichs.
+    if (!organizationId.value || loading.value || loadError.value) return
     saving.value = true
     errorMessage.value = ''
     try {

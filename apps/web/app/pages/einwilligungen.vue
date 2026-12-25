@@ -25,8 +25,7 @@ const filterDepartmentId = ref('')
 watch(
   manageableDepartments,
   (list) => {
-    if (canManageOrgWide.value) return
-    if (!list.some((department) => department.id === filterDepartmentId.value)) filterDepartmentId.value = list[0]?.id ?? ''
+    if (!list.some((department) => department.id === filterDepartmentId.value)) filterDepartmentId.value = canManageOrgWide.value ? '' : list[0]?.id ?? ''
   },
   { immediate: true },
 )
@@ -290,6 +289,9 @@ watch(() => requestForm.directoryPersonId, (personId) => {
   if (personId) requestNotice.value = ''
   prefillRequestForm(personId)
 }, { flush: 'sync' })
+
+// Personen gehoeren zu einem Verein: ihre ID darf nicht in ein Formular des naechsten geraten.
+watch(organizationId, () => { registerForm.directoryPersonId = ''; requestForm.directoryPersonId = '' })
 
 async function sendConsentRequest() {
   if (!organizationId.value) return

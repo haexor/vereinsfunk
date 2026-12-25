@@ -1,0 +1,60 @@
+import { computed, reactive, ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useBrandPageData } from './useBrandPageData'
+import { useLatestRequest } from './useLatestRequest'
+
+describe('useBrandPageData', () => {
+  const request = vi.fn(async () => ({}))
+  let result: { data: unknown; error: unknown }
+
+  beforeEach(() => {
+    request.mockClear()
+    result = { data: null, error: null }
+    vi.stubGlobal('ref', ref)
+    vi.stubGlobal('reactive', reactive)
+    vi.stubGlobal('computed', computed)
+    vi.stubGlobal('useLatestRequest', useLatestRequest)
+    vi.stubGlobal('useBrandRevision', () => ({ refreshBrandRevision: () => undefined }))
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  function setup() {
+    const from = (table: string) => {
+      const answer = async () => ({ ...result, data: result.error ? null : table === 'organization_brand_profiles' ? null : [] })
+      const query = {
+        select: () => query, eq: () => query, is: () => query, order: () => query, maybeSingle: () => query,
+        then: (resolve: (value: unknown) => unknown) => answer().then(resolve),
+      }
+      return query
+    }
+    return useBrandPageData({
+      api: { request }, supabase: { from },
+      organizationId: computed(() => 'B'), activeLevel: computed(() => 'organization'), activeDepartmentId: computed(() => null),
+      overrides: { departmentOverrides: ref({}), teamOverrides: ref({}), overrideFor: vi.fn() },
+      onAssetsLoaded: () => undefined,
+    } as unknown as Parameters<typeof useBrandPageData>[0])
+  }
+
+  it('speichert nicht, solange noch die Werte des vorigen Vereins im Formular stehen', async () => {
+    const page = setup()
+    const loading = page.loadAll()
+
+    await page.save()
+    expect(request).not.toHaveBeenCalled()
+
+    await loading
+    await page.save()
+    expect(request).toHaveBeenCalledWith('/v1/organizations/B/brand', expect.objectContaining({ method: 'PUT' }))
+  })
+
+  it('speichert nach einem fehlgeschlagenen Laden nicht', async () => {
+    result.error = { message: 'offline' }
+    const page = setup()
+    await page.loadAll()
+
+    await page.save()
+
+    expect(page.loadError.value).toBe(true)
+    expect(request).not.toHaveBeenCalled()
+  })
+})

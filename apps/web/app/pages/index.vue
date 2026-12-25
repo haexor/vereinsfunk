@@ -106,8 +106,17 @@ async function loadDashboard(isLatest: () => boolean) {
     .order('created_at', { ascending: false })
   if (departmentId) postsQuery = postsQuery.eq('department_id', departmentId)
 
-  const [postsResult, brandResult, profileResult] = await Promise.all([
+  // Gezaehlt in der Datenbank: die Liste oben endet bei der Zeilengrenze von PostgREST.
+  let publishedQuery = supabase
+    .from('posts')
+    .select('id', { count: 'exact', head: true })
+    .eq('organization_id', organizationId)
+    .eq('status', 'published')
+  if (departmentId) publishedQuery = publishedQuery.eq('department_id', departmentId)
+
+  const [postsResult, publishedResult, brandResult, profileResult] = await Promise.all([
     postsQuery,
+    publishedQuery,
     supabase
       .from('organization_brand_profiles')
       .select('logo_asset_id')
@@ -121,7 +130,7 @@ async function loadDashboard(isLatest: () => boolean) {
   ])
   if (!isLatest()) return
 
-  if (postsResult.error) {
+  if (postsResult.error || publishedResult.error) {
     dashboardError.value = true
     loadingDashboard.value = false
     return
@@ -131,7 +140,7 @@ async function loadDashboard(isLatest: () => boolean) {
   const now = Date.now()
   const in7Days = now + 7 * 24 * 60 * 60 * 1000
   stats.value = {
-    published: posts.filter((post) => post.status === 'published').length,
+    published: publishedResult.count ?? 0,
     // approval_requests kennt keinen Status und keine Abteilung: gezaehlt wurden dort auch laengst
     // entschiedene Anfragen des ganzen Vereins. Offen ist, was im gewaehlten Bereich auf eine
     // Freigabe wartet.

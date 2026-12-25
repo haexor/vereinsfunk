@@ -90,11 +90,15 @@ const createForm = reactive({
   // Zeit noch den Vortag, und die daraus berechnete Frist endete einen Tag zu frueh.
   receivedAt: localDateKey(new Date(), organizationTimezone.value),
 })
+// Eine selbst eingetragene Bezeichnung bleibt stehen, eine uebernommene folgt der Auswahl.
+let autoFilledLabel = ''
 watch(() => createForm.directoryPersonId, (id) => {
-  if (createForm.subjectKind !== 'directory_person' || createForm.subjectLabel) return
+  if (createForm.subjectKind !== 'directory_person' || (createForm.subjectLabel && createForm.subjectLabel !== autoFilledLabel)) return
   const person = people.value.find((item) => item.id === id)
-  if (person) createForm.subjectLabel = `${person.firstName} ${person.lastName}`
+  autoFilledLabel = person ? `${person.firstName} ${person.lastName}` : ''
+  createForm.subjectLabel = autoFilledLabel
 })
+watch(organizationId, () => { createForm.directoryPersonId = '' })
 const createFormDirectoryPersonIdModel = computed({
   get: () => createForm.directoryPersonId || '__none__',
   set: (v: string) => { createForm.directoryPersonId = v === '__none__' ? '' : v },

@@ -125,7 +125,9 @@ watch(organizationId, () => {
 // einem vollen Seiten-Reload auf -- eine Einladung in ein frisch angelegtes Team war deshalb
 // nicht moeglich.
 async function reload() {
-  await refreshSession()
+  // Die Aenderung ist hier schon gespeichert, ein Fehler darf nicht als ihr Fehlschlag erscheinen; die
+  // Sitzung laedt beim naechsten Zugriff erneut.
+  await refreshSession().catch(() => undefined)
   await load()
   await loadStorageUsage()
 }
