@@ -44,7 +44,7 @@ export const DepartmentBrandRowSchema = z.object({
   allow_team_overrides: DepartmentBrandSchema.shape.allowTeamOverrides,
   locked_fields: DepartmentBrandSchema.shape.lockedFields,
 })
-const TeamBrandRowSchema = z.object({
+export const TeamBrandRowSchema = z.object({
   team_id: TeamBrandSchema.shape.teamId,
   primary_color: TeamBrandSchema.shape.primaryColor.nonoptional(),
   accent_color: TeamBrandSchema.shape.accentColor.nonoptional(),

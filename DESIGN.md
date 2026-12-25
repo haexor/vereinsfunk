@@ -29,6 +29,8 @@ kurz und sagen, was als Nächstes zu tun ist.
 | `coral` | Seltener Akzent; kein Fehlerzeichen |
 | `oat` | Seitenhintergrund |
 | `ink` | Haupttext |
+| `brand`, `brand-accent` | Marke der gewählten Gruppe, nur in der Shell; Werte setzt `composables/useBrands.ts` |
+| `on-brand`, `on-brand-accent` | Lesbarer Text auf diesen Flächen, berechnet |
 | `--paper`, `--line` | Kartenfläche und feine Linien im handgeschriebenen CSS |
 
 Die Rollen aus `@haex-space/ui` (`primary`, `muted`, `border`, `destructive` …) liegen in derselben Datei

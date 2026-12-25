@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { Menu, X } from '@lucide/vue'
-import type { StyleValue } from 'vue'
 
 withDefaults(
   defineProps<{
-    // Flaeche von Kopfzeile und Sidebar: als Stil (Vereinsmarke) oder als Klasse (Produktfarbe).
-    surfaceStyle?: StyleValue
-    surfaceClass?: string
+    // Flaeche von Kopfzeile und Sidebar: Vereinsmarke oder Produktfarbe.
+    surfaceClass: string
+    // Steht die Flaeche schon beim ersten Bild fest? Sonst bleibt der Platzhalter neutral.
+    surfaceKnown?: boolean
     // Lesbare Vordergrundfarbe auf dieser Flaeche (Logo-Schriftzug, Menue-Knopf).
     textClass?: string
     // Breite des Inhaltsrahmens.
     contentClass?: string
   }>(),
-  { surfaceStyle: undefined, surfaceClass: '', textClass: 'text-white', contentClass: 'max-w-[1280px]' },
+  { surfaceKnown: true, textClass: 'text-white', contentClass: 'max-w-[1280px]' },
 )
 
 const mobileOpen = ref(false)
@@ -37,7 +37,6 @@ watch(
       <header
         class="sticky top-0 z-40 flex h-16 items-center justify-between px-4 lg:hidden"
         :class="surfaceClass"
-        :style="surfaceStyle"
       >
         <AppLogo :text-class="textClass" />
         <button
@@ -59,7 +58,6 @@ watch(
       <aside
         class="fixed bottom-0 left-0 top-0 z-30 flex w-[268px] flex-col overflow-y-auto px-4 py-5 transition-transform duration-200 lg:sticky lg:h-screen lg:min-h-0 lg:translate-x-0"
         :class="[surfaceClass, mobileOpen ? 'translate-x-0 pt-20' : '-translate-x-full']"
-        :style="surfaceStyle"
       >
         <div class="hidden px-2 pb-7 lg:block"><AppLogo :text-class="textClass" /></div>
         <slot name="sidebar" />
@@ -75,12 +73,18 @@ watch(
       <slot name="overlay" />
     </div>
     <template #fallback>
-      <main
-        class="grid min-h-screen place-items-center bg-oat px-5 text-sm text-[#7b827d]"
-        aria-busy="true"
-      >
-        Anwendung wird geladen …
-      </main>
+      <div class="min-h-screen bg-oat lg:flex">
+        <template v-if="surfaceKnown">
+          <div class="h-16 lg:hidden" :class="surfaceClass" />
+          <div class="hidden w-[268px] shrink-0 lg:block" :class="surfaceClass" />
+        </template>
+        <main
+          class="grid min-h-[calc(100vh-4rem)] flex-1 place-items-center px-5 text-sm text-muted-foreground"
+          aria-busy="true"
+        >
+          Anwendung wird geladen …
+        </main>
+      </div>
     </template>
   </ClientOnly>
 </template>

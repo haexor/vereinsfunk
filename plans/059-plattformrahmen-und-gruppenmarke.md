@@ -163,3 +163,20 @@ Prüfung: Vitest je Zustand und Rolle; Direktaufruf einer gesperrten Seite.
 
 - Start zeigt Aufgaben aus **allen** Gruppen der Person, nicht nur aus der gewählten.
 - Die Farbe auf Start ist die der zuletzt gewählten Gruppe.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 1, 2026-12-25)
+
+Umgesetzt wie geplant: `useBrands()` ersetzt `useScopeBrand`, `utils/groupBrands.ts` löst die Marke über `resolveBrand` auf, `utils/logoCache.ts` hält die Logos im Browser.
+
+Playwright hat die Farbe der Leiste in jedem Bild aufgezeichnet, mit 400 ms Verzögerung je Supabase-Anfrage und drei Gruppen mit eigener Farbe. Vorher stand nach jedem Klick rund 0,4 s die Produktfarbe da, die Mannschaft zeigte dauerhaft die Farbe ihrer Abteilung. Jetzt kommen bei Seitenwechsel, Gruppenwechsel und Neuladen nur die alte und die neue Gruppenfarbe vor. Die Aufzeichnung war ein einmaliger lokaler Lauf und ist kein Test im Repository.
+
+Abweichungen:
+
+- **`--brand-strong`, `--brand-tint` und die Rolle `primary`** kommen mit PR 2. In PR 1 nutzt sie nichts, und die Kontrasttests dazu stehen dort.
+- **Variablen doppelt gesetzt:** Der Head-Manager schreibt sie im Browser erst nach dem Rendern. `useBrands()` setzt sie deshalb zusätzlich selbst.
+- **Logo beim Laden:** Statt der Initialen steht bis dahin eine leere Kachel. Initialen heißen jetzt: Es gibt kein Logo, oder es lässt sich nicht laden.
+- **Logo-Pfad im `localStorage`** (`vf-brand-logo`), damit das Logo beim Neuladen aus dem Cache kommt, bevor die Marke geladen ist. Abmelden löscht ihn.
+
+Zum Risiko „Logo-Dateien“: Die Upload-Route der API bildet den Pfad aus dem Hash des Inhalts, ein geändertes Logo bekommt also einen neuen Pfad.
+
+Offen: `loadResolvedBrandColors` (`apps/api/src/services/brandResolution.ts`) ignoriert die Farben einer Mannschaft, solange ihre Abteilung kein Markenprofil hat. `/marke` und die Leiste erlauben sie in diesem Fall.

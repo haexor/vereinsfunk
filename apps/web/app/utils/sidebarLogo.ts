@@ -19,7 +19,7 @@ function isReadyLogo(asset: SidebarLogoAsset) {
 // keine Daten und bevorzugt deshalb immer eine explizite Verknuepfung vor der neuesten Datei.
 export function resolveSidebarLogoAsset(
   assets: readonly SidebarLogoAsset[],
-  departmentId: string | null,
+  scope: { departmentId: string | null; teamId: string | null },
   selectedLogoAssetId: string | null,
 ): SidebarLogoAsset | null {
   const readyLogos = assets.filter(isReadyLogo)
@@ -28,9 +28,14 @@ export function resolveSidebarLogoAsset(
     : undefined
   if (selected) return selected
 
-  if (departmentId) {
+  if (scope.teamId) {
+    const teamLogo = readyLogos.find((asset) => asset.teamId === scope.teamId)
+    if (teamLogo) return teamLogo
+  }
+
+  if (scope.departmentId) {
     const departmentLogo = readyLogos.find(
-      (asset) => asset.departmentId === departmentId && asset.teamId === null,
+      (asset) => asset.departmentId === scope.departmentId && asset.teamId === null,
     )
     if (departmentLogo) return departmentLogo
   }

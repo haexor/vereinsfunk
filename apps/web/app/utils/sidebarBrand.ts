@@ -1,4 +1,5 @@
 import { contrastRatio } from '@vereinsfunk/domain'
+import { z } from 'zod'
 
 const WHITE = '#ffffff'
 const INK = '#14221d'
@@ -30,41 +31,41 @@ export function deriveSidebarPalette(primaryColor: string, accentColor: string):
   }
 }
 
-export interface SidebarClasses {
-  text: string
-  muted: string
-  quiet: string
-  panel: string
-  divider: string
-  select: string
-  nav: string
-  activeNav: string
-  footer: string
+const BrandColorsSchema = z.strictObject({
+  primaryColor: z.string().regex(HEX_COLOR),
+  accentColor: z.string().regex(HEX_COLOR),
+})
+
+export type BrandColors = z.infer<typeof BrandColorsSchema>
+
+// Fuer das Cookie vf-brand: der Wert kommt aus dem Browser und landet in einem style-Attribut.
+export function parseBrandColors(candidate: unknown): BrandColors | null {
+  const parsed = BrandColorsSchema.safeParse(candidate)
+  return parsed.success ? parsed.data : null
 }
 
-// Die Klassen stehen vollstaendig ausgeschrieben, damit Tailwind sie beim Scannen findet.
-export function sidebarClassesFor(palette: SidebarPalette): SidebarClasses {
-  return palette.onSurface === WHITE
-    ? {
-        text: 'text-white',
-        muted: 'text-white',
-        quiet: 'text-white',
-        panel: 'border-white/30 bg-white/[.06]',
-        divider: 'bg-white/30',
-        select: 'text-white [&_svg]:text-white',
-        nav: 'text-white hover:bg-white/[.07]',
-        activeNav: '!bg-white/[.11] !text-white',
-        footer: 'border-white/30',
-      }
-    : {
-        text: 'text-ink',
-        muted: 'text-ink',
-        quiet: 'text-ink',
-        panel: 'border-ink/30 bg-ink/[.05]',
-        divider: 'bg-ink/30',
-        select: 'text-ink [&_svg]:text-ink',
-        nav: 'text-ink hover:bg-ink/[.07]',
-        activeNav: '!bg-ink/[.11] !text-ink',
-        footer: 'border-ink/30',
-      }
+/** CSS-Variablen fuer <html>; die Standardwerte stehen in main.css. */
+export function brandVariables(colors: BrandColors): Record<string, string> {
+  const palette = deriveSidebarPalette(colors.primaryColor, colors.accentColor)
+  return {
+    '--brand': palette.surface,
+    '--on-brand': palette.onSurface,
+    '--brand-accent': palette.actionSurface,
+    '--on-brand-accent': palette.onAction,
+  }
 }
+
+// Klassen der Leiste in der Vereinsfarbe. Alles leitet sich von der Textfarbe der Flaeche ab
+// (current) und passt damit zu heller wie dunkler Marke.
+export const brandSidebarClasses = {
+  muted: '',
+  quiet: '',
+  panel: 'border-current/30 bg-current/[.06]',
+  divider: 'bg-current/30',
+  select: 'text-on-brand [&_svg]:text-on-brand',
+  nav: 'hover:bg-current/[.07]',
+  activeNav: '!bg-current/[.11]',
+  footer: 'border-current/30',
+}
+
+export type SidebarClasses = typeof brandSidebarClasses

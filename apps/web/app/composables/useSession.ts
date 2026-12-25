@@ -148,5 +148,6 @@ export async function signOut() {
   await supabase.auth.signOut()
   useSessionState().value = null
   useSessionLoad().value = null
+  await forgetBrands()
   await navigateTo('/anmelden')
 }
