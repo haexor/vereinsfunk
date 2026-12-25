@@ -70,9 +70,9 @@ function customStyleProfileService(options: {
   } as unknown as SupabaseClient
 }
 
-// resolveDirectoryScope prueft die departmentId/teamId der Anfrage ueber den Nutzer-Client gegen
+// resolveDirectoryScope prueft die departmentId/teamId der Anfrage ueber den Service-Client gegen
 // ihre echte organization_id, bevor irgendeine Berechtigung geprueft wird.
-function scopeResolvingUserClient(department: { organization_id: string } | null = { organization_id: ORGANIZATION_ID }): SupabaseClient {
+function scopeResolvingClient(department: { organization_id: string } | null = { organization_id: ORGANIZATION_ID }): SupabaseClient {
   return {
     from: (table: string) => {
       if (table !== 'departments') throw new Error(`unexpected table in test fake: ${table}`)
@@ -101,7 +101,7 @@ function activeTextProviderService(rows: Record<string, unknown>[] | null = null
   }
   return {
     from: (table: string) => {
-      if (table !== 'llm_provider_configurations') throw new Error(`unexpected table in test fake: ${table}`)
+      if (table !== 'llm_provider_configurations') return scopeResolvingClient().from(table)
       return { select: () => ({ eq: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: rows ?? [defaultRow], error: null }) }) }) }) }) }
     },
   } as unknown as SupabaseClient
@@ -797,7 +797,6 @@ describe('GET /v1/text-generation-platforms', () => {
       forUser: () =>
         ({
           from: (table: string) => {
-            if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             if (table === 'policy_settings') return policySettingsFake()
             if (table === 'social_connections') return chain({ data: AVAILABLE_CHANNEL_FIXTURES.socialConnections, error: null })
             if (table === 'channel_scopes') return chain({ data: AVAILABLE_CHANNEL_FIXTURES.channelScopes, error: null })
@@ -805,7 +804,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -825,7 +824,6 @@ describe('GET /v1/text-generation-platforms', () => {
       forUser: () =>
         ({
           from: (table: string) => {
-            if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             if (table === 'policy_settings') return policySettingsFake()
             if (table === 'social_connections') return chain({ data: [], error: null })
             if (table === 'channel_scopes') return chain({ data: [], error: null })
@@ -833,7 +831,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -847,8 +845,7 @@ describe('GET /v1/text-generation-platforms', () => {
 
   // Org-level posting: departmentId omitted resolves to an organization-level scope.
   // resolveDirectoryScope (services/scopeAuthorization.ts) returns { organizationId } directly without querying
-  // the departments table when neither departmentId nor teamId is given -- unlike the
-  // department-scoped tests in this block, this fake therefore has no 'departments' branch.
+  // the departments table when neither departmentId nor teamId is given.
   it('resolves organization-level scope when departmentId is omitted', async () => {
     const clients: SupabaseClientFactory = {
       forUser: () =>
@@ -861,7 +858,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -878,7 +875,6 @@ describe('GET /v1/text-generation-platforms', () => {
       forUser: () =>
         ({
           from: (table: string) => {
-            if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             if (table === 'policy_settings') return policySettingsFake()
             if (table === 'social_connections') return chain({ data: [AVAILABLE_CHANNEL_FIXTURES.socialConnections[0]], error: null })
             if (table === 'channel_scopes') return chain({ data: [AVAILABLE_CHANNEL_FIXTURES.channelScopes[0]], error: null })
@@ -886,7 +882,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -905,7 +901,6 @@ describe('GET /v1/text-generation-platforms', () => {
       forUser: () =>
         ({
           from: (table: string) => {
-            if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             if (table === 'policy_settings') {
               return policySettingsFake({
                 ruleRows: [{
@@ -923,7 +918,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -943,7 +938,6 @@ describe('GET /v1/text-generation-platforms', () => {
       forUser: () =>
         ({
           from: (table: string) => {
-            if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             if (table === 'policy_settings') return policySettingsFake({ requireChannelResponsible: true })
             if (table === 'social_connections') return chain({ data: [{ ...AVAILABLE_CHANNEL_FIXTURES.socialConnections[0], responsible_profile_id: 'profile-1' }, AVAILABLE_CHANNEL_FIXTURES.socialConnections[1]], error: null })
             if (table === 'channel_scopes') return chain({ data: AVAILABLE_CHANNEL_FIXTURES.channelScopes, error: null })
@@ -951,7 +945,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -971,7 +965,6 @@ describe('GET /v1/text-generation-platforms', () => {
       forUser: () =>
         ({
           from: (table: string) => {
-            if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             if (table === 'policy_settings') {
               return policySettingsFake({
                 ruleRows: [{
@@ -987,7 +980,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -1007,7 +1000,6 @@ describe('GET /v1/text-generation-platforms', () => {
       forUser: () =>
         ({
           from: (table: string) => {
-            if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             if (table === 'policy_settings') return policySettingsFake()
             if (table === 'social_connections') return chain({
               data: [
@@ -1025,7 +1017,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -1045,7 +1037,6 @@ describe('GET /v1/text-generation-platforms', () => {
       forUser: () =>
         ({
           from: (table: string) => {
-            if (table === 'departments') return chain({ data: { organization_id: ORGANIZATION_ID }, error: null })
             if (table === 'policy_settings') return policySettingsFake()
             if (table === 'social_connections') return chain({
               data: [
@@ -1063,7 +1054,7 @@ describe('GET /v1/text-generation-platforms', () => {
             throw new Error(`unexpected table in test fake: ${table}`)
           },
         }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -1075,7 +1066,7 @@ describe('GET /v1/text-generation-platforms', () => {
   })
 
   it('rejects a member without post.create in the requested scope', async () => {
-    const app = await startApp({ roleProvider: denyingRoleProvider, supabaseClients: { forUser: () => scopeResolvingUserClient(), forService: () => { throw new Error('forService should not be called once the permission check fails') } } })
+    const app = await startApp({ roleProvider: denyingRoleProvider, supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => scopeResolvingClient() } })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({ method: 'GET', url: '/v1/text-generation-platforms', headers: { authorization: `Bearer ${token}` }, query })
     expect(response.statusCode).toBe(403)
@@ -1088,8 +1079,8 @@ describe('GET /v1/text-generation-platforms', () => {
     const app = await startApp({
       roleProvider: grantingRoleProvider,
       supabaseClients: {
-        forUser: () => scopeResolvingUserClient({ organization_id: '3f000000-0000-4000-8000-000000000001' }),
-        forService: () => { throw new Error('forService should not be called once scope resolution fails') },
+        forUser: () => ({}) as unknown as SupabaseClient,
+        forService: () => scopeResolvingClient({ organization_id: '3f000000-0000-4000-8000-000000000001' }),
       },
     })
     const token = await signAccessToken(USER_ID)
@@ -1170,7 +1161,7 @@ describe('PATCH/DELETE /v1/content-style-profiles/:id', () => {
 describe('POST /v1/content-style-profiles/preview', () => {
   it('calls the active text provider directly and returns its generated post, with no DB write', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
+      forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => activeTextProviderService(),
     }
     const app = await startApp({
@@ -1187,8 +1178,8 @@ describe('POST /v1/content-style-profiles/preview', () => {
 
   it('rejects a member without post.create in the requested scope before touching the provider', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
-      forService: () => { throw new Error('forService should not be called once the permission check fails') },
+      forUser: () => ({}) as unknown as SupabaseClient,
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: denyingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -1203,8 +1194,8 @@ describe('POST /v1/content-style-profiles/preview', () => {
   // die Rollenmenge also nur vergroessern.
   it('rejects a departmentId that does not belong to the requested organization', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient({ organization_id: '3f000000-0000-4000-8000-000000000001' }),
-      forService: () => { throw new Error('forService should not be called once scope resolution fails') },
+      forUser: () => ({}) as unknown as SupabaseClient,
+      forService: () => scopeResolvingClient({ organization_id: '3f000000-0000-4000-8000-000000000001' }),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -1219,7 +1210,7 @@ describe('POST /v1/content-style-profiles/preview', () => {
   // Kostenhebel. Eigene Nutzerkennung, damit der Zaehler die uebrigen Tests nicht mitzieht.
   it('rate-limits repeated previews from the same member', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
+      forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => activeTextProviderService(),
     }
     const app = await startApp({
@@ -1236,7 +1227,7 @@ describe('POST /v1/content-style-profiles/preview', () => {
 
   it('returns an honest error when no active text provider is configured', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
+      forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => activeTextProviderService([]),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
@@ -1254,7 +1245,7 @@ describe('POST /v1/content-style-profiles/preview', () => {
   it('shares one provider call between concurrent retries with the same Idempotency-Key', async () => {
     let calls = 0
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
+      forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => activeTextProviderService(),
     }
     const app = await startApp({
@@ -1280,7 +1271,7 @@ describe('POST /v1/content-style-profiles/preview', () => {
   it('does not share a provider call between different users with the same Idempotency-Key', async () => {
     let calls = 0
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
+      forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => activeTextProviderService(),
     }
     const app = await startApp({
@@ -1300,7 +1291,7 @@ describe('POST /v1/content-style-profiles/preview', () => {
 
   it('maps an ungrounded generation to 502', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
+      forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => activeTextProviderService(),
     }
     const app = await startApp({
@@ -1319,8 +1310,8 @@ describe('POST /v1/content-style-profiles/preview', () => {
 describe('POST /v1/content-style-profiles/prompt-preview', () => {
   it('assembles the prompt without touching a provider', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forUser: () => ({}) as unknown as SupabaseClient,
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -1335,8 +1326,8 @@ describe('POST /v1/content-style-profiles/prompt-preview', () => {
 
   it('rejects a member without post.create in the requested scope', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => scopeResolvingUserClient(),
-      forService: () => { throw new Error('forService should not be called by this route') },
+      forUser: () => ({}) as unknown as SupabaseClient,
+      forService: () => scopeResolvingClient(),
     }
     const app = await startApp({ roleProvider: denyingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)

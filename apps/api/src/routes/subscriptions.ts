@@ -176,7 +176,7 @@ export function registerSubscriptionRoutes(app: FastifyInstance, context: ApiRou
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const input = SetStorageLimitRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveMembershipScope(client, input.scope, input.scopeId)
+    const scope = await resolveMembershipScope(supabaseClients.forService(), input.scope, input.scopeId)
     if (!scope || scope.organizationId !== params.id) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     // department.manage fuer eine Abteilungsgrenze, team.manage fuer eine Mannschaftsgrenze --
     // dieselbe Zuordnung wie bei Richtlinien und channel_quotas (POLICY_MANAGE_PERMISSION), nicht

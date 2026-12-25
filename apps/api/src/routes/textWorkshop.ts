@@ -36,7 +36,7 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
     // Wie /v1/content-style-profiles/preview: departmentId/teamId gegen ihre echte organization_id verifizieren, BEVOR
     // die Berechtigung geprueft wird -- sonst waeren sie client-seitig frei kombinierbar (Review
     // dieses PRs).
-    const resolvedScope = await resolveDirectoryScope(client, scope.organizationId, scope.departmentId ?? null, scope.teamId ?? null)
+    const resolvedScope = await resolveDirectoryScope(supabaseClients.forService(), scope.organizationId, scope.departmentId ?? null, scope.teamId ?? null)
     if (resolvedScope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'post.create', resolvedScope))) return
     const config = await resolveScopedEffectiveConfig(client, scope.organizationId, scope.departmentId ?? null, scope.teamId ?? null)
@@ -77,7 +77,7 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
       .refine((value) => Boolean(value.fixtureId) !== Boolean(value.clubEventId), { message: 'exactly one of fixtureId or clubEventId is required' })
       .parse(request.query)
     if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(query.organizationId, query.departmentId ?? null)))) return
-    const occasion = await loadScheduleOccasion(supabaseClients.forUser(request.auth!.accessToken), { organizationId: query.organizationId, departmentId: query.departmentId ?? null }, query)
+    const occasion = await loadScheduleOccasion(supabaseClients.forUser(request.auth!.accessToken), () => supabaseClients.forService(), { organizationId: query.organizationId, departmentId: query.departmentId ?? null }, query)
     if (!occasion?.ok) return reply.code(404).send({ error: occasion?.error ?? 'not_found', correlationId: request.id })
     return reply.send(ScheduleOccasionSchema.parse(occasion.occasion.view))
   })
@@ -308,7 +308,11 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
       p_candidate_id: id, p_actor_user_id: request.auth!.userId,
       p_media_derivative_ids: mediaDerivativeIds.length > 0 ? mediaDerivativeIds : null,
     })
-    if (accepted.error) throw accepted.error
+    if (accepted.error) {
+      // Der Beitrag wird gerade veroeffentlicht oder ist es schon -- er bekommt keine neue Fassung mehr.
+      if (accepted.error.message.includes('invalid_status')) return reply.code(409).send({ error: 'invalid_status', correlationId: request.id })
+      throw accepted.error
+    }
     if (draftId) {
       // An idempotent re-accept only returns the version ID; composition_sessions.post_id is the
       // stable fallback once any candidate of the session has been accepted.

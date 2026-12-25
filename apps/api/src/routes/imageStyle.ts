@@ -59,7 +59,7 @@ export function registerImageStyleRoutes(app: FastifyInstance, context: ApiRoute
     // geprueft wird -- sonst waeren sie client-seitig frei kombinierbar (dieselbe Reihenfolge wie
     // /v1/text-generation-platforms, routes/textWorkshop.ts).
     const resolvedScope = await resolveDirectoryScope(
-      client,
+      supabaseClients.forService(),
       input.organizationId,
       input.departmentId ?? null,
       input.teamId ?? null,

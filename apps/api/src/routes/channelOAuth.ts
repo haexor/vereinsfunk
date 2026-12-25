@@ -277,6 +277,14 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
     const secretBox = createSecretBoxFromEnvironment(environment)
     const pageAccessToken = secretBox.open(Buffer.from(chosen.pageAccessTokenCiphertext, 'hex'), chosen.pageAccessTokenKeyVersion, `${params.id}:${chosen.externalAccountId}`)
 
+    // Bleibt die Zeile stehen, liegen die versiegelten Seiten-Tokens der ABGELEHNTEN Konten bis
+    // expires_at weiter in der Datenbank -- der Aufruf darf nicht stillschweigend scheitern.
+    // Geloggt statt geworfen: der Kanal ist zu diesem Zeitpunkt bereits angelegt.
+    const deletePending = async (): Promise<void> => {
+      const pendingDelete = await service.from('oauth_pending_connections').delete().eq('id', params.id)
+      if (pendingDelete.error) request.log.error({ err: pendingDelete.error, correlationId: request.id }, 'oauth_pending_connections delete failed')
+    }
+
     const insert = await service
       .from('social_connections')
       .insert({
@@ -291,8 +299,43 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
       .select(SOCIAL_CONNECTION_COLUMNS)
       .single()
     if (insert.error) {
-      if (insert.error.code === '23505') return reply.code(409).send({ error: 'already_connected', correlationId: request.id })
-      throw insert.error
+      if (insert.error.code !== '23505') throw insert.error
+      // Dasselbe Konto ist schon verbunden: ein erneutes Verbinden erneuert nur den Zugang, damit
+      // Freigaben, Kontingente und Veroeffentlichungen am Kanal bleiben. Ein Kanal einer anderen
+      // Besitzebene bleibt unangetastet -- geprueft wurde oben nur die Berechtigung fuer diese.
+      const existing = await service
+        .from('social_connections')
+        .select(SOCIAL_CONNECTION_COLUMNS)
+        .eq('organization_id', organizationId)
+        .eq('platform', platform)
+        .eq('external_account_id', chosen.externalAccountId)
+        .is('archived_at', null)
+        .maybeSingle()
+      if (existing.error) throw existing.error
+      if (!existing.data || existing.data.owner_scope !== ownerScope || existing.data.owner_department_id !== ownerDepartmentId) {
+        return reply.code(409).send({ error: 'already_connected', correlationId: request.id })
+      }
+      const connectionId = existing.data.id as string
+      const renewed = secretBox.seal(pageAccessToken, connectionId)
+      const secretUpsert = await service.from('social_connection_secrets').upsert({
+        organization_id: organizationId,
+        social_connection_id: connectionId,
+        token_ciphertext: ciphertextToBytea(renewed.ciphertext),
+        token_key_version: renewed.keyVersion,
+        rotated_at: new Date().toISOString(),
+      }, { onConflict: 'social_connection_id' })
+      if (secretUpsert.error) throw secretUpsert.error
+      const update = await service.from('social_connections').update({ status: 'active' }).eq('id', connectionId).select(SOCIAL_CONNECTION_COLUMNS).single()
+      if (update.error) throw update.error
+      await recordAuditEvent(request, {
+        organizationId,
+        action: 'channel.reconnected',
+        entityType: 'social_connections',
+        entityId: connectionId,
+        metadata: { platform, ownerScope, externalAccountId: chosen.externalAccountId },
+      })
+      await deletePending()
+      return reply.code(200).send(await loadSocialConnectionResponse(service, update.data, organizationId))
     }
 
     // Re-verschluesselt mit der social_connection_id als AAD (nicht mehr pendingId) -- damit ein
@@ -342,11 +385,7 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
       metadata: { platform, ownerScope, externalAccountId: chosen.externalAccountId },
     })
 
-    // Bleibt die Zeile stehen, liegen die versiegelten Seiten-Tokens der ABGELEHNTEN Konten bis
-    // expires_at weiter in der Datenbank -- der Aufruf darf nicht stillschweigend scheitern.
-    // Geloggt statt geworfen: der Kanal ist zu diesem Zeitpunkt bereits angelegt.
-    const pendingDelete = await service.from('oauth_pending_connections').delete().eq('id', params.id)
-    if (pendingDelete.error) request.log.error({ err: pendingDelete.error, correlationId: request.id }, 'oauth_pending_connections delete failed')
+    await deletePending()
 
     return reply.code(201).send(await loadSocialConnectionResponse(service, insert.data, organizationId))
   })

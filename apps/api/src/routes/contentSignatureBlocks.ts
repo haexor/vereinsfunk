@@ -35,7 +35,7 @@ export function registerContentSignatureBlockRoutes(app: FastifyInstance, contex
     // departmentId gegen seine echte organization_id verifizieren, BEVOR die Berechtigung geprueft
     // wird -- sonst waere sie client-seitig frei kombinierbar (dieselbe Reihenfolge wie
     // POST /v1/image-style-presets).
-    const resolvedScope = await resolveDirectoryScope(client, input.organizationId, input.departmentId ?? null, null)
+    const resolvedScope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId ?? null, null)
     if (resolvedScope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'post.create', resolvedScope))) return
 

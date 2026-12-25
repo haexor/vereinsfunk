@@ -83,7 +83,8 @@ export function registerPhotoLayoutRoutes(app: FastifyInstance, context: ApiRout
     if (!(await requireAuth(request, reply))) return
     const input = CreatePhotoLayoutPresetRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const resolvedScope = await resolveDirectoryScope(client, input.organizationId, input.departmentId ?? null, input.teamId ?? null)
+    // Ueber die Service Role: RLS zeigt einer reinen Mannschaftsrolle weder teams noch departments.
+    const resolvedScope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId ?? null, input.teamId ?? null)
     if (resolvedScope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'brand.manage', resolvedScope))) return
 
@@ -146,7 +147,7 @@ export function registerPhotoLayoutRoutes(app: FastifyInstance, context: ApiRout
     if (!(await requireAuth(request, reply))) return
     const input = RenderPhotoLayoutRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const resolvedScope = await resolveDirectoryScope(client, input.organizationId, input.departmentId, null)
+    const resolvedScope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId, null)
     if (resolvedScope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'post.create', resolvedScope))) return
 
@@ -187,7 +188,11 @@ export function registerPhotoLayoutRoutes(app: FastifyInstance, context: ApiRout
 
     const outputSha256 = hashLogoBuffer(rendered.buffer)
     const extension = rendered.contentType === 'image/jpeg' ? 'jpg' : 'png'
-    const objectPath = `organizations/${input.organizationId}/photo-layouts/${preset.id}/${outputSha256}.${extension}`
+    // create_photo_layout_media_asset gibt zu einem bekannten Pfad das vorhandene Medium samt dessen
+    // Gesichtsangaben zurueck. Der Pfad unterscheidet deshalb auch Abteilung und Gesichtsangaben, nicht
+    // nur die Bytes; sortiert, weil face_regions ohne Reihenfolge gelesen werden.
+    const faceRegionsHash = hashLogoBuffer(Buffer.from(transformedFaceRegions.map((region) => JSON.stringify(region)).sort().join('\n')))
+    const objectPath = `organizations/${input.organizationId}/departments/${input.departmentId}/photo-layouts/${preset.id}/${outputSha256}-${faceRegionsHash}.${extension}`
     const upload = await service.storage.from('rendered-media').upload(objectPath, rendered.buffer, { contentType: rendered.contentType, upsert: true })
     if (upload.error) throw upload.error
 

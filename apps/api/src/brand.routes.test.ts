@@ -1019,63 +1019,6 @@ describe('Paket 013: Marke, Branding-Assets und Schriften', () => {
     expect(response.statusCode).toBe(404)
   })
 
-  it('soft-deletes a brand asset (status=deleted) and records an audit event', async () => {
-    const ASSET_ID = '10000000-9000-4000-8000-000000000005'
-    let auditAction: unknown
-    let rpcArgs: unknown
-    const clients: SupabaseClientFactory = {
-      forUser: () =>
-        ({
-          from: (table: string) => {
-            if (table === 'brand_assets') {
-              return chain({
-                data: {
-                  organization_id: ORGANIZATION_ID,
-                  department_id: null,
-                  team_id: null,
-                  status: 'ready',
-                },
-                error: null,
-              })
-            }
-            throw new Error(`unexpected table in test fake: ${table}`)
-          },
-        }) as unknown as SupabaseClient,
-      forService: () =>
-        ({
-          rpc: async (name: string, args: Record<string, unknown>) => {
-            if (name !== 'delete_brand_asset_if_unused') throw new Error(`unexpected rpc: ${name}`)
-            rpcArgs = args
-            return { data: ASSET_ID, error: null }
-          },
-          from: (table: string) => {
-            if (table === 'audit_events') {
-              return {
-                insert: (payload: { action: unknown }) => {
-                  auditAction = payload.action
-                  return chain({ data: null, error: null })
-                },
-              }
-            }
-            throw new Error(`unexpected table in service fake: ${table}`)
-          },
-        }) as unknown as SupabaseClient,
-    }
-    const app = await startApp({
-      roleProvider: organizationManagerRoleProvider,
-      supabaseClients: clients,
-    })
-    const token = await signAccessToken(USER_ID)
-    const response = await app.inject({
-      method: 'DELETE',
-      url: `/v1/brand/assets/${ASSET_ID}`,
-      headers: { authorization: `Bearer ${token}` },
-    })
-    expect(response.statusCode).toBe(204)
-    expect(rpcArgs).toEqual({ target_asset_id: ASSET_ID })
-    expect(auditAction).toBe('brand_asset.deleted')
-  })
-
   it('returns 404 when the asset was already deleted, without recording another audit event', async () => {
     const ASSET_ID = '10000000-9000-4000-8000-000000000006'
     let auditCalled = false

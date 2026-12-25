@@ -91,6 +91,8 @@ export function draftCreationServiceClient(
           },
         }
       }
+      // Zeitzone fuer Fakten aus einem Spiel oder einer Veranstaltung (services/scheduleOccasion.ts).
+      if (table === 'organizations') return chain({ data: { timezone: 'Europe/Berlin' }, error: null })
       if (table === 'post_variants') return { insert: async () => ({ error: null }) }
       if (table === 'audit_events') return { insert: async () => ({ error: null }) }
       throw new Error(`unexpected table in service test fake: ${table}`)

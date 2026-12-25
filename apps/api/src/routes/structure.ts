@@ -52,7 +52,10 @@ app.patch('/v1/departments/:id', async (request, reply) => {
   if (input.name !== undefined) payload.name = input.name
   if (input.archived !== undefined) payload.archived_at = input.archived ? new Date().toISOString() : null
   const update = await client.from('departments').update(payload).eq('id', params.id).select('id, organization_id, name, slug, archived_at, created_at').single()
-  if (update.error) throw update.error
+  if (update.error) {
+    if (update.error.message.includes('structure limit reached')) return reply.code(409).send({ error: 'structure_limit_reached', correlationId: request.id })
+    throw update.error
+  }
   await recordAuditEvent(request, { organizationId: existing.data.organization_id, action: 'department.updated', entityType: 'departments', entityId: params.id, metadata: payload })
   return reply.code(200).send(DepartmentSchema.parse(mapDepartmentRow(update.data)))
 })
@@ -117,6 +120,7 @@ app.patch('/v1/teams/:id', async (request, reply) => {
   if (input.archived !== undefined) payload.archived_at = input.archived ? new Date().toISOString() : null
   const update = await client.from('teams').update(payload).eq('id', params.id).select('id, organization_id, department_id, name, age_group, competition, source_id, archived_at, created_at').single()
   if (update.error) {
+    if (update.error.message.includes('structure limit reached')) return reply.code(409).send({ error: 'structure_limit_reached', correlationId: request.id })
     if (isTeamNameTakenError(update.error)) return reply.code(409).send({ error: 'team_name_taken', correlationId: request.id })
     throw update.error
   }

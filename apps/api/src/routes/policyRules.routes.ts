@@ -154,7 +154,7 @@ export function registerPolicyRuleRoutes(app: FastifyInstance, context: ApiRoute
     if (!(await requireAuth(request, reply))) return
     const input = UpdatePolicyRulesRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveMembershipScope(client, input.scope, input.scopeId)
+    const scope = await resolveMembershipScope(supabaseClients.forService(), input.scope, input.scopeId)
     if (!scope) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, POLICY_MANAGE_PERMISSION[input.scope], scope))) return
     const rpc = await client.rpc('set_policy_rules', {
@@ -185,8 +185,8 @@ export function registerPolicyRuleRoutes(app: FastifyInstance, context: ApiRoute
       input.scope === 'organization'
         ? await supabaseClients.forService().from('organizations').select('name').eq('id', scope.organizationId).single()
         : input.scope === 'department'
-          ? await client.from('departments').select('name').eq('id', scope.departmentId!).single()
-          : await client.from('teams').select('name').eq('id', scope.teamId!).single()
+          ? await supabaseClients.forService().from('departments').select('name').eq('id', scope.departmentId!).single()
+          : await supabaseClients.forService().from('teams').select('name').eq('id', scope.teamId!).single()
     if (nameQuery.error) throw nameQuery.error
     const name = nameQuery.data.name as string
 
@@ -208,7 +208,7 @@ export function registerPolicyRuleRoutes(app: FastifyInstance, context: ApiRoute
     if (!(await requireAuth(request, reply))) return
     const input = CreatePolicyReviewerRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveMembershipScope(client, input.scope, input.scopeId)
+    const scope = await resolveMembershipScope(supabaseClients.forService(), input.scope, input.scopeId)
     if (!scope) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, POLICY_MANAGE_PERMISSION[input.scope], scope))) return
 

@@ -10,6 +10,12 @@ import { TextWorkshopScopeSchema } from './textWorkshop.js'
 
 const CUSTOM_STYLE_PROFILE_COLUMNS = 'id, organization_id, department_id, team_id, slug, name, description, style_rules, avoid_rules, do_rules, is_active, created_by, created_at, updated_at'
 
+// Der Slug kann im Verein oder durch eine Plattform-Persona belegt sein -- letzteres meldet der
+// Trigger, dessen Gegenrichtung isSlugTaken in platformPersonas.routes.ts abdeckt.
+function isStyleProfileSlugTaken(error: { code?: string; message: string }): boolean {
+  return error.code === '23505' || error.message.includes('is reserved by a platform persona')
+}
+
 function mapCustomStyleProfileRow(row: Record<string, unknown>) {
   return {
     id: row.id, organizationId: row.organization_id, departmentId: row.department_id, teamId: row.team_id,
@@ -53,7 +59,10 @@ export function registerContentStyleProfileRoutes(app: FastifyInstance, context:
     if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(input.organizationId, input.departmentId ?? null, input.teamId ?? null)))) return
     const service = supabaseClients.forService()
     const inserted = await service.from('content_style_profiles').insert({ organization_id: input.organizationId, department_id: input.departmentId ?? null, team_id: input.teamId ?? null, slug: input.slug, name: input.name, kind: 'custom', description: input.description, style_rules: input.styleRules, avoid_rules: input.avoidRules, do_rules: input.doRules, created_by: request.auth!.userId }).select('id').single()
-    if (inserted.error) throw inserted.error
+    if (inserted.error) {
+      if (isStyleProfileSlugTaken(inserted.error)) return reply.code(409).send({ error: 'slug_taken', correlationId: request.id })
+      throw inserted.error
+    }
     await recordAuditEvent(request, { organizationId: input.organizationId, action: 'content_style_profile.created', entityType: 'content_style_profile', entityId: inserted.data.id as string, metadata: { scope: scopeLevelOf(input) } })
     return reply.code(201).send({ id: inserted.data.id })
   })
@@ -79,7 +88,10 @@ export function registerContentStyleProfileRoutes(app: FastifyInstance, context:
     if (input.doRules !== undefined) payload.do_rules = input.doRules
     if (input.isActive !== undefined) payload.is_active = input.isActive
     const update = await service.from('content_style_profiles').update(payload).eq('id', params.id).select(CUSTOM_STYLE_PROFILE_COLUMNS).maybeSingle()
-    if (update.error) throw update.error
+    if (update.error) {
+      if (isStyleProfileSlugTaken(update.error)) return reply.code(409).send({ error: 'slug_taken', correlationId: request.id })
+      throw update.error
+    }
     if (!update.data) return reply.code(404).send({ error: 'content_style_profile_not_found' })
     await recordAuditEvent(request, { organizationId: existing.data.organization_id, action: 'content_style_profile.updated', entityType: 'content_style_profile', entityId: params.id, metadata: { fields: Object.keys(input) } })
     return reply.code(200).send(CustomStyleProfileSchema.parse(mapCustomStyleProfileRow(update.data)))
@@ -117,8 +129,7 @@ export function registerContentStyleProfileRoutes(app: FastifyInstance, context:
     // Abteilungs- und Teamrollen, eine frei kombinierte fremde departmentId kann die Rollenmenge
     // also nur vergroessern. Bei POST oben faengt der zusammengesetzte Fremdschluessel der Tabelle
     // die Kombination ab -- diese Route schreibt nichts und hat diesen Rueckhalt nicht.
-    const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveDirectoryScope(client, input.organizationId, input.departmentId ?? null, input.teamId ?? null)
+    const scope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId ?? null, input.teamId ?? null)
     if (scope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'post.create', scope))) return
     // A retried request (client-side timeout, double-click) must not bill the provider twice --
@@ -137,8 +148,7 @@ export function registerContentStyleProfileRoutes(app: FastifyInstance, context:
   app.post('/v1/content-style-profiles/prompt-preview', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
     const input = PreviewCustomStyleProfileRequestSchema.parse(request.body)
-    const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveDirectoryScope(client, input.organizationId, input.departmentId ?? null, input.teamId ?? null)
+    const scope = await resolveDirectoryScope(supabaseClients.forService(), input.organizationId, input.departmentId ?? null, input.teamId ?? null)
     if (scope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'post.create', scope))) return
     return reply.code(200).send(buildStyleProfilePromptPreview(input))

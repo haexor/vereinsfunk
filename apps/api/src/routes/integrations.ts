@@ -50,8 +50,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, context: ApiRout
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const input = CreateIntegrationSourceRequestSchema.parse(request.body)
-    const client = supabaseClients.forUser(request.auth!.accessToken)
-    const scope = await resolveDirectoryScope(client, params.id, input.departmentId ?? null, null)
+    const scope = await resolveDirectoryScope(supabaseClients.forService(), params.id, input.departmentId ?? null, null)
     if (scope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (!(await requirePermission(request, reply, 'integration.manage', scope))) return
     // Zieladresse schon hier pruefen, damit ein unzulaessiger Wert gar nicht erst gespeichert wird

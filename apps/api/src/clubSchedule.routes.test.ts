@@ -448,14 +448,14 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
       expect(capturedUpdate).toMatchObject({ status: 'played', home_score: 2, away_score: 1 })
     })
 
-    it('absorbs a CHECK-constraint rejection (played without both scores) as a graceful no-op, not a crash', async () => {
+    it('absorbs a CHECK-constraint rejection of a row that changed since it was read as a graceful no-op, not a crash', async () => {
       // Dieselbe Grundidee wie die Elternkontakt-CHECK bei directory_people (Paket 014): ein
       // fehlgeschlagenes Update bleibt unveraendert stehen statt den Lauf abzubrechen. Anders als
       // bei Personen erzeugt handleFixturesSync dafuer aber KEINEN sichtbaren Konflikt-Eintrag --
-      // appliedUpdatedCount wird nur stillschweigend zurueckgenommen (siehe apps/api/src/app.ts,
-      // Kommentar bei "23514: status='played' ohne beide Torzahlen").
-      const csv = 'ExterneId,Gegner,Liga,Status,Heimtore\r\next-1,SV Gegner,Kreisliga A,played,2\r\n'
-      const fieldMapping = { ExterneId: 'externalId', Gegner: 'opponentName', Liga: 'competition', Status: 'status', Heimtore: 'homeScore' }
+      // appliedUpdatedCount wird nur stillschweigend zurueckgenommen. Eine Zeile, die schon beim
+      // Einlesen ohne beide Torzahlen dasteht, meldet integrationSyncConflicts.routes.test.ts.
+      const csv = 'ExterneId,Gegner,Liga,Status,Heimtore,Auswaertstore\r\next-1,SV Gegner,Kreisliga A,played,2,1\r\n'
+      const fieldMapping = { ExterneId: 'externalId', Gegner: 'opponentName', Liga: 'competition', Status: 'status', Heimtore: 'homeScore', Auswaertstore: 'awayScore' }
       const existingFixtureRow = {
         id: FIXTURE_ID, external_id: 'ext-1', source_id: SOURCE_ID, team_id: null, is_home: null, own_team_label: null,
         opponent_name: 'SV Gegner', competition: null, kickoff_at: '2026-08-01T18:00:00Z', kickoff_time_confirmed: true,

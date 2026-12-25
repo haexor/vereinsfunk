@@ -81,7 +81,7 @@ export async function createTextGenerationSession(
   }
   // Fakten aus dem Kalender-Anlass leitet die API selbst her und legt sie ueber gleichnamige
   // Client-Angaben -- die Werkstatt zeigt sie vorab nur an (GET /v1/text-workshop/occasion).
-  const occasion = await loadScheduleOccasion(userClient, { organizationId: input.organizationId, departmentId: input.departmentId }, input)
+  const occasion = await loadScheduleOccasion(userClient, getServiceClient, { organizationId: input.organizationId, departmentId: input.departmentId }, input)
   if (occasion && !occasion.ok) return { ok: false, statusCode: 404, error: occasion.error }
   const occasionFacts = occasion?.occasion.view.facts ?? {}
   const sourceMaterial = { ...input.sourceMaterial, facts: { ...input.sourceMaterial.facts, ...occasionFacts }, forbiddenTopics: Array.from(new Set(config.policies.forbiddenTopics)) }
@@ -93,7 +93,9 @@ export async function createTextGenerationSession(
   const unavailablePlatform = targetPlatforms.find((platform) => !platformAvailability.get(platform)?.available)
   if (unavailablePlatform) return { ok: false, statusCode: 422, error: 'platform_not_available', platform: unavailablePlatform }
   const occasionReference = occasion ? { kind: occasion.occasion.view.kind, id: occasion.occasion.view.id } : null
-  const sessionHash = createHash('sha256').update(JSON.stringify({ goal: input.communicationGoal, sourceMaterial, styleSnapshot, sourceRevision: input.sourceRevision, targetPlatforms, maxCharacters: input.maxCharacters ?? null, temperature: input.temperature, mediaAssetIds, occasion: occasionReference })).digest('hex')
+  // create_text_generation_session findet eine bestehende Sitzung nur ueber Verein und diesen Hash:
+  // ohne Bereich und Person bekaeme jemand anderes mit derselben Eingabe eine fremde Sitzung zurueck.
+  const sessionHash = createHash('sha256').update(JSON.stringify({ organizationId: input.organizationId, departmentId: input.departmentId, teamId: input.teamId ?? null, actorUserId, goal: input.communicationGoal, sourceMaterial, styleSnapshot, sourceRevision: input.sourceRevision, targetPlatforms, maxCharacters: input.maxCharacters ?? null, temperature: input.temperature, mediaAssetIds, occasion: occasionReference })).digest('hex')
   const candidateHash = createHash('sha256').update(`${sessionHash}:initial`).digest('hex')
   const serviceClient = getServiceClient()
   for (const mediaAssetId of mediaAssetIds) {

@@ -44,7 +44,7 @@ describe('GET /v1/content-signature-blocks', () => {
 describe('POST /v1/content-signature-blocks', () => {
   it('rejects without post.create', async () => {
     // Der Handler loest departmentId (hier keines gesetzt) ueber resolveDirectoryScope auf, bevor
-    // die Berechtigung geprueft wird -- der Nutzer-Client entsteht deshalb schon vor der Ablehnung,
+    // die Berechtigung geprueft wird -- der Service-Client entsteht deshalb schon vor der Ablehnung,
     // ruft bei organisationsweitem Scope aber keine Tabelle auf.
     const clients: SupabaseClientFactory = {
       forUser: () => ({ from: (table: string) => { throw new Error(`unexpected table in test fake: ${table}`) } }) as unknown as SupabaseClient,
@@ -79,10 +79,9 @@ describe('POST /v1/content-signature-blocks', () => {
     const clients: SupabaseClientFactory = {
       forUser: () =>
         userClient({
-          departments: chain({ data: { organization_id: ORGANIZATION_ID }, error: null }),
           content_signature_blocks: { insert: () => chain({ data: departmentRow, error: null }) },
         }),
-      forService: () => ({ from: () => ({ insert: async () => ({ error: null }) }) }) as unknown as SupabaseClient,
+      forService: () => userClient({ departments: chain({ data: { organization_id: ORGANIZATION_ID }, error: null }), audit_events: { insert: async () => ({ error: null }) } }),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
@@ -96,8 +95,8 @@ describe('POST /v1/content-signature-blocks', () => {
 
   it('rejects a departmentId that does not belong to the organization', async () => {
     const clients: SupabaseClientFactory = {
-      forUser: () => userClient({ departments: chain({ data: null, error: null }) }),
-      forService: () => ({}) as unknown as SupabaseClient,
+      forUser: () => ({}) as unknown as SupabaseClient,
+      forService: () => userClient({ departments: chain({ data: null, error: null }) }),
     }
     const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)

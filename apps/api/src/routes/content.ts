@@ -57,7 +57,7 @@ export function registerContentRoutes(app: FastifyInstance, context: ApiRouteCon
     let sourceProvenance: Record<string, unknown> = {}
     let sourceRevisionAt: string | null = null
     let sourcePrefillSnapshot: Record<string, unknown> | null = null
-    const occasion = await loadScheduleOccasion(client, { organizationId: input.organizationId, departmentId: input.departmentId }, input)
+    const occasion = await loadScheduleOccasion(client, () => supabaseClients.forService(), { organizationId: input.organizationId, departmentId: input.departmentId }, input)
     if (occasion && !occasion.ok) return reply.code(400).send({ error: occasion.error, correlationId: request.id })
     if (occasion) {
       if (occasion.occasion.factsResult.ok) {
