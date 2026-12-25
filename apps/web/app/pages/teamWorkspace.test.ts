@@ -14,9 +14,8 @@ describe('Mannschaft als Arbeitsbereich', () => {
     ['pages/kalender.vue', "fixturesQuery = fixturesQuery.eq('team_id', teamId)"],
     // Termine der Abteilung und des Vereins betreffen auch die Mannschaft, die einer anderen nicht.
     ['pages/kalender.vue', 'eventsQuery.or(`team_id.eq.${teamId},team_id.is.null`)'],
-    ['pages/index.vue', "postsQuery = postsQuery.eq('team_id', teamId)"],
-    ['pages/index.vue', "weekQuery = weekQuery.eq('team_id', teamId)"],
-    ['pages/index.vue', "return teamId ? query.eq('team_id', teamId) : query"],
+    ['composables/usePostsOverview.ts', "weekQuery = weekQuery.eq('team_id', team)"],
+    ['composables/usePostsOverview.ts', "return team ? query.eq('team_id', team) : query"],
     ['pages/auswertung.vue', 'if (activeTeamId.value) query.teamId = activeTeamId.value'],
   ])('%s fragt nur Daten der Mannschaft ab: %s', (page, filter) => {
     expect(read(page)).toContain(filter)

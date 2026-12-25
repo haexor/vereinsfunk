@@ -18,8 +18,8 @@ const trendInfo = computed(() => kpiTrend(props.trend, props.lowerIsBetter))
 </script>
 
 <template>
-  <article class="card p-4" :class="{ 'sm:p-5': icon }">
-    <div v-if="icon" class="mb-5 flex items-start justify-between">
+  <article class="card" :class="icon ? 'p-3 sm:p-5' : 'p-4'">
+    <div v-if="icon" class="mb-5 hidden items-start justify-between sm:flex">
       <span class="grid h-9 w-9 place-items-center rounded-xl" :class="iconClass"><component :is="icon" :size="17" /></span>
     </div>
     <div class="font-display text-2xl font-extrabold tracking-[-.04em]" :class="{ 'sm:text-[29px]': icon }">{{ value }}</div>

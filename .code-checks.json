@@ -13,7 +13,7 @@
       "apps/api/src/integrations.routes.test.ts": 765,
       "apps/api/src/platformAdmin.routes.test.ts": 1157,
       "apps/api/src/playerboard.routes.test.ts": 601,
-      "apps/api/src/policies.routes.test.ts": 1022,
+      "apps/api/src/policies.routes.test.ts": 874,
       "apps/api/src/publishing.routes.test.ts": 653,
       "apps/api/src/structure.routes.test.ts": 897,
       "apps/web/app/pages/erstellen.vue": 541,

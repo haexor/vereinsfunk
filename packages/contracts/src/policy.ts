@@ -161,6 +161,16 @@ export const ApprovalStageSchema = z.object({
   // Konsumenten ohne diese Angabe kompatibel (gefunden im Code-Review).
   mediaGateBlockers: z.array(MediaGateBlockerSchema).default([]),
 })
+// GET /v1/approval-stages/mine: dazu, worum es geht und zu welcher Gruppe es gehoert. null, wenn der
+// Beitrag fuer die Person nicht aufloesbar ist oder die API ihn noch nicht liefert.
+export const AssignedApprovalStageSchema = ApprovalStageSchema.extend({
+  post: z.object({
+    id: UuidSchema,
+    title: z.string(),
+    departmentId: UuidSchema.nullable(),
+    teamId: UuidSchema.nullable(),
+  }).nullable().default(null),
+})
 export const ApprovalDecisionSchema = z.object({
   id: UuidSchema,
   approvalStageId: UuidSchema,
@@ -295,6 +305,7 @@ export type UpdatePolicyRulesRequest = z.infer<typeof UpdatePolicyRulesRequestSc
 export type MemberReviewTrust = z.infer<typeof MemberReviewTrustSchema>
 export type SetMemberReviewTrustRequest = z.infer<typeof SetMemberReviewTrustRequestSchema>
 export type ApprovalStage = z.infer<typeof ApprovalStageSchema>
+export type AssignedApprovalStage = z.infer<typeof AssignedApprovalStageSchema>
 export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>
 export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>
 export type ApprovalRouteChange = z.infer<typeof ApprovalRouteChangeSchema>

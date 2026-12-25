@@ -29,6 +29,17 @@ function reportFailure(message: string, error: unknown) {
   console.error(message, error instanceof Error ? error.name : (error as { code?: string } | null)?.code)
 }
 
+/** Logo-Adresse einer Gruppe aus dem, was useBrands() geladen hat; undefined, solange es laedt. */
+export function useGroupLogo() {
+  const rows = useBrandRows()
+  const logoUrls = useLogoUrls()
+  return (scope: ActiveScope): string | undefined => {
+    const brand = resolveGroupBrand(rows.value, scope)
+    if (!brand) return undefined
+    return brand.logoPath ? logoUrls.value[brand.logoPath] : ''
+  }
+}
+
 async function fetchBrands(organizationIds: readonly string[]): Promise<GroupBrands> {
   const supabase = useSupabaseClient()
   const [organizations, departments, teams, logos] = await Promise.all([

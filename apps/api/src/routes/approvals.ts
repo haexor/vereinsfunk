@@ -1,6 +1,6 @@
 import {
   ApprovalRequestSchema,
-  ApprovalStageSchema,
+  AssignedApprovalStageSchema,
   DecideApprovalStageRequestSchema,
   DecideApprovalStageResponseSchema,
   RequestApprovalResponseSchema,
@@ -340,6 +340,11 @@ export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteCo
       client.from('posts').select('id, department_id, team_id').in('id', batch).order('id', { ascending: true }).range(from, to),
     )
     const postById = new Map(postRows.map((row) => [row.id, row]))
+    // Der Titel der vorgelegten Fassung, nicht der aktuellen: ueber sie wird entschieden.
+    const versionRows = await fetchAllRowsForIds<{ id: string; title: string }>([...new Set(postVersionByRequestId.values())], (batch, from, to) =>
+      client.from('post_versions').select('id, title').in('id', batch).order('id', { ascending: true }).range(from, to),
+    )
+    const titleByVersionId = new Map(versionRows.map((row) => [row.id, row.title]))
     const postIdByRequestId = new Map(approvalRequestRows.map((row) => [row.id, row.post_id]))
 
     // Kein unnoetiger Roundtrip auf policy_settings, wenn es (noch) keine einzige aufloesbare
@@ -395,15 +400,19 @@ export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteCo
     )
 
     return reply.code(200).send(
-      mine.map((row, index) =>
-        ApprovalStageSchema.parse({
+      mine.map((row, index) => {
+        const post = postById.get(postIdByRequestId.get(row.approval_request_id ?? '') ?? '')
+        return AssignedApprovalStageSchema.parse({
           id: row.id, position: row.position, scope: row.scope, label: row.label, mode: row.mode,
           minimumApprovals: row.minimum_approvals, isMinorStage: row.is_minor_stage, status: row.status,
           reviewerUserIds: (row.reviewer_snapshot as { userId: string }[]).map((entry) => entry.userId),
           deadlineAt: row.deadline_at, isOverdue: row.deadline_at !== null && new Date(row.deadline_at as string).getTime() < now,
           mediaGateBlockers: blockersByStage[index] ?? [],
-        }),
-      ),
+          post: post
+            ? { id: post.id, title: titleByVersionId.get(postVersionByRequestId.get(row.approval_request_id!) ?? '') ?? '', departmentId: post.department_id, teamId: post.team_id }
+            : null,
+        })
+      }),
     )
   })
 }

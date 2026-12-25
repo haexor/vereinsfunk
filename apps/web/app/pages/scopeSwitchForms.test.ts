@@ -62,8 +62,8 @@ describe('Erfolg und Fehler', () => {
   })
 
   it('zaehlt veroeffentlichte Beitraege in der Datenbank statt in der auf 1000 Zeilen begrenzten Liste', () => {
-    const dashboard = page('index.vue')
+    const dashboard = page('../composables/usePostsOverview.ts')
     expect(dashboard).toContain("select('id', { count: 'exact', head: true })")
-    expect(dashboard).toContain('published: publishedResult.count ?? 0')
+    expect(dashboard).toContain('published: published.count ?? 0')
   })
 })

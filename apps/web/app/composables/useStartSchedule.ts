@@ -1,0 +1,84 @@
+import { z } from 'zod'
+import {
+  PlayedFixtureSchema, UPCOMING_LIMIT, upcomingDates, UpcomingEventSchema, UpcomingFixtureSchema,
+  type PlayedFixture, type UpcomingDate,
+} from '../utils/startPage'
+import type { ActiveScopeContext } from './useActiveScope'
+
+/** Letztes Spiel und naechste Termine der gewaehlten Gruppe. */
+export function useStartSchedule({ organizationId, departmentId, teamId, organizationTimezone }: ActiveScopeContext) {
+  const lastMatch = ref<PlayedFixture | null>(null)
+  const dates = ref<UpcomingDate[]>([])
+  const loading = ref(true)
+  const failed = ref(false)
+
+  async function fetchSchedule(organization: string) {
+    const supabase = useSupabaseClient()
+    const department = departmentId.value
+    const team = teamId.value
+    const now = new Date().toISOString()
+
+    let upcoming = supabase
+      .from('fixtures')
+      .select('id, opponent_name, own_team_label, kickoff_at, kickoff_time_confirmed, venue_name, is_home')
+      .eq('organization_id', organization).in('status', ['scheduled', 'unknown']).gte('kickoff_at', now)
+    let played = supabase
+      .from('fixtures')
+      .select('id, team_id, opponent_name, own_team_label, kickoff_at, is_home, home_score, away_score')
+      .eq('organization_id', organization).eq('status', 'played').lte('kickoff_at', now)
+    let events = supabase
+      .from('club_events')
+      .select('id, title, starts_at, all_day, location_name')
+      .eq('organization_id', organization).eq('status', 'scheduled').gte('starts_at', now)
+    if (department) {
+      upcoming = upcoming.eq('department_id', department)
+      played = played.eq('department_id', department)
+      // Wie im Kalender: Termine des ganzen Vereins gehen auch die Abteilung etwas an.
+      events = events.or(`department_id.eq.${department},department_id.is.null`)
+    }
+    if (team) {
+      upcoming = upcoming.eq('team_id', team)
+      played = played.eq('team_id', team)
+      events = events.or(`team_id.eq.${team},team_id.is.null`)
+    }
+
+    const results = await Promise.all([
+      upcoming.order('kickoff_at').limit(UPCOMING_LIMIT),
+      played.order('kickoff_at', { ascending: false }).limit(1),
+      events.order('starts_at').limit(UPCOMING_LIMIT),
+    ])
+    const error = results.find((result) => result.error)?.error
+    if (error) throw error
+    const [fixtureRows, playedRows, eventRows] = results
+    return {
+      lastMatch: z.array(PlayedFixtureSchema).parse(playedRows.data)[0] ?? null,
+      dates: upcomingDates({
+        fixtures: z.array(UpcomingFixtureSchema).parse(fixtureRows.data),
+        events: z.array(UpcomingEventSchema).parse(eventRows.data),
+      }, organizationTimezone.value),
+    }
+  }
+
+  const { ready } = useScopedLoad(
+    () => `${organizationId.value}:${departmentId.value}:${teamId.value}`,
+    async (_key, isLatest) => {
+      if (import.meta.server || !organizationId.value) return
+      loading.value = true
+      failed.value = false
+      lastMatch.value = null
+      dates.value = []
+      try {
+        const schedule = await fetchSchedule(organizationId.value)
+        if (!isLatest()) return
+        lastMatch.value = schedule.lastMatch
+        dates.value = schedule.dates
+      } catch {
+        if (isLatest()) failed.value = true
+      } finally {
+        if (isLatest()) loading.value = false
+      }
+    },
+  )
+
+  return { lastMatch, dates, loading, failed, ready }
+}
