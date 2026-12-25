@@ -49,7 +49,8 @@ export async function postProviderJson(
     } catch (error) {
       // Eine blockierte oder umgeleitete Zieladresse ist eine dauerhafte Fehlkonfiguration, kein
       // transienter Netzwerkfehler -- drei automatische Hatchet-Wiederholungen waeren verschwendet.
-      if (error instanceof OutboundFetchError) throw fail('provider_configuration', false)
+      // 'request_failed' (Namensaufloesung gescheitert) ist dagegen voruebergehend.
+      if (error instanceof OutboundFetchError && error.reason !== 'request_failed') throw fail('provider_configuration', false)
       throw fail('provider_network', true)
     }
     if (!response.ok) {

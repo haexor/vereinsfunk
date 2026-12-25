@@ -5,7 +5,7 @@ import type { WorkerEnvironment } from '@vereinsfunk/config'
 import { downloadValidLogos, FONT_PAIRING_OPTIONS, VISION_GENERATORS, type LogoFetcher } from './brandWebsiteAnalysis.js'
 import { openProviderSecret } from './providerSecrets.js'
 import type { WebsiteRenderer } from './websiteRenderer.js'
-import { WorkflowExecutionError } from './workflows.js'
+import { classifyOutboundFetchError, WorkflowExecutionError } from './workflows.js'
 
 export type PendingVisionProviderComparisonRun = { id: string; websiteUrl: string }
 export type VisionComparisonProviderRow = { id: string; label: string; protocol: string; base_url: string; model: string; api_key_ciphertext: string; key_version: string }
@@ -73,7 +73,7 @@ export class VisionProviderComparisonExecutor {
       // OutboundFetchError kann aus einem Sub-Request der gerenderten Seite stammen, den
       // PlaywrightWebsiteRenderer nicht selbst abfaengt (nur die initiale Navigation tut das).
       const errorReason = error instanceof WorkflowExecutionError ? error.errorClass
-        : error instanceof OutboundFetchError ? 'blocked_url'
+        : error instanceof OutboundFetchError ? classifyOutboundFetchError(error).errorClass
           : 'website_analysis_failed'
       await this.repository.markFailed(claimed.id, errorReason)
     }

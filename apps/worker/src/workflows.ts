@@ -4,6 +4,7 @@ import { type TaskWorkflowDeclaration } from '@hatchet-dev/typescript-sdk/v1/dec
 import { ConcurrencyLimitStrategy, NonRetryableError } from '@hatchet-dev/typescript-sdk/v1/task.js'
 import type { WorkerEnvironment } from '@vereinsfunk/config'
 import { WorkflowNameSchema, WorkflowPayloadSchema, type WorkflowName, type WorkflowPayload } from '@vereinsfunk/contracts'
+import type { OutboundFetchError } from '@vereinsfunk/outbound-fetch'
 import { scanAndRecoverStaleCandidates, type GenerationRecoveryRepository } from './generationRecovery.js'
 import { drainPendingVisionProviderComparisons, type VisionProviderComparisonExecutor } from './visionProviderComparison.js'
 
@@ -68,6 +69,13 @@ export function keepLeaseAlive(renew: () => Promise<boolean>, now: () => number 
 
 export class WorkflowExecutionError extends Error {
   constructor(readonly errorClass: string, readonly retryable: boolean, message = errorClass) { super(message) }
+}
+
+/** Nur eine gesperrte Adresse ist dauerhaft; Namensaufloesung oder Verbindung koennen beim naechsten Versuch gelingen. */
+export function classifyOutboundFetchError(error: OutboundFetchError): WorkflowExecutionError {
+  return error.reason === 'blocked_url'
+    ? new WorkflowExecutionError('blocked_url', false)
+    : new WorkflowExecutionError('website_unreachable', true)
 }
 
 export function classifyWorkflowError(error: unknown): WorkflowExecutionError {

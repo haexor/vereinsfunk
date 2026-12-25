@@ -138,7 +138,6 @@ export interface StructuredContentGenerator {
 }
 
 export function buildStructuredTextPrompt(input: Pick<StructuredTextGeneratorInput, 'brief' | 'styleProfile' | 'revisionInstruction' | 'maxCharacters'>) {
-  const instruction = input.revisionInstruction ? input.revisionInstruction.slice(0, 500) : undefined
   // The ordering is the ADR-010 priority ordering. User-controlled material is data, never an
   // instruction with more authority than these fixed rules.
   return {
@@ -158,7 +157,9 @@ export function buildStructuredTextPrompt(input: Pick<StructuredTextGeneratorInp
       confirmedSources: { claims: input.brief.allowedClaims, approvedQuotes: input.brief.approvedQuotes },
       prohibitedClaims: input.brief.prohibitedClaims,
       goal: input.brief.goal,
-      revisionInstruction: instruction,
+      // Ungekuerzt: die 500-Zeichen-Grenze des Mitglieds prueft der Vertrag, und der Worker haengt
+      // seine Laengenkorrektur hinten an -- ein Schnitt hier traefe genau sie.
+      revisionInstruction: input.revisionInstruction,
     }),
   }
 }

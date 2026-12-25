@@ -80,6 +80,15 @@ describe('guardOutboundRequests', () => {
     expect(lookup).toHaveBeenCalledTimes(2)
   })
 
+  it('judges http and https of the same host separately, in either order', async () => {
+    const router = fakeRouter()
+    await guardOutboundRequests(router as never, publicLookup)
+    expect((await router.dispatch('https://verein.example.org/a.png')).continued).toBe(true)
+    expect((await router.dispatch('http://verein.example.org/a.png')).aborted).toBe(true)
+    expect((await router.dispatch('http://andere.example.org/a.png')).aborted).toBe(true)
+    expect((await router.dispatch('https://andere.example.org/a.png')).continued).toBe(true)
+  })
+
   // Ohne dieses Verhalten waere ein Request, der noch laeuft, waehrend render() den Browser
   // schliesst, eine unbehandelte Rejection -- und die beendet den ganzen Worker-Prozess.
   it('swallows a continue/abort that fails because the page is already closed', async () => {

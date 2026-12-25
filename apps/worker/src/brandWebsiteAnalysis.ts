@@ -15,7 +15,7 @@ import type { WorkflowPayload } from '@vereinsfunk/contracts'
 import type { WorkerEnvironment } from '@vereinsfunk/config'
 import { openProviderSecret } from './providerSecrets.js'
 import type { LogoCandidate, WebsiteRenderer } from './websiteRenderer.js'
-import { WorkflowExecutionError } from './workflows.js'
+import { classifyOutboundFetchError, WorkflowExecutionError } from './workflows.js'
 
 export type BrandAnalysisJobRow = {
   id: string
@@ -216,7 +216,7 @@ export class BrandWebsiteAnalysisExecutor {
           : error instanceof VisionAnalysisError
             ? new WorkflowExecutionError(error.errorClass, error.retryable)
             : error instanceof OutboundFetchError
-              ? new WorkflowExecutionError('blocked_url', false)
+              ? classifyOutboundFetchError(error)
               : new WorkflowExecutionError('website_analysis_failed', true)
       // Anders als bei der Textwerkstatt-Ensemble-Kandidatenzeile (releaseCandidate faellt bis zum
       // letzten Hatchet-Versuch auf 'pending' zurueck, erst dieser markiert sie 'failed') gibt es hier
