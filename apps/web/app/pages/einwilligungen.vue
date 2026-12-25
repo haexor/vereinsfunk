@@ -238,14 +238,17 @@ async function registerConsent() {
 
 const revokingId = ref<string | null>(null)
 async function revoke(consent: ConsentRecord) {
-  if (!confirm('Diese Einwilligung wirklich widerrufen? Offene Freigaben und geplante Veröffentlichungen werden sofort betroffen.')) return
-  // prompt() statt confirm(), weil der Widerrufsgrund (consent_records.revocation_reason) sonst an
-  // dieser Oberflaeche nie erfasst wuerde (gefunden im Code-Review). null bei Abbruch.
-  const reason = prompt('Grund für den Widerruf (optional):')
+  const confirmed = await confirmWithReason({
+    title: 'Einwilligung widerrufen?',
+    description: 'Offene Freigaben und geplante Veröffentlichungen sind sofort betroffen.',
+    action: 'Widerrufen',
+    reason: { label: 'Grund (optional)', maxLength: 500 },
+  })
+  if (!confirmed) return
   revokingId.value = consent.id
   registerError.value = ''
   try {
-    const updated = await api.request(`/v1/consents/${consent.id}/revoke`, { method: 'POST', body: { revokedBy: 'organization', reason: reason || undefined } }, ConsentRecordSchema)
+    const updated = await api.request(`/v1/consents/${consent.id}/revoke`, { method: 'POST', body: { revokedBy: 'organization', reason: confirmed.reason } }, ConsentRecordSchema)
     consents.value = consents.value.map((item) => (item.id === updated.id ? updated : item))
     if (registerForm.directoryPersonId === updated.directoryPersonId) prefillRegisterForm(registerForm.directoryPersonId)
   } catch (error) {

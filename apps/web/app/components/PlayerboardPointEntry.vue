@@ -102,7 +102,11 @@ onBeforeRouteLeave(async () => {
   if (!queue.hasUnsaved()) return true
   await queue.flush()
   if (!queue.hasUnsaved()) return true
-  return window.confirm('Nicht alle Werte sind gespeichert. Seite trotzdem verlassen?')
+  return confirmAction({
+    title: 'Seite trotzdem verlassen?',
+    description: 'Nicht alle Werte sind gespeichert. Ungespeicherte Werte gehen verloren.',
+    action: 'Seite verlassen',
+  })
 })
 function warnBeforeUnload(event: BeforeUnloadEvent) {
   if (!queue.hasUnsaved()) return
