@@ -1,6 +1,8 @@
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineNuxtConfig({
+  // Bausteine Shadcn* und Ui* samt ihrer Rollen-Tokens; die Werte dazu setzt main.css (DESIGN.md).
+  extends: ['@haex-space/ui'],
   compatibilityDate: '2026-08-02',
   devtools: { enabled: true },
   // Tailwind 4 laeuft als Vite-Plugin. @nuxtjs/tailwindcss gibt es nur fuer v3.
