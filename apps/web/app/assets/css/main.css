@@ -1,8 +1,15 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
 /* Ersetzt den content-Glob auf app/ aus der frueheren tailwind.config.ts.
    Ohne @source wuerde v4 selbst nach Quellen suchen und im Monorepo zu weit greifen. */
 @source '../../';
+/* Tailwind durchsucht node_modules nicht von selbst; ohne diese Zeilen fehlen die Klassen der Bausteine. */
+@source '../../../node_modules/@haex-space/ui/components';
+@source '../../../node_modules/@haex-space/ui/lib';
+
+/* Es gibt kein dunkles Schema. Ohne die Variante folgten die dark:-Klassen der Bausteine dem System. */
+@custom-variant dark (&:is(.dark *));
 
 /* Frueher theme.extend in tailwind.config.ts. Die Werte doppeln sich mit dem
    :root-Block darunter -- das war vorher schon so, den nutzt das handgeschriebene CSS. */
@@ -13,6 +20,37 @@
   --color-oat: #f4f2e9;
   --color-coral: #ff795f;
 
+  /* Rollen, die die Bausteine aus @haex-space/ui erwarten, mit den Farben von Vereinsfunk. Dessen
+     theme.css ist bewusst nicht eingebunden: sie aendert Abstaende und Schriftgroessen der ganzen App. */
+  --color-background: #fcfcf8;
+  --color-foreground: var(--color-ink);
+  --color-card: #fcfcf8;
+  --color-card-foreground: var(--color-ink);
+  --color-popover: #ffffff;
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-forest);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-lime);
+  --color-secondary-foreground: var(--color-ink);
+  --color-tertiary: var(--color-coral);
+  --color-tertiary-foreground: var(--color-ink);
+  --color-muted: #f1f1eb;
+  --color-muted-foreground: #6c756f;
+  --color-hover: #f1f1eb;
+  --color-hover-foreground: var(--color-ink);
+  --color-destructive: var(--color-red-700);
+  --color-destructive-foreground: #ffffff;
+  --color-error: var(--color-red-700);
+  --color-error-foreground: #ffffff;
+  --color-warning: var(--color-amber-800);
+  --color-warning-foreground: #ffffff;
+  --color-success: var(--color-forest);
+  --color-success-foreground: #ffffff;
+  --color-border: #e3e4dd;
+  --color-input: #dfe0d9;
+  --color-ring: var(--color-forest);
+  --radius-md: 0.75rem;
+
   --font-sans: 'DM Sans', sans-serif;
   --font-display: 'Manrope', sans-serif;
 }
@@ -20,7 +58,6 @@
 :root {
   color-scheme: light;
   --ink: #14221d;
-  --muted: #6c756f;
   --forest: #163a2c;
   --lime: #caff4a;
   --oat: #f4f2e9;
@@ -48,6 +85,9 @@
   button, input, textarea, select { font: inherit; }
   button, a { -webkit-tap-highlight-color: transparent; }
   button { cursor: pointer; }
+
+  /* Nur die Bausteine: ueberall sonst zeichnet "border" ohne Farbe weiter in der Textfarbe. */
+  [data-slot] { border-color: var(--color-border); }
 
   ::selection { background: var(--lime); color: var(--ink); }
 }
