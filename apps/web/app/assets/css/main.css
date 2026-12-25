@@ -49,6 +49,11 @@
   --color-border: #e3e4dd;
   --color-input: #dfe0d9;
   --color-ring: var(--color-forest);
+  /* Marke der gewaehlten Gruppe; die Variablen setzt useBrands() an <html>. */
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-accent: var(--brand-accent);
+  --color-on-brand-accent: var(--on-brand-accent);
   --radius-md: 0.75rem;
 
   --font-sans: 'DM Sans', sans-serif;
@@ -64,6 +69,10 @@
   --paper: #fcfcf8;
   --line: #e3e4dd;
   --coral: #ff795f;
+  --brand: var(--forest);
+  --on-brand: #ffffff;
+  --brand-accent: var(--lime);
+  --on-brand-accent: var(--ink);
   /* Einige Bausteine lesen diese beiden Namen direkt statt der Rollen aus @theme. */
   --background: var(--color-background);
   --foreground: var(--color-foreground);

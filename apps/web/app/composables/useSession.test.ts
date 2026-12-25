@@ -1,7 +1,7 @@
 import { AuthSessionMissingError } from '@supabase/supabase-js'
 import { ref, type Ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useSession } from './useSession'
+import { signOut, useSession } from './useSession'
 
 describe('useSession', () => {
   afterEach(() => {
@@ -34,5 +34,17 @@ describe('useSession', () => {
     }))
 
     await expect(useSession()).rejects.toThrow('network down')
+  })
+
+  it('forgets the group branding on sign-out before leaving for the login page', async () => {
+    const steps: string[] = []
+    vi.stubGlobal('useState', <T>(_key: string, init: () => T) => ref(init()))
+    vi.stubGlobal('useSupabaseClient', () => ({ auth: { signOut: async () => { steps.push('signOut') } } }))
+    vi.stubGlobal('forgetBrands', async () => { steps.push('forgetBrands') })
+    vi.stubGlobal('navigateTo', async (path: string) => { steps.push(path) })
+
+    await signOut()
+
+    expect(steps).toEqual(['signOut', 'forgetBrands', '/anmelden'])
   })
 })

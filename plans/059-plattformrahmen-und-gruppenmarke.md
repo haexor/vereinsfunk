@@ -1,0 +1,183 @@
+# 059 – Plattformrahmen: Bereiche, Startseite und Marke ohne Aufblitzen
+
+## Ergebnis
+
+Vereinsfunk wird eine Plattform mit buchbaren Modulen auf dem Vereinsmanagement als Grundlage (Betreiberentscheidung 2026-12-25). Dieses Paket baut den neuen Rahmen, nicht die Module:
+
+- **Bereiche:** Eine Hauptleiste wechselt zwischen Start, Verein und den Modulen, auf dem Handy sitzt sie unten. Daneben steht nur das Menü des aktiven Bereichs, höchstens sechs Einträge.
+- **Marke der Gruppe:** Farbe und Logo folgen der gewählten Gruppe (Verein, Abteilung oder Mannschaft). Beim Seitenwechsel, beim Gruppenwechsel und beim Neuladen ist nie kurz die Standardfarbe zu sehen.
+- **Start:** Eine Aufgabenliste über alle Gruppen und Module der Person.
+- **Nicht gebuchte Module** erscheinen für die Vereinsleitung als Angebot.
+
+Klickbarer Entwurf (nur mit Freigabe des Betreibers): <https://claude.ai/artifact/P4TgGKYY4uS247NygMtrtN>
+
+**Nicht enthalten:** Umbau der Seiteninhalte, das Modul Matchspace, Bezahlung. Reihenfolge der Folgepakete: Vereinsmanagement, Social Media (beginnend mit erstellen, freigeben, planen), PlayerBoard, Matchspace, Abo und Buchung.
+
+## Ausgangslage und Evidenz
+
+Geplant auf `05d4110` am 2026-12-25.
+
+### Navigation
+
+Mit allen Rechten zeigt die Seitenleiste auf Vereinsebene bis zu 31 Einträge in fünf Gruppen (`modules/registry.ts`, `modules/frameworkNavigation.ts`, `useShellNavigation.ts`). Der Modulrahmen aus 051 (Tarif, Auswahl je Ebene, Durchsetzung in der API) trägt weiter und bleibt unverändert.
+
+### Warum die Standardfarbe aufblitzt
+
+1. **Jede Seite löst ein Neuladen aus.** `useScope()` weist `active.value` bei jedem Aufruf ein neues, inhaltsgleiches Objekt zu. Der Watcher in `useScopeBrand.ts` beobachtet eine Funktion, die ein neues Array liefert, und läuft deshalb auch bei gleichen Werten. Nachgestellt mit dem Vue des Projekts: drei gleiche Zuweisungen ergeben drei Läufe, mit einzelnen Quellen keinen.
+2. **Jeder Lauf setzt zuerst zurück.** Vor dem Laden stehen `brand` auf der Standardfarbe und `logoUrl` auf leer.
+3. **Das Laden ist eine Kette.** Vereinsmarke, Abteilungsmarke, Assets und signierte Logo-Adresse werden nacheinander geholt.
+4. **Beim Neuladen fehlt die Marke ganz.** Der Server rendert nur den Platzhalter der `AppShell`, die Sitzung gibt es erst im Browser.
+
+Dabei gefunden:
+
+- **Die Marke der Mannschaft fehlt.** `team_brand_profiles` lässt sich pflegen, `useScopeBrand` liest sie nie.
+- **Sperren wirken in der Leiste nicht.** `useScopeBrand` mischt Verein und Abteilung selbst, ohne `lockedFields` und `allowDepartmentOverrides`. `resolveBrand` (`packages/domain/src/brand.ts`) kann beides.
+
+## Fachliches Modell
+
+### Marke
+
+- Die aktive Gruppe bestimmt Farbe und Logo. Nicht gesetzte Werte erbt sie von der Ebene darüber, Sperren gelten wie beim Rendern der Beiträge (`resolveBrand`).
+- Eine Gruppe wählt Hauptfarbe, Akzentfarbe und Logo. Schriften, Flächen und Texte der Oberfläche bleiben überall gleich.
+- **Lesbarkeit geht vor:** Die Textfarbe auf Markenflächen wird berechnet. Ist die Hauptfarbe für weiße Schrift zu hell, nutzen Knöpfe und Auswahl die Textfarbe `ink` statt der Hauptfarbe. Die Leiste zeigt die Marke trotzdem.
+- **Rot, Gelb und Grün für Zustände sind nie Markenfarben.** Ein roter Verein ändert nichts daran, wie ein Fehler aussieht.
+- Fremde Gruppen in einer Liste zeigen ihr eigenes Logo, damit klar ist, wozu ein Eintrag gehört. Wer ihn öffnet, wechselt in diese Gruppe.
+- Anmeldung und Plattformverwaltung behalten die Produktmarke.
+
+### Bereiche und Verbleib der heutigen Seiten
+
+Die Adressen bleiben, damit keine Lesezeichen sterben. „Unterseite“ heißt: Reiter innerhalb des Menüpunkts. Die Rechte je Seite bleiben, wie sie sind; ein Menüpunkt erscheint, wenn mindestens eine seiner Seiten erlaubt ist, und führt auf die erste erlaubte.
+
+| Bereich | Menüpunkt | Seiten |
+|---|---|---|
+| Start | – | `/` |
+| Verein | Kalender | `/kalender` |
+| | Mitglieder | `/mitglieder`, `/verzeichnis` (mit `/personen/[id]`), `/struktur` |
+| | Einwilligungen | `/einwilligungen` |
+| | Marke | `/marke` |
+| | Einstellungen | `/einstellungen/module`, `/einstellungen/tarif`, `/integrationen`, `/einstellungen/recht`, `/datenschutz/anfragen` |
+| Social Media | Beiträge | `/beitraege`, `/freigaben`, `/erstellen` |
+| | Assistent | `/assistent` |
+| | Auswertung | `/auswertung` |
+| | Einstellungen | `/kanaele`, `/bildstil`, `/bildkomposition`, `/stilprofile`, `/textbausteine`, `/einstellungen` |
+| PlayerBoard | Übersicht, Trainings, Rangliste, Kader | wie heute |
+| | Spiele | `/playerboard/spiele`, `/playerboard/analytics` |
+| | Einstellungen | `/playerboard/kategorien`, `/playerboard/veo`, `/playerboard/einstellungen` |
+
+`/einstellungen` gehört zu Social Media, `/einstellungen/tarif` zum Verein: Die Zuordnung nimmt den genauesten Treffer.
+
+`/profil` erreicht man über das Profilbild. `/modul-inaktiv` wird zur Angebotsseite (PR 5).
+
+## Technischer Entwurf der Marke
+
+```text
+Server:   Cookie vf-brand ──> CSS-Variablen an <html>          (erstes Bild in Vereinsfarbe)
+Browser:  Sitzung ──> Marken aller eigenen Gruppen, parallel   (einmal je Sitzung)
+          Gruppe  ──> resolveBrand() aus dem Speicher          (ohne Netz, im selben Bild)
+          Speichern auf /marke ──> neu laden, alte Marke bleibt stehen, bis die neue da ist
+```
+
+1. **Einmal laden.** `useBrands()` holt für die Vereine der Person `organization_brand_profiles`, `department_brand_profiles`, `team_brand_profiles` und die Logo-Zeilen aus `brand_assets` parallel. Alle drei Markentabellen sind für jedes Vereinsmitglied lesbar (`2026080702_brand_assets_and_fonts.sql`), eine Migration ist nicht nötig.
+2. **Auflösen statt nachladen.** Die aktive Marke ist ein `computed` aus Gruppe und Speicher. Es gibt keinen Zwischenzustand mit Standardfarbe.
+3. **CSS-Variablen an `<html>`.** `--brand`, `--on-brand`, `--brand-accent`, `--on-brand-accent`, `--brand-strong` (Knöpfe, Auswahl) und `--brand-tint` (ruhige Fläche). Die Rolle `primary` in `main.css` zeigt auf `--brand-strong`; Bausteine aus `@haex-space/ui` übernehmen die Marke damit ohne eigene Änderung.
+4. **Cookie für das erste Bild.** `vf-brand` enthält nur Haupt- und Akzentfarbe der letzten Gruppe. Der Server schreibt daraus die Variablen, der Platzhalter der `AppShell` zeigt die Leiste schon in dieser Farbe. Der Wert kommt aus dem Browser: Er wird mit Zod gegen `#rrggbb` geprüft, bevor er in ein `style` gelangt, sonst gilt die Standardfarbe. Abmelden löscht ihn.
+5. **Logo.** Signierte Adressen laufen nach zehn Minuten ab und sind jedes Mal andere, der Browser lädt das Bild also immer neu. Stattdessen wird die Datei einmal geladen, unter ihrem Speicherpfad im Cache des Browsers abgelegt und als Objekt-Adresse gezeigt. Reihenfolge: aktive Gruppe zuerst, die übrigen im Leerlauf. Bis zum allerersten Laden auf einem Gerät stehen die Initialen in gleicher Größe an der Stelle. Abmelden leert den Cache.
+6. **Ausfall.** Lässt sich die Marke nicht laden, bleibt die Farbe aus dem Cookie, sonst die Standardfarbe. Die Anmeldung scheitert daran nicht.
+
+Beim ersten Besuch auf einem Gerät gibt es kein Cookie. Der Platzhalter bleibt dann neutral, und die Leiste erscheint erst, wenn die Marke geladen oder ihr Laden gescheitert ist.
+
+## Wiederverwendung
+
+| Vorhanden | Verwendung |
+|---|---|
+| `resolveBrand`, `contrastRatio` (`packages/domain`) | Vererbung, Sperren, Lesbarkeit |
+| `deriveSidebarPalette` (`utils/sidebarBrand.ts`) | erweitern um `--brand-strong` und `--brand-tint`; auch die öffentliche Mannschaftsseite nutzt sie |
+| `resolveSidebarLogoAsset` (`utils/sidebarLogo.ts`) | um die Mannschaftsebene erweitern |
+| Zeilenschemas in `utils/brandPageRows.ts` | Prüfung an der Supabase-Grenze |
+| `useBrandRevision` | Signal nach dem Speichern |
+| `AppShell`, `SidebarScopeSwitcher`, `usePageSaveFab` | umbauen, nicht verdoppeln |
+| `appModuleRegistry`, `frameworkNavigation`, `useScopeModules` | Rechte und Modulsichtbarkeit bleiben, nur die Gruppierung ändert sich |
+| `ShadcnButton`, `UiInput` (`@haex-space/ui`), `Select*` | Bausteine neuer Oberfläche |
+
+Entfällt: `useScopeBrand` und `sidebarClassesFor`.
+
+## Umsetzung
+
+Jeder PR ist für sich auslieferbar.
+
+### PR 1 – Marke ohne Aufblitzen, noch in der heutigen Oberfläche
+
+- `useScope()` weist nur zu, wenn sich die Auswahl inhaltlich ändert.
+- `useBrands()`, Cookie `vf-brand`, CSS-Variablen und Logo-Cache wie oben; `layouts/default.vue` und Platzhalter der `AppShell` umstellen.
+- Marke der Mannschaft und Sperren wirken in der Leiste.
+
+Prüfung: Vitest für gleiche Auswahl ohne Neuladen, Mannschaftsmarke, Sperren, ungültiges Cookie, Ladefehler und Abmelden. Playwright zeichnet die Farbe der Leiste in jedem Bild auf, bei Seitenwechsel, Gruppenwechsel und Neuladen mit verzögertem Netz: Es darf nur die alte und die neue Gruppenfarbe vorkommen.
+
+### PR 2 – Gestaltungsregeln und gemeinsame Bausteine
+
+- `DESIGN.md`: Markenrollen, Regel für zu helle Farben, neue Layoutbereiche. `forest` bleibt Produktfarbe, die Hauptaktion hängt künftig an `primary`.
+- Fehlende Bausteine in `components/` ergänzen und dort eintragen: Seitenkopf, Listenzeile, Leerzustand, Gruppenlogo, Unterseiten-Reiter.
+- Prüfung gegen neue Farbwerte als Literal; vorhandene Stellen stehen auf einer Ausnahmeliste, die nur schrumpfen darf.
+
+Prüfung: Kontrast mindestens 4,5:1 für Text auf Markenflächen, getestet mit dunkler, heller, roter und fast weißer Hauptfarbe.
+
+### PR 3 – Hauptleiste und Bereichsmenüs
+
+- `modules/areas.ts`: Bereiche, Menüpunkte und Unterseiten nach der Tabelle oben, gefiltert mit den vorhandenen Rechten.
+- `AppShell` mit Hauptleiste, Bereichsmenü und unterer Leiste auf dem Handy; Gruppenwahl oben. `admin.vue` nutzt dieselbe Shell und behält seine Einträge.
+- Seiteninhalte bleiben unverändert.
+
+Prüfung: Vitest, dass jede heutige Navigationsadresse in genau einem Bereich liegt, und für die Rollen aus 056. Playwright mit Vereinsinhaberin, Trainer und Spielerin, je Desktop und 390 px Breite, ohne waagerechtes Scrollen und vollständig mit der Tastatur.
+
+### PR 4 – Startseite
+
+- „Meine Aufgaben“ aus Daten, die es gibt: offene Freigaben (`GET /v1/approval-stages/mine`) und die Einrichtungsschritte der heutigen Übersicht. Letztes Spiel und nächste Termine aus `fixtures` und Trainings.
+- Jede Zeile trägt Logo und Namen ihrer Gruppe. Öffnen wechselt Gruppe und Seite zusammen.
+- Kennzahlen und Wochenplan ziehen auf „Beiträge“, die PlayerBoard-Zusammenfassung auf dessen Übersicht.
+- Weitere Aufgabenarten (Punkte eintragen, ablaufende Einwilligungen) kommen mit dem jeweiligen Modulpaket.
+
+Prüfung: eine Person in zwei Mannschaften mit verschiedenen Marken sieht beide Aufgaben; ohne Rechte in einer Gruppe erscheint deren Aufgabe nicht; ein Ladefehler sieht nicht wie „keine Aufgaben“ aus.
+
+### PR 5 – Angebot statt Sackgasse
+
+- `/modul-inaktiv` unterscheidet: nicht im Tarif (Angebot mit Weg zum Tarif), im Verein abgewählt (wer es einschalten kann).
+- Ein Schloss in der Hauptleiste sieht nur, wer den Tarif ändern darf. Alle anderen sehen nicht gebuchte Module nicht.
+- Tarifseite zeigt die enthaltenen Module.
+
+Prüfung: Vitest je Zustand und Rolle; Direktaufruf einer gesperrten Seite.
+
+## Betrieb und Wiederherstellung
+
+- **Migrationen und RLS:** keine Änderung. Es werden nur Daten gelesen, die die Person heute schon lesen darf.
+- **Datenschutz:** `vf-brand` enthält zwei Farbwerte und keinen Bezug zu Person oder Verein. Logos liegen nur im Browser der Person und werden beim Abmelden gelöscht.
+- **Rückweg:** Jeder PR lässt sich einzeln zurücknehmen, weil weder Adressen noch Daten geändert werden.
+- **Beobachtung:** Fehler beim Laden der Marke gehen in die Browser-Konsole, ohne Adressen oder Tokens.
+
+## Risiken
+
+- **Alte Seiten in neuem Rahmen:** Rund 300 Stellen nutzen `forest` direkt und zeigen bis zu ihrem Modulpaket die Produktfarbe statt der Gruppenfarbe. PR 2 stellt nur die gemeinsamen Bausteine um.
+- **Matchspace** ist noch kein Wert in `app_module` und erscheint in diesem Paket nicht. `areas.ts` leitet Module aus der Registry ab, ein drittes Modul braucht dort keinen Umbau.
+- **Logo-Dateien** werden unter ihrem Pfad zwischengespeichert. In PR 1 ist zu prüfen, dass ein geändertes Logo immer einen neuen Pfad bekommt; sonst gehört ein Änderungsmerkmal in den Schlüssel.
+
+## Annahmen
+
+- Start zeigt Aufgaben aus **allen** Gruppen der Person, nicht nur aus der gewählten.
+- Die Farbe auf Start ist die der zuletzt gewählten Gruppe.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 1, 2026-12-25)
+
+Umgesetzt wie geplant: `useBrands()` ersetzt `useScopeBrand`, `utils/groupBrands.ts` löst die Marke über `resolveBrand` auf, `utils/logoCache.ts` hält die Logos im Browser.
+
+Playwright hat die Farbe der Leiste in jedem Bild aufgezeichnet, mit 400 ms Verzögerung je Supabase-Anfrage und drei Gruppen mit eigener Farbe. Vorher stand nach jedem Klick rund 0,4 s die Produktfarbe da, die Mannschaft zeigte dauerhaft die Farbe ihrer Abteilung. Jetzt kommen bei Seitenwechsel, Gruppenwechsel und Neuladen nur die alte und die neue Gruppenfarbe vor. Die Aufzeichnung war ein einmaliger lokaler Lauf und ist kein Test im Repository.
+
+Abweichungen:
+
+- **`--brand-strong`, `--brand-tint` und die Rolle `primary`** kommen mit PR 2. In PR 1 nutzt sie nichts, und die Kontrasttests dazu stehen dort.
+- **Variablen doppelt gesetzt:** Der Head-Manager schreibt sie im Browser erst nach dem Rendern. `useBrands()` setzt sie deshalb zusätzlich selbst.
+- **Logo beim Laden:** Statt der Initialen steht bis dahin eine leere Kachel. Initialen heißen jetzt: Es gibt kein Logo, oder es lässt sich nicht laden.
+- **Logo-Pfad im `localStorage`** (`vf-brand-logo`), damit das Logo beim Neuladen aus dem Cache kommt, bevor die Marke geladen ist. Abmelden löscht ihn.
+- **Höchstens drei Sekunden Warten:** Lädt die Marke beim ersten Besuch länger, erscheint die Leiste zunächst in der Produktfarbe, statt die ganze App aufzuhalten.
+
+Zum Risiko „Logo-Dateien“: Die Upload-Route der API bildet den Pfad aus dem Hash des Inhalts, ein geändertes Logo bekommt also einen neuen Pfad.
+
+Offen: `loadResolvedBrandColors` (`apps/api/src/services/brandResolution.ts`) ignoriert die Farben einer Mannschaft, solange ihre Abteilung kein Markenprofil hat. `/marke` und die Leiste erlauben sie in diesem Fall.

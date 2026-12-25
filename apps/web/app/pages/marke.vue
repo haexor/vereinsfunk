@@ -204,6 +204,8 @@ async function downloadLogoCandidate(logoCandidate: {
 // (POST /v1/brand/assets) und erscheint danach in der Galerie unten. Anders als frueher setzt das
 // KEIN aktives Logo (logoAssetId) -- bei mehreren gefundenen Vorschlaegen ist das eine bewusste
 // menschliche Entscheidung ueber den bestehenden "als Logo"-Umschalter, keine Auto-Klassifizierung.
+const { refreshBrandRevision } = useBrandRevision()
+
 async function uploadLogoSuggestion(
   departmentId: string | null,
   logoCandidate: { signedUrl: string; mimeType: string },
@@ -221,6 +223,7 @@ async function uploadLogoSuggestion(
       { method: 'POST', body: formData },
       BrandAssetSchema,
     )
+    refreshBrandRevision()
     // loadAll() wuerde hier ungespeicherte Farb-Uebernahmen aus derselben Funktion sofort wieder
     // verwerfen (es ersetzt departmentOverrides komplett durch den DB-Stand) -- die neue Asset-
     // Zeile wird deshalb lokal angehaengt statt per vollem Reload nachgeladen. Der Upload ist

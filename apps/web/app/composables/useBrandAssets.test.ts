@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { computed, reactive, ref, watch } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BrandAssetRowSchema } from '../utils/brandPageRows'
-import { SignedBrandAssetUrlSchema } from './useBrandAssets'
+import { SignedBrandAssetUrlSchema, useBrandAssets } from './useBrandAssets'
 
 const ASSET_ID = '10000000-0000-4000-8000-000000000001'
 
@@ -31,5 +32,55 @@ describe('brand asset Supabase responses', () => {
 
   it('rejects malformed signed URLs before they enter the asset cache', () => {
     expect(SignedBrandAssetUrlSchema.safeParse({ signedUrl: 'not-a-url' }).success).toBe(false)
+  })
+})
+
+describe('logo changes', () => {
+  const refreshBrandRevision = vi.fn()
+
+  beforeEach(() => {
+    refreshBrandRevision.mockClear()
+    vi.stubGlobal('ref', ref)
+    vi.stubGlobal('computed', computed)
+    vi.stubGlobal('watch', watch)
+    vi.stubGlobal('useBrandRevision', () => ({ refreshBrandRevision }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function mountAssets(request: () => Promise<unknown>) {
+    return useBrandAssets({
+      api: { request },
+      supabase: {},
+      organizationId: computed(() => ASSET_ID),
+      org: reactive({}),
+      activeLevel: ref('organization'),
+      activeDepartmentId: ref(null),
+      activeTeamId: ref(null),
+      activeDepartmentOverride: computed(() => null),
+      activeTeamOverride: computed(() => null),
+      reload: async () => undefined,
+    } as unknown as Parameters<typeof useBrandAssets>[0])
+  }
+  const upload = () => ({ target: { files: [new File(['x'], 'logo.png')], value: '' } }) as unknown as Event
+
+  it('tells the shell about an uploaded and a removed logo', async () => {
+    const assets = mountAssets(async () => undefined)
+
+    await assets.uploadAsset(upload(), 'logo_primary')
+    expect(refreshBrandRevision).toHaveBeenCalledTimes(1)
+    await assets.deleteAsset(ASSET_ID)
+    expect(refreshBrandRevision).toHaveBeenCalledTimes(2)
+  })
+
+  it('stays quiet when the change failed', async () => {
+    const assets = mountAssets(async () => { throw new Error('offline') })
+
+    await assets.uploadAsset(upload(), 'logo_primary')
+    await assets.deleteAsset(ASSET_ID)
+
+    expect(refreshBrandRevision).not.toHaveBeenCalled()
   })
 })

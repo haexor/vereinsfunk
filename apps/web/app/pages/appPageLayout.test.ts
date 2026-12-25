@@ -39,16 +39,20 @@ describe('standard app page layout', () => {
     expect(layout).toContain('<PageSaveFab />')
   })
 
-  it('derives independent sidebar text colors and reloads the active club branding after a save', () => {
+  it('takes the sidebar surface from the brand variables, already in the server placeholder', () => {
     const layout = readFileSync(join(appDirectory, 'layouts/default.vue'), 'utf8')
-    const brandPageData = readFileSync(join(appDirectory, 'composables/useBrandPageData.ts'), 'utf8')
-    const scopeBrand = readFileSync(join(appDirectory, 'composables/useScopeBrand.ts'), 'utf8')
+    const shell = readFileSync(join(appDirectory, 'components/AppShell.vue'), 'utf8')
+    const fallback = shell.slice(shell.indexOf('<template #fallback>'))
 
-    expect(layout).toContain('deriveSidebarPalette')
-    expect(scopeBrand).toContain('resolveSidebarLogoAsset')
-    expect(scopeBrand).toContain('revision.value')
-    expect(layout).toContain('v-model:logo-url="scopeLogoUrl"')
-    expect(readFileSync(join(appDirectory, 'components/SidebarScopeSwitcher.vue'), 'utf8')).toContain('@error="logoUrl = \'\'"')
-    expect(brandPageData).toContain('refreshBrandRevision()')
+    expect(layout).toContain('surface-class="bg-brand text-on-brand"')
+    expect(layout).toContain(':surface-known="brandRemembered"')
+    expect(layout).toContain('if (!brandRemembered) await brandReady')
+    expect(fallback).toContain('v-if="surfaceKnown"')
+    expect(fallback).toContain(':class="surfaceClass"')
+  })
+
+  it('reloads the group brand after a save on the brand page', () => {
+    expect(readFileSync(join(appDirectory, 'composables/useBrandPageData.ts'), 'utf8')).toContain('refreshBrandRevision()')
+    expect(readFileSync(join(appDirectory, 'composables/useBrands.ts'), 'utf8')).toContain('revision.value')
   })
 })

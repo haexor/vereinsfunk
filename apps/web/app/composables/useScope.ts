@@ -67,13 +67,12 @@ export async function useScope() {
   const scopes = session.value?.scopes ?? []
 
   const valid = findValidScope(scopes, parseActiveScope(active.value)) ?? findValidScope(scopes, parseActiveScope(remembered.value))
-  if (valid) {
-    active.value = valid
-  } else {
-    // Verein und Abteilung sind gleichwertige fachliche Kontexte. Der Verein darf deshalb beim
-    // ersten Öffnen nicht stillschweigend auf seine erste Abteilung umgebogen werden.
-    active.value = defaultScope(scopes)
-  }
+  // Verein und Abteilung sind gleichwertige fachliche Kontexte. Der Verein darf deshalb beim
+  // ersten Öffnen nicht stillschweigend auf seine erste Abteilung umgebogen werden.
+  const next = valid ?? defaultScope(scopes)
+  // Jede Seite ruft useScope() auf. Ein neues Objekt mit gleichem Inhalt loeste jedes Mal alle
+  // Watcher aus, die am Bereich haengen.
+  if (JSON.stringify(active.value) !== JSON.stringify(next)) active.value = next
   // Das Cookie-Schreiben uebernimmt app/plugins/scope-cookie-sync.client.ts - dort laeuft es
   // clientseitig genau einmal pro App-Instanz, statt hier bei jedem useScope()-Aufruf erneut.
 

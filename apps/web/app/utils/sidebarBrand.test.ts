@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from '@vereinsfunk/domain'
-import { deriveSidebarPalette, sidebarClassesFor } from './sidebarBrand'
+import { brandVariables, deriveSidebarPalette, parseBrandColors } from './sidebarBrand'
 
 describe('deriveSidebarPalette', () => {
   it('uses light text on a dark primary color and dark text on a light accent color', () => {
@@ -28,9 +28,30 @@ describe('deriveSidebarPalette', () => {
   })
 })
 
-describe('sidebarClassesFor', () => {
-  it('follows the readable foreground of the sidebar surface', () => {
-    expect(sidebarClassesFor(deriveSidebarPalette('#163a2c', '#caff4a')).nav).toBe('text-white hover:bg-white/[.07]')
-    expect(sidebarClassesFor(deriveSidebarPalette('#70ade0', '#80bf06')).nav).toBe('text-ink hover:bg-ink/[.07]')
+describe('brandVariables', () => {
+  it('writes both brand surfaces with their readable text colors as CSS variables', () => {
+    expect(brandVariables({ primaryColor: '#70ade0', accentColor: '#163a2c' })).toEqual({
+      '--brand': '#70ade0',
+      '--on-brand': '#14221d',
+      '--brand-accent': '#163a2c',
+      '--on-brand-accent': '#ffffff',
+    })
+  })
+})
+
+describe('parseBrandColors', () => {
+  it('accepts two hex colors', () => {
+    expect(parseBrandColors({ primaryColor: '#70ade0', accentColor: '#163a2c' }))
+      .toEqual({ primaryColor: '#70ade0', accentColor: '#163a2c' })
+  })
+
+  it.each([
+    ['nothing', null],
+    ['a missing color', { primaryColor: '#70ade0' }],
+    ['a color name', { primaryColor: 'red', accentColor: '#163a2c' }],
+    ['injected CSS', { primaryColor: '#70ade0;background:url(//evil.example)', accentColor: '#163a2c' }],
+    ['additional fields', { primaryColor: '#70ade0', accentColor: '#163a2c', logo: 'x' }],
+  ])('rejects %s', (_label, value) => {
+    expect(parseBrandColors(value)).toBeNull()
   })
 })

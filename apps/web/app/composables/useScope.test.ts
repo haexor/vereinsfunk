@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { defaultScope, findValidScope, fromScopeSelection, parseActiveScope, selectableTeams, toScopeSelection } from './useScope'
+import { ref, type Ref } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defaultScope, findValidScope, fromScopeSelection, parseActiveScope, selectableTeams, toScopeSelection, useScope } from './useScope'
 
 const SCOPES = [
   {
@@ -55,5 +56,31 @@ describe('useScope', () => {
     expect(findValidScope(SCOPES, { ...team, teamId: 'u15' })).toBeNull()
     expect(findValidScope(SCOPES, { ...team, departmentId: 'handball' })).toBeNull()
     expect(findValidScope(SCOPES, { ...team, departmentId: null })).toBeNull()
+  })
+
+  describe('active selection', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    function stubNuxt(remembered: unknown) {
+      const states = new Map<string, Ref<unknown>>()
+      vi.stubGlobal('useState', (key: string, init: () => unknown) => {
+        if (!states.has(key)) states.set(key, ref(init()))
+        return states.get(key)
+      })
+      vi.stubGlobal('useCookie', () => ref(remembered))
+      vi.stubGlobal('useSession', async () => ref({ scopes: SCOPES }))
+    }
+
+    it.each([
+      ['a remembered team', { organizationId: 'verein-1', departmentId: 'fussball', teamId: 'u13' }],
+      ['the default organization', null],
+    ])('keeps the same object for %s when a page asks again', async (_label, remembered) => {
+      stubNuxt(remembered)
+      const first = (await useScope()).value
+
+      expect((await useScope()).value).toBe(first)
+    })
   })
 })

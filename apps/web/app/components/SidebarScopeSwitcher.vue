@@ -8,11 +8,12 @@ const props = defineProps<{
   organizations: readonly SessionScope[]
   organization: SessionScope
   classes: SidebarClasses
-  accentStyle: { backgroundColor: string; color: string }
+  // undefined: laedt noch, '': kein Logo.
+  logoUrl: string | undefined
 }>()
 const scope = defineModel<ActiveScope | null>('scope', { required: true })
-// Laedt das Logo nicht, faellt die Kachel auf die Initialen zurueck.
-const logoUrl = defineModel<string>('logoUrl', { required: true })
+// Laesst sich das Bild nicht darstellen, faellt die Kachel auf die Initialen zurueck.
+const brokenLogoUrl = ref('')
 
 const activeDepartment = computed(
   () => props.organization.departments.find((item) => item.id === scope.value?.departmentId) ?? null,
@@ -46,16 +47,19 @@ const scopeSelection = computed({
   <div class="mb-5 rounded-2xl border p-2" :class="classes.panel">
     <div class="flex w-full items-center gap-3 p-2 text-left">
       <img
-        v-if="logoUrl"
+        v-if="logoUrl && logoUrl !== brokenLogoUrl"
         :src="logoUrl"
         :alt="`${activeScopeName} Logo`"
         class="h-10 w-10 shrink-0 rounded-xl border border-black/5 bg-white p-1.5 shadow-sm"
-        @error="logoUrl = ''"
+        @error="brokenLogoUrl = logoUrl"
+      />
+      <span
+        v-else-if="logoUrl === undefined"
+        class="h-10 w-10 shrink-0 rounded-xl border border-black/5 bg-white shadow-sm"
       />
       <span
         v-else
-        class="grid h-9 w-9 shrink-0 place-items-center rounded-xl font-display text-sm font-extrabold"
-        :style="accentStyle"
+        class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-accent font-display text-sm font-extrabold text-on-brand-accent"
         >{{ scopeInitials }}</span
       >
       <span v-if="organizations.length <= 1" class="min-w-0 flex-1">
