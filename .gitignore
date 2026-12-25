@@ -27,3 +27,9 @@ graphify-out
 
 # Repository-local git worktrees
 .worktrees/
+
+# Local Spec Kit registry: with it committed, a fresh checkout would skip generating the extension commands.
+.specify/extensions/.registry
+
+# Python bytecode of the delivered check scripts
+__pycache__/

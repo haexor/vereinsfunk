@@ -1,0 +1,26 @@
+{
+  "conventional_commits": true,
+  "baseline": {
+    "max-lines": {
+      "apps/api/src/brand.routes.test.ts": 1843,
+      "apps/api/src/channels.routes.test.ts": 664,
+      "apps/api/src/clubSchedule.routes.test.ts": 1104,
+      "apps/api/src/compliance.routes.test.ts": 917,
+      "apps/api/src/consent.routes.test.ts": 1132,
+      "apps/api/src/content.routes.test.ts": 1665,
+      "apps/api/src/imageStyle.routes.test.ts": 912,
+      "apps/api/src/imageStyle.test.ts": 701,
+      "apps/api/src/integrations.routes.test.ts": 765,
+      "apps/api/src/platformAdmin.routes.test.ts": 1157,
+      "apps/api/src/playerboard.routes.test.ts": 601,
+      "apps/api/src/policies.routes.test.ts": 1022,
+      "apps/api/src/publishing.routes.test.ts": 653,
+      "apps/api/src/structure.routes.test.ts": 907,
+      "apps/web/app/pages/erstellen.vue": 541,
+      "apps/web/app/pages/mitglieder.vue": 536,
+      "apps/worker/src/context.ts": 518,
+      "packages/contracts/src/playerboard.ts": 546
+    },
+    "inline-tests": []
+  }
+}
