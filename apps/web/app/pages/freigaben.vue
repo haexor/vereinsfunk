@@ -142,7 +142,7 @@ async function reresolve(item: StalledApprovalRequest) {
           <label class="mb-3 block"><span class="mb-1 block text-xs font-semibold">Begründung (bei Änderung/Ablehnung sichtbar für den Autor)</span>
             <input v-model="reasonDraft[stageItem.id]" maxlength="2000" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-xs" />
           </label>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <button
               type="button" :disabled="decidingStageId === stageItem.id"
               class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#dfe0d9] px-3 py-2.5 text-xs font-semibold disabled:opacity-60"
