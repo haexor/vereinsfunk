@@ -5,12 +5,15 @@ import { useLatestRequest } from './useLatestRequest'
 
 describe('useBrandPageData', () => {
   const request = vi.fn(async () => ({}))
+  let mayManage = true
   let result: { data: unknown; error: unknown }
 
   beforeEach(() => {
     request.mockClear()
     result = { data: null, error: null }
     vi.stubGlobal('ref', ref)
+    vi.stubGlobal('useCan', () => mayManage)
+    mayManage = true
     vi.stubGlobal('reactive', reactive)
     vi.stubGlobal('computed', computed)
     vi.stubGlobal('useLatestRequest', useLatestRequest)
@@ -45,6 +48,28 @@ describe('useBrandPageData', () => {
     await loading
     await page.save()
     expect(request).toHaveBeenCalledWith('/v1/organizations/B/brand', expect.objectContaining({ method: 'PUT' }))
+  })
+
+  it('hakt nach dem Speichern den Einrichtungsschritt ab, wenn die Person den Verein verwaltet', async () => {
+    const step = '/v1/onboarding/steps/branding/complete'
+    const page = setup()
+    await page.loadAll()
+    await page.save()
+    expect(request).toHaveBeenCalledWith(step, { method: 'POST', body: { organizationId: 'B' } })
+
+    request.mockClear()
+    mayManage = false
+    await page.save()
+    expect(request).not.toHaveBeenCalledWith(step, expect.anything())
+  })
+
+  it('meldet eine gespeicherte Marke nicht als Fehler, wenn nur das Abhaken scheitert', async () => {
+    request.mockImplementation(async (...args: unknown[]) => { if (String(args[0]).includes('onboarding')) throw new Error('offline'); return {} })
+    const page = setup()
+    await page.loadAll()
+    await page.save()
+    expect(page.errorMessage.value).toBe('')
+    request.mockImplementation(async () => ({}))
   })
 
   it('speichert nach einem fehlgeschlagenen Laden nicht', async () => {

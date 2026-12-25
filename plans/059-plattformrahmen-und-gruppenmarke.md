@@ -217,3 +217,10 @@ Nachgezogen: Landete ein Plattform-Admin auf einer Vereinsadresse, auch direkt n
 - **Entfallen auf der Startseite:** die Liste „Aktuelle Beiträge“ und der Hinweis, dass Social Media nicht aktiviert ist. Angebote für Module kommen mit PR 5.
 
 Geprüft mit Playwright als Vereinsmitarbeiterin, Trainer in zwei Vereinen und Spielerin, je Desktop und 390 px: Öffnen einer Aufgabe wechselt Gruppe, Seite und Marke; eine Person ohne Freigaberecht sieht keine Aufgabe; ein Ladefehler erscheint als Fehler. Das war ein einmaliger lokaler Lauf.
+
+Nachgezogen:
+
+- **Einrichtungsaufgaben** blieben offen, obwohl sie erledigt schienen. Ein hochgeladenes Logo war nirgends als Logo der Gruppe eingetragen; jetzt gilt das erste sofort. Speichern der Vereinsmarke schließt den Schritt `branding` ab, auch ohne Logo. Die verantwortliche Person steht in `/einstellungen/recht` oben, mit Hinweis, solange niemand benannt ist.
+- **Kontrast auf `/marke`:** Die bisherigen Werte prüften `textColor` und `onPrimaryColor`, die niemand ändern kann und die App nicht verwendet. Geprüft wird nur noch, ob weiße Schrift auf der Primärfarbe lesbar ist (`primaryReadability`), mit dem nächsten passenden dunkleren Ton zum Übernehmen.
+- **Letztes Spiel:** Die Karte führt auch auf Vereins- und Abteilungsebene zur Auswertung. Ohne Veo-Auswertung gibt es weiterhin keine Seite für ein Spiel.
+- **Spielauswertung:** Das Spiel lässt sich im Kopf wechseln, der offene Reiter bleibt dabei stehen.

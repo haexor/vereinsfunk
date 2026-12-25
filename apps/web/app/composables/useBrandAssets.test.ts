@@ -50,29 +50,51 @@ describe('logo changes', () => {
     vi.unstubAllGlobals()
   })
 
-  function mountAssets(request: () => Promise<unknown>) {
+  function mountAssets(request: () => Promise<unknown>, org = {}, options = {}) {
     return useBrandAssets({
       api: { request },
       supabase: {},
       organizationId: computed(() => ASSET_ID),
-      org: reactive({}),
+      org: reactive(org),
       activeLevel: ref('organization'),
       activeDepartmentId: ref(null),
       activeTeamId: ref(null),
       activeDepartmentOverride: computed(() => null),
       activeTeamOverride: computed(() => null),
       reload: async () => undefined,
+      logoLocked: computed(() => false),
+      save: async () => undefined,
+      ...options,
     } as unknown as Parameters<typeof useBrandAssets>[0])
   }
   const upload = () => ({ target: { files: [new File(['x'], 'logo.png')], value: '' } }) as unknown as Event
 
   it('tells the shell about an uploaded and a removed logo', async () => {
-    const assets = mountAssets(async () => undefined)
+    const assets = mountAssets(async () => ({ id: ASSET_ID }))
 
     await assets.uploadAsset(upload(), 'logo_primary')
     expect(refreshBrandRevision).toHaveBeenCalledTimes(1)
     await assets.deleteAsset(ASSET_ID)
     expect(refreshBrandRevision).toHaveBeenCalledTimes(2)
+  })
+
+  describe('the first uploaded logo', () => {
+    const uploaded = { id: ASSET_ID }
+
+    it('is selected and saved right away', async () => {
+      const org = reactive({ logoAssetId: null as string | null })
+      const save = vi.fn(async () => undefined)
+      await mountAssets(async () => uploaded, org, { save }).uploadLogo(upload())
+      expect(org.logoAssetId).toBe(ASSET_ID)
+      expect(save).toHaveBeenCalledOnce()
+    })
+
+    it('does not replace a selected logo or a locked one', async () => {
+      const save = vi.fn(async () => undefined)
+      await mountAssets(async () => uploaded, { logoAssetId: 'altes-logo' }, { save }).uploadLogo(upload())
+      await mountAssets(async () => uploaded, { logoAssetId: null }, { save, logoLocked: computed(() => true) }).uploadLogo(upload())
+      expect(save).not.toHaveBeenCalled()
+    })
   })
 
   it('stays quiet when the change failed', async () => {

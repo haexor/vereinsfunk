@@ -7,7 +7,7 @@ import { nearestGroup, taskDetail } from '../utils/startPage'
 // Plan 059, PR 4: Aufgaben aus allen Gruppen der Person, daneben Spiel und Termine der gewaehlten Gruppe.
 const session = await useSession()
 const activeScope = await useActiveScope()
-const { organization, teamId, organizationTimezone: timezone } = activeScope
+const { organization, organizationTimezone: timezone } = activeScope
 const { entries: moduleEntries, isEnabled: isModuleEnabled, canUseAtActiveScope } = await useScopeModules()
 const canCreatePost = computed(() => isModuleEnabled('social_media') && canUseAtActiveScope('post.create'))
 
@@ -17,7 +17,7 @@ const { lastMatch, hasAnalysis, dates, loading: scheduleLoading, failed: schedul
 await Promise.all([tasksReady, scheduleReady])
 
 const matchDetailsTo = computed(() =>
-  lastMatch.value && hasAnalysis.value && isModuleEnabled('playerboard') ? `/playerboard/spiele/${lastMatch.value.id}?team=${teamId.value}` : null,
+  lastMatch.value && hasAnalysis.value && isModuleEnabled('playerboard') ? `/playerboard/spiele/${lastMatch.value.id}?team=${lastMatch.value.team_id}` : null,
 )
 // Ein Spiel gehoert zu einer Abteilung; auf Vereinsebene faende die Textwerkstatt es nicht.
 const matchPostTo = computed(() => {

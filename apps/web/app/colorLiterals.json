@@ -1,6 +1,6 @@
 {
   "app.vue": 1,
-  "components/BrandColorRoles.vue": 14,
+  "components/BrandColorRoles.vue": 11,
   "components/BrandFontSection.vue": 10,
   "components/BrandLogoSection.vue": 6,
   "components/BrandWebsiteAnalysisCard.vue": 5,
@@ -132,7 +132,7 @@
   "pages/playerboard/kategorien.vue": 16,
   "pages/playerboard/rangliste.vue": 1,
   "pages/playerboard/spiele/[fixtureId].vue": 13,
-  "pages/playerboard/spiele/index.vue": 4,
+  "pages/playerboard/spiele/index.vue": 2,
   "pages/playerboard/trainings/[id].vue": 15,
   "pages/playerboard/trainings/index.vue": 8,
   "pages/playerboard/trainings/neu.vue": 10,

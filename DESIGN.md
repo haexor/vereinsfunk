@@ -86,7 +86,8 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `PageTabs` | Unterseiten eines Menüpunkts | die Shell setzt sie über den Seitenkopf, nie selbst einsetzen; auf Detailseiten fehlen sie | `components/PageTabs.vue` |
 | `AreaMenu` | Menü des aktiven Bereichs | Spalte, auf dem Telefon eine Zeile zum Wischen | `components/AreaMenu.vue` |
 | `ListRow` | Zeile einer Liste, die zu etwas führt | Zeichen links, Titel, zweite Zeile, Aktion als Wort; die ganze Zeile ist der Link | `components/ListRow.vue` |
-| `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn | `components/LastMatchCard.vue` |
+| `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |
+| `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Datum, Gegner, Ergebnis; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört | `components/PlayerboardMatchPicker.vue` |
 | `KpiCard` | Eine Kennzahl | optional Symbol (nicht auf dem Telefon) und Trend | `components/KpiCard.vue` |
 | `UsageBar` | Verbrauch gegen eine Grenze | ohne Grenze nur der Wert | `components/UsageBar.vue` |
 | `PlatformIcon` | Zeichen einer Zielplattform | Farbe der Plattform | `components/PlatformIcon.vue` |

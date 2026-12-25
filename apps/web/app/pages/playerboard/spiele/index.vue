@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PlayerboardPlayerSchema, type PlayerboardPlayer, type PlayerboardVeoMatch } from '@vereinsfunk/contracts'
 import { playerboardErrorMessage } from '../../../utils/playerboardErrors'
-import { personIdLookup, scoreLabel, veoSeasonMatches } from '../../../utils/playerboardVeo'
+import { personIdLookup, veoSeasonMatches } from '../../../utils/playerboardVeo'
 import type { VeoCardMatch } from '../../../components/PlayerboardVeoMatchCard.vue'
 
 // Paket 053, PR 3: Spiele mit Veo-Werten fuer alle, die die Kennzahlen der Mannschaft sehen
@@ -78,13 +78,6 @@ const selectedMatch = computed<VeoCardMatch | null>(() => {
 })
 // Verschiedene offene Rueckennummern, nicht Eintraege: Nummer 12 in fuenf Spielen zaehlt einmal.
 const unassignedCount = computed(() => new Set(matches.value.flatMap((match) => match.players.filter((player) => !player.playerId).map((player) => player.jerseyNumber))).size)
-
-const optionDate = computed(() => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: organizationTimezone.value }))
-/** Eintrag der Spielauswahl: Datum, Gegner, Ergebnis. */
-function optionLabel(match: PlayerboardVeoMatch): string {
-  return `${optionDate.value.format(new Date(match.kickoffAt))} · ${match.opponentName ?? 'unbekannt'} · ${scoreLabel(match)}`
-}
-const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white px-3 text-sm text-ink'
 </script>
 
 <template>
@@ -120,12 +113,7 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
         <section aria-labelledby="veo-match-heading">
           <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
             <h2 id="veo-match-heading" class="font-display text-base font-bold text-ink">Spiel</h2>
-            <label class="grid w-full min-w-0 gap-1 text-xs font-semibold text-[#5b625d] sm:w-auto">
-              <span class="sr-only">Spiel auswählen</span>
-              <select v-model="selectedFixtureId" :class="[inputClass, 'w-full min-w-0']">
-                <option v-for="match in matches" :key="match.fixtureId" :value="match.fixtureId">{{ optionLabel(match) }}</option>
-              </select>
-            </label>
+            <PlayerboardMatchPicker v-model="selectedFixtureId" :matches="matches" :timezone="organizationTimezone" />
           </div>
           <PlayerboardVeoMatchCard
             v-if="selectedMatch"

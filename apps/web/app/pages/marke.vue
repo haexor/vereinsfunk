@@ -85,6 +85,7 @@ const {
   activeLogoAssetId,
   toggleLogoAsset,
   uploadAsset,
+  uploadLogo,
   licenseDraftFor,
   confirmLicense,
 } = useBrandAssets({
@@ -98,6 +99,8 @@ const {
   activeDepartmentOverride,
   activeTeamOverride,
   reload: loadAll,
+  logoLocked: computed(() => lockedForActiveLevel.value.has('logoAssetId')),
+  save,
 })
 
 async function removeLogo(assetId: string) {
@@ -409,7 +412,7 @@ usePageSaveFab({ label: 'Änderungen speichern', save, saving })
           :deleting-asset-id="deletingAsset"
           :delete-error="deleteAssetError"
           :asset-origin="assetOrigin"
-          @upload="uploadAsset($event, 'logo_primary')"
+          @upload="uploadLogo"
           @toggle="toggleLogoAsset"
           @remove="removeLogo"
         />

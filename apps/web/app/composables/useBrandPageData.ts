@@ -233,6 +233,17 @@ export function useBrandPageData({
         lockedFields: org.lockedFields,
       },
     })
+    await completeBrandingStep()
+  }
+
+  // Wer die Marke hier speichert, hat sie festgelegt, wie im Einrichtungsassistenten auch ohne Logo.
+  async function completeBrandingStep() {
+    if (!organizationId.value || !useCan('organization.manage', { organizationId: organizationId.value })) return
+    try {
+      await api.request('/v1/onboarding/steps/branding/complete', { method: 'POST', body: { organizationId: organizationId.value } })
+    } catch {
+      // Die Marke ist gespeichert; die Aufgabe bleibt bis zum naechsten Speichern stehen.
+    }
   }
 
   async function saveDepartment(departmentId: string) {

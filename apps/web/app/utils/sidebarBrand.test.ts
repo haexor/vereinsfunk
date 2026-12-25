@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from '@vereinsfunk/domain'
-import { brandVariables, deriveSidebarPalette, parseBrandColors } from './sidebarBrand'
+import { brandVariables, deriveSidebarPalette, parseBrandColors, primaryReadability } from './sidebarBrand'
 
 describe('deriveSidebarPalette', () => {
   it('uses light text on a dark primary color and dark text on a light accent color', () => {
@@ -73,5 +73,22 @@ describe('parseBrandColors', () => {
     ['additional fields', { primaryColor: '#70ade0', accentColor: '#163a2c', logo: 'x' }],
   ])('rejects %s', (_label, value) => {
     expect(parseBrandColors(value)).toBeNull()
+  })
+})
+
+describe('primaryReadability', () => {
+  it('accepts a color that carries white text', () => {
+    expect(primaryReadability('#7a1220')).toMatchObject({ isReadable: true, suggestion: null })
+  })
+
+  it.each(['#ef2139', '#70ade0', '#ffff00', '#ffffff'])('suggests a darker shade of %s that buttons can use', (color) => {
+    const { isReadable, suggestion } = primaryReadability(color)
+    expect(isReadable).toBe(false)
+    expect(primaryReadability(suggestion!).isReadable).toBe(true)
+    expect(brandVariables({ primaryColor: suggestion!, accentColor: '#2b2b2b' })['--brand-strong']).toBe(suggestion)
+  })
+
+  it('stays as close to the club color as possible', () => {
+    expect(primaryReadability('#ef2139').suggestion).toMatch(/^#e[0-9a-f]1[ef]3[5-8]$/)
   })
 })
