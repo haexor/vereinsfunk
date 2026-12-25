@@ -55,11 +55,14 @@ const CONTAINER_STATUS_TIMEOUT_MS = 5_000
 // feststellbar, was dort liegt -- genau das, was der Hinweis "reconcile before retrying" in post()
 // verlangt (AGENTS.md: "Externe Aktionen sind idempotent und werden auditiert").
 export class MetaPublishError extends Error {
-  constructor(message: string, readonly completedSteps: readonly PublicationStep[]) {
+  /** nothingPublished: abgebrochen, bevor der veroeffentlichende Aufruf gesendet wurde. */
+  constructor(message: string, readonly completedSteps: readonly PublicationStep[], readonly nothingPublished = false) {
     super(message)
     this.name = 'MetaPublishError'
   }
 }
+
+class ContainerNotReadyError extends Error {}
 
 /** Direct Graph API adapter. Tokens and media grants are created server-side and never accepted from a browser. */
 export class MetaPublisher implements SocialPublisher {
@@ -90,19 +93,19 @@ export class MetaPublisher implements SocialPublisher {
     return parsed.data.id
   }
   // Meta laedt das Bild erst nach der Antwort auf /media; ein zu frueher media_publish scheitert mit
-  // einem 4xx, das die Route als falsche Eingabe verbuchte. Ausser bei einer abgelehnten Abfrage
-  // steht deshalb bewusst kein HTTP-Status in den Meldungen: der Ausgang gilt dort als unbekannt.
+  // einem 4xx. Endet das Warten ohne fertigen Container, wurde media_publish nie gesendet: der Ausgang
+  // ist dann bekannt, und der Beitrag darf nicht als "vielleicht online" gesperrt bleiben.
   private async waitUntilContainerReady(url: string, headers: Record<string, string>): Promise<void> {
     for (let attempt = 1; attempt <= CONTAINER_STATUS_ATTEMPTS; attempt += 1) {
       if (attempt > 1) await this.delay(CONTAINER_STATUS_INTERVAL_MS)
       const response = await this.request(url, { headers, signal: AbortSignal.timeout(Math.min(this.timeoutMs, CONTAINER_STATUS_TIMEOUT_MS)) }).catch(() => undefined)
       if (!response || response.status === 429 || response.status >= 500) continue
-      if (!response.ok) throw new Error(`Meta container status failed (${response.status})`)
+      if (!response.ok) throw new ContainerNotReadyError(`Meta container status failed (${response.status})`)
       const statusCode = MetaContainerStatusSchema.safeParse(await response.json().catch(() => undefined)).data?.status_code
       if (statusCode === 'FINISHED') return
-      if (statusCode === 'ERROR' || statusCode === 'EXPIRED') throw new Error(`Meta container processing ended with ${statusCode}`)
+      if (statusCode === 'ERROR' || statusCode === 'EXPIRED') throw new ContainerNotReadyError(`Meta container processing ended with ${statusCode}`)
     }
-    throw new Error('Meta container was not ready in time; reconcile before retrying')
+    throw new ContainerNotReadyError('Meta container was not ready in time')
   }
   async publish(input: PublicationInput): Promise<PublicationResult> {
     const validation = await this.validate(input); if (!validation.valid) throw new Error(validation.errors.join(', '))
@@ -145,7 +148,7 @@ export class MetaPublisher implements SocialPublisher {
         // Botschaft unveraendert weiterreichen: die Route klassifiziert retry-faehig/nicht
         // retry-faehig anhand des HTTP-Status im Fehlertext (routes/publishing.ts, "Klassifikation
         // nach Plan 004") -- ein eigener Text wuerde jeden Mehrfoto-Fehlschlag zu 'unknown' machen.
-        throw new MetaPublishError(err instanceof Error ? err.message : 'Meta multi-photo publish failed', completed)
+        throw new MetaPublishError(err instanceof Error ? err.message : 'Meta multi-photo publish failed', completed, err instanceof ContainerNotReadyError)
       }
     }
     const media = input.media[0]
@@ -169,7 +172,7 @@ export class MetaPublisher implements SocialPublisher {
       const externalId = await this.post(`${base}/${target}/media_publish`, new URLSearchParams({ creation_id: containerId }), headers, 'media_publish')
       return { externalId, status: 'published' }
     } catch (err) {
-      throw new MetaPublishError(err instanceof Error ? err.message : 'Meta publish failed', containerId ? [{ label: 'publish request', externalId: containerId }] : [])
+      throw new MetaPublishError(err instanceof Error ? err.message : 'Meta publish failed', containerId ? [{ label: 'publish request', externalId: containerId }] : [], err instanceof ContainerNotReadyError)
     }
   }
   async reconcile(input: PublicationReference): Promise<PublicationResult> {
