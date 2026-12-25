@@ -129,7 +129,8 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       // Wie resolveInvitationScope/resolveDirectoryScope an anderer Stelle: departmentId kommt
       // hier ungeprueft vom Aufrufer und darf nicht ohne Verifikation gegen organizationId in den
       // Rechtescope einfliessen (gefunden im Code-Review).
-      const resolved = await resolveDirectoryScope(client, fields.organizationId, departmentId, null)
+      // Service Role, weil RLS einer reinen Mannschaftsrolle die Abteilung nicht zeigt.
+      const resolved = await resolveDirectoryScope(supabaseClients.forService(), fields.organizationId, departmentId, null)
       if (!resolved) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     }
     const scope = toPermissionScope(fields.organizationId, departmentId)
@@ -253,8 +254,9 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     if (!(await requirePermission(request, reply, 'consent.manage', loaded.scope))) return
     const evidence = await service.from('consent_records').select('evidence_bucket, evidence_path').eq('id', params.id).single()
     if (evidence.error) throw evidence.error
-    // Ohne hochgeladene Datei oder nach Ablauf der Nachweisfrist (retention.ts) ist evidence_path NULL.
-    if (!evidence.data.evidence_path) return reply.code(404).send({ error: 'evidence_not_found', correlationId: request.id })
+    // Ohne hochgeladene Datei oder nach Ablauf der Nachweisfrist (retention.ts) ist evidence_path NULL;
+    // eine digitale Einwilligung verweist dort auf ihre Anfrage statt auf eine Datei.
+    if (!(evidence.data.evidence_path as string | null)?.startsWith('organizations/')) return reply.code(404).send({ error: 'evidence_not_found', correlationId: request.id })
     const signed = await service.storage.from(evidence.data.evidence_bucket as string).createSignedUrl(evidence.data.evidence_path as string, 300, { download: true })
     if (signed.error) throw signed.error
     await recordAuditEvent(request, { organizationId: loaded.row.organization_id, action: 'consent.evidence_viewed', entityType: 'consent_records', entityId: params.id })

@@ -145,7 +145,8 @@ export function registerRetentionRoutes(app: FastifyInstance, context: ApiRouteC
       const pathsByBucket = new Map<string, string[]>()
       for (const row of rows) pathsByBucket.set(row.bucket_id, [...(pathsByBucket.get(row.bucket_id) ?? []), row.object_path])
       for (const [bucketId, paths] of pathsByBucket) {
-        for (const batch of chunked(paths)) {
+        // Mehrere Einwilligungen koennen sich eine Nachweisdatei teilen.
+        for (const batch of chunked([...new Set(paths)])) {
           const removed = await service.storage.from(bucketId).remove(batch)
           if (removed.error) throw removed.error
         }
@@ -170,9 +171,9 @@ export function registerRetentionRoutes(app: FastifyInstance, context: ApiRouteC
     // Rohmedien: Storage-Objekt loeschen, Zeile bleibt mit upload_status='deleted' (Metadaten
     // behalten -- Plan, Abschnitt "1. Aufbewahrung durchsetzen").
     const rawMediaCutoff = new Date(now - settings.raw_media_days * 86_400_000)
-    const rawMediaCandidates = await service.rpc('select_expired_raw_media', { target_organization_id: params.id, cutoff: rawMediaCutoff.toISOString() })
-    if (rawMediaCandidates.error) throw rawMediaCandidates.error
-    const rawMediaRows = rawMediaCandidates.data as { media_asset_id: string; bucket_id: string; object_path: string }[]
+    const rawMediaRows = await fetchAllRows<{ media_asset_id: string; bucket_id: string; object_path: string }>((from, to) =>
+      service.rpc('select_expired_raw_media', { target_organization_id: params.id, cutoff: rawMediaCutoff.toISOString() }).order('media_asset_id', { ascending: true }).range(from, to),
+    )
     if (!input.dryRun && rawMediaRows.length > 0) {
       await removeStorageObjects(rawMediaRows)
       await updateByIds('media_assets', { upload_status: 'deleted' }, rawMediaRows.map((row) => row.media_asset_id))
@@ -184,9 +185,9 @@ export function registerRetentionRoutes(app: FastifyInstance, context: ApiRouteC
     // UPDATE auf eine 'ready'-Zeile ohnehin verweigert (Plan, Abschnitt "1. Aufbewahrung durchsetzen").
     if (settings.derivative_days !== null) {
       const derivativeCutoff = new Date(now - settings.derivative_days * 86_400_000)
-      const derivativeCandidates = await service.rpc('select_expired_media_derivatives', { target_organization_id: params.id, cutoff: derivativeCutoff.toISOString() })
-      if (derivativeCandidates.error) throw derivativeCandidates.error
-      const derivativeRows = derivativeCandidates.data as { media_derivative_id: string; bucket_id: string; object_path: string }[]
+      const derivativeRows = await fetchAllRows<{ media_derivative_id: string; bucket_id: string; object_path: string }>((from, to) =>
+        service.rpc('select_expired_media_derivatives', { target_organization_id: params.id, cutoff: derivativeCutoff.toISOString() }).order('media_derivative_id', { ascending: true }).range(from, to),
+      )
       if (!input.dryRun && derivativeRows.length > 0) {
         await removeStorageObjects(derivativeRows)
         await deleteByIds('media_derivatives', derivativeRows.map((row) => row.media_derivative_id))
@@ -235,9 +236,9 @@ export function registerRetentionRoutes(app: FastifyInstance, context: ApiRouteC
     // dieses Paket existiert). Die Zeile selbst bleibt bestehen (Umfang, Unterzeichnungsdatum,
     // Widerruf), nur die Nachweisdatei mit Unterschrift/Kontaktdaten verschwindet.
     const consentEvidenceCutoff = cutoffYearsAgo(now, settings.consent_evidence_years)
-    const consentEvidenceCandidates = await service.rpc('select_expired_consent_evidence', { target_organization_id: params.id, cutoff: consentEvidenceCutoff.toISOString() })
-    if (consentEvidenceCandidates.error) throw consentEvidenceCandidates.error
-    const consentEvidenceRows = consentEvidenceCandidates.data as { consent_record_id: string; bucket_id: string; object_path: string }[]
+    const consentEvidenceRows = await fetchAllRows<{ consent_record_id: string; bucket_id: string; object_path: string }>((from, to) =>
+      service.rpc('select_expired_consent_evidence', { target_organization_id: params.id, cutoff: consentEvidenceCutoff.toISOString() }).order('consent_record_id', { ascending: true }).range(from, to),
+    )
     if (!input.dryRun && consentEvidenceRows.length > 0) {
       await removeStorageObjects(consentEvidenceRows)
       await updateByIds(
