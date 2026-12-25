@@ -20,12 +20,12 @@ export type CompletedMediaUpload = z.infer<typeof UploadCompletionSchema> & { as
  */
 export async function uploadMediaAsset(
   api: Pick<ReturnType<typeof createApiClient>, 'request'>,
-  input: { organizationId: string; departmentId: string | null; file: File; onUploaded?: () => void },
+  input: { organizationId: string; departmentId: string | null; teamId?: string | null; file: File; onUploaded?: () => void },
 ): Promise<CompletedMediaUpload> {
   const { file } = input
   const initiated = await api.request('/v1/media/uploads', {
     method: 'POST',
-    body: { organizationId: input.organizationId, departmentId: input.departmentId, filename: file.name, mimeType: file.type, byteSize: file.size },
+    body: { organizationId: input.organizationId, departmentId: input.departmentId, teamId: input.teamId ?? null, filename: file.name, mimeType: file.type, byteSize: file.size },
   }, InitiatedUploadSchema)
   const sent = await fetch(initiated.uploadUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type } })
   if (!sent.ok) throw new Error('upload_failed')

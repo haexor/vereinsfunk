@@ -12,7 +12,7 @@ import { selectableAtLevel } from '../utils/scopeSelection'
 // hydrieren (ihr `phase`-Zustand kennt nur den eigenen Upload-Ablauf). composedPreview ist deshalb
 // eine EIGENE Anzeige, die erstellen.vue anstelle von PhotoAttachmentList einblendet, statt zu
 // versuchen, deren Slots von aussen auf das komponierte Foto umzubiegen.
-const props = defineProps<{ organizationId: string; departmentId: string }>()
+const props = defineProps<{ organizationId: string; departmentId: string; teamId?: string | null }>()
 const mediaAssetIds = defineModel<string[]>('mediaAssetIds', { required: true })
 const composedPreview = defineModel<{ mediaAssetId: string; signedUrl: string } | null>('composedPreview', { required: true })
 
@@ -42,9 +42,8 @@ const { ready } = useScopedLoad(() => props.organizationId, async (organizationI
 })
 await ready
 
-// Nur die department-eigenen und vererbten Presets -- die Foto-Anhang-UI kennt keine
-// Mannschaftsebene, dieselbe Grenze wie die Render-Route selbst durchsetzt.
-const selectablePresets = computed(() => selectableAtLevel(presets.value, 'department', props.departmentId))
+// Nur die eigenen und vererbten Presets, dieselbe Grenze wie die Render-Route selbst durchsetzt.
+const selectablePresets = computed(() => selectableAtLevel(presets.value, props.teamId ? 'team' : 'department', props.departmentId, props.teamId ?? undefined))
 
 function photoCountLabel(preset: PhotoLayoutPreset): string {
   const range = PHOTO_LAYOUT_PHOTO_COUNTS[preset.kind]
@@ -62,7 +61,7 @@ async function composeLayout(preset: PhotoLayoutPreset) {
   try {
     const response = await api.request('/v1/photo-layout-presets/render', {
       method: 'POST',
-      body: { organizationId: props.organizationId, departmentId: props.departmentId, presetId: preset.id, mediaAssetIds: mediaAssetIds.value },
+      body: { organizationId: props.organizationId, departmentId: props.departmentId, teamId: props.teamId ?? undefined, presetId: preset.id, mediaAssetIds: mediaAssetIds.value },
     }, RenderPhotoLayoutResponseSchema)
     mediaAssetIds.value = [response.mediaAssetId]
     composedPreview.value = { mediaAssetId: response.mediaAssetId, signedUrl: response.signedUrl }

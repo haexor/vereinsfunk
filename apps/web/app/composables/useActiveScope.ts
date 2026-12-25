@@ -2,18 +2,13 @@ import type { ComputedRef, Ref } from 'vue'
 import type { ActiveScope } from './useScope'
 import type { SessionScope } from './useSession'
 
-// Team bleibt im Typ enthalten, weil die Konfigurationsdaten dieses Level bereits kennen. Die
-// aktuelle Sidebar liefert dort noch immer `null`; bei einer späteren Team-Auswahl muss deshalb
-// kein Aufrufer umgebaut werden.
 export type ActiveScopeLevel = 'organization' | 'department' | 'team'
 
 export interface ActiveScopeContext {
   scope: Ref<ActiveScope | null>
   organizationId: ComputedRef<string | null>
   departmentId: ComputedRef<string | null>
-  // Mannschaften sind aktuell kein auswählbarer Arbeitsbereich in der Sidebar. Der Wert ist
-  // trotzdem Teil des Kontextes, damit Aufrufer keine eigenen Platzhalter-Refs anlegen und eine
-  // spätere Erweiterung nur an dieser zentralen Stelle erfolgt.
+  // Nur gesetzt, wenn eine Mannschaft der Arbeitsbereich ist; departmentId ist dann deren Abteilung.
   teamId: ComputedRef<string | null>
   level: ComputedRef<ActiveScopeLevel>
   // Mitgliedschaft im aktiven Verein (Name, Rollen, Abteilungen) aus der Sitzung.
@@ -34,9 +29,9 @@ export async function useActiveScope(): Promise<ActiveScopeContext> {
   const [session, scope] = await Promise.all([sessionPromise, scopePromise])
   const organizationId = computed(() => scope.value?.organizationId ?? null)
   const departmentId = computed(() => scope.value?.departmentId ?? null)
-  const teamId = computed<string | null>(() => null)
+  const teamId = computed(() => scope.value?.teamId ?? null)
   const level = computed<ActiveScopeLevel>(() =>
-    departmentId.value ? 'department' : 'organization',
+    teamId.value ? 'team' : departmentId.value ? 'department' : 'organization',
   )
 
   const organization = computed(() =>

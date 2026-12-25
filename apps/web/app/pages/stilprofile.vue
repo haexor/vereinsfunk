@@ -85,7 +85,7 @@ const { reload: load, ready } = useScopedLoad(() => organizationId.value, async 
   }
 })
 await ready
-watch(activeDepartmentId, () => {
+watch([activeDepartmentId, activeTeamId], () => {
   editingId.value = null
   createError.value = ''
   deleteError.value = ''

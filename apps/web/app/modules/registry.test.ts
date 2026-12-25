@@ -138,6 +138,12 @@ describe('active scope lookup', () => {
     expect(scopeModulesFor(entries, { organizationId: ORG, departmentId: null })?.scope).toBe('organization')
   })
 
+  it('picks the team entry in a team', () => {
+    const withTeam = [...entries, entry({ scope: 'team', scopeId: TEAM, name: 'U13' })]
+    expect(scopeModulesFor(withTeam, { organizationId: ORG, departmentId: DEPT, teamId: TEAM })?.name).toBe('U13')
+    expect(scopeModulesFor(entries, { organizationId: ORG, departmentId: DEPT, teamId: TEAM })).toBeNull()
+  })
+
   it('treats a missing entry as no module', () => {
     expect(scopeModulesFor(entries, { organizationId: ORG, departmentId: 'unknown' })).toBeNull()
   })
@@ -363,6 +369,24 @@ describe('module availability per person', () => {
     expect(canUsePermissionAtScope(activeTeamEntries, coach, atOrganization, 'post.create')).toBe(
       false,
     )
+  })
+
+  it('allows a team role exactly in the own team as working area', () => {
+    const atTeam = { organizationId: ORG, departmentId: DEPT, teamId: TEAM }
+    const coach = anchorScopes(membership({ team: ['team_manager'] }), atTeam)
+    expect(coach).toEqual([{ scope: 'team', scopeId: TEAM, roles: ['team_manager'] }])
+    expect(canUsePermissionAtScope(null, coach, atTeam, 'post.create')).toBe(true)
+    expect(canUsePermissionAtScope(null, coach, { ...atTeam, teamId: null }, 'post.create')).toBe(false)
+    // Fuer die U13 ist Social Media abgewaehlt.
+    expect(canUsePermissionAtScope(entries, coach, atTeam, 'post.create')).toBe(false)
+
+    const player = anchorScopes(membership({ team: ['player'] }), atTeam)
+    expect(canUsePermissionAtScope(null, player, atTeam, 'post.create')).toBe(false)
+  })
+
+  it('counts only the team in the working area of a team, with the roles above it', () => {
+    const anchors = anchorScopes(membership({ department: ['department_admin'], team: ['contributor'] }), { organizationId: ORG, departmentId: DEPT, teamId: TEAM })
+    expect(anchors).toEqual([{ scope: 'team', scopeId: TEAM, roles: ['department_admin', 'contributor'] }])
   })
 
   it('filters active-scope page links when the role only has a department permission', () => {

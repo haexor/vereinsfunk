@@ -6,6 +6,8 @@ import { z } from 'zod'
 export const ActiveScopeSchema = z.object({
   organizationId: z.string().min(1),
   departmentId: z.string().min(1).nullable(),
+  // Fehlt in Cookies von vor der Mannschaftsauswahl.
+  teamId: z.string().min(1).nullable().default(null),
 }).strict()
 
 export type ActiveScope = z.infer<typeof ActiveScopeSchema>
@@ -15,21 +17,29 @@ export function parseActiveScope(candidate: unknown): ActiveScope | null {
   return parsed.success ? parsed.data : null
 }
 
-export function findValidScope(scopes: readonly { organizationId: string; departments: readonly { id: string }[] }[], candidate: ActiveScope | null): ActiveScope | null {
+// Als Arbeitsbereich waehlbar sind nur Mannschaften mit eigener Rolle. Wer eine Abteilung oder den
+// Verein verwaltet, sieht deren Mannschaften ueber den eigenen Bereich.
+export function selectableTeams<T extends { roles: readonly unknown[] }>(department: { teams: readonly T[] }): T[] {
+  return department.teams.filter((team) => team.roles.length > 0)
+}
+
+export function findValidScope(scopes: readonly { organizationId: string; departments: readonly { id: string; teams: readonly { id: string; roles: readonly unknown[] }[] }[] }[], candidate: ActiveScope | null): ActiveScope | null {
   if (!candidate) return null
   const organization = scopes.find((item) => item.organizationId === candidate.organizationId)
   if (!organization) return null
-  if (candidate.departmentId && !organization.departments.some((department) => department.id === candidate.departmentId)) return null
+  const department = organization.departments.find((item) => item.id === candidate.departmentId)
+  if (candidate.departmentId && !department) return null
+  if (candidate.teamId && !(department && selectableTeams(department).some((team) => team.id === candidate.teamId))) return null
   return candidate
 }
 
 export function defaultScope(scopes: readonly { organizationId: string }[]): ActiveScope | null {
   const firstScope = scopes[0]
-  return firstScope ? { organizationId: firstScope.organizationId, departmentId: null } : null
+  return firstScope ? { organizationId: firstScope.organizationId, departmentId: null, teamId: null } : null
 }
 
-// Aktive Verein-/Abteilungsauswahl. Wird bei jedem Laden gegen useSession() validiert;
-// eine gespeicherte Abteilung ohne Mitgliedschaft wird verworfen, nicht angezeigt.
+// Aktive Auswahl von Verein, Abteilung oder Mannschaft. Wird bei jedem Laden gegen useSession() validiert;
+// ein gespeicherter Bereich ohne Mitgliedschaft wird verworfen, nicht angezeigt.
 export async function useScope() {
   // useState/useCookie muessen vor dem await stehen, sonst verlaesst der Aufruf das
   // synchrone Nuxt-Instance-Fenster und schlaegt serverseitig fehl (NUXT_E1001).

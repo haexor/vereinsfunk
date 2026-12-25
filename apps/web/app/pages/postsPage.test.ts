@@ -13,7 +13,7 @@ describe('Beitraege', () => {
     // Vorher nur einmal beim Setup geladen; "Nur meine" lud danach Medien des neuen Bereichs
     // neben Beitraegen des alten.
     expect(page).not.toContain('if (scope.value?.organizationId) {\n  const query')
-    expect(page).toContain('useScopedLoad(() => `${activeOrganizationId.value}:${activeDepartmentId.value}`')
+    expect(page).toContain('useScopedLoad(() => `${activeOrganizationId.value}:${activeDepartmentId.value}:${activeTeamId.value}`')
     expect(page).toContain('if (!isLatest()) return\n  await loadMedia()')
     // Eine noch laufende Medien-Anfrage des vorigen Bereichs darf nicht mehr schreiben.
     expect(page).toContain('mediaRuns.begin()\n  posts.value = []')

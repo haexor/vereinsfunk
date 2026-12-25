@@ -2,7 +2,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/vue'
 import { localDateKey } from '../utils/memberDates'
 
-const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, organizationTimezone: timezone } = await useActiveScope()
+const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organizationTimezone: timezone } = await useActiveScope()
 // Paket 051, PR 3: der Kalender gehoert zum Rahmen (Spiele, Veranstaltungen). Geplante Beitraege
 // und der Sprung zur Beitragserstellung gehoeren zu social_media und erscheinen nur, wenn es wirkt.
 const { isEnabled: isModuleEnabled, canUseAtActiveScope } = await useScopeModules()
@@ -93,6 +93,7 @@ async function loadMonth(isLatest: () => boolean) {
     return
   }
   const departmentId = activeDepartmentId.value
+  const teamId = activeTeamId.value
   const supabase = useSupabaseClient()
   const { year, month } = viewedMonth.value
   const rangeStart = new Date(Date.UTC(year, month, 1) - 3 * 24 * 60 * 60 * 1000).toISOString()
@@ -106,6 +107,7 @@ async function loadMonth(isLatest: () => boolean) {
     .gte('scheduled_for', rangeStart)
     .lte('scheduled_for', rangeEnd)
   if (departmentId) postsQuery = postsQuery.eq('department_id', departmentId)
+  if (teamId) postsQuery = postsQuery.eq('team_id', teamId)
 
   let fixturesQuery = supabase
     .from('fixtures')
@@ -115,6 +117,7 @@ async function loadMonth(isLatest: () => boolean) {
     .gte('kickoff_at', rangeStart)
     .lte('kickoff_at', rangeEnd)
   if (departmentId) fixturesQuery = fixturesQuery.eq('department_id', departmentId)
+  if (teamId) fixturesQuery = fixturesQuery.eq('team_id', teamId)
 
   // department_id ist bei Veranstaltungen nullable (vereinsweite Termine) -- eq() würde sie bei
   // aktiver Abteilung ausblenden, deshalb or() mit is-null statt eq().
@@ -126,6 +129,8 @@ async function loadMonth(isLatest: () => boolean) {
     .lte('starts_at', rangeEnd)
   if (departmentId)
     eventsQuery = eventsQuery.or(`department_id.eq.${departmentId},department_id.is.null`)
+  // Fuer die Mannschaft auch Termine der ganzen Abteilung, aber keine anderer Mannschaften.
+  if (teamId) eventsQuery = eventsQuery.or(`team_id.eq.${teamId},team_id.is.null`)
 
   const [postsResult, fixturesResult, eventsResult] = await Promise.all([
     postsQuery,
@@ -219,7 +224,7 @@ async function loadMonth(isLatest: () => boolean) {
 }
 
 const { ready } = useScopedLoad(
-  () => `${activeOrganizationId.value}:${activeDepartmentId.value}:${monthOffset.value}`,
+  () => `${activeOrganizationId.value}:${activeDepartmentId.value}:${activeTeamId.value}:${monthOffset.value}`,
   (_key, isLatest) => loadMonth(isLatest),
 )
 await ready

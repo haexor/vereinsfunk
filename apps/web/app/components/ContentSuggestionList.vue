@@ -4,11 +4,12 @@ import { ContentSuggestionsResponseSchema, type ContentSuggestion } from '@verei
 import { ApiRequestError } from '../utils/apiClient'
 
 // Anlassvorschlaege des Dashboards (Spielankuendigung, Ergebnis, Veranstaltung) fuer die aktive
-// Abteilung. Nur wer dort Beitraege anlegen darf, bekommt sie; die Seite bindet die Liste nur ein,
+// Abteilung oder Mannschaft. Nur wer dort Beitraege anlegen darf, bekommt sie; die Seite bindet die Liste nur ein,
 // solange Social Media aktiv ist.
 const props = defineProps<{
   organizationId: string | null
   departmentId: string | null
+  teamId: string | null
   timezone: string
 }>()
 
@@ -17,14 +18,14 @@ const suggestions = ref<ContentSuggestion[]>([])
 const loaded = ref(false)
 
 // Die Sidebar wechselt Verein/Abteilung ohne Remount: nur der zuletzt gestartete Lauf schreibt.
-useScopedLoad(() => `${props.organizationId}:${props.departmentId}`, async (_key, isLatest) => {
+useScopedLoad(() => `${props.organizationId}:${props.departmentId}:${props.teamId}`, async (_key, isLatest) => {
   if (import.meta.server) return
   suggestions.value = []
   loaded.value = false
-  const { organizationId, departmentId } = props
-  if (!organizationId || !departmentId || !useCan('post.create', { organizationId, departmentId })) return
+  const { organizationId, departmentId, teamId } = props
+  if (!organizationId || !departmentId || !useCan('post.create', { organizationId, departmentId, teamId: teamId ?? undefined })) return
   try {
-    const response = await api.request(`/v1/departments/${departmentId}/content-suggestions`, {}, ContentSuggestionsResponseSchema)
+    const response = await api.request(`/v1/departments/${departmentId}/content-suggestions`, { query: { teamId: teamId ?? undefined } }, ContentSuggestionsResponseSchema)
     if (!isLatest()) return
     suggestions.value = response.suggestions
     loaded.value = true

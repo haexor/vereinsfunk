@@ -41,8 +41,10 @@ export interface ModuleNavItem {
   icon: Component
   // Mindestens eines dieser Rechte ist fuer die Seite erforderlich.
   permissions: readonly Permission[]
-  // Rechte muessen am aktiven Vereins-/Abteilungsscope gelten statt nur auf irgendeiner Ebene.
+  // Rechte muessen am aktiven Arbeitsbereich gelten statt nur auf irgendeiner Ebene.
   activeScopeOnly?: boolean
+  // Die Seite kennt keine Mannschaftsebene; im Arbeitsbereich einer Mannschaft bearbeitete sie die Abteilung.
+  notForTeams?: boolean
 }
 
 export interface AppModuleDefinition {
@@ -76,10 +78,10 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     ],
     managementNavigation: [
       { label: 'Kanäle', to: '/kanaele', icon: Share2, permissions: ['social_account.manage'] },
-      { label: 'Bildstil', to: '/bildstil', icon: Frame, permissions: ['brand.manage'], activeScopeOnly: true },
+      { label: 'Bildstil', to: '/bildstil', icon: Frame, permissions: ['brand.manage'], activeScopeOnly: true, notForTeams: true },
       { label: 'Bildkomposition', to: '/bildkomposition', icon: LayoutGrid, permissions: ['brand.manage'], activeScopeOnly: true },
       { label: 'Stilprofile', to: '/stilprofile', icon: Feather, permissions: ['post.create'], activeScopeOnly: true },
-      { label: 'Textbausteine', to: '/textbausteine', icon: FileSignature, permissions: ['post.create'], activeScopeOnly: true },
+      { label: 'Textbausteine', to: '/textbausteine', icon: FileSignature, permissions: ['post.create'], activeScopeOnly: true, notForTeams: true },
     ],
     extraRoutes: ['/erstellen'],
   },
@@ -148,11 +150,13 @@ export function moduleForPath(path: string): AppModule | null {
   return null
 }
 
-// Der Eintrag der Modulliste fuer den aktiven Arbeitsbereich (Verein oder Abteilung).
+// Der Eintrag der Modulliste fuer den aktiven Arbeitsbereich (Verein, Abteilung oder Mannschaft).
 export function scopeModulesFor(
   entries: readonly ScopeModules[],
-  scope: { organizationId: string; departmentId: string | null },
+  scope: { organizationId: string; departmentId: string | null; teamId?: string | null },
 ): ScopeModules | null {
+  if (scope.teamId)
+    return entries.find((entry) => entry.scope === 'team' && entry.scopeId === scope.teamId) ?? null
   if (scope.departmentId)
     return (
       entries.find(
@@ -190,11 +194,11 @@ export interface AnchorScope {
 /**
  * Ankerebenen der Person im Arbeitsbereich: Verein (mit Vereinsrolle), Abteilungen mit eigener
  * Rolle (im Arbeitsbereich einer Abteilung auch ueber eine Vereinsrolle) und Mannschaften mit
- * eigener Rolle.
+ * eigener Rolle. Ist eine Mannschaft der Arbeitsbereich, zaehlt nur sie.
  */
 export function anchorScopes(
   membership: MembershipScopeLike | null,
-  active: { organizationId: string; departmentId: string | null },
+  active: { organizationId: string; departmentId: string | null; teamId?: string | null },
 ): AnchorScope[] {
   if (!membership || membership.organizationId !== active.organizationId) return []
   const anchors: AnchorScope[] = []
@@ -212,10 +216,10 @@ export function anchorScopes(
   for (const department of departments) {
     const departmentRoles = [...organizationRoles, ...department.roles]
     const ownRoles = active.departmentId ? departmentRoles : department.roles
-    if (ownRoles.length > 0)
+    if (ownRoles.length > 0 && !active.teamId)
       anchors.push({ scope: 'department', scopeId: department.id, roles: departmentRoles })
     for (const team of department.teams) {
-      if (team.roles.length > 0)
+      if (team.roles.length > 0 && (!active.teamId || team.id === active.teamId))
         anchors.push({
           scope: 'team',
           scopeId: team.id,
@@ -285,19 +289,21 @@ export function canUsePermission(
 }
 
 /**
- * Prüft ein Recht am aktiven Vereins- oder Abteilungsscope. Das braucht die Oberfläche für
- * Aktionen, deren API-Ziel genau dieser Scope ist: Ein Team-Recht darf dort nicht versehentlich
+ * Prüft ein Recht am aktiven Arbeitsbereich (Verein, Abteilung oder Mannschaft). Das braucht die Oberfläche für
+ * Aktionen, deren API-Ziel genau dieser Scope ist: Ein Team-Recht darf auf den anderen Ebenen nicht versehentlich
  * einen organisations- oder abteilungsweiten Erstell-Link einblenden.
  */
 export function canUsePermissionAtScope(
   entries: readonly ScopeModules[] | null,
   anchors: readonly AnchorScope[],
-  active: { organizationId: string; departmentId: string | null },
+  active: { organizationId: string; departmentId: string | null; teamId?: string | null },
   permission: Permission,
 ): boolean {
-  const target = active.departmentId
-    ? { scope: 'department' as const, scopeId: active.departmentId }
-    : { scope: 'organization' as const, scopeId: active.organizationId }
+  const target = active.teamId
+    ? { scope: 'team' as const, scopeId: active.teamId }
+    : active.departmentId
+      ? { scope: 'department' as const, scopeId: active.departmentId }
+      : { scope: 'organization' as const, scopeId: active.organizationId }
   const anchor = anchors.find(
     (candidate) => candidate.scope === target.scope && candidate.scopeId === target.scopeId,
   )

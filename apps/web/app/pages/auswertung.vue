@@ -22,9 +22,12 @@ import { localDateKey } from '../utils/memberDates'
 // Verein-/Abteilungsauswahl kommt wie auf jeder anderen Seite aus der Sidebar (layouts/default.vue),
 // nicht aus einem zweiten, redundanten Auswahlfeld.
 const api = useApiClient()
-const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, organization: activeOrganization, organizationTimezone: timezone } = await useActiveScope()
+const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organization: activeOrganization, organizationTimezone: timezone } = await useActiveScope()
 
-const departmentName = computed(() => activeOrganization.value?.departments.find((item) => item.id === activeDepartmentId.value)?.name ?? null)
+const scopeName = computed(() => {
+  const department = activeOrganization.value?.departments.find((item) => item.id === activeDepartmentId.value)
+  return department?.teams.find((item) => item.id === activeTeamId.value)?.name ?? department?.name ?? 'Verein'
+})
 
 const rangePreset = ref<AnalyticsRangePreset>('30d')
 const customFrom = ref('')
@@ -77,6 +80,7 @@ function buildScopeQuery(): Record<string, string> {
   if (!organizationId) return {}
   const query: Record<string, string> = { organizationId, from: range.value.from, to: range.value.to }
   if (activeDepartmentId.value) query.departmentId = activeDepartmentId.value
+  if (activeTeamId.value) query.teamId = activeTeamId.value
   return query
 }
 
@@ -93,7 +97,7 @@ const breakdownRuns = useLatestRequest()
 // verworfen wird -- und schreibt Zeitreihe bzw. Aufschluesselung nur, solange kein neuerer
 // Metrik-/Dimensionswechsel dazwischenkam.
 const { ready } = useScopedLoad(
-  () => `${activeOrganizationId.value}:${activeDepartmentId.value}:${range.value.from}:${range.value.to}`,
+  () => `${activeOrganizationId.value}:${activeDepartmentId.value}:${activeTeamId.value}:${range.value.from}:${range.value.to}`,
   async (_key, isLatest) => {
     const isLatestTimeseries = timeseriesRuns.begin()
     const isLatestBreakdown = breakdownRuns.begin()
@@ -223,7 +227,7 @@ const maxFunnelCount = computed(() => Math.max(1, ...funnelStages.value.map((sta
     <header class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
         <div class="eyebrow mb-3">Auswertung</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">{{ departmentName ?? 'Verein' }}</h1>
+        <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">{{ scopeName }}</h1>
         <p class="mt-2 text-sm text-[#727a75]">
           {{ formatDate(range.from) }} – {{ formatDate(range.to) }}
           <span v-if="summary?.coverage.measurementStartsAt"> · Messung seit {{ formatDate(summary.coverage.measurementStartsAt) }}</span>

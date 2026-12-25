@@ -8,16 +8,17 @@ const DEPT = '10000000-1100-4000-8000-000000000001'
 const TEAM = '10000000-1200-4000-8000-000000000001'
 
 /** Sichtbare Eintraege fuer Rollen auf Verein, Abteilung oder Mannschaft im gewaehlten Arbeitsbereich. */
-function labelsFor(roles: { organization?: Role[]; department?: Role[]; team?: Role[] }, options: { inDepartment?: boolean; socialMedia?: boolean } = {}) {
+function labelsFor(roles: { organization?: Role[]; department?: Role[]; team?: Role[] }, options: { inDepartment?: boolean; inTeam?: boolean; socialMedia?: boolean } = {}) {
   const membership: MembershipScopeLike = {
     organizationId: ORG,
     organizationRoles: roles.organization ?? [],
     departments: [{ id: DEPT, roles: roles.department ?? [], teams: [{ id: TEAM, roles: roles.team ?? [] }] }],
   }
-  const anchors = anchorScopes(membership, { organizationId: ORG, departmentId: options.inDepartment ? DEPT : null })
-  const activeScope = { organizationId: ORG, departmentId: options.inDepartment ? DEPT : null }
+  const activeScope = { organizationId: ORG, departmentId: options.inDepartment || options.inTeam ? DEPT : null, teamId: options.inTeam ? TEAM : null }
+  const anchors = anchorScopes(membership, activeScope)
   return visibleFrameworkNavigation(frameworkNavigation, {
-    inDepartment: options.inDepartment ?? false,
+    inDepartment: activeScope.departmentId !== null,
+    inTeam: options.inTeam ?? false,
     canUse: (permission) => canUsePermission(null, anchors, permission),
     canUseAtActiveScope: (permission) => canUsePermissionAtScope(null, anchors, activeScope, permission),
     isModuleVisible: () => options.socialMedia ?? true,
@@ -59,6 +60,11 @@ describe('framework navigation', () => {
   it('shows the owner everything in the organization working area and hides organization-only pages in a department', () => {
     expect(labelsFor({ organization: ['organization_owner'] })).toEqual(frameworkNavigation.map((item) => item.label))
     expect(labelsFor({ organization: ['organization_owner'] }, { inDepartment: true })).not.toContain('Tarif')
+  })
+
+  it('hides pages without a team level in a team', () => {
+    expect(labelsFor({ organization: ['organization_owner'], team: ['team_manager'] }, { inTeam: true })).not.toContain('Marke')
+    expect(labelsFor({ team: ['team_manager'] }, { inTeam: true })).toEqual(['Verzeichnis'])
   })
 
   it('hides the post policies when social media is not visible', () => {
