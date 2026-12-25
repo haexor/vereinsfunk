@@ -277,11 +277,9 @@ async function updatePolicySetting(scopeLevel: ScopeLevel, scopeId: string, flag
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Vereinsstruktur</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Struktur</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Abteilungen und Teams anlegen, umbenennen und archivieren.</p>
-    </header>
+    <PageHeader eyebrow="Vereinsstruktur" title="Struktur">
+      Abteilungen und Teams anlegen, umbenennen und archivieren.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
@@ -302,7 +300,7 @@ async function updatePolicySetting(scopeLevel: ScopeLevel, scopeId: string, flag
         <h2 class="mb-3 font-display text-base font-bold">Neue Abteilung</h2>
         <form class="flex gap-2" @submit.prevent="createDepartment">
           <input v-model="newDepartmentName" placeholder="z. B. Handball" required class="focus-ring flex-1 rounded-xl border border-[#dfe0d9] p-2.5 text-sm" />
-          <button type="submit" :disabled="creatingDepartment" class="focus-ring flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+          <button type="submit" :disabled="creatingDepartment" class="focus-ring flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
             <Plus :size="14" /> Anlegen
           </button>
         </form>

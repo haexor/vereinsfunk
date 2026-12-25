@@ -31,7 +31,7 @@ const EMPTY: Record<Kind, string> = {
   shots: 'Veo hat keine Schüsse erkannt.',
   goals: 'Veo hat keine Tore erkannt.',
 }
-const chipClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-xs font-semibold disabled:opacity-40', active ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] bg-white text-ink']
+const chipClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-xs font-semibold disabled:opacity-40', active ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink']
 </script>
 
 <template>

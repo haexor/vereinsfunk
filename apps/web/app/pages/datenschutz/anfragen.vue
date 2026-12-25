@@ -230,12 +230,10 @@ async function erasePerson(request: DataSubjectRequest) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Verein</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Betroffenenanfragen</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Auskunft, Löschung, Berichtigung, Widerspruch und Datenübertragbarkeit — mit Frist, damit keine Anfrage im Postfach übersehen wird.</p>
-      <p class="mt-3 text-xs text-[#9aa096]">Ein Widerspruch gegen eine erteilte Einwilligung läuft über den Widerrufslink aus <NuxtLink to="/einwilligungen" class="focus-ring font-semibold text-forest">Einwilligungen</NuxtLink>.</p>
-    </header>
+    <PageHeader eyebrow="Verein" title="Betroffenenanfragen">
+      Auskunft, Löschung, Berichtigung, Widerspruch und Datenübertragbarkeit — mit Frist, damit keine Anfrage im Postfach übersehen wird.
+      <template #note>Ein Widerspruch gegen eine erteilte Einwilligung läuft über den Widerrufslink aus <NuxtLink to="/einwilligungen" class="focus-ring font-semibold text-forest">Einwilligungen</NuxtLink>.</template>
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <div v-else-if="!canManage" class="card p-8 text-center text-sm text-[#7b827d]">
@@ -284,7 +282,7 @@ async function erasePerson(request: DataSubjectRequest) {
           <div class="flex items-end sm:col-span-2">
             <div>
               <p v-if="createError" class="mb-2 text-xs text-amber-800">{{ createError }}</p>
-              <button type="submit" :disabled="creating" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+              <button type="submit" :disabled="creating" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
                 {{ creating ? 'Wird angelegt …' : 'Anfrage anlegen' }}
               </button>
             </div>
@@ -338,7 +336,7 @@ async function erasePerson(request: DataSubjectRequest) {
               <input v-model="extendForm.extensionReason" maxlength="500" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-1.5 text-xs" />
             </label>
             <div class="flex gap-2 sm:col-span-3">
-              <button type="button" :disabled="extending" class="focus-ring rounded-lg bg-forest px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-60" @click="saveExtend(request)">
+              <button type="button" :disabled="extending" class="focus-ring rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-60" @click="saveExtend(request)">
                 {{ extending ? 'Wird gespeichert …' : 'Speichern' }}
               </button>
               <button type="button" class="focus-ring rounded-lg border border-[#dfe0d9] px-3 py-1.5 text-[11px] font-semibold" @click="extendingId = null">Abbrechen</button>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { fromScopeSelection, selectableTeams, toScopeSelection, type ActiveScope } from '../composables/useScope'
 import type { SessionScope } from '../composables/useSession'
-import { initialsOf } from '../utils/initials'
 import type { SidebarClasses } from '../utils/sidebarBrand'
 
 const props = defineProps<{
@@ -12,8 +11,6 @@ const props = defineProps<{
   logoUrl: string | undefined
 }>()
 const scope = defineModel<ActiveScope | null>('scope', { required: true })
-// Laesst sich das Bild nicht darstellen, faellt die Kachel auf die Initialen zurueck.
-const brokenLogoUrl = ref('')
 
 const activeDepartment = computed(
   () => props.organization.departments.find((item) => item.id === scope.value?.departmentId) ?? null,
@@ -27,7 +24,6 @@ const activeScopeName = computed(
 const activeScopeKind = computed(() =>
   activeTeam.value ? 'Mannschaft' : activeDepartment.value ? 'Abteilung' : 'Verein',
 )
-const scopeInitials = computed(() => initialsOf(activeScopeName.value))
 
 function selectOrganization(organizationId: string) {
   const organization = props.organizations.find((item) => item.organizationId === organizationId)
@@ -46,22 +42,7 @@ const scopeSelection = computed({
 <template>
   <div class="mb-5 rounded-2xl border p-2" :class="classes.panel">
     <div class="flex w-full items-center gap-3 p-2 text-left">
-      <img
-        v-if="logoUrl && logoUrl !== brokenLogoUrl"
-        :src="logoUrl"
-        :alt="`${activeScopeName} Logo`"
-        class="h-10 w-10 shrink-0 rounded-xl border border-black/5 bg-white p-1.5 shadow-sm"
-        @error="brokenLogoUrl = logoUrl"
-      />
-      <span
-        v-else-if="logoUrl === undefined"
-        class="h-10 w-10 shrink-0 rounded-xl border border-black/5 bg-white shadow-sm"
-      />
-      <span
-        v-else
-        class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-accent font-display text-sm font-extrabold text-on-brand-accent"
-        >{{ scopeInitials }}</span
-      >
+      <GroupLogo :name="activeScopeName" :logo-url="logoUrl" />
       <span v-if="organizations.length <= 1" class="min-w-0 flex-1">
         <span class="block truncate text-sm font-semibold">{{ activeScopeName }}</span>
         <span class="block text-[11px]" :class="classes.muted">{{ activeScopeKind }}</span>

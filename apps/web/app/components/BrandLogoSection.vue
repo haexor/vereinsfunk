@@ -52,7 +52,7 @@ const LOGO_ASSET_LABEL = 'Logo'
         :key="asset.id"
         class="rounded-xl border p-2 text-center"
         :class="
-          activeLogoAssetId === asset.id ? 'border-forest bg-[#f2f6e9]' : 'border-[#e1e2db]'
+          activeLogoAssetId === asset.id ? 'border-primary bg-primary/10' : 'border-[#e1e2db]'
         "
       >
         <img
@@ -95,7 +95,7 @@ const LOGO_ASSET_LABEL = 'Logo'
           :key="asset.id"
           type="button"
           class="focus-ring rounded-lg px-2 py-1 text-[10px] disabled:opacity-50"
-          :class="activeLogoAssetId === asset.id ? 'bg-forest text-white' : 'bg-[#f4f6f1]'"
+          :class="activeLogoAssetId === asset.id ? 'bg-primary text-white' : 'bg-[#f4f6f1]'"
           :aria-pressed="activeLogoAssetId === asset.id"
           :disabled="logoLocked"
           @click="emit('toggle', asset.id)"

@@ -33,7 +33,7 @@ const departmentIdModel = computed({
       <div class="sm:col-span-2"><p class="mb-2 text-xs font-semibold">Feldzuordnung</p><p class="mb-2 text-[11px] text-[#7b827d]">Welche Spalte der Datei entspricht welchem internen Feld? Wird gespeichert, damit der nächste Import ohne erneutes Zuordnen läuft.</p>
         <IntegrationMappingRowsEditor v-model="mappingRows" :targets="mappingTargetsFor(form.departmentId || null)" />
       </div>
-      <div class="sm:col-span-2"><p v-if="error" class="mb-2 text-xs text-amber-800">{{ error }}</p><button type="submit" :disabled="submitting" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">{{ submitting ? 'Wird angelegt …' : 'Quelle anlegen' }}</button></div>
+      <div class="sm:col-span-2"><p v-if="error" class="mb-2 text-xs text-amber-800">{{ error }}</p><button type="submit" :disabled="submitting" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">{{ submitting ? 'Wird angelegt …' : 'Quelle anlegen' }}</button></div>
     </form>
   </section>
 </template>

@@ -44,7 +44,7 @@ function addExample() {
         :key="tab.id"
         type="button"
         class="focus-ring -mb-px border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
-        :class="activeTab === tab.id ? 'border-forest text-forest' : 'border-transparent text-[#9aa096] hover:text-[#5c655f]'"
+        :class="activeTab === tab.id ? 'border-primary text-ink' : 'border-transparent text-[#9aa096] hover:text-[#5c655f]'"
         @click="activeTab = tab.id"
       >
         {{ tab.label }}
@@ -138,7 +138,7 @@ function addExample() {
 
     <p v-if="error" class="mt-3 text-xs text-amber-800">{{ error }}</p>
     <div class="mt-4 flex gap-2">
-      <button type="button" :disabled="saving" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">
+      <button type="button" :disabled="saving" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">
         {{ saving ? 'Wird gespeichert …' : submitLabel }}
       </button>
       <button v-if="cancellable" type="button" class="focus-ring rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-xs font-semibold" @click="emit('cancel')">Abbrechen</button>

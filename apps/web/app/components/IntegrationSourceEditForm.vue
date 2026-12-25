@@ -27,6 +27,6 @@ const emit = defineEmits<{ save: []; cancel: [] }>()
       <IntegrationMappingRowsEditor v-model="mappingRows" :targets="mappingTargetsFor(source.departmentId)" />
     </div>
     <p v-if="error" class="mt-2 text-xs text-amber-800">{{ error }}</p>
-    <div class="mt-3 flex gap-2"><button type="button" :disabled="submitting" class="focus-ring rounded-lg bg-forest px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="emit('save')">{{ submitting ? 'Wird gespeichert …' : 'Speichern' }}</button><button type="button" class="focus-ring text-xs text-[#8a9186]" @click="emit('cancel')">Abbrechen</button></div>
+    <div class="mt-3 flex gap-2"><button type="button" :disabled="submitting" class="focus-ring rounded-lg bg-primary px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="emit('save')">{{ submitting ? 'Wird gespeichert …' : 'Speichern' }}</button><button type="button" class="focus-ring text-xs text-[#8a9186]" @click="emit('cancel')">Abbrechen</button></div>
   </div>
 </template>

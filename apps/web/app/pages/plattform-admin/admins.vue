@@ -103,11 +103,9 @@ async function removeAdmin(userId: string) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Plattform-Administration</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Plattform-Admins</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Nur der Default-Admin darf andere Admins entfernen.</p>
-    </header>
+    <PageHeader eyebrow="Plattform-Administration" title="Plattform-Admins">
+      Nur der Default-Admin darf andere Admins entfernen.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <template v-else>
@@ -121,7 +119,7 @@ async function removeAdmin(userId: string) {
             placeholder="admin@verein-plattform.de"
             class="focus-ring flex-1 rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-sm"
           />
-          <button type="submit" class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving">
+          <button type="submit" class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving">
             Einladen
           </button>
         </form>

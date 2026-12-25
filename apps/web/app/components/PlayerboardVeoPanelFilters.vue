@@ -18,7 +18,7 @@ const options = computed(() => periodOptions(props.periods, props.withFullMatch)
 const selectId = useId()
 const buttonClass = (active: boolean) => [
   'focus-ring min-h-11 rounded-xl border px-3 text-xs font-semibold',
-  active ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] bg-white text-ink',
+  active ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink',
 ]
 </script>
 

@@ -101,7 +101,7 @@ onBeforeUnmount(() => window.removeEventListener('mousedown', handleClickOutside
             <button
               v-for="item in group.items" :key="item.value" type="button"
               class="block w-full rounded-lg p-2 text-left text-sm"
-              :class="[item.value === modelValue ? 'bg-[#eff4e6]' : '', flatItems.indexOf(item) === highlightedIndex ? 'ring-1 ring-forest' : '']"
+              :class="[item.value === modelValue ? 'bg-[#eff4e6]' : '', flatItems.indexOf(item) === highlightedIndex ? 'ring-1 ring-primary' : '']"
               @mouseenter="highlightedIndex = flatItems.indexOf(item)"
               @click="select(item)"
             >

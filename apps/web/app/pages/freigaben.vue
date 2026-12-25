@@ -114,11 +114,9 @@ async function reresolve(item: StalledApprovalRequest) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Qualitätssicherung</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Offene Freigaben</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Beiträge, die auf deine Entscheidung warten.</p>
-    </header>
+    <PageHeader eyebrow="Qualitätssicherung" title="Offene Freigaben">
+      Beiträge, die auf deine Entscheidung warten.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
@@ -161,7 +159,7 @@ async function reresolve(item: StalledApprovalRequest) {
             </button>
             <button
               type="button" :disabled="decidingStageId === stageItem.id"
-              class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl bg-forest px-3 py-2.5 text-xs font-bold text-white disabled:opacity-60"
+              class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-xs font-bold text-white disabled:opacity-60"
               @click="decide(stageItem, 'approved')"
             >
               <Check :size="14" /> Freigeben
@@ -207,7 +205,7 @@ async function reresolve(item: StalledApprovalRequest) {
               </button>
               <button
                 type="button" :disabled="reresolvingId === item.approvalRequestId"
-                class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl bg-forest px-3 py-2.5 text-xs font-bold text-white disabled:opacity-60"
+                class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-xs font-bold text-white disabled:opacity-60"
                 @click="reresolve(item)"
               >
                 <RefreshCw :size="14" /> Route neu auflösen

@@ -20,7 +20,7 @@ function toggle(list: 'kinds' | 'fixtureIds', value: string) {
 const modes = [{ value: 'last', label: 'Letzte Spiele' }, { value: 'range', label: 'Zeitraum' }, { value: 'selection', label: 'Auswahl' }] as const
 const buttonClass = (active: boolean) => [
   'focus-ring min-h-11 rounded-xl border px-3 text-xs font-semibold',
-  active ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] bg-white text-ink',
+  active ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink',
 ]
 const inputClass = 'focus-ring h-11 min-w-0 rounded-xl border border-[#dfe0d9] bg-white px-3 text-sm text-ink'
 </script>
@@ -50,7 +50,7 @@ const inputClass = 'focus-ring h-11 min-w-0 rounded-xl border border-[#dfe0d9] b
       <legend class="px-1 text-xs font-semibold text-[#5b625d]">Spiele ({{ model.fixtureIds.length }} gewählt)</legend>
       <p v-if="props.options.length === 0" class="p-2 text-sm text-[#6c756f]">Spiele werden geladen …</p>
       <label v-for="option in props.options" :key="option.fixtureId" class="flex min-h-11 items-center gap-2 px-1 text-sm text-ink">
-        <input type="checkbox" class="h-4 w-4 accent-forest" :checked="model.fixtureIds.includes(option.fixtureId)" @change="toggle('fixtureIds', option.fixtureId)" />
+        <input type="checkbox" class="h-4 w-4 accent-primary" :checked="model.fixtureIds.includes(option.fixtureId)" @change="toggle('fixtureIds', option.fixtureId)" />
         {{ option.label }}
       </label>
     </fieldset>

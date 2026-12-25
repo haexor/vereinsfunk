@@ -69,11 +69,9 @@ const membershipGroups = computed(() =>
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Mein Konto</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Profil</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Selbstbedienung: Anzeigename und ein Blick auf deine Vereinsmitgliedschaften.</p>
-    </header>
+    <PageHeader eyebrow="Mein Konto" title="Profil">
+      Selbstbedienung: Anzeigename und ein Blick auf deine Vereinsmitgliedschaften.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>

@@ -349,11 +349,9 @@ async function resendRequest(request: ConsentRequest) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Verein</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Einwilligungen</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Wer darf gezeigt werden, in welchem Umfang, und woher der Nachweis kommt.</p>
-    </header>
+    <PageHeader eyebrow="Verein" title="Einwilligungen">
+      Wer darf gezeigt werden, in welchem Umfang, und woher der Nachweis kommt.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <div v-else-if="!canAccessPage" class="card p-8 text-center text-sm text-[#7b827d]">
@@ -434,7 +432,7 @@ async function resendRequest(request: ConsentRequest) {
             </label>
             <p v-if="registerError" id="register-consent-error" role="alert" class="text-xs text-amber-800">{{ registerError }}</p>
             <p v-if="registerNotice" role="status" class="text-xs text-emerald-800">{{ registerNotice }}</p>
-            <button type="submit" :disabled="registerSubmitting" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+            <button type="submit" :disabled="registerSubmitting" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
               {{ registerSubmitting ? 'Wird gespeichert …' : registerSupersedes ? 'Änderung speichern' : 'Hinterlegen' }}
             </button>
           </form>
@@ -480,7 +478,7 @@ async function resendRequest(request: ConsentRequest) {
             </div>
             <p v-if="requestError" id="request-consent-error" role="alert" class="text-xs text-amber-800">{{ requestError }}</p>
             <p v-if="requestNotice" role="status" class="text-xs text-emerald-800">{{ requestNotice }}</p>
-            <button type="submit" :disabled="requestSubmitting" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+            <button type="submit" :disabled="requestSubmitting" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
               {{ requestSubmitting ? 'Wird gesendet …' : 'Anfrage senden' }}
             </button>
             <p class="text-xs text-[#7b827d]">

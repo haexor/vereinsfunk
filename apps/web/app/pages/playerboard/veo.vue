@@ -193,7 +193,7 @@ const silentMinutes = computed(() => (latestRun.value ? syncSilentMinutes(latest
 // Offene Analysen des letzten fertigen Laufs: ein weiterer Abgleich holt sie.
 const openAnalyses = computed(() => (running.value ? 0 : deferredAnalyses(latestRun.value)))
 const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white px-3 text-sm text-ink'
-const buttonClass = 'focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-forest px-4 text-xs font-bold text-white disabled:opacity-60'
+const buttonClass = 'focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-white disabled:opacity-60'
 const secondaryButtonClass = 'focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#dfe0d9] bg-white px-4 text-xs font-semibold text-ink disabled:opacity-60'
 </script>
 
@@ -286,7 +286,7 @@ const secondaryButtonClass = 'focus-ring inline-flex min-h-11 items-center gap-2
           <fieldset v-for="club in login.clubs" :key="club.slug" class="grid gap-1">
             <legend class="mb-1 text-xs font-semibold text-[#5b625d]">{{ club.name }}</legend>
             <label v-for="veoTeam in club.teams" :key="veoTeam.slug" class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#e8e9e2] px-3 text-sm text-ink">
-              <input v-model="choice" type="radio" name="veo-team" :value="`${club.slug}/${veoTeam.slug}`" class="h-4 w-4 accent-forest" />
+              <input v-model="choice" type="radio" name="veo-team" :value="`${club.slug}/${veoTeam.slug}`" class="h-4 w-4 accent-primary" />
               {{ veoTeam.name }}
             </label>
           </fieldset>
@@ -309,7 +309,7 @@ const secondaryButtonClass = 'focus-ring inline-flex min-h-11 items-center gap-2
             <fieldset class="mt-2 grid gap-1">
               <legend class="sr-only">Passendes Spiel für {{ conflict.label }}</legend>
               <label v-for="candidate in conflict.candidates" :key="candidate.fixtureId" class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-                <input v-model="conflictChoice[conflict.id]" type="radio" :name="`conflict-${conflict.id}`" :value="candidate.fixtureId" class="h-4 w-4 accent-forest" />
+                <input v-model="conflictChoice[conflict.id]" type="radio" :name="`conflict-${conflict.id}`" :value="candidate.fixtureId" class="h-4 w-4 accent-primary" />
                 {{ candidate.kickoffAt ? dateTime.format(new Date(candidate.kickoffAt)) : 'ohne Datum' }} · {{ candidate.opponentName ?? 'Gegner offen' }}<template v-if="candidate.isHome !== null"> · {{ candidate.isHome ? 'Heim' : 'Auswärts' }}</template>
               </label>
               <p v-if="conflict.candidates.length === 0" class="text-xs text-[#6c756f]">Die Kandidaten sind inzwischen vergeben. Lege ein neues Spiel an oder lass das Veo-Spiel aus.</p>

@@ -121,7 +121,7 @@ async function deleteWorkshopDraft(draft: z.infer<typeof TextWorkshopDraftRowSch
         <h1 class="font-display text-3xl font-extrabold">Beiträge</h1>
         <p class="mt-2 text-sm text-[#727a75]">Entwürfe und ihre aktuellen Versionen.</p>
       </div>
-      <NuxtLink to="/erstellen" class="rounded-xl bg-forest px-5 py-3 text-sm font-bold text-white">Beitrag erstellen</NuxtLink>
+      <NuxtLink to="/erstellen" class="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white">Beitrag erstellen</NuxtLink>
     </header>
     <p v-if="deleteError" class="mb-4 text-sm text-amber-800">{{ deleteError }}</p>
     <div class="card divide-y">
@@ -157,7 +157,7 @@ async function deleteWorkshopDraft(draft: z.infer<typeof TextWorkshopDraftRowSch
           {{ deletingId === draft.id ? 'Wird gelöscht …' : 'Löschen' }}
         </button>
       </div>
-      <p v-if="!postsLoading && !workshopDraftsLoading && !postsError && !workshopDraftsError && !posts.length && !workshopDrafts.length" class="p-12 text-center text-sm text-[#7b827d]">Noch keine Beiträge. Starte in der Textwerkstatt.</p>
+      <EmptyState v-if="!postsLoading && !workshopDraftsLoading && !postsError && !workshopDraftsError && !posts.length && !workshopDrafts.length">Noch keine Beiträge. Starte in der Textwerkstatt.</EmptyState>
     </div>
 
     <div class="mt-8 flex items-center justify-between">

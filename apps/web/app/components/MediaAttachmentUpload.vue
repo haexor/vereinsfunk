@@ -145,8 +145,8 @@ watch(mediaAssetIds, (ids) => {
   <div class="space-y-2">
     <input ref="input" class="sr-only" type="file" multiple :accept="allowImages ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mpeg,audio/mp4' : 'video/mp4,audio/mpeg,audio/mp4'" @change="onFiles" />
     <div v-if="attachments.length < effectiveMax" class="flex flex-wrap gap-2">
-      <button type="button" class="focus-ring inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-[#f6f8f3]" :class="mode === 'upload' ? 'border-forest text-forest' : 'border-[#dfe2da] text-[#435047]'" @click="mode = 'upload'"><Paperclip :size="16" /> {{ allowImages ? 'Bild, Video oder Musik' : 'Video oder Musik' }}</button>
-      <button type="button" class="focus-ring inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-[#f6f8f3]" :class="mode === 'existing' ? 'border-forest text-forest' : 'border-[#dfe2da] text-[#435047]'" @click="openExistingPicker"><Images :size="16" /> Vorhandenes wählen</button>
+      <button type="button" class="focus-ring inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-[#f6f8f3]" :class="mode === 'upload' ? 'border-primary text-ink' : 'border-[#dfe2da] text-[#435047]'" @click="mode = 'upload'"><Paperclip :size="16" /> {{ allowImages ? 'Bild, Video oder Musik' : 'Video oder Musik' }}</button>
+      <button type="button" class="focus-ring inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-[#f6f8f3]" :class="mode === 'existing' ? 'border-primary text-ink' : 'border-[#dfe2da] text-[#435047]'" @click="openExistingPicker"><Images :size="16" /> Vorhandenes wählen</button>
     </div>
     <template v-if="mode === 'upload'">
       <p class="text-[11px] text-[#7a827c]">{{ allowImages ? 'JPEG, PNG, WebP, MP4, MP3 oder M4A' : 'MP4, MP3 oder M4A' }} · maximal {{ effectiveMax }} Dateien.</p>
@@ -176,7 +176,7 @@ watch(mediaAssetIds, (ids) => {
         <span v-if="attachment.state === 'uploading'" class="inline-flex items-center gap-1 text-[#727a75]"><LoaderCircle :size="13" class="animate-spin" /> Lädt hoch</span>
         <template v-else-if="attachment.state === 'review'">
           <span v-if="attachment.error" class="text-red-700">{{ attachment.error }}</span>
-          <button type="button" class="rounded-lg bg-forest px-2 py-1 text-[11px] font-semibold text-white" @click="confirmVideoReview(attachment)">Video geprüft: keine Personen</button>
+          <button type="button" class="rounded-lg bg-primary px-2 py-1 text-[11px] font-semibold text-white" @click="confirmVideoReview(attachment)">Video geprüft: keine Personen</button>
         </template>
         <span v-else-if="attachment.state === 'ready'" class="inline-flex items-center gap-1 text-emerald-700"><Check :size="13" /> Angeheftet</span>
         <span v-else class="text-red-700">{{ attachment.error }}</span>

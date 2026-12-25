@@ -339,12 +339,10 @@ async function confirmRecord(record: ProcessingRecord) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Verein</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Recht &amp; Datenschutz</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Aufbewahrungsfristen, Löschläufe, Verarbeitungsdokumentation, Auftragsverarbeiter und der manipulationssichere Audit-Trail.</p>
-      <p class="mt-3 text-xs text-[#9aa096]">Betroffenenanfragen (Auskunft, Löschung, Berichtigung) werden auf einer eigenen Seite bearbeitet: <NuxtLink to="/datenschutz/anfragen" class="focus-ring font-semibold text-forest">Betroffenenanfragen</NuxtLink>.</p>
-    </header>
+    <PageHeader eyebrow="Verein" title="Recht & Datenschutz">
+      Aufbewahrungsfristen, Löschläufe, Verarbeitungsdokumentation, Auftragsverarbeiter und der manipulationssichere Audit-Trail.
+      <template #note>Betroffenenanfragen (Auskunft, Löschung, Berichtigung) werden auf einer eigenen Seite bearbeitet: <NuxtLink to="/datenschutz/anfragen" class="focus-ring font-semibold text-forest">Betroffenenanfragen</NuxtLink>.</template>
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <div v-else-if="!canManage" class="card p-8 text-center text-sm text-[#7b827d]">
@@ -427,7 +425,7 @@ async function confirmRecord(record: ProcessingRecord) {
             </div>
             <p v-if="editRecordError" class="mt-2 text-xs text-amber-800">{{ editRecordError }}</p>
             <div class="mt-3 flex gap-2">
-              <button type="button" :disabled="editRecordSaving" class="focus-ring rounded-lg bg-forest px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="saveEditRecord">
+              <button type="button" :disabled="editRecordSaving" class="focus-ring rounded-lg bg-primary px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="saveEditRecord">
                 {{ editRecordSaving ? 'Wird gespeichert …' : 'Speichern' }}
               </button>
               <button type="button" class="focus-ring rounded-lg border border-[#dfe0d9] px-3 py-2 text-[11px] font-semibold" @click="cancelEditRecord">Abbrechen</button>
@@ -450,7 +448,7 @@ async function confirmRecord(record: ProcessingRecord) {
               <div><span class="font-semibold">Aufbewahrung:</span> {{ record.retentionNote }}</div>
             </dl>
             <div class="mt-3 flex gap-2">
-              <button v-if="!record.reviewedAt" type="button" :disabled="confirmingRecordId === record.id" class="focus-ring rounded-lg bg-forest px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="confirmRecord(record)">
+              <button v-if="!record.reviewedAt" type="button" :disabled="confirmingRecordId === record.id" class="focus-ring rounded-lg bg-primary px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="confirmRecord(record)">
                 {{ confirmingRecordId === record.id ? 'Wird bestätigt …' : 'Bestätigen' }}
               </button>
               <button type="button" class="focus-ring rounded-lg border border-[#dfe0d9] px-3 py-2 text-[11px] font-semibold" @click="startEditRecord(record)">Bearbeiten</button>
@@ -485,7 +483,7 @@ async function confirmRecord(record: ProcessingRecord) {
           </label>
           <div class="sm:col-span-2">
             <p v-if="recordCreateError" class="mb-2 text-xs text-amber-800">{{ recordCreateError }}</p>
-            <button type="submit" :disabled="creatingRecord" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+            <button type="submit" :disabled="creatingRecord" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
               {{ creatingRecord ? 'Wird angelegt …' : 'Anlegen' }}
             </button>
           </div>

@@ -20,7 +20,7 @@ const seasonHint = computed(() => (props.seasonFrom
         role="radio"
         :aria-checked="period === item.kind"
         class="focus-ring min-h-11 rounded-xl border px-4 text-xs font-semibold"
-        :class="period === item.kind ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] bg-white text-ink'"
+        :class="period === item.kind ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink'"
         @click="period = item.kind"
       >
         {{ item.label }}

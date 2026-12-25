@@ -85,11 +85,9 @@ function formatPrice(cents: number | null, currency: string): string {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Einstellungen</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Tarif</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Speicher und Beitragskontingente eures Vereins, und was der jeweilige Tarif davon erlaubt.</p>
-    </header>
+    <PageHeader eyebrow="Einstellungen" title="Tarif">
+      Speicher und Beitragskontingente eures Vereins, und was der jeweilige Tarif davon erlaubt.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="!canView" class="text-sm text-amber-800">Nur die Vereinsleitung kann den Tarif einsehen.</p>
@@ -142,7 +140,7 @@ function formatPrice(cents: number | null, currency: string): string {
               </SelectContent>
             </Select>
           </label>
-          <button type="submit" :disabled="saving || selectedPlanKey === summary.plan.key" class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+          <button type="submit" :disabled="saving || selectedPlanKey === summary.plan.key" class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60">
             Wechseln
           </button>
         </form>

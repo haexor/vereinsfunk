@@ -423,11 +423,9 @@ const canInviteHere = computed(() => availableInviteScopes.value.length > 0)
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Zugänge</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Mitglieder</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Rollen gelten immer für Verein, Abteilung oder Team.</p>
-    </header>
+    <PageHeader eyebrow="Zugänge" title="Mitglieder">
+      Rollen gelten immer für Verein, Abteilung oder Team.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
@@ -477,7 +475,7 @@ const canInviteHere = computed(() => availableInviteScopes.value.length > 0)
             <p v-if="inviteSuccess" class="mb-2 text-xs" :class="inviteEmailDelivered ? 'text-emerald-700' : 'text-amber-800'">
               {{ inviteEmailDelivered ? 'Einladung versendet.' : 'Einladung angelegt, die E-Mail konnte aber nicht versendet werden. Bitte unten erneut senden.' }}
             </p>
-            <button type="submit" :disabled="inviteSubmitting" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+            <button type="submit" :disabled="inviteSubmitting" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
               {{ inviteSubmitting ? 'Wird gesendet …' : 'Einladen' }}
             </button>
           </div>

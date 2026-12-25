@@ -13,7 +13,7 @@ defineSlots<{ default?: () => unknown }>()
 watch(() => props.options, (options) => { if (props.teamEntry && selected.value !== null && !options.some((option) => option.key === selected.value)) selected.value = null })
 const buttonClass = (active: boolean) => [
   'focus-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 py-1 text-left text-sm',
-  active ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#e8e9e2] bg-white text-ink',
+  active ? 'border-primary bg-primary/10 text-ink' : 'border-[#e8e9e2] bg-white text-ink',
 ]
 const selectId = useId()
 </script>

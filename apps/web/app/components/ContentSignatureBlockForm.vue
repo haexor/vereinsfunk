@@ -31,7 +31,7 @@ const isValid = computed(() => draft.value.name.trim().length > 0 && draft.value
 
     <p v-if="error" role="alert" class="mt-4 text-xs text-amber-800">{{ error }}</p>
     <div class="mt-5 flex gap-2">
-      <button type="button" :disabled="saving || !isValid" class="focus-ring flex items-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">
+      <button type="button" :disabled="saving || !isValid" class="focus-ring flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">
         <LoaderCircle v-if="saving" :size="14" class="animate-spin" /> {{ saving ? 'Wird gespeichert …' : submitLabel }}
       </button>
       <button v-if="cancellable" type="button" class="focus-ring rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-xs font-semibold" @click="emit('cancel')">Abbrechen</button>

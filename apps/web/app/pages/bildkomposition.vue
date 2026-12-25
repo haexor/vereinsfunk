@@ -167,11 +167,9 @@ async function deletePreset(preset: PhotoLayoutPreset) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Vereinsprofil</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Bildkomposition</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Layouts, mit denen mehrere Fotos zu einem Bild zusammengefügt werden — je Verein, Abteilung oder Mannschaft.</p>
-    </header>
+    <PageHeader eyebrow="Vereinsprofil" title="Bildkomposition">
+      Layouts, mit denen mehrere Fotos zu einem Bild zusammengefügt werden — je Verein, Abteilung oder Mannschaft.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <div v-else-if="loadError" class="card p-8 text-center text-sm font-semibold text-red-700">Die Layout-Presets konnten nicht geladen werden. Bitte lade die Seite neu.</div>

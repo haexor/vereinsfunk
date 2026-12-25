@@ -52,7 +52,7 @@ watch(
       <p class="mt-1 text-sm text-[#6c756f]">Zuständig: {{ responsibleForBlock(state?.blockedBy ?? null) }}.</p>
     </template>
     <div class="mt-6 flex flex-wrap justify-center gap-3">
-      <NuxtLink v-if="canFixHere" to="/einstellungen/module" class="focus-ring inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white">
+      <NuxtLink v-if="canFixHere" to="/einstellungen/module" class="focus-ring inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white">
         <Blocks :size="15" /> Module verwalten
       </NuxtLink>
       <NuxtLink to="/" class="focus-ring inline-flex items-center gap-2 rounded-xl border border-[#dfe0d9] px-5 py-2.5 text-xs font-semibold text-ink">

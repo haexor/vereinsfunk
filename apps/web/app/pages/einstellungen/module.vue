@@ -81,13 +81,9 @@ function resetToInherited(entry: ScopeModules) {
 
 <template>
   <div>
-    <header class="mb-7">
-      <div class="eyebrow mb-3">Verein verwalten</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">Module</h1>
-      <p class="mt-2 max-w-2xl text-sm text-[#6c756f]">
-        Welche Anwendungen in Verein, Abteilungen und Mannschaften zur Verfügung stehen. Eine Ebene übernimmt die Auswahl von oben und kann Module nur abwählen, nie hinzunehmen. Abschalten blendet ein Modul aus, gelöscht wird nichts.
-      </p>
-    </header>
+    <PageHeader eyebrow="Verein verwalten" title="Module">
+      Welche Anwendungen in Verein, Abteilungen und Mannschaften zur Verfügung stehen. Eine Ebene übernimmt die Auswahl von oben und kann Module nur abwählen, nie hinzunehmen. Abschalten blendet ein Modul aus, gelöscht wird nichts.
+    </PageHeader>
 
     <p v-if="errorMessage" class="card mb-5 p-4 text-sm font-semibold text-amber-800" role="alert">
       {{ errorMessage }}

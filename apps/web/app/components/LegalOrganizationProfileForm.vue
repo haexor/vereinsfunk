@@ -50,6 +50,6 @@ const emit = defineEmits<{ save: [] }>()
       <label class="sm:col-span-2"><span class="mb-1 block text-xs font-semibold">Verantwortlich für den Inhalt (§ 18 Abs. 2 MStV)</span><Select v-model="responsiblePersonProfileIdModel"><SelectTrigger class="rounded-lg p-2 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__none__">Keine benannt</SelectItem><SelectItem v-for="member in members" :key="member.userId" :value="member.userId">{{ member.displayName }}</SelectItem></SelectContent></Select></label>
     </div>
     <p v-if="error" class="mt-3 text-xs text-amber-800">{{ error }}</p>
-    <button type="button" :disabled="saving" class="focus-ring mt-4 rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">{{ saving ? 'Wird gespeichert …' : 'Speichern' }}</button>
+    <button type="button" :disabled="saving" class="focus-ring mt-4 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">{{ saving ? 'Wird gespeichert …' : 'Speichern' }}</button>
   </section>
 </template>

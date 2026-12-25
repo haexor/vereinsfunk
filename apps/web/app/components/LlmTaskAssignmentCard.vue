@@ -45,7 +45,7 @@ async function toggleActive(provider: LlmProviderConfigurationDto) {
         <li v-for="provider in group.providers" :key="provider.id" class="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
-            class="accent-forest"
+            class="accent-primary"
             :checked="provider.isActive"
             :disabled="saving[provider.id]"
             @change="toggleActive(provider)"

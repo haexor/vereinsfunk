@@ -80,7 +80,7 @@ function matchClock(second: number): string {
 }
 const teamLabel = computed(() => (team.value === 'own' ? (jersey.value === null ? props.ownLabel : props.playerLabel('own', jersey.value)) : props.opponentLabel))
 const label = computed(() => `Heatmap ${teamLabel.value}, ${period.value}. Halbzeit, ${matchClock(fromS.value)} bis ${matchClock(toS.value)}`)
-const sliderClass = 'h-11 w-full accent-forest'
+const sliderClass = 'h-11 w-full accent-primary'
 </script>
 
 <template>

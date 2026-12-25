@@ -111,13 +111,9 @@ async function removePersona(persona: PlatformStylePersona) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Plattform-Administration</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Personas</h1>
-      <p class="mt-2 text-sm text-[#727a75]">
-        Kuratierte Stilprofile, die allen Vereinen in der Textwerkstatt zusätzlich zu den Basismodi und eigenen Vereinsprofilen zur Auswahl stehen. Inhaltliche Kuration realer Personen ist eine redaktionelle Entscheidung außerhalb dieser Oberfläche.
-      </p>
-    </header>
+    <PageHeader eyebrow="Plattform-Administration" title="Personas">
+      Kuratierte Stilprofile, die allen Vereinen in der Textwerkstatt zusätzlich zu den Basismodi und eigenen Vereinsprofilen zur Auswahl stehen. Inhaltliche Kuration realer Personen ist eine redaktionelle Entscheidung außerhalb dieser Oberfläche.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <template v-else>
@@ -136,7 +132,7 @@ async function removePersona(persona: PlatformStylePersona) {
           />
         </label>
         <label class="flex items-center gap-2 text-xs font-semibold text-[#5c655f]">
-          <input v-model="draft.isActive" type="checkbox" class="accent-forest" /> Aktiv
+          <input v-model="draft.isActive" type="checkbox" class="accent-primary" /> Aktiv
         </label>
       </section>
 

@@ -169,11 +169,9 @@ function formatPrice(cents: number | null, currency: string): string {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Plattform-Administration</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Tarife</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Preise, Grenzen und Beitragskontingente sind Daten -- Änderungen wirken sofort, ohne Deployment.</p>
-    </header>
+    <PageHeader eyebrow="Plattform-Administration" title="Tarife">
+      Preise, Grenzen und Beitragskontingente sind Daten -- Änderungen wirken sofort, ohne Deployment.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <template v-else>
@@ -201,7 +199,7 @@ function formatPrice(cents: number | null, currency: string): string {
             <input v-model.number="newPlan.sortOrder" type="number" class="focus-ring mt-1 w-full rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-sm font-normal" />
           </label>
           <label class="flex items-center gap-2 text-xs font-semibold text-[#5c655f]">
-            <input v-model="newPlan.isSelfServiceable" type="checkbox" class="accent-forest" /> Selbst buchbar
+            <input v-model="newPlan.isSelfServiceable" type="checkbox" class="accent-primary" /> Selbst buchbar
           </label>
           <label class="text-xs font-semibold text-[#5c655f]">Buchbar ab (leer = sofort)
             <input v-model="newPlan.availableFrom" type="date" class="focus-ring mt-1 w-full rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-sm font-normal" />
@@ -214,7 +212,7 @@ function formatPrice(cents: number | null, currency: string): string {
             <legend class="mb-2 text-xs font-semibold text-[#5c655f]">Enthaltene Module</legend>
             <div class="flex flex-wrap gap-4">
               <label v-for="module in APP_MODULES" :key="module" class="flex items-center gap-2 text-xs font-semibold text-[#5c655f]">
-                <input v-model="newPlan.includedModules" :value="module" type="checkbox" class="accent-forest" /> {{ APP_MODULE_LABELS[module] }}
+                <input v-model="newPlan.includedModules" :value="module" type="checkbox" class="accent-primary" /> {{ APP_MODULE_LABELS[module] }}
               </label>
             </div>
           </fieldset>
@@ -233,7 +231,7 @@ function formatPrice(cents: number | null, currency: string): string {
             </div>
           </fieldset>
 
-          <button type="submit" :disabled="saving" class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60 sm:col-span-2">
+          <button type="submit" :disabled="saving" class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60 sm:col-span-2">
             {{ isEditing ? 'Änderungen speichern' : 'Anlegen' }}
           </button>
         </form>

@@ -254,13 +254,9 @@ async function removeProvider(id: string) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Plattform-Administration</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">LLM-Provider</h1>
-      <p class="mt-2 text-sm text-[#727a75]">
-        Routing für die ausschließlich asynchrone Textgenerierung. Ein hinterlegter Schlüssel wird nie wieder im Klartext angezeigt; nur der abgesicherte Server nutzt ihn für die Modellauswahl.
-      </p>
-    </header>
+    <PageHeader eyebrow="Plattform-Administration" title="LLM-Provider">
+      Routing für die ausschließlich asynchrone Textgenerierung. Ein hinterlegter Schlüssel wird nie wieder im Klartext angezeigt; nur der abgesicherte Server nutzt ihn für die Modellauswahl.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <template v-else>
@@ -367,11 +363,11 @@ async function removeProvider(id: string) {
           </label>
 
           <label class="flex items-center gap-2 text-xs font-semibold text-[#5c655f] sm:col-span-2">
-            <input v-model="newProvider.isActive" type="checkbox" class="accent-forest" /> Aktiv
+            <input v-model="newProvider.isActive" type="checkbox" class="accent-primary" /> Aktiv
           </label>
           <button
             type="submit"
-            class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60 sm:col-span-2"
+            class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60 sm:col-span-2"
             :disabled="saving"
           >
             {{ isEditing ? 'Änderungen speichern' : 'Anlegen' }}

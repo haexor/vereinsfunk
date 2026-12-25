@@ -230,11 +230,9 @@ async function saveEdit(person: DirectoryPerson) {
 
 <template>
   <div>
-    <header class="mb-8">
-      <div class="eyebrow mb-3">Verein</div>
-      <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Verzeichnis</h1>
-      <p class="mt-2 text-sm text-[#727a75]">Personen, die auf Fotos vorkommen können — mit dem Wenigsten, das dafür nötig ist.</p>
-    </header>
+    <PageHeader eyebrow="Verein" title="Verzeichnis">
+      Personen, die auf Fotos vorkommen können — mit dem Wenigsten, das dafür nötig ist.
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
@@ -344,7 +342,7 @@ async function saveEdit(person: DirectoryPerson) {
             </label>
             <p v-if="editError" class="text-xs text-amber-800 sm:col-span-2">{{ editError }}</p>
             <div class="flex gap-2 sm:col-span-2">
-              <button type="button" :disabled="editSubmitting" class="focus-ring rounded-lg bg-forest px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="saveEdit(person)">
+              <button type="button" :disabled="editSubmitting" class="focus-ring rounded-lg bg-primary px-3 py-2 text-[11px] font-bold text-white disabled:opacity-60" @click="saveEdit(person)">
                 {{ editSubmitting ? 'Wird gespeichert …' : 'Speichern' }}
               </button>
               <button type="button" class="focus-ring text-xs text-[#8a9186]" @click="editingPersonId = null">Abbrechen</button>
@@ -404,7 +402,7 @@ async function saveEdit(person: DirectoryPerson) {
 
           <div class="sm:col-span-2">
             <p v-if="createError" class="mb-2 text-xs text-amber-800">{{ createError }}</p>
-            <button type="submit" :disabled="createSubmitting" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+            <button type="submit" :disabled="createSubmitting" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
               {{ createSubmitting ? 'Wird angelegt …' : 'Anlegen' }}
             </button>
           </div>

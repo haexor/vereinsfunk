@@ -222,7 +222,7 @@ const READ_ME = {
   zones: 'Der Anteil je Drittel ist der Durchschnitt der Anteile in den einzelnen Spielen, wie bei Veo.',
   radar: 'Das Radar vergleicht sechs Kennzahlen mit einer anderen Mannschaft des Vereins oder mit einem anderen Zeitraum der eigenen Mannschaft. Jede Achse misst beide Seiten am größeren der beiden Werte.',
 } as const
-const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-xs font-semibold', active ? 'border-forest bg-[#e4f1e7] text-forest' : 'border-[#dfe0d9] bg-white text-ink']
+const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-xs font-semibold', active ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink']
 </script>
 
 <template>

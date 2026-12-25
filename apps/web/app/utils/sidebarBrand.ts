@@ -3,6 +3,10 @@ import { z } from 'zod'
 
 const WHITE = '#ffffff'
 const INK = '#14221d'
+const BLACK = '#000000'
+// Dunkelste Flaeche, auf der Links und Rahmen in der Markenfarbe stehen (--oat).
+const PAGE_BACKGROUND = '#f4f2e9'
+const MIN_TEXT_CONTRAST = 4.5
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 
 export interface SidebarPalette {
@@ -13,7 +17,10 @@ export interface SidebarPalette {
 }
 
 function readableForeground(background: string) {
-  return contrastRatio(WHITE, background) >= contrastRatio(INK, background) ? WHITE : INK
+  const preferred = contrastRatio(WHITE, background) >= contrastRatio(INK, background) ? WHITE : INK
+  if (contrastRatio(preferred, background) >= MIN_TEXT_CONTRAST) return preferred
+  // Mittlere Helligkeit: weder Weiss noch ink reicht. Von Weiss und Schwarz reicht immer eines.
+  return contrastRatio(WHITE, background) >= MIN_TEXT_CONTRAST ? WHITE : BLACK
 }
 
 export function deriveSidebarPalette(primaryColor: string, accentColor: string): SidebarPalette {
@@ -52,6 +59,8 @@ export function brandVariables(colors: BrandColors): Record<string, string> {
     '--on-brand': palette.onSurface,
     '--brand-accent': palette.actionSurface,
     '--on-brand-accent': palette.onAction,
+    // Knoepfe und Auswahl (Rolle primary): zu helle Vereinsfarben weichen auf ink aus.
+    '--brand-strong': contrastRatio(palette.surface, PAGE_BACKGROUND) >= MIN_TEXT_CONTRAST ? palette.surface : INK,
   }
 }
 

@@ -128,7 +128,7 @@ async function viewAgreementDocument(agreement: ProcessorAgreement) {
       <label><span class="mb-1 block text-xs font-semibold">Gültig bis</span><input v-model="agreementForm.validUntil" type="date" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /></label>
       <label><span class="mb-1 block text-xs font-semibold">Status</span><Select v-model="agreementForm.status"><SelectTrigger class="text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem v-for="option in AGREEMENT_STATUS_OPTIONS" :key="option" :value="option">{{ AGREEMENT_STATUS_LABELS[option] }}</SelectItem></SelectContent></Select></label>
       <label><span class="mb-1 block text-xs font-semibold">Vertragsdokument (PDF oder DOCX, optional)</span><input ref="fileInput" type="file" accept=".pdf,.docx" class="focus-ring w-full text-xs" @change="agreementForm.file = ($event.target as HTMLInputElement).files?.[0] ?? null" /></label>
-      <div class="sm:col-span-2"><button type="submit" :disabled="creatingAgreement" class="focus-ring rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">{{ creatingAgreement ? 'Wird angelegt …' : 'Anlegen' }}</button></div>
+      <div class="sm:col-span-2"><button type="submit" :disabled="creatingAgreement" class="focus-ring rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">{{ creatingAgreement ? 'Wird angelegt …' : 'Anlegen' }}</button></div>
     </form>
   </section>
 </template>

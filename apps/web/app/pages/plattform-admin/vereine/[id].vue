@@ -155,13 +155,9 @@ await Promise.all([load(), loadSubscription()])
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
     <template v-else-if="organization">
-      <header class="mb-8">
-        <div class="eyebrow mb-3">Vereinsaccount</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">{{ organization.name }}</h1>
-        <p class="mt-2 text-sm text-[#727a75]">
-          Angelegt am {{ new Date(organization.createdAt).toLocaleDateString('de-DE') }} · Zeitzone {{ organization.timezone }}
-        </p>
-      </header>
+      <PageHeader eyebrow="Vereinsaccount" :title="organization.name">
+        Angelegt am {{ new Date(organization.createdAt).toLocaleDateString('de-DE') }} · Zeitzone {{ organization.timezone }}
+      </PageHeader>
 
       <section class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="card p-5"><p class="text-xs text-[#727a75]">Mitglieder</p><p class="mt-1 font-display text-2xl font-bold">{{ organization.memberCount }}</p></div>
@@ -223,7 +219,7 @@ await Promise.all([load(), loadSubscription()])
               </SelectContent>
             </Select>
           </label>
-          <button type="submit" :disabled="savingSubscription || selectedPlanKey === subscription.planKey" class="focus-ring rounded-xl bg-forest px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+          <button type="submit" :disabled="savingSubscription || selectedPlanKey === subscription.planKey" class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60">
             Wechseln
           </button>
         </form>

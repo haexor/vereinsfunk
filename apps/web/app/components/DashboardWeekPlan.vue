@@ -40,7 +40,7 @@ defineProps<{
             <span class="text-[10px] font-bold uppercase text-[#929792]">{{ day.label }}</span
             ><span
               class="grid h-6 w-6 place-items-center rounded-full text-xs font-semibold"
-              :class="day.isToday ? 'bg-forest text-white' : 'text-ink'"
+              :class="day.isToday ? 'bg-primary text-white' : 'text-ink'"
               >{{ day.dayNumber }}</span
             >
           </div>

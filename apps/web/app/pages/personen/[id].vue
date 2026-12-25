@@ -90,7 +90,7 @@ function toggleTeam(teamId: string) {
               :key="option.value"
               type="button"
               class="focus-ring min-h-11 rounded-lg px-3 text-xs font-semibold"
-              :class="period === option.value ? 'bg-forest text-white' : 'text-ink'"
+              :class="period === option.value ? 'bg-primary text-white' : 'text-ink'"
               :aria-pressed="period === option.value"
               @click="period = option.value"
             >{{ option.label }}</button>
@@ -102,7 +102,7 @@ function toggleTeam(teamId: string) {
             <div class="flex items-center gap-3">
               <span class="grid h-10 min-w-10 shrink-0 place-items-center rounded-xl bg-[#eef1ea] px-1 text-sm font-bold text-forest" :aria-label="`Trikot ${jersey(team.jerseyNumber)}`">{{ jersey(team.jerseyNumber) }}</span>
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm font-semibold text-ink">{{ team.teamName }}<span v-if="team.isSelf" class="ml-2 rounded-full bg-forest px-2 py-0.5 text-[10px] font-bold text-white">Du</span></span>
+                <span class="block truncate text-sm font-semibold text-ink">{{ team.teamName }}<span v-if="team.isSelf" class="ml-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white">Du</span></span>
                 <span class="block truncate text-xs text-[#6c756f]">{{ [team.position, team.active ? null : 'inaktiv'].filter(Boolean).join(' · ') || 'Keine Position' }}</span>
               </span>
               <span class="shrink-0 text-right">

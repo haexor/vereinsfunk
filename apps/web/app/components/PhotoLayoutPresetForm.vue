@@ -63,10 +63,10 @@ const isValid = computed(() => {
     <div class="mt-5 border-t border-[#e9ebe4] pt-4">
       <p class="mb-2 text-xs font-semibold text-[#5c655f]">Layout</p>
       <div class="grid grid-cols-3 gap-2">
-        <button v-for="option in KIND_OPTIONS" :key="option.value" type="button" :aria-pressed="draft.kind === option.value" class="focus-ring space-y-1 rounded-lg p-1.5" :class="draft.kind === option.value ? 'bg-forest' : 'bg-[#eef1ea]'" @click="draft.kind = option.value">
+        <button v-for="option in KIND_OPTIONS" :key="option.value" type="button" :aria-pressed="draft.kind === option.value" class="focus-ring space-y-1 rounded-lg p-1.5" :class="draft.kind === option.value ? 'bg-primary' : 'bg-[#eef1ea]'" @click="draft.kind = option.value">
           <PhotoLayoutPreview :kind="option.value" :divider-color-hex="resolvedDividerColorHex" :divider-width-px="GALLERY_PREVIEW_WIDTH_PX" class="rounded-md" />
           <span class="block text-center text-[10px] font-semibold" :class="draft.kind === option.value ? 'text-white' : 'text-[#5b625d]'">{{ option.label }}</span>
-          <span class="block text-center text-[9px]" :class="draft.kind === option.value ? 'text-white/80' : 'text-[#9aa096]'">{{ option.hint }}</span>
+          <span class="block text-center text-[9px]" :class="draft.kind === option.value ? 'text-white' : 'text-[#9aa096]'">{{ option.hint }}</span>
         </button>
       </div>
     </div>
@@ -74,9 +74,9 @@ const isValid = computed(() => {
     <div class="mt-5 border-t border-[#e9ebe4] pt-4">
       <p class="mb-2 text-xs font-semibold text-[#5c655f]">Trennlinie / Zwischenraum</p>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" :aria-pressed="dividerColorMode === 'primary'" class="focus-ring rounded-lg px-3 py-1.5 text-[11px] font-semibold" :class="dividerColorMode === 'primary' ? 'bg-forest text-white' : 'bg-[#eef1ea] text-[#5b625d]'" @click="setDividerColorMode('primary')">Vereinsfarbe</button>
-        <button type="button" :aria-pressed="dividerColorMode === 'accent'" class="focus-ring rounded-lg px-3 py-1.5 text-[11px] font-semibold" :class="dividerColorMode === 'accent' ? 'bg-forest text-white' : 'bg-[#eef1ea] text-[#5b625d]'" @click="setDividerColorMode('accent')">Akzentfarbe</button>
-        <button type="button" :aria-pressed="dividerColorMode === 'custom'" class="focus-ring rounded-lg px-3 py-1.5 text-[11px] font-semibold" :class="dividerColorMode === 'custom' ? 'bg-forest text-white' : 'bg-[#eef1ea] text-[#5b625d]'" @click="setDividerColorMode('custom')">Eigene Farbe</button>
+        <button type="button" :aria-pressed="dividerColorMode === 'primary'" class="focus-ring rounded-lg px-3 py-1.5 text-[11px] font-semibold" :class="dividerColorMode === 'primary' ? 'bg-primary text-white' : 'bg-[#eef1ea] text-[#5b625d]'" @click="setDividerColorMode('primary')">Vereinsfarbe</button>
+        <button type="button" :aria-pressed="dividerColorMode === 'accent'" class="focus-ring rounded-lg px-3 py-1.5 text-[11px] font-semibold" :class="dividerColorMode === 'accent' ? 'bg-primary text-white' : 'bg-[#eef1ea] text-[#5b625d]'" @click="setDividerColorMode('accent')">Akzentfarbe</button>
+        <button type="button" :aria-pressed="dividerColorMode === 'custom'" class="focus-ring rounded-lg px-3 py-1.5 text-[11px] font-semibold" :class="dividerColorMode === 'custom' ? 'bg-primary text-white' : 'bg-[#eef1ea] text-[#5b625d]'" @click="setDividerColorMode('custom')">Eigene Farbe</button>
         <input v-if="dividerColorMode === 'custom'" :value="draft.dividerColor" type="color" class="h-8 w-8 rounded border-0" @input="draft.dividerColor = ($event.target as HTMLInputElement).value" />
       </div>
       <label class="mt-3 block text-xs font-semibold text-[#5c655f]">Breite (px)
@@ -92,7 +92,7 @@ const isValid = computed(() => {
 
     <p v-if="error" class="mt-4 text-xs text-amber-800">{{ error }}</p>
     <div class="mt-5 flex gap-2">
-      <button type="button" :disabled="saving || !isValid" class="focus-ring flex items-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">
+      <button type="button" :disabled="saving || !isValid" class="focus-ring flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">
         <LoaderCircle v-if="saving" :size="14" class="animate-spin" /> {{ saving ? 'Wird gespeichert …' : submitLabel }}
       </button>
       <button v-if="cancellable" type="button" class="focus-ring rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-xs font-semibold" @click="emit('cancel')">Abbrechen</button>

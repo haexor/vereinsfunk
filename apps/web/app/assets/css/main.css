@@ -28,7 +28,7 @@
   --color-card-foreground: var(--color-ink);
   --color-popover: #ffffff;
   --color-popover-foreground: var(--color-ink);
-  --color-primary: var(--color-forest);
+  --color-primary: var(--brand-strong);
   --color-primary-foreground: #ffffff;
   --color-secondary: var(--color-lime);
   --color-secondary-foreground: var(--color-ink);
@@ -73,6 +73,7 @@
   --on-brand: #ffffff;
   --brand-accent: var(--lime);
   --on-brand-accent: var(--ink);
+  --brand-strong: var(--forest);
   /* Einige Bausteine lesen diese beiden Namen direkt statt der Rollen aus @theme. */
   --background: var(--color-background);
   --foreground: var(--color-foreground);

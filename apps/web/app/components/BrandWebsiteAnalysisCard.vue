@@ -38,7 +38,7 @@ const emit = defineEmits<{ start: []; 'apply-logo': [index: number] }>()
     <div class="mt-4 flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="focus-ring flex items-center gap-1.5 rounded-lg bg-forest px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+        class="focus-ring flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
         :disabled="startDisabled"
         @click="emit('start')"
       >
@@ -82,7 +82,7 @@ const emit = defineEmits<{ start: []; 'apply-logo': [index: number] }>()
           <img :src="candidate.signedUrl" alt="" class="mx-auto h-12 w-12 object-contain" />
           <button
             type="button"
-            class="focus-ring mt-1.5 block w-full rounded-lg bg-forest px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50"
+            class="focus-ring mt-1.5 block w-full rounded-lg bg-primary px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50"
             :disabled="logoApplied[index]"
             @click="emit('apply-logo', index)"
           >

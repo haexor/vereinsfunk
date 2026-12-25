@@ -131,7 +131,7 @@ if (import.meta.client) await load()
       </p>
 
       <div class="mt-6 grid gap-2">
-        <button type="button" class="focus-ring rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white" :disabled="status === 'submitting'" @click="respond('granted')">
+        <button type="button" class="focus-ring rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white" :disabled="status === 'submitting'" @click="respond('granted')">
           Zustimmen
         </button>
         <button type="button" class="focus-ring rounded-xl border border-[#dfe0d9] px-4 py-3 text-sm font-semibold" :disabled="status === 'submitting'" @click="respond('declined')">

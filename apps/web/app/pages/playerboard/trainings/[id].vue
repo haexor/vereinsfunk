@@ -139,7 +139,7 @@ const formattedDate = computed(() => (detail.value ? dateFormat.format(new Date(
         <p v-if="detail.training.note && !editing" class="mt-3 whitespace-pre-line rounded-xl bg-white/70 p-3 text-sm text-[#435047]">{{ detail.training.note }}</p>
 
         <div v-if="canManage && !editing" class="mt-4 flex flex-wrap gap-2">
-          <button v-if="detail.training.status === 'draft'" type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-forest px-4 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="setStatus('saved')">
+          <button v-if="detail.training.status === 'draft'" type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="setStatus('saved')">
             <CheckCircle2 :size="15" /> Abschließen und für die Mannschaft freigeben
           </button>
           <button v-else type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#dfe0d9] bg-white px-4 text-xs font-semibold text-ink disabled:opacity-60" :disabled="saving" @click="setStatus('draft')">
@@ -167,7 +167,7 @@ const formattedDate = computed(() => (detail.value ? dateFormat.format(new Date(
             <textarea v-model="form.note" maxlength="2000" rows="3" class="focus-ring rounded-xl border border-[#dfe0d9] p-3 text-sm text-ink" />
           </label>
           <div class="flex flex-wrap gap-2">
-            <button type="submit" class="focus-ring min-h-11 rounded-xl bg-forest px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving">Speichern</button>
+            <button type="submit" class="focus-ring min-h-11 rounded-xl bg-primary px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving">Speichern</button>
             <button type="button" class="focus-ring min-h-11 rounded-xl border border-[#dfe0d9] px-5 text-xs font-semibold text-ink" @click="editing = false">Abbrechen</button>
           </div>
         </form>
