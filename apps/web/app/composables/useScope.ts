@@ -41,6 +41,12 @@ export function fromScopeSelection(
   return department ? { organizationId, departmentId: department.id, teamId: id } : null
 }
 
+/** Adresse, die ihre Gruppe mitbringt; middleware/groupLink.global.ts wechselt dorthin, auch in einem neuen Tab. */
+export function withScope(path: string, scope: ActiveScope): string {
+  const query = new URLSearchParams({ verein: scope.organizationId, bereich: toScopeSelection(scope) })
+  return `${path}${path.includes('?') ? '&' : '?'}${query}`
+}
+
 export function findValidScope(scopes: readonly { organizationId: string; departments: readonly { id: string; teams: readonly { id: string; roles: readonly unknown[] }[] }[] }[], candidate: ActiveScope | null): ActiveScope | null {
   if (!candidate) return null
   const organization = scopes.find((item) => item.organizationId === candidate.organizationId)
@@ -51,9 +57,29 @@ export function findValidScope(scopes: readonly { organizationId: string; depart
   return candidate
 }
 
-export function defaultScope(scopes: readonly { organizationId: string }[]): ActiveScope | null {
-  const firstScope = scopes[0]
-  return firstScope ? { organizationId: firstScope.organizationId, departmentId: null, teamId: null } : null
+interface ScopeCandidate {
+  organizationId: string
+  organizationRoles: readonly unknown[]
+  departments: readonly { id: string; roles: readonly unknown[]; teams: readonly { id: string; roles: readonly unknown[] }[] }[]
+}
+
+/**
+ * Bereich ohne gemerkte Auswahl: der Verein fuer Personen mit Vereinsrolle, sonst die erste eigene
+ * Abteilung oder Mannschaft. Auf Vereinsebene fehlten einem Trainer die Rechte seiner Mannschaft.
+ */
+export function defaultScope(scopes: readonly ScopeCandidate[]): ActiveScope | null {
+  const organization = scopes[0]
+  if (!organization) return null
+  const { organizationId } = organization
+  const club = { organizationId, departmentId: null, teamId: null }
+  if (organization.organizationRoles.length > 0) return club
+  const ownDepartment = organization.departments.find((item) => item.roles.length > 0)
+  if (ownDepartment) return { organizationId, departmentId: ownDepartment.id, teamId: null }
+  for (const department of organization.departments) {
+    const team = selectableTeams(department)[0]
+    if (team) return { organizationId, departmentId: department.id, teamId: team.id }
+  }
+  return club
 }
 
 // Aktive Auswahl von Verein, Abteilung oder Mannschaft. Wird bei jedem Laden gegen useSession() validiert;
@@ -67,8 +93,6 @@ export async function useScope() {
   const scopes = session.value?.scopes ?? []
 
   const valid = findValidScope(scopes, parseActiveScope(active.value)) ?? findValidScope(scopes, parseActiveScope(remembered.value))
-  // Verein und Abteilung sind gleichwertige fachliche Kontexte. Der Verein darf deshalb beim
-  // ersten Öffnen nicht stillschweigend auf seine erste Abteilung umgebogen werden.
   const next = valid ?? defaultScope(scopes)
   // Jede Seite ruft useScope() auf. Ein neues Objekt mit gleichem Inhalt loeste jedes Mal alle
   // Watcher aus, die am Bereich haengen.

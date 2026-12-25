@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AlertTriangle, Check, MessageSquareText, RefreshCw, ShieldCheck, X } from '@lucide/vue'
-import { ApprovalStageSchema, StalledApprovalRequestSchema, type ApprovalStage, type MediaGateBlocker, type StalledApprovalRequest } from '@vereinsfunk/contracts'
+import { AssignedApprovalStageSchema, StalledApprovalRequestSchema, type AssignedApprovalStage, type MediaGateBlocker, type StalledApprovalRequest } from '@vereinsfunk/contracts'
 import { ApiRequestError } from '../utils/apiClient'
 
 // Paket 015: Medien-Gate-Blocker (evaluateMediaGate) je Stufe -- eine fehlende oder nicht
@@ -25,7 +25,7 @@ const { organizationId } = await useActiveScope()
 const loading = ref(true)
 const errorMessage = ref('')
 const actionError = ref('')
-const stages = ref<ApprovalStage[]>([])
+const stages = ref<AssignedApprovalStage[]>([])
 const reasonDraft = reactive<Record<string, string>>({})
 const decidingStageId = ref<string | null>(null)
 
@@ -36,7 +36,7 @@ const { reload: load, ready } = useScopedLoad(() => organizationId.value, async 
   try {
     // Auf den aktiven Verein begrenzt: wer in mehreren Vereinen prüft, soll hier nur die Freigaben
     // des gerade gewählten sehen.
-    const loaded = await api.request('/v1/approval-stages/mine', { query: { organizationId: currentOrganizationId } }, ApprovalStageSchema.array())
+    const loaded = await api.request('/v1/approval-stages/mine', { query: { organizationId: currentOrganizationId } }, AssignedApprovalStageSchema.array())
     if (isLatest()) stages.value = loaded
   } catch {
     if (isLatest()) errorMessage.value = 'Die offenen Freigaben konnten nicht geladen werden.'
@@ -45,7 +45,7 @@ const { reload: load, ready } = useScopedLoad(() => organizationId.value, async 
   }
 })
 
-async function decide(stage: ApprovalStage, decision: 'approved' | 'changes_requested' | 'rejected') {
+async function decide(stage: AssignedApprovalStage, decision: 'approved' | 'changes_requested' | 'rejected') {
   decidingStageId.value = stage.id
   actionError.value = ''
   try {
@@ -126,8 +126,8 @@ async function reresolve(item: StalledApprovalRequest) {
         <article v-for="stageItem in stages" :key="stageItem.id" class="card p-5">
           <div class="flex items-start justify-between gap-4">
             <div>
-              <h2 class="font-display text-base font-bold">{{ stageItem.label }}</h2>
-              <p class="mt-1 text-[11px] text-[#7b827d]">Stufe {{ stageItem.position }} · mindestens {{ stageItem.minimumApprovals }} Freigabe(n)</p>
+              <h2 class="font-display text-base font-bold">{{ stageItem.post?.title || 'Ohne Titel' }}</h2>
+              <p class="mt-1 text-[11px] text-[#7b827d]">{{ stageItem.label }} · Stufe {{ stageItem.position }} · mindestens {{ stageItem.minimumApprovals }} Freigabe(n)</p>
             </div>
             <span v-if="stageItem.isOverdue" class="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">Überfällig</span>
           </div>
@@ -142,7 +142,7 @@ async function reresolve(item: StalledApprovalRequest) {
           <label class="mb-3 block"><span class="mb-1 block text-xs font-semibold">Begründung (bei Änderung/Ablehnung sichtbar für den Autor)</span>
             <input v-model="reasonDraft[stageItem.id]" maxlength="2000" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-xs" />
           </label>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <button
               type="button" :disabled="decidingStageId === stageItem.id"
               class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#dfe0d9] px-3 py-2.5 text-xs font-semibold disabled:opacity-60"

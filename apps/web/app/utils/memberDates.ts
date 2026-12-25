@@ -16,3 +16,8 @@ export function endOfDayIso(dateKey: string, timeZone: string): string {
   const utcGuess = Date.UTC(year, month - 1, day, 23, 59, 59, 999)
   return new Date(utcGuess - tzOffsetMinutes(new Date(utcGuess), timeZone) * 60000).toISOString()
 }
+
+export function startOfDayIso(dateKey: string, timeZone: string): string {
+  const utcGuess = Date.parse(`${dateKey}T00:00:00Z`)
+  return new Date(utcGuess - tzOffsetMinutes(new Date(utcGuess), timeZone) * 60000).toISOString()
+}

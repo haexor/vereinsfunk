@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { ArrowRight, ClipboardList, Plus, Trophy } from '@lucide/vue'
+import { ArrowRight, ClipboardList, Plus } from '@lucide/vue'
 import { PlayerboardTrainingSchema, type PlayerboardTraining } from '@vereinsfunk/contracts'
 import { playerboardErrorMessage } from '../utils/playerboardErrors'
 import { placementBadgeClass, type RankingListItem } from '../utils/playerboardRanking'
 
 // Paket 052, PR 4: Saison der gewaehlten Mannschaft auf einen Blick -- eigener Platz (fuer
-// Spieler mit verknuepftem Kader-Eintrag), die ganze Rangliste und die letzten Trainings. Ausfuehrlich
-// auf /playerboard, kompakt als Kachel auf der Startseite.
-const props = defineProps<{ compact?: boolean }>()
-
+// Spieler mit verknuepftem Kader-Eintrag), die ganze Rangliste und die letzten Trainings.
 const api = useApiClient()
 const { team, teamId, organizationId, organizationTimezone, canManage } = await usePlayerboardTeam()
 const { loadSeasonFrom, loadRankingItems } = usePlayerboardRanking()
@@ -43,7 +40,7 @@ const { ready } = useScopedLoad(() => teamId.value, async (requestedTeamId, isLa
     if (!isLatest()) return
     seasonFrom.value = from
     items.value = ranking.items
-    trainings.value = recent.slice(0, props.compact ? 1 : 3)
+    trainings.value = recent.slice(0, 3)
   } catch (error) {
     if (isLatest())
       errorMessage.value = playerboardErrorMessage(error, 'Die Saison konnte nicht geladen werden.')
@@ -78,31 +75,13 @@ const seasonLabel = computed(() =>
 </script>
 
 <template>
-  <section class="card p-4 sm:p-5" :aria-label="compact ? 'PlayerBoard' : undefined">
-    <div v-if="compact" class="mb-4 flex items-center justify-between gap-3">
-      <div class="flex min-w-0 items-center gap-2">
-        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e4f1e7] text-forest"
-          ><Trophy :size="17"
-        /></span>
-        <div class="min-w-0">
-          <h2 class="font-display text-base font-bold tracking-[-.02em] text-ink">PlayerBoard</h2>
-          <p class="truncate text-[11px] text-[#7a817d]">
-            {{ team ? `${team.name} · ${seasonLabel}` : 'Mannschaft wählen' }}
-          </p>
-        </div>
-      </div>
-      <NuxtLink
-        to="/playerboard"
-        class="focus-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-forest hover:bg-stone-100"
-        >Öffnen <ArrowRight :size="13"
-      /></NuxtLink>
-    </div>
-    <p v-else class="mb-4 text-xs font-semibold text-[#6c756f]">{{ seasonLabel }}</p>
+  <section class="card p-4 sm:p-5">
+    <p class="mb-4 text-xs font-semibold text-[#6c756f]">{{ seasonLabel }}</p>
 
     <p v-if="!team" class="text-sm text-[#6c756f]">Wähle in PlayerBoard eine Mannschaft.</p>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
     <p v-else-if="loading && items.length === 0" class="text-xs text-[#7b827d]">Wird geladen …</p>
-    <div v-else class="grid gap-4" :class="compact ? '' : 'md:grid-cols-2'">
+    <div v-else class="grid gap-4 md:grid-cols-2">
       <div
         v-if="self"
         class="flex items-center gap-3 rounded-xl bg-[#f2f9e4] p-3"
@@ -132,9 +111,9 @@ const seasonLabel = computed(() =>
         /></NuxtLink>
       </div>
 
-      <div :class="compact ? '' : 'md:col-span-2'">
+      <div class="md:col-span-2">
         <h3 class="mb-2 text-[11px] font-bold uppercase tracking-[.12em] text-[#7b827d]">
-          {{ compact ? 'Letztes Training' : 'Letzte Trainings' }}
+          Letzte Trainings
         </h3>
         <p v-if="trainings.length === 0" class="text-sm text-[#6c756f]">
           Noch kein Training erfasst.

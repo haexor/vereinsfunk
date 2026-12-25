@@ -204,3 +204,16 @@ Nachgezogen: `loadResolvedBrandColors` (`apps/api/src/services/brandResolution.t
 Geprüft mit Playwright auf ausgewählten Seiten als Inhaberin, Trainer, Spielerin und Plattform-Admin, je Desktop und 390 px: kein waagerechtes Scrollen. Hauptleiste, Menü, Reiter, Gruppenwahl und Konto sind mit der Tastatur bedienbar. Das war ein einmaliger lokaler Lauf.
 
 Nachgezogen: Landete ein Plattform-Admin auf einer Vereinsadresse, auch direkt nach der Anmeldung, blieb die Verwaltung leer, weil die Umleitung das Layout während der Hydration wechselte. `auth.global.ts` lädt das Ziel in diesem Fall jetzt neu. `plugins/product-brand.client.ts` ist damit entfallen.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 4, 2026-12-25)
+
+- **„Meine Aufgaben“** sammelt offene Freigaben und Einrichtungsschritte aus allen Vereinen der Person, überfällige zuerst. Bei mehreren Vereinen steht der Vereinsname dabei. Fällt eine Quelle aus, bleiben die übrigen Aufgaben stehen und ein Hinweis nennt die Lücke.
+- **`GET /v1/approval-stages/mine`** liefert zusätzlich Titel, Abteilung und Mannschaft des Beitrags, gelesen mit den Rechten der Person. Die Route nennt nur noch Stufen, die die Person selbst noch entscheiden kann und deren Gruppe Social Media nutzt (`services/decidableStages.ts`, Gegenstück zu `authz.can_decide_stage`).
+- **Links mit Gruppe:** `withScope()` hängt Verein und Bereich an die Adresse, `middleware/groupLink.global.ts` wählt sie aus. So stimmt die Gruppe auch in einem neuen Tab.
+- **`/freigaben`** nennt jetzt den Beitrag. Inhalt und Bild fehlen dort weiterhin und gehören ins Social-Media-Paket.
+- **Letztes Spiel und nächste Termine** gelten für die gewählte Gruppe. Termine kommen aus `fixtures` und `club_events`. Spiele ohne bekanntes Heimrecht fehlen als letztes Spiel, weil offen ist, welches Ergebnis das eigene ist. „Spiel öffnen“ erscheint nur mit einer Veo-Auswertung. Trainings fehlen, weil `playerboard_trainings` nur im Nachhinein erfasst wird und kein Datum in der Zukunft zulässt.
+- **Startgruppe:** Ohne Rolle im Verein beginnt die Person in ihrer eigenen Abteilung oder Mannschaft. Eine gemerkte Auswahl bleibt.
+- **Umgezogen nach „Beiträge“:** Kennzahlen, Vorschläge und Wochenplan. Die kompakte PlayerBoard-Zusammenfassung ist entfallen, seine Übersicht zeigt sie ohnehin.
+- **Entfallen auf der Startseite:** die Liste „Aktuelle Beiträge“ und der Hinweis, dass Social Media nicht aktiviert ist. Angebote für Module kommen mit PR 5.
+
+Geprüft mit Playwright als Vereinsmitarbeiterin, Trainer in zwei Vereinen und Spielerin, je Desktop und 390 px: Öffnen einer Aufgabe wechselt Gruppe, Seite und Marke; eine Person ohne Freigaberecht sieht keine Aufgabe; ein Ladefehler erscheint als Fehler. Das war ein einmaliger lokaler Lauf.

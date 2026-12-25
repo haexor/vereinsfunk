@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { CheckCircle2, Clock3, FileText } from '@lucide/vue'
 import { MediaAssetSummarySchema, TextWorkshopDraftRowSchema, type MediaAssetSummary } from '@vereinsfunk/contracts'
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
 const api = useApiClient()
-const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId } = await useActiveScope()
+const activeScope = await useActiveScope()
+const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organizationTimezone: timezone } = activeScope
+const { stats, weekDays, failed: overviewFailed, ready: overviewReady } = usePostsOverview(activeScope)
 const posts = ref<{ id: string; status: string; created_at: string; current_version_id: string | null }[]>([])
 const workshopDrafts = ref<z.infer<typeof TextWorkshopDraftRowSchema>[]>([])
 const postsLoading = ref(true)
@@ -80,7 +83,7 @@ const { ready } = useScopedLoad(() => `${activeOrganizationId.value}:${activeDep
   if (!isLatest()) return
   await loadMedia()
 })
-await ready
+await Promise.all([ready, overviewReady])
 
 const deletingId = ref<string | null>(null)
 const deleteError = ref('')
@@ -123,6 +126,12 @@ async function deleteWorkshopDraft(draft: z.infer<typeof TextWorkshopDraftRowSch
       </div>
       <NuxtLink to="/erstellen" class="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white">Beitrag erstellen</NuxtLink>
     </header>
+    <p v-if="overviewFailed" role="alert" class="card mb-7 p-5 text-sm text-destructive">Die Kennzahlen konnten nicht geladen werden. Bitte lade die Seite neu.</p>
+    <section v-else-if="stats" class="mb-7 grid grid-cols-3 gap-2 sm:gap-3" aria-label="Kennzahlen">
+      <KpiCard :value="stats.published" label="Veröffentlicht" :icon="CheckCircle2" icon-class="bg-emerald-100 text-emerald-700" />
+      <KpiCard :value="stats.openApprovals" label="Offene Freigaben" :icon="Clock3" icon-class="bg-amber-100 text-amber-700" />
+      <KpiCard :value="stats.scheduledNext7Days" label="Geplant, nächste 7 Tage" :icon="FileText" icon-class="bg-sky-100 text-sky-700" />
+    </section>
     <p v-if="deleteError" class="mb-4 text-sm text-amber-800">{{ deleteError }}</p>
     <div class="card divide-y">
       <p v-if="postsLoading" class="p-8 text-sm text-[#727a75]">Lade Beiträge …</p>
@@ -158,6 +167,11 @@ async function deleteWorkshopDraft(draft: z.infer<typeof TextWorkshopDraftRowSch
         </button>
       </div>
       <EmptyState v-if="!postsLoading && !workshopDraftsLoading && !postsError && !workshopDraftsError && !posts.length && !workshopDrafts.length">Noch keine Beiträge. Starte in der Textwerkstatt.</EmptyState>
+    </div>
+
+    <div class="mt-8 space-y-7">
+      <ContentSuggestionList :organization-id="activeOrganizationId" :department-id="activeDepartmentId" :team-id="activeTeamId" :timezone="timezone" />
+      <DashboardWeekPlan :days="weekDays" :timezone="timezone" :error="overviewFailed" />
     </div>
 
     <div class="mt-8 flex items-center justify-between">

@@ -5,16 +5,29 @@ import { defaultScope, findValidScope, fromScopeSelection, parseActiveScope, sel
 const SCOPES = [
   {
     organizationId: 'verein-1',
+    organizationRoles: [] as string[],
     departments: [
-      { id: 'fussball', teams: [{ id: 'u13', roles: ['team_manager'] }, { id: 'u15', roles: [] }] },
-      { id: 'handball', teams: [] },
+      { id: 'fussball', roles: [] as string[], teams: [{ id: 'u13', roles: ['team_manager'] }, { id: 'u15', roles: [] }] },
+      { id: 'handball', roles: [] as string[], teams: [] },
     ],
   },
 ]
 
 describe('useScope', () => {
-  it('starts at the organization, not implicitly at its first department', () => {
-    expect(defaultScope(SCOPES)).toEqual({ organizationId: 'verein-1', departmentId: null, teamId: null })
+  it('starts people with an organization role at the organization, not implicitly at its first department', () => {
+    expect(defaultScope([{ ...SCOPES[0]!, organizationRoles: ['organization_owner'] }])).toEqual({ organizationId: 'verein-1', departmentId: null, teamId: null })
+  })
+
+  it('starts everyone else where they have a role, the department before its team', () => {
+    expect(defaultScope(SCOPES)).toEqual({ organizationId: 'verein-1', departmentId: 'fussball', teamId: 'u13' })
+    const [fussball, handball] = SCOPES[0]!.departments
+    expect(defaultScope([{ ...SCOPES[0]!, departments: [fussball!, { ...handball!, roles: ['department_admin'] }] }]))
+      .toEqual({ organizationId: 'verein-1', departmentId: 'handball', teamId: null })
+  })
+
+  it('falls back to the organization without any role below it', () => {
+    expect(defaultScope([{ ...SCOPES[0]!, departments: [] }])).toEqual({ organizationId: 'verein-1', departmentId: null, teamId: null })
+    expect(defaultScope([])).toBeNull()
   })
 
   it('keeps both the organization context and an accessible department context valid', () => {
@@ -75,7 +88,7 @@ describe('useScope', () => {
 
     it.each([
       ['a remembered team', { organizationId: 'verein-1', departmentId: 'fussball', teamId: 'u13' }],
-      ['the default organization', null],
+      ['the default group', null],
     ])('keeps the same object for %s when a page asks again', async (_label, remembered) => {
       stubNuxt(remembered)
       const first = (await useScope()).value

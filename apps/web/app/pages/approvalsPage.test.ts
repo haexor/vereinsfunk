@@ -12,4 +12,11 @@ describe('Freigaben', () => {
     expect(page).toContain("error.code === 'approval_invalidated'")
     expect(page).toMatch(/approval_invalidated'\) \{\n\s+actionError\.value = '[^']+'\n\s+await load\(\)/)
   })
+
+  it('nennt den Beitrag, ueber den entschieden wird', () => {
+    const page = readFileSync(join(PAGES_DIR, 'freigaben.vue'), 'utf8')
+
+    expect(page).toContain('AssignedApprovalStageSchema.array()')
+    expect(page).toContain("{{ stageItem.post?.title || 'Ohne Titel' }}")
+  })
 })
