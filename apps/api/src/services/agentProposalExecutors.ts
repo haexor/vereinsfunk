@@ -150,6 +150,8 @@ export async function executeAgentProposal(
       if (attachments.error) throw attachments.error
       if ((attachments.data ?? []).length > 0) throw new AgentProposalExecutionError(422, 'text_candidate_with_media_requires_text_workshop')
       const accepted = await service.rpc('accept_text_generation_candidate', { p_candidate_id: textCandidateInput!.candidateId, p_actor_user_id: request.auth!.userId, p_media_derivative_ids: null })
+      // Wie in routes/textWorkshop.ts: der Beitrag wird gerade veroeffentlicht oder ist es schon.
+      if (accepted.error?.message.includes('invalid_status')) throw new AgentProposalExecutionError(409, 'invalid_status')
       if (accepted.error) throw accepted.error
       resultId = z.object({ postVersionId: UuidSchema }).parse(accepted.data).postVersionId
     }
