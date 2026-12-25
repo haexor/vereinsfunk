@@ -20,6 +20,18 @@ Es gibt zwei unabhängige Schutzschichten:
 Das Deaktivieren löscht keine Kanäle und ändert keine bereits wartenden Veröffentlichungen. Es
 verhindert nur neue Sendevorgänge, bis ein Plattform-Admin bewusst wieder aktiviert.
 
+## Einplanung und Freigabe
+
+Beim Ausführen prüft `claim_publication_for_execution` erneut, was beim Einplanen galt. Ist die
+eingeplante Fassung nicht mehr die aktuelle oder ihre Freigabe invalidiert, wird die Einplanung
+storniert (`cancelled`, mit Versuchszeile) und die API antwortet mit `409 version_not_current` bzw.
+`409 approval_invalidated`. Bei invalidierter Freigabe geht der Beitrag zurück auf
+`changes_requested`; nach erneuter Freigabe lässt sich dieselbe Fassung wieder einplanen.
+
+Instagram lädt Bilder asynchron: vor `media_publish` fragt der Publisher den Containerstatus bis zu
+15-mal ab. Ein Aufruf dauert dadurch bis zu einer halben Minute länger, bei hängenden
+Statusabfragen rund 100 Sekunden. Reverse-Proxys vor der API müssen das zulassen.
+
 ## Meta aktivieren
 
 1. In Meta for Developers eine Vereinsfunk-App anlegen und die beiden exakten Callback-URLs

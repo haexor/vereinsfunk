@@ -37,7 +37,7 @@ describe('Paket 025: Inhalts-Pipeline schliessen (Entwurfserzeugung und Veroeffe
     if (table === 'face_regions') return chain({ data: (mediaOverrides.faces as unknown[] | undefined) ?? [], error: null })
     if (table === 'consent_records') return chain({ data: (mediaOverrides.consents as unknown[] | undefined) ?? [], error: null })
     if (table === 'directory_people') return chain({ data: (mediaOverrides.people as unknown[] | undefined) ?? [], error: null })
-    return null
+    return table === 'posts' ? { update: () => chain({ data: null, error: null }) } : null
   }
 
   function readOnlyClients(overrides: Record<string, unknown> = {}, mediaOverrides: Record<string, unknown> = {}): SupabaseClientFactory {

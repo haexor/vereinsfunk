@@ -80,6 +80,7 @@ describe('MetaPublisher', () => {
   it('builds an Instagram carousel from multiple photos before publishing the parent container', async () => {
     const calls: [string, RequestInit][] = []
     const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.includes('fields=status_code')) return Response.json({ status_code: 'FINISHED' })
       calls.push([url, init])
       if (calls.length <= 3) return Response.json({ id: `item-${calls.length}` })
       if (calls.length === 4) return Response.json({ id: 'container-1' })
@@ -156,7 +157,8 @@ describe('MetaPublisher', () => {
 
   it('carries the created container ID when a single-photo Instagram media_publish fails', async () => {
     let calls = 0
-    const fetchImpl = vi.fn(async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url.includes('fields=status_code')) return Response.json({ status_code: 'FINISHED' })
       calls += 1
       return calls === 1 ? Response.json({ id: 'container-1' }) : new Response('', { status: 500 })
     }) as unknown as typeof fetch
@@ -269,6 +271,16 @@ describe('RealMetaOAuthClient', () => {
       expect((init.headers as Record<string, string>).authorization).toBe('Bearer user-token')
       expect(init.signal).toBeInstanceOf(AbortSignal)
     }
+  })
+
+  it.each([[429], [500], [503]])('does not judge the token when Meta answers %d', async (status) => {
+    const fetchImpl = vi.fn(async () => new Response('', { status })) as unknown as typeof fetch
+    await expect(client(fetchImpl).verifyToken('user-token')).rejects.toThrow(`(${status})`)
+  })
+
+  it.each([[200, true], [400, false], [401, false], [403, false]])('reads %d as valid: %s', async (status, valid) => {
+    const fetchImpl = vi.fn(async () => new Response('{}', { status })) as unknown as typeof fetch
+    await expect(client(fetchImpl).verifyToken('user-token')).resolves.toEqual({ valid })
   })
 
   it('aborts a Meta call that exceeds the configured timeout', async () => {

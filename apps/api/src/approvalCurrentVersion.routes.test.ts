@@ -61,3 +61,52 @@ describe('POST /v1/post-versions/:id/request-approval -- version check', () => {
     expect(response.json()).toMatchObject({ error: 'version_not_current' })
   })
 })
+
+describe('approval decisions on an outdated request', () => {
+  const ID = 'a1000000-4000-4000-8000-000000000001'
+
+  for (const error of ['version_not_current', 'stage_not_open']) {
+    it(`maps ${error} of a decision to 409`, async () => {
+      const app = await startApp({ supabaseClients: rpcFailingClients(error) })
+      const response = await app.inject({
+        method: 'POST', url: `/v1/approval-stages/${ID}/decide`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` },
+        payload: { decision: 'approved' },
+      })
+      expect(response.statusCode).toBe(409)
+      expect(response.json()).toMatchObject({ error })
+    })
+  }
+
+  it('maps version_not_current of a re-resolution to 409', async () => {
+    const app = await startApp({ supabaseClients: rpcFailingClients('version_not_current') })
+    const response = await app.inject({
+      method: 'POST', url: `/v1/approval-requests/${ID}/reresolve`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` },
+      payload: { reason: 'Pruefer ist ausgeschieden' },
+    })
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: 'version_not_current' })
+  })
+
+  it('maps invalid_status to 409 when a candidate is accepted for a post that is already being published', async () => {
+    const clients: SupabaseClientFactory = {
+      forUser: () => ({
+        from: (table: string) => chain({
+          data: table === 'generation_candidates'
+            ? { organization_id: ORGANIZATION_ID, composition_session_id: ID }
+            : { department_id: DEPARTMENT_ID, team_id: null, post_id: POST_ID },
+          error: null,
+        }),
+      }) as unknown as SupabaseClient,
+      forService: () => ({
+        from: () => chain({ data: [], error: null }),
+        rpc: async () => ({ data: null, error: { message: 'invalid_status' } }),
+      }) as unknown as SupabaseClient,
+    }
+    const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
+    const response = await app.inject({
+      method: 'POST', url: `/v1/text-workshop/candidates/${ID}/accept`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` },
+    })
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: 'invalid_status' })
+  })
+})

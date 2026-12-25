@@ -132,6 +132,8 @@ export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteCo
       // Der Antrag wurde inzwischen invalidiert (Medium, Spielplan, Einwilligung geaendert) -- ein
       // Zustandskonflikt, kein Serverfehler.
       if (rpc.error.message.includes('approval_invalidated')) return reply.code(409).send({ error: 'approval_invalidated', correlationId: request.id })
+      if (rpc.error.message.includes('stage_not_open')) return reply.code(409).send({ error: 'stage_not_open', correlationId: request.id })
+      if (rpc.error.message.includes('version_not_current')) return reply.code(409).send({ error: 'version_not_current', correlationId: request.id })
       throw rpc.error
     }
     return reply.code(200).send(
@@ -157,6 +159,7 @@ export function registerApprovalRoutes(app: FastifyInstance, context: ApiRouteCo
       if (rpc.error.message.includes('insufficient_permission')) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
       if (rpc.error.message.includes('author_cannot_reresolve')) return reply.code(403).send({ error: 'author_cannot_reresolve', correlationId: request.id })
       if (rpc.error.message.includes('invalid_status')) return reply.code(409).send({ error: 'invalid_status', correlationId: request.id })
+      if (rpc.error.message.includes('version_not_current')) return reply.code(409).send({ error: 'version_not_current', correlationId: request.id })
       if (rpc.error.message.includes('route_has_rejected_stage')) return reply.code(409).send({ error: 'route_has_rejected_stage', correlationId: request.id })
       if (rpc.error.message.includes('ambiguous_stage_mapping')) return reply.code(409).send({ error: 'ambiguous_stage_mapping', correlationId: request.id })
       if (rpc.error.message.includes('reason_required')) return reply.code(400).send({ error: 'reason_required', correlationId: request.id })

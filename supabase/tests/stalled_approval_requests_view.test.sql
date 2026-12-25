@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(8);
 
 set local role postgres;
 
@@ -22,10 +22,10 @@ insert into public.organization_memberships (organization_id, user_id, role) val
   ('67000000-1000-4000-8000-000000000001', '67000000-0000-4000-8000-000000000001', 'organization_admin'),
   ('67000000-1000-4000-8000-000000000002', '67000000-0000-4000-8000-000000000002', 'organization_admin');
 
-insert into public.posts (id, organization_id, department_id, status, created_by) values
-  ('67000000-2000-4000-8000-000000000001', '67000000-1000-4000-8000-000000000001', '67000000-1100-4000-8000-000000000001', 'draft_ready', '67000000-0000-4000-8000-000000000001'),
-  ('67000000-2000-4000-8000-000000000002', '67000000-1000-4000-8000-000000000001', '67000000-1100-4000-8000-000000000001', 'draft_ready', '67000000-0000-4000-8000-000000000001'),
-  ('67000000-2000-4000-8000-000000000003', '67000000-1000-4000-8000-000000000001', '67000000-1100-4000-8000-000000000001', 'draft_ready', '67000000-0000-4000-8000-000000000001');
+insert into public.posts (id, organization_id, department_id, status, created_by, current_version_id) values
+  ('67000000-2000-4000-8000-000000000001', '67000000-1000-4000-8000-000000000001', '67000000-1100-4000-8000-000000000001', 'awaiting_approval', '67000000-0000-4000-8000-000000000001', '67000000-3000-4000-8000-000000000001'),
+  ('67000000-2000-4000-8000-000000000002', '67000000-1000-4000-8000-000000000001', '67000000-1100-4000-8000-000000000001', 'awaiting_approval', '67000000-0000-4000-8000-000000000001', '67000000-3000-4000-8000-000000000002'),
+  ('67000000-2000-4000-8000-000000000003', '67000000-1000-4000-8000-000000000001', '67000000-1100-4000-8000-000000000001', 'awaiting_approval', '67000000-0000-4000-8000-000000000001', '67000000-3000-4000-8000-000000000003');
 insert into public.post_versions (id, organization_id, post_id, version_number, source_facts_snapshot, effective_config_snapshot, created_by_type, created_by_user_id) values
   ('67000000-3000-4000-8000-000000000001', '67000000-1000-4000-8000-000000000001', '67000000-2000-4000-8000-000000000001', 1, '{}', '{}', 'user', '67000000-0000-4000-8000-000000000001'),
   ('67000000-3000-4000-8000-000000000002', '67000000-1000-4000-8000-000000000001', '67000000-2000-4000-8000-000000000002', 1, '{}', '{}', 'user', '67000000-0000-4000-8000-000000000001'),
@@ -79,6 +79,24 @@ select set_config('request.jwt.claim.sub', '67000000-0000-4000-8000-000000000002
 select is(
   (select count(*)::integer from public.stalled_approval_requests where organization_id = '67000000-1000-4000-8000-000000000001'),
   0, 'a member of a foreign organization sees no rows for this organization (RLS)'
+);
+
+-- 7-8: was nicht mehr entschieden werden kann, haengt nicht -- weder die ueberfaellige Stufe einer
+-- abgeloesten Fassung noch die eines Beitrags, der nicht mehr auf Freigabe wartet.
+set local role postgres;
+insert into public.post_versions (id, organization_id, post_id, version_number, source_facts_snapshot, effective_config_snapshot, created_by_type, created_by_user_id) values
+  ('67000000-3000-4000-8000-000000000022', '67000000-1000-4000-8000-000000000001', '67000000-2000-4000-8000-000000000002', 2, '{}', '{}', 'user', '67000000-0000-4000-8000-000000000001');
+update public.posts set current_version_id = '67000000-3000-4000-8000-000000000022' where id = '67000000-2000-4000-8000-000000000002';
+update public.posts set status = 'changes_requested' where id = '67000000-2000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '67000000-0000-4000-8000-000000000001', true);
+select is(
+  (select count(*)::integer from public.stalled_approval_requests where id = '67000000-4000-4000-8000-000000000002'),
+  0, 'an overdue stage of an older version is not listed'
+);
+select is(
+  (select count(*)::integer from public.stalled_approval_requests where id = '67000000-4000-4000-8000-000000000003'),
+  0, 'a request of a post that no longer awaits approval is not listed'
 );
 
 select * from finish();

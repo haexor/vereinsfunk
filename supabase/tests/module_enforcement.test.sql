@@ -35,6 +35,7 @@ insert into public.post_versions (id, organization_id, post_id, version_number, 
   ('51010000-3000-4000-8000-000000000001', '51010000-1000-4000-8000-000000000001', '51010000-2000-4000-8000-000000000001', 1, '{}', '{}', 'user', '51010000-0000-4000-8000-000000000001'),
   ('51010000-3000-4000-8000-000000000002', '51010000-1000-4000-8000-000000000001', '51010000-2000-4000-8000-000000000001', 2, '{}', '{}', 'user', '51010000-0000-4000-8000-000000000001'),
   ('51010000-3000-4000-8000-000000000003', '51010000-1000-4000-8000-000000000001', '51010000-2000-4000-8000-000000000002', 1, '{}', '{}', 'user', '51010000-0000-4000-8000-000000000001');
+update public.posts set current_version_id = '51010000-3000-4000-8000-000000000001' where id = '51010000-2000-4000-8000-000000000001';
 insert into public.social_connections (id, organization_id, platform, external_account_id, display_name) values
   ('51010000-8000-4000-8000-000000000001', '51010000-1000-4000-8000-000000000001', 'instagram', 'ext-module', 'SV Modul');
 insert into public.publications (id, organization_id, post_version_id, social_connection_id, platform, status, idempotency_key) values
