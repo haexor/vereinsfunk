@@ -34,13 +34,19 @@ export class FakePublisher implements SocialPublisher {
   async reconcile(input: PublicationReference): Promise<PublicationResult> { return [...this.publications.values()].find((result) => result.externalId === input.externalId) ?? { externalId: input.externalId ?? `unknown_${input.publicationId}`, status: 'unknown' } }
 }
 
-export interface MetaPublisherOptions { graphVersion: string; accessToken: string; instagramAccountId?: string; facebookPageId?: string; timeoutMs?: number; fetch?: typeof fetch }
+export interface MetaPublisherOptions { graphVersion: string; accessToken: string; instagramAccountId?: string; facebookPageId?: string; timeoutMs?: number; fetch?: typeof fetch; delay?: (ms: number) => Promise<void> }
 // Meta antwortet auf einen Publish-Aufruf normalerweise deutlich schneller -- ohne Abbruch haengt
 // der aufrufende API-Request bis zum Socket-Timeout (dieselbe Lehre wie bei RealMetaOAuthClient).
 const META_PUBLISH_TIMEOUT_MS = 15_000
 // Systemgrenze zum Meta-Provider (AGENTS.md: "Alle Systemgrenzen werden mit Zod validiert") --
 // jeder schreibende Graph-Aufruf antwortet mit derselben Huelle: genau einer nichtleeren id.
 const MetaWriteResponseSchema = z.object({ id: z.string().min(1) })
+const MetaContainerStatusSchema = z.object({ status_code: z.string() })
+// Rund eine halbe Minute: Fotos sind meist nach wenigen Sekunden fertig, und der Aufrufer wartet im
+// selben API-Request. Kuerzeres Limit je Abfrage, damit eine haengende nicht das ganze Budget nimmt.
+const CONTAINER_STATUS_ATTEMPTS = 15
+const CONTAINER_STATUS_INTERVAL_MS = 2_000
+const CONTAINER_STATUS_TIMEOUT_MS = 5_000
 
 // Der Karussell-Fluss (Plan 047, PR 2) macht pro Beitrag N+2 statt einem einzigen Schreibaufruf.
 // Meta kennt fuer die Content-Publishing-Endpunkte keine Idempotenzkennung -- input.idempotencyKey
@@ -59,7 +65,12 @@ export class MetaPublishError extends Error {
 export class MetaPublisher implements SocialPublisher {
   private readonly request: typeof fetch
   private readonly timeoutMs: number
-  constructor(private readonly options: MetaPublisherOptions) { this.request = options.fetch ?? fetch; this.timeoutMs = options.timeoutMs ?? META_PUBLISH_TIMEOUT_MS }
+  private readonly delay: (ms: number) => Promise<void>
+  constructor(private readonly options: MetaPublisherOptions) {
+    this.request = options.fetch ?? fetch
+    this.timeoutMs = options.timeoutMs ?? META_PUBLISH_TIMEOUT_MS
+    this.delay = options.delay ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms) }))
+  }
   async validate(input: PublicationInput): Promise<ValidationResult> {
     if (input.platform !== 'instagram' && input.platform !== 'facebook') return { valid: false, errors: ['Meta publisher does not support this platform'] }
     const fake = new FakePublisher(); const base = await fake.validate(input)
@@ -77,6 +88,21 @@ export class MetaPublisher implements SocialPublisher {
     const parsed = MetaWriteResponseSchema.safeParse(await response.json())
     if (!parsed.success) throw new Error(`Meta ${label} response did not contain an ID; reconcile before retrying`)
     return parsed.data.id
+  }
+  // Meta laedt das Bild erst nach der Antwort auf /media; ein zu frueher media_publish scheitert mit
+  // einem 4xx, das die Route als falsche Eingabe verbuchte. Ausser bei einer abgelehnten Abfrage
+  // steht deshalb bewusst kein HTTP-Status in den Meldungen: der Ausgang gilt dort als unbekannt.
+  private async waitUntilContainerReady(url: string, headers: Record<string, string>): Promise<void> {
+    for (let attempt = 1; attempt <= CONTAINER_STATUS_ATTEMPTS; attempt += 1) {
+      if (attempt > 1) await this.delay(CONTAINER_STATUS_INTERVAL_MS)
+      const response = await this.request(url, { headers, signal: AbortSignal.timeout(Math.min(this.timeoutMs, CONTAINER_STATUS_TIMEOUT_MS)) }).catch(() => undefined)
+      if (!response || response.status === 429 || response.status >= 500) continue
+      if (!response.ok) throw new Error(`Meta container status failed (${response.status})`)
+      const statusCode = MetaContainerStatusSchema.safeParse(await response.json().catch(() => undefined)).data?.status_code
+      if (statusCode === 'FINISHED') return
+      if (statusCode === 'ERROR' || statusCode === 'EXPIRED') throw new Error(`Meta container processing ended with ${statusCode}`)
+    }
+    throw new Error('Meta container was not ready in time; reconcile before retrying')
   }
   async publish(input: PublicationInput): Promise<PublicationResult> {
     const validation = await this.validate(input); if (!validation.valid) throw new Error(validation.errors.join(', '))
@@ -102,6 +128,7 @@ export class MetaPublisher implements SocialPublisher {
           const childIds: string[] = []
           for (const item of input.media) childIds.push(await step(`${base}/${target}/media`, new URLSearchParams({ image_url: item.grantUrl, is_carousel_item: 'true' }), 'carousel item creation'))
           const containerId = await step(`${base}/${target}/media`, new URLSearchParams({ media_type: 'CAROUSEL', caption: input.caption, children: childIds.join(',') }), 'carousel container creation')
+          await this.waitUntilContainerReady(`${base}/${containerId}?fields=status_code`, headers)
           const externalId = await step(`${base}/${target}/media_publish`, new URLSearchParams({ creation_id: containerId }), 'carousel publish')
           return { externalId, status: 'published', completedSteps: completed }
         }
@@ -138,6 +165,7 @@ export class MetaPublisher implements SocialPublisher {
     let containerId: string | undefined
     try {
       containerId = await this.post(endpoint, body, headers, 'publish request')
+      await this.waitUntilContainerReady(`${base}/${containerId}?fields=status_code`, headers)
       const externalId = await this.post(`${base}/${target}/media_publish`, new URLSearchParams({ creation_id: containerId }), headers, 'media_publish')
       return { externalId, status: 'published' }
     } catch (err) {
@@ -284,8 +312,9 @@ export class RealMetaOAuthClient implements MetaOAuthClient {
   async verifyToken(accessToken: string): Promise<{ valid: boolean }> {
     // Ein Netzwerk-/Timeout-Fehler wird bewusst durchgereicht statt zu valid: false zu werden: er
     // ist keine Aussage ueber das Token, und der Verify-Endpunkt wuerde den Kanal sonst wegen einer
-    // Stoerung bei Meta auf action_required setzen.
+    // Stoerung bei Meta auf action_required setzen. Dasselbe gilt fuer Ratenlimit und Serverfehler.
     const response = await this.getWithToken('me', accessToken)
+    if (response.status === 429 || response.status >= 500) throw new Error(`Meta token verification failed (${response.status})`)
     return { valid: response.ok }
   }
 }

@@ -148,6 +148,8 @@ export function registerPublishingRoutes(app: FastifyInstance, context: ApiRoute
     if (claim.error) throw claim.error
     if (claim.data === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (claim.data === 'module_disabled') return reply.code(403).send({ error: 'module_disabled', module: 'social_media', correlationId: request.id })
+    // Neue Fassung oder invalidierte Freigabe seit dem Einplanen: die Einplanung ist damit storniert.
+    if (claim.data === 'approval_invalidated' || claim.data === 'version_not_current') return reply.code(409).send({ error: claim.data, correlationId: request.id })
     if (claim.data !== 'claimed') return reply.code(409).send({ error: 'invalid_status', correlationId: request.id })
 
     // Nach dem CAS ist die Zeile beansprucht -- jeder Abbruch vor publisher.publish() muss sie
@@ -264,6 +266,11 @@ export function registerPublishingRoutes(app: FastifyInstance, context: ApiRoute
       let published = await markPublished()
       if (published.error) published = await markPublished()
       if (published.error) request.log.error({ err: published.error, correlationId: request.id, publicationId: params.id, externalId: result.externalId }, 'publications status update failed after publish')
+      // Der Beitrag selbst folgt nur, solange genau diese Fassung noch die eingeplante ist.
+      if (result.status === 'published') {
+        const markPost = await service.from('posts').update({ status: 'published' }).eq('id', post.data.id as string).eq('status', 'scheduled').eq('current_version_id', version.data.id as string)
+        if (markPost.error) request.log.error({ err: markPost.error, correlationId: request.id, publicationId: params.id }, 'posts status update failed after publish')
+      }
       // Auch ein geglueckter Mehrfoto-Ablauf hat mehr erzeugt als die eine externalId: die
       // Facebook-Fotos bleiben eigene, adressierbare Objekte auf der Seite, und die
       // Instagram-Container sind der einzige Beleg, wie der Beitrag zusammengesetzt wurde. Ohne sie
