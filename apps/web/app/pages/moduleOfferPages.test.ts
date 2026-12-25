@@ -10,11 +10,24 @@ describe('plan page', () => {
     expect(page).toContain('plan.includedModules')
   })
 
-  it('reloads the modules after a plan change, so a lock disappears right away', () => {
-    expect(page).toContain('Promise.all([reload(), refreshModules()])')
+  it('loads the modules together with the plan, so both and the locks always match', () => {
+    expect(page).toMatch(/StorageUsageResponseSchema\),\n\s+refreshModules\(\),\n\s+\]\)/)
   })
 
   it('says why a plan without Social Media cannot be chosen yet', () => {
     expect(page).toContain("error.code === 'module_has_active_publications'")
+  })
+})
+
+describe('offer page', () => {
+  const page = read('./modul-inaktiv.vue')
+
+  it('moves on only when the modules of the club are known, and without trapping the back button', () => {
+    expect(page).toContain('loaded.value && isEnabled(module.value)')
+    expect(page).toContain('{ replace: true }')
+  })
+
+  it('leads into the module when it was opened from a lock', () => {
+    expect(page).toContain("resolveSafeRedirect(route.query.von, definition.value?.navigation[0]?.to ?? '/')")
   })
 })

@@ -12,7 +12,7 @@ import { resolveSafeRedirect } from '../utils/safeRedirect'
 const route = useRoute()
 const api = useApiClient()
 const { organizationId } = await useActiveScope()
-const { entries, isEnabled, explanation, canChangePlan } = await useScopeModules()
+const { entries, loaded, isEnabled, explanation, canChangePlan } = await useScopeModules()
 const module = computed(() => AppModuleSchema.safeParse(route.query.modul).data ?? null)
 const definition = computed(() => (module.value ? appModuleRegistry[module.value] : null))
 const label = computed(() => definition.value?.label ?? 'Dieses Modul')
@@ -35,18 +35,20 @@ const matchingPlans = computed(() => (plans.value && module.value ? plansWithMod
 const planTo = computed(() =>
   organizationId.value ? withScope('/einstellungen/tarif', { organizationId: organizationId.value, departmentId: null, teamId: null }) : '/einstellungen/tarif')
 
-// Wirkt das Modul (Bereich gewechselt, Tarif geaendert), geht es zur urspruenglichen Seite.
+// Wirkt das Modul (Bereich gewechselt, Tarif geaendert), geht es zur urspruenglichen Seite, vom Schloss aus
+// ins Modul. Vor dem Laden gaelte jedes Modul als aktiv. replace: sonst fuehrte "Zurueck" immer wieder hierher.
 watch(
-  () => (module.value ? isEnabled(module.value) : false),
+  () => (module.value ? loaded.value && isEnabled(module.value) : false),
   (enabled) => {
-    if (enabled) void navigateTo(resolveSafeRedirect(route.query.von, '/'))
+    if (enabled) void navigateTo(resolveSafeRedirect(route.query.von, definition.value?.navigation[0]?.to ?? '/'), { replace: true })
   },
   { immediate: true },
 )
 </script>
 
 <template>
-  <section class="card mx-auto max-w-xl p-8 text-center">
+  <p v-if="!loaded" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
+  <section v-else class="card mx-auto max-w-xl p-8 text-center">
     <span class="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-muted text-foreground">
       <component :is="definition?.icon ?? Blocks" :size="22" />
     </span>

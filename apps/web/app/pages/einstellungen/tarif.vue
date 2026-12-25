@@ -58,10 +58,12 @@ const { reload, ready } = useScopedLoad(() => (canView.value ? organizationId.va
   loading.value = true
   errorMessage.value = ''
   try {
+    // Die Module haengen am Tarif: mitladen, damit sie zu ihm passen und Schloesser in der Leiste sofort stimmen.
     const [summaryResponse, plansResponse, storageResponse] = await Promise.all([
       api.request('/v1/subscription', { query: { organizationId: currentOrganizationId } }, SubscriptionSummarySchema),
       api.request('/v1/subscription/plans', {}, SubscriptionPlanSchema.array()),
       api.request('/v1/storage/usage', { query: { organizationId: currentOrganizationId } }, StorageUsageResponseSchema),
+      refreshModules(),
     ])
     if (!isLatest()) return
     summary.value = summaryResponse
@@ -83,8 +85,7 @@ async function changePlan() {
   try {
     const body = ChangeSubscriptionPlanRequestSchema.parse({ planKey: selectedPlanKey.value })
     await api.request('/v1/subscription/plan', { method: 'POST', body: { organizationId: organizationId.value, ...body } })
-    // Die Module haengen am Tarif: Schloesser und Bereiche in der Leiste gelten sofort.
-    await Promise.all([reload(), refreshModules()])
+    await reload()
   } catch (error) {
     actionError.value = error instanceof ApiRequestError && error.code === 'module_has_active_publications'
       ? 'Dieser Tarif enthält Social Media nicht. Der Wechsel geht erst, wenn keine Veröffentlichungen mehr eingeplant sind oder laufen.'

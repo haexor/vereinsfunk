@@ -27,7 +27,7 @@ describe('useScopeModules', () => {
     vi.unstubAllGlobals()
   })
 
-  it('ignores a late response after switching organizations and switching back', async () => {
+  async function setup() {
     const scope = ref({ organizationId: ORGANIZATION_A, departmentId: null })
     const states = new Map<string, Ref<unknown>>()
     const request = vi.fn(async (path: string) => entriesFor(path.includes(ORGANIZATION_B) ? ORGANIZATION_B : ORGANIZATION_A))
@@ -42,7 +42,26 @@ describe('useScopeModules', () => {
     vi.stubGlobal('useScope', async () => scope)
     vi.stubGlobal('useSession', async () => ref(null))
 
-    const modules = await useScopeModules()
+    return { scope, request, modules: await useScopeModules() }
+  }
+
+  it('keeps the known modules while the same organization reloads, but not after a switch', async () => {
+    const { scope, modules } = await setup()
+    expect(modules.loaded.value).toBe(true)
+    const reloading = modules.refresh()
+    expect([modules.loaded.value, modules.entries.value?.[0]?.scopeId]).toEqual([true, ORGANIZATION_A])
+    await reloading
+
+    scope.value = { organizationId: ORGANIZATION_B, departmentId: null }
+    expect(modules.loaded.value).toBe(false)
+    const loading = modules.refresh()
+    expect([modules.loaded.value, modules.entries.value]).toEqual([false, null])
+    await loading
+    expect([modules.loaded.value, modules.entries.value?.[0]?.scopeId]).toEqual([true, ORGANIZATION_B])
+  })
+
+  it('ignores a late response after switching organizations and switching back', async () => {
+    const { scope, request, modules } = await setup()
     expect(modules.entries.value?.[0]?.scopeId).toBe(ORGANIZATION_A)
 
     let resolveB: (value: ModuleEntries) => void = () => {}

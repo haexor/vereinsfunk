@@ -32,7 +32,11 @@ export async function useScopeModules() {
     const generation = ++refreshGeneration.value
     // Do not let the previous organization's modules affect navigation while this request is
     // in flight. This also makes an organization switch fail open (unknown) as documented.
-    entries.value = null
+    // Reloading the same organization keeps its modules, so the navigation does not flicker.
+    if (loadedFor.value !== organizationId) {
+      entries.value = null
+      loadedFor.value = null
+    }
     try {
       const result = await api.request(
         `/v1/organizations/${organizationId}/scope-modules`,
@@ -63,6 +67,10 @@ export async function useScopeModules() {
 
   await ensureLoaded()
 
+  // Geladen oder daran gescheitert; davor heisst entries = null nur "noch unterwegs".
+  const loaded = computed(
+    () => loadedFor.value !== null && loadedFor.value === scope.value?.organizationId,
+  )
   const active = computed(() =>
     scope.value ? scopeModulesFor(entries.value ?? [], scope.value) : null,
   )
@@ -100,6 +108,7 @@ export async function useScopeModules() {
 
   return {
     entries,
+    loaded,
     active,
     enabled,
     isEnabled,
