@@ -6,6 +6,14 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# Two pushes in quick succession must not race for `latest`: whichever merge job finished last won,
+# even if it was the older commit. Never cancelled, because a run stopped halfway leaves the three
+# images at different commits. A waiting run that GitHub drops in favour of a newer one published
+# nothing, and the newer run's comparison base below still covers its migrations.
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
 # The host pulls `latest` (podman-auto-update.timer on haex.cloud, Watchtower elsewhere), so
 # only main moves that tag. Every build also gets an immutable sha-<sha> tag, which is what the
 # Ansible role pins to when a deploy needs to stay put.
@@ -28,11 +36,16 @@ jobs:
   # script's default comparison ends up checking that ref against itself and can never find an
   # out-of-order migration (confirmed against the run for 3e64de23, the commit that shipped exactly
   # that bug to production: it reported success). MIGRATION_CHECK_BASE_REF below points the
-  # comparison at the commit main pointed to right before this push instead, which is what actually
+  # comparison at two older commits instead: the one whose images were last published completely, so
+  # a red run cannot be cleared by just pushing again, and the one main pointed to right before this
+  # push, because a run that failed late may already have published some images. That is what
   # catches two independently-consistent PRs merging into an inconsistent main. fetch-depth: 0 makes
-  # that commit's tree available locally; the default shallow checkout wouldn't have it.
+  # those commits' trees available locally; the default shallow checkout wouldn't have them.
   check-migrations:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,9 +54,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: node scripts/check-migration-timestamps.mjs
+      - name: Check migration timestamps
         env:
-          MIGRATION_CHECK_BASE_REF: ${{ github.ref == 'refs/heads/main' && github.event.before || '' }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            node scripts/check-migration-timestamps.mjs
+            exit
+          fi
+          published=$(gh run list --workflow images.yml --branch main --status success --limit 1 \
+            --json headSha --jq '.[0].headSha // empty') || published=''
+          if [ -n "$published" ] && git cat-file -e "$published^{commit}"; then
+            MIGRATION_CHECK_BASE_REF="$published" node scripts/check-migration-timestamps.mjs
+          else
+            echo "::warning::No usable successful run on main, comparing with the previous commit only"
+          fi
+          MIGRATION_CHECK_BASE_REF="$BEFORE" node scripts/check-migration-timestamps.mjs
 
   build:
     needs: check-migrations
