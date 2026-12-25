@@ -14,6 +14,7 @@ describe('auth middleware on the client', () => {
     const navigateTo = vi.fn((target: unknown) => target)
     vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
     vi.stubGlobal('useCookie', () => ref(null))
+    vi.stubGlobal('useNuxtApp', () => ({ isHydrating: false }))
     vi.stubGlobal('navigateTo', navigateTo)
     vi.stubGlobal('useSession', async () => ref(SESSION))
     const { default: middleware } = await import('./auth.global')
@@ -27,13 +28,42 @@ describe('auth middleware on the client', () => {
     const navigateTo = vi.fn((target: unknown) => target)
     vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
     vi.stubGlobal('useCookie', () => ref(true))
+    vi.stubGlobal('useNuxtApp', () => ({ isHydrating: false }))
     vi.stubGlobal('navigateTo', navigateTo)
     vi.stubGlobal('useSession', async () => ref(null))
     const { default: middleware } = await import('./auth.global')
 
     await middleware(TARGET as never, TARGET as never)
 
-    expect(navigateTo).toHaveBeenCalledWith({ path: '/anmelden', query: { redirect: '/kanaele' } })
+    expect(navigateTo).toHaveBeenCalledWith({ path: '/anmelden', query: { redirect: '/kanaele' } }, undefined)
+  })
+
+  // Der Server hat die angefragte Seite schon gerendert. Wechselt der Browser waehrend der Hydration
+  // auf ein anderes Layout, passt das HTML nicht mehr und die Seite bleibt leer.
+  describe.each([
+    ['a platform admin on a club page', '/', { isPlatformAdmin: true, scopes: [] }, '/plattform-admin'],
+    ['a club member on an admin page', '/plattform-admin', SESSION, '/'],
+    ['a person without a club', '/', { isPlatformAdmin: false, scopes: [] }, '/onboarding'],
+    ['an expired session', '/kanaele', null, { path: '/anmelden', query: { redirect: '/kanaele' } }],
+  ])('redirecting %s', (_name, path, session, destination) => {
+    async function redirect(isHydrating: boolean) {
+      const navigateTo = vi.fn((target: unknown) => target)
+      vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
+      vi.stubGlobal('useNuxtApp', () => ({ isHydrating }))
+      vi.stubGlobal('navigateTo', navigateTo)
+      vi.stubGlobal('useSession', async () => ref(session))
+      const { default: middleware } = await import('./auth.global')
+      await middleware({ path, fullPath: path } as never, { path, fullPath: path } as never)
+      return navigateTo
+    }
+
+    it('loads the page anew while hydrating', async () => {
+      expect(await redirect(true)).toHaveBeenCalledWith(destination, { external: true, replace: true })
+    })
+
+    it('stays in the app afterwards', async () => {
+      expect(await redirect(false)).toHaveBeenCalledWith(destination, undefined)
+    })
   })
 
   describe('on the public team page', () => {
@@ -43,6 +73,7 @@ describe('auth middleware on the client', () => {
       const createError = vi.fn((input: unknown) => Object.assign(new Error('page error'), input))
       vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
       vi.stubGlobal('useCookie', () => ref(true))
+      vi.stubGlobal('useNuxtApp', () => ({ isHydrating: false }))
       vi.stubGlobal('navigateTo', navigateTo)
       vi.stubGlobal('createError', createError)
       vi.stubGlobal('useSession', async () => ref(session))
@@ -79,7 +110,7 @@ describe('auth middleware on the client', () => {
     ])('keeps %s behind the sign-in for an anonymous visitor', async (path) => {
       const { navigateTo } = await visit(path, null)
 
-      expect(navigateTo).toHaveBeenCalledWith({ path: '/anmelden', query: { redirect: path } })
+      expect(navigateTo).toHaveBeenCalledWith({ path: '/anmelden', query: { redirect: path } }, undefined)
     })
   })
 })

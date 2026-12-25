@@ -203,4 +203,4 @@ Nachgezogen: `loadResolvedBrandColors` (`apps/api/src/services/brandResolution.t
 
 Geprüft mit Playwright auf ausgewählten Seiten als Inhaberin, Trainer, Spielerin und Plattform-Admin, je Desktop und 390 px: kein waagerechtes Scrollen. Hauptleiste, Menü, Reiter, Gruppenwahl und Konto sind mit der Tastatur bedienbar. Das war ein einmaliger lokaler Lauf.
 
-Offen, schon vorher vorhanden: Landet ein Plattform-Admin auf einer Vereinsadresse (auch direkt nach der Anmeldung), bleibt die Verwaltung leer, bis die Seite neu geladen wird. Die Umleitung wechselt das Layout während der Hydration.
+Nachgezogen: Landete ein Plattform-Admin auf einer Vereinsadresse, auch direkt nach der Anmeldung, blieb die Verwaltung leer, weil die Umleitung das Layout während der Hydration wechselte. `auth.global.ts` lädt das Ziel in diesem Fall jetzt neu. `plugins/product-brand.client.ts` ist damit entfallen.
