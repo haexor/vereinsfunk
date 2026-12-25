@@ -64,6 +64,9 @@
   --paper: #fcfcf8;
   --line: #e3e4dd;
   --coral: #ff795f;
+  /* Einige Bausteine lesen diese beiden Namen direkt statt der Rollen aus @theme. */
+  --background: var(--color-background);
+  --foreground: var(--color-foreground);
 }
 
 /* Diese Element-Regeln muessen in @layer base stehen. Ungelayertes CSS schlaegt in v4
