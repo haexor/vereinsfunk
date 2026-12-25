@@ -50,7 +50,8 @@ async function signedPostMedia(service: SupabaseClient, organizationId: string, 
 /**
  * Alles fuer die Seite eines Beitrags; null, wenn die Person ihn nicht sehen darf. Was sie sieht,
  * entscheidet RLS ueber den Nutzer-Client. Der Service-Client kommt erst danach dazu: fuer die Bilder
- * der sichtbaren Fassung und fuer die Pruefung der Stufe, die die Person entscheiden soll.
+ * der sichtbaren Fassung, fuer die Gueltigkeit ihrer Freigabe und fuer die Pruefung der Stufe, die die
+ * Person entscheiden soll.
  */
 export async function loadPostDetail(
   clients: { client: SupabaseClient; service: SupabaseClient; roleProvider: RoleProvider },
@@ -72,7 +73,7 @@ export async function loadPostDetail(
   const version = versions.find((row) => row.id === post.data!.current_version_id) ?? null
   const currentRequest = requests.filter((row) => row.post_version_id === version?.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const requestIds = requests.map((row) => row.id)
-  const [decisions, routeChanges, stages, publications, workshopSession] = await Promise.all([
+  const [decisions, routeChanges, stages, publications, workshopSession, latestRequest] = await Promise.all([
     fetchAllRowsForIds<DecisionRow>(requestIds, (batch, from, to) => client.from('approval_decisions').select('id, approval_stage_id, decided_by, decision, reason, created_at').in('approval_request_id', batch).order('id').range(from, to)),
     fetchAllRowsForIds<RouteChangeRow>(requestIds, (batch, from, to) => client.from('approval_route_changes').select('id, changed_by, reason, created_at').in('approval_request_id', batch).order('id').range(from, to)),
     fetchAllRowsForIds<StageRow>(currentRequest ? [currentRequest.id] : [], (batch, from, to) =>
@@ -81,8 +82,14 @@ export async function loadPostDetail(
       client.from('publications').select('id, platform, status, scheduled_for').in('post_version_id', batch).order('platform').order('id').range(from, to)),
     // Lesbar fuer die Person, die ihn schreibt, und fuer alle mit post.edit.
     client.from('composition_sessions').select('id').eq('post_id', postId).limit(1).maybeSingle(),
+    // Freigaben darf nicht jede Person lesen, die den Beitrag sieht. Dass eine nicht mehr gilt, muss sie trotzdem erfahren.
+    version
+      ? service.from('approval_requests').select('invalidated_at').eq('organization_id', organizationId).eq('post_version_id', version.id)
+          .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle()
+      : { data: null, error: null },
   ])
   if (workshopSession.error) throw workshopSession.error
+  if (latestRequest.error) throw latestRequest.error
 
   // Nur die gerade offene Stufe: Wer in einer spaeteren prueft, erfaehrt der Autor erst, wenn sie offen ist.
   const openStage = currentRequest && !currentRequest.invalidated_at ? stages.find((row) => row.status === 'open' || row.status === 'stalled') : undefined
@@ -126,7 +133,7 @@ export async function loadPostDetail(
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   const status = post.data.status as string
-  const approvalInvalidated = Boolean(currentRequest?.invalidated_at)
+  const approvalInvalidated = Boolean(latestRequest.data?.invalidated_at)
   const approvalLapsed = approvalInvalidated && ['approved', 'scheduled'].includes(status) && !publications.some((row) => POSSIBLY_PUBLISHED.includes(row.status))
 
   return PostDetailSchema.parse({

@@ -54,8 +54,9 @@ const media: Rows = {
   face_regions: [], approval_decisions: [], approval_stages: [], policy_settings: [], organization_subscriptions: null,
 }
 
-async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[] } = {}) {
+async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[]; latestRequest?: Rows | null } = {}) {
   const rows: Rows = { ...visible, ...options.visibleRows }
+  const latestRequest = options.latestRequest ?? (rows.approval_requests as Rows[])[0] ?? null
   const signedPaths: string[] = []
   const serviceTables: string[] = []
   const read = (source: Rows, log?: string[]) => (table: string) => {
@@ -68,7 +69,7 @@ async function load(options: { visibleRows?: Rows; roles?: readonly string[]; st
       forUser: () => ({ from: read(rows) }) as unknown as SupabaseClient,
       forService: () => ({
         from: (table: string) => {
-          const data = table === 'post_versions' ? { title: 'Heimsieg', caption: 'Spiel gedreht!' } : media[table]
+          const data = table === 'post_versions' ? { title: 'Heimsieg', caption: 'Spiel gedreht!' } : table === 'approval_requests' ? latestRequest : media[table]
           serviceTables.push(table)
           if (data === undefined) throw new Error(`unexpected service table: ${table}`)
           return chain({ data, error: null })
@@ -165,6 +166,15 @@ describe('GET /v1/posts/:id', () => {
     expect(planned.response.json().canEdit).toBe(true)
     expect(unclear.response.json().canEdit).toBe(false)
     expect(valid.response.json().canEdit).toBe(false)
+  })
+
+  it('says so to an editor, too, who may not read the approval itself', async () => {
+    const { response } = await load({
+      roles: ['editor'], latestRequest: { invalidated_at: at(12) },
+      visibleRows: { posts: { ...post, status: 'approved' }, approval_requests: [], approval_stages: [], approval_decisions: [] },
+    })
+
+    expect(response.json()).toMatchObject({ approvalInvalidated: true, canEdit: true })
   })
 
   it('names only people who may still decide', async () => {
