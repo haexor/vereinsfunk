@@ -15,13 +15,13 @@ const overLimit = computed(() => props.max !== null && props.used > props.max)
 </script>
 
 <template>
-  <div class="flex items-center gap-3">
-    <span class="w-36 shrink-0 truncate text-xs font-semibold text-ink">{{ label }}</span>
-    <div v-if="max !== null" class="h-2.5 flex-1 overflow-hidden rounded-full bg-[#eceee7]">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:flex-nowrap">
+    <span class="min-w-0 flex-1 truncate sm:w-36 sm:flex-none text-xs font-semibold text-ink">{{ label }}</span>
+    <div v-if="max !== null" class="order-last h-2.5 w-full overflow-hidden sm:order-none sm:w-auto sm:flex-1 rounded-full bg-[#eceee7]">
       <div class="h-full rounded-full" :class="overLimit ? 'bg-red-600' : 'bg-forest'" :style="{ width: `${percentage}%` }" />
     </div>
-    <span v-else class="flex-1 text-xs text-[#9aa096]">unbegrenzt</span>
-    <span class="w-28 shrink-0 text-right text-xs font-bold text-ink">
+    <span v-else class="text-xs sm:flex-1 text-[#9aa096]">unbegrenzt</span>
+    <span class="shrink-0 text-right sm:w-28 text-xs font-bold text-ink">
       {{ format(used) }}<template v-if="max !== null"> / {{ format(max) }}</template>
     </span>
   </div>

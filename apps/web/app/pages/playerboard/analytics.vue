@@ -317,7 +317,7 @@ const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border
           <div v-if="selectedPlayer" class="fixed inset-0 z-30 bg-black/30 lg:hidden" aria-hidden="true" @click="selectedPlayerKey = null" />
           <div
             v-if="selectedPlayer"
-            class="fixed inset-x-0 bottom-0 z-40 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,.18)] lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-none"
+            class="fixed inset-x-0 bottom-0 z-40 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,.18)] lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:rounded-2xl lg:shadow-none"
           >
             <PlayerboardVeoPlayerCard :row="selectedPlayer" :source-label="sourceLabel" @close="selectedPlayerKey = null">
               <template #maps>

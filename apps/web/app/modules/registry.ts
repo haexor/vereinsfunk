@@ -1,23 +1,4 @@
-import {
-  BarChart3,
-  Bot,
-  CheckCircle2,
-  ClipboardList,
-  Feather,
-  FileSignature,
-  FileText,
-  Frame,
-  Goal,
-  LayoutGrid,
-  Medal,
-  Megaphone,
-  Share2,
-  SlidersHorizontal,
-  Tags,
-  Trophy,
-  Users,
-  Video,
-} from '@lucide/vue'
+import { Megaphone, Trophy } from '@lucide/vue'
 import {
   hasPermission,
   permissionModule,
@@ -38,7 +19,6 @@ import type { Component } from 'vue'
 export interface ModuleNavItem {
   label: string
   to: string
-  icon: Component
   // Mindestens eines dieser Rechte ist fuer die Seite erforderlich.
   permissions: readonly Permission[]
   // Rechte muessen am aktiven Arbeitsbereich gelten statt nur auf irgendeiner Ebene.
@@ -51,9 +31,9 @@ export interface AppModuleDefinition {
   key: AppModule
   label: string
   icon: Component
-  // Arbeitsseiten, als eigene Gruppe unter dem Modulnamen.
+  // Arbeitsseiten.
   navigation: readonly ModuleNavItem[]
-  // Einstellungen des Moduls, unter "Verein verwalten".
+  // Einstellungen des Moduls.
   managementNavigation: readonly ModuleNavItem[]
   // Weitere Routen ohne Navigationseintrag (z. B. /erstellen).
   extraRoutes: readonly string[]
@@ -65,23 +45,22 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     label: 'Social Media',
     icon: Megaphone,
     navigation: [
-      { label: 'Assistent', to: '/assistent', icon: Bot, permissions: ['post.create'], activeScopeOnly: true },
+      { label: 'Assistent', to: '/assistent', permissions: ['post.create'], activeScopeOnly: true },
       {
         label: 'Beiträge',
         to: '/beitraege',
-        icon: FileText,
         permissions: ['post.create', 'post.edit', 'post.submit', 'post.approve', 'post.publish'],
         activeScopeOnly: true,
       },
-      { label: 'Freigaben', to: '/freigaben', icon: CheckCircle2, permissions: ['post.approve'] },
-      { label: 'Auswertung', to: '/auswertung', icon: BarChart3, permissions: ['analytics.view'], activeScopeOnly: true },
+      { label: 'Freigaben', to: '/freigaben', permissions: ['post.approve'] },
+      { label: 'Auswertung', to: '/auswertung', permissions: ['analytics.view'], activeScopeOnly: true },
     ],
     managementNavigation: [
-      { label: 'Kanäle', to: '/kanaele', icon: Share2, permissions: ['social_account.manage'] },
-      { label: 'Bildstil', to: '/bildstil', icon: Frame, permissions: ['brand.manage'], activeScopeOnly: true, notForTeams: true },
-      { label: 'Bildkomposition', to: '/bildkomposition', icon: LayoutGrid, permissions: ['brand.manage'], activeScopeOnly: true },
-      { label: 'Stilprofile', to: '/stilprofile', icon: Feather, permissions: ['post.create'], activeScopeOnly: true },
-      { label: 'Textbausteine', to: '/textbausteine', icon: FileSignature, permissions: ['post.create'], activeScopeOnly: true, notForTeams: true },
+      { label: 'Kanäle', to: '/kanaele', permissions: ['social_account.manage'] },
+      { label: 'Bildstil', to: '/bildstil', permissions: ['brand.manage'], activeScopeOnly: true, notForTeams: true },
+      { label: 'Bildkomposition', to: '/bildkomposition', permissions: ['brand.manage'], activeScopeOnly: true },
+      { label: 'Stilprofile', to: '/stilprofile', permissions: ['post.create'], activeScopeOnly: true },
+      { label: 'Textbausteine', to: '/textbausteine', permissions: ['post.create'], activeScopeOnly: true, notForTeams: true },
     ],
     extraRoutes: ['/erstellen'],
   },
@@ -91,36 +70,32 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     icon: Trophy,
     // Paket 052: Uebersicht und Rangliste fuer alle (PR 4), Trainings und Kader fuer Trainer (PR 3).
     navigation: [
-      { label: 'Übersicht', to: '/playerboard', icon: Trophy, permissions: ['training.view'] },
-      { label: 'Rangliste', to: '/playerboard/rangliste', icon: Medal, permissions: ['training.view'] },
-      { label: 'Spiele', to: '/playerboard/spiele', icon: Goal, permissions: ['training.view'] },
+      { label: 'Übersicht', to: '/playerboard', permissions: ['training.view'] },
+      { label: 'Rangliste', to: '/playerboard/rangliste', permissions: ['training.view'] },
+      { label: 'Spiele', to: '/playerboard/spiele', permissions: ['training.view'] },
       // Spec 002: Nachbau von Veos Analytics Studio fuer die Saison der Mannschaft.
       {
         label: 'Veo Analytics',
         to: '/playerboard/analytics',
-        icon: BarChart3,
         permissions: ['training.view'],
       },
-      { label: 'Trainings', to: '/playerboard/trainings', icon: ClipboardList, permissions: ['training.view'] },
-      { label: 'Kader', to: '/playerboard/kader', icon: Users, permissions: ['training.view'] },
+      { label: 'Trainings', to: '/playerboard/trainings', permissions: ['training.view'] },
+      { label: 'Kader', to: '/playerboard/kader', permissions: ['training.view'] },
     ],
     managementNavigation: [
       {
         label: 'Kategorien',
         to: '/playerboard/kategorien',
-        icon: Tags,
         permissions: ['playerboard.manage'],
       },
       {
         label: 'Veo',
         to: '/playerboard/veo',
-        icon: Video,
         permissions: ['playerboard.manage'],
       },
       {
-        label: 'Einstellungen',
+        label: 'Allgemein',
         to: '/playerboard/einstellungen',
-        icon: SlidersHorizontal,
         permissions: ['playerboard.manage'],
       },
     ],

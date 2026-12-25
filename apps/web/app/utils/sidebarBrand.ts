@@ -63,18 +63,3 @@ export function brandVariables(colors: BrandColors): Record<string, string> {
     '--brand-strong': contrastRatio(palette.surface, CARD_BACKGROUND) >= MIN_TEXT_CONTRAST ? palette.surface : INK,
   }
 }
-
-// Klassen der Leiste in der Vereinsfarbe. Alles leitet sich von der Textfarbe der Flaeche ab
-// (current) und passt damit zu heller wie dunkler Marke.
-export const brandSidebarClasses = {
-  muted: '',
-  quiet: '',
-  panel: 'border-current/30 bg-current/[.06]',
-  divider: 'bg-current/30',
-  select: 'text-on-brand [&_svg]:text-on-brand',
-  nav: 'hover:bg-current/[.07]',
-  activeNav: '!bg-current/[.11]',
-  footer: 'border-current/30',
-}
-
-export type SidebarClasses = typeof brandSidebarClasses

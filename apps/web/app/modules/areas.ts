@@ -1,0 +1,110 @@
+import { House, Shield } from '@lucide/vue'
+import type { AppModule } from '@vereinsfunk/contracts'
+import type { Component } from 'vue'
+import { appModuleRegistry } from './registry'
+
+// Plan 059: gliedert die Seiten in Bereiche (Hauptleiste), Menuepunkte und Reiter. Rechte und Module
+// prueft weiterhin useShellNavigation(); hier kommen nur Seiten an, die die Person sehen darf.
+
+export interface ShellPage {
+  label: string
+  to: string
+}
+
+export type AreaKey = 'start' | 'verein' | AppModule
+
+interface AreaMenuDefinition {
+  label: string
+  // In der Reihenfolge der Reiter; der Menuepunkt fuehrt auf die erste erlaubte Seite.
+  pages: readonly string[]
+  // Seiten ohne eigenen Reiter, die zu diesem Menuepunkt gehoeren.
+  detailRoutes?: readonly string[]
+}
+
+interface AreaDefinition {
+  key: AreaKey
+  label: string
+  icon: Component
+  menu: readonly AreaMenuDefinition[]
+}
+
+export interface ShellArea {
+  key: string
+  label: string
+  icon: Component
+  to: string
+  menu: { label: string; to: string; pages: ShellPage[] }[]
+}
+
+function moduleArea(module: AppModule, menu: readonly AreaMenuDefinition[]): AreaDefinition {
+  const { label, icon } = appModuleRegistry[module]
+  return { key: module, label, icon, menu }
+}
+
+export const areaDefinitions: readonly AreaDefinition[] = [
+  { key: 'start', label: 'Start', icon: House, menu: [{ label: 'Start', pages: ['/'] }] },
+  {
+    key: 'verein',
+    label: 'Verein',
+    icon: Shield,
+    menu: [
+      { label: 'Kalender', pages: ['/kalender'] },
+      { label: 'Mitglieder', pages: ['/mitglieder', '/verzeichnis', '/struktur'], detailRoutes: ['/personen'] },
+      { label: 'Einwilligungen', pages: ['/einwilligungen'] },
+      { label: 'Marke', pages: ['/marke'] },
+      {
+        label: 'Einstellungen',
+        pages: ['/einstellungen/module', '/einstellungen/tarif', '/integrationen', '/einstellungen/recht', '/datenschutz/anfragen'],
+      },
+    ],
+  },
+  moduleArea('social_media', [
+    { label: 'Beiträge', pages: ['/beitraege', '/freigaben'], detailRoutes: ['/erstellen'] },
+    { label: 'Assistent', pages: ['/assistent'] },
+    { label: 'Auswertung', pages: ['/auswertung'] },
+    {
+      label: 'Einstellungen',
+      pages: ['/kanaele', '/bildstil', '/bildkomposition', '/stilprofile', '/textbausteine', '/einstellungen'],
+    },
+  ]),
+  moduleArea('playerboard', [
+    { label: 'Übersicht', pages: ['/playerboard'] },
+    { label: 'Trainings', pages: ['/playerboard/trainings'] },
+    { label: 'Rangliste', pages: ['/playerboard/rangliste'] },
+    { label: 'Kader', pages: ['/playerboard/kader'] },
+    { label: 'Spiele', pages: ['/playerboard/spiele', '/playerboard/analytics'] },
+    {
+      label: 'Einstellungen',
+      pages: ['/playerboard/kategorien', '/playerboard/veo', '/playerboard/einstellungen'],
+    },
+  ]),
+]
+
+const menuRoutes = areaDefinitions
+  .flatMap((area) =>
+    area.menu.flatMap((item) =>
+      [...item.pages, ...(item.detailRoutes ?? [])].map((route) => ({ route, area: area.key, item: item.label })),
+    ),
+  )
+  .sort((a, b) => b.route.length - a.route.length)
+
+/** Bereich und Menuepunkt eines Pfads. Der genaueste Treffer gilt: /einstellungen/tarif vor /einstellungen. */
+export function menuForPath(path: string): { area: AreaKey; item: string } | null {
+  const match = menuRoutes.find(({ route }) => path === route || path.startsWith(`${route}/`))
+  return match ? { area: match.area, item: match.item } : null
+}
+
+/** Bereiche und Menuepunkte mit mindestens einer erlaubten Seite. */
+export function visibleAreas(allowedPages: readonly ShellPage[]): ShellArea[] {
+  const allowed = new Map(allowedPages.map((page) => [page.to, page]))
+  return areaDefinitions.flatMap(({ key, label, icon, menu: definitions }) => {
+    const menu = definitions.flatMap((item) => {
+      const pages = item.pages.flatMap((to) => {
+        const page = allowed.get(to)
+        return page ? [{ label: page.label, to }] : []
+      })
+      return pages[0] ? [{ label: item.label, to: pages[0].to, pages }] : []
+    })
+    return menu[0] ? [{ key, label, icon, to: menu[0].to, menu }] : []
+  })
+}

@@ -47,9 +47,9 @@ describe('playerboardVeoAnalytics', () => {
     expect(keyMetricCaption({ id: 'win_ratio', value: null, matchCount: 0 }, 3)).toBe('Noch kein Spiel mit Veo-Analyse.')
   })
 
-  it('links Veo Analytics in the PlayerBoard sidebar', () => {
+  it('links Veo Analytics in the PlayerBoard navigation', () => {
     expect(registry).toMatch(
-      /label: 'Veo Analytics',\s+to: '\/playerboard\/analytics',\s+icon: BarChart3,\s+permissions: \['training\.view'\]/,
+      /label: 'Veo Analytics',\s+to: '\/playerboard\/analytics',\s+permissions: \['training\.view'\]/,
     )
   })
 })

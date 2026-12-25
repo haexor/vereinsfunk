@@ -18,7 +18,7 @@ async function save() {
   <button
     v-if="action && isVisible"
     type="button"
-    class="focus-ring fixed bottom-5 right-5 z-20 flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-xs font-bold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 sm:bottom-7 sm:right-7"
+    class="focus-ring fixed bottom-24 right-5 z-20 flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-xs font-bold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 sm:right-7 lg:bottom-7"
     :disabled="isDisabled"
     @click="save"
   >

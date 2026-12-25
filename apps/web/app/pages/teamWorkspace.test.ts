@@ -61,8 +61,8 @@ describe('Mannschaft als Arbeitsbereich', () => {
     expect(suggestions).toMatch(/content-suggestions`, \{ query: \{ teamId: teamId \?\? undefined/)
   })
 
-  it('zeigt im Umschalter waehlbare Mannschaften und in der Fusszeile die eigene Rolle dort', () => {
-    expect(read('components/SidebarScopeSwitcher.vue')).toContain('v-for="team in selectableTeams(item)"')
+  it('zeigt im Umschalter waehlbare Mannschaften und im Kontomenue die eigene Rolle dort', () => {
+    expect(read('components/ScopeSwitcher.vue')).toContain('v-for="team in selectableTeams(department)"')
     expect(read('layouts/default.vue')).toContain('activeDepartment.value?.roles[0] ?? activeTeamRoles.value[0]')
   })
 })

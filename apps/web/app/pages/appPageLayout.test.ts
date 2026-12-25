@@ -32,12 +32,29 @@ describe('standard app page layout', () => {
 
   it('offers the organization itself as a first-class working context and renders page save actions as a FAB', () => {
     const layout = readFileSync(join(appDirectory, 'layouts/default.vue'), 'utf8')
-    const scopeSwitcher = readFileSync(join(appDirectory, 'components/SidebarScopeSwitcher.vue'), 'utf8')
+    const scopeSwitcher = readFileSync(join(appDirectory, 'components/ScopeSwitcher.vue'), 'utf8')
 
     expect(scopeSwitcher).toContain('SelectItem')
-    expect(scopeSwitcher).toContain('value="organization"')
+    expect(scopeSwitcher).toContain("selectionValue(item.organizationId, 'organization')")
     expect(layout).toContain('<PageSaveFab />')
   })
+
+  it('names the club of every department and team when a person belongs to several clubs', () => {
+    const scopeSwitcher = readFileSync(join(appDirectory, 'components/ScopeSwitcher.vue'), 'utf8')
+
+    expect(scopeSwitcher).toContain("{{ department.name }} · {{ kindLabel('Abteilung', item) }}")
+    expect(scopeSwitcher).toContain("{{ team.name }} · {{ kindLabel('Mannschaft', item) }}")
+    expect(scopeSwitcher).toContain("activeTeam.value ? kindLabel('Mannschaft', props.organization)")
+  })
+
+  it.each(['pages/playerboard/analytics.vue', 'pages/playerboard/spiele/[fixtureId].vue'])(
+    'keeps the sticky player card of %s inside the area below the top bar',
+    (page) => {
+      const source = readFileSync(join(appDirectory, page), 'utf8')
+      expect(source).toContain('lg:max-h-[calc(100vh-6rem)]')
+      expect(source).not.toContain('lg:max-h-[calc(100vh-2rem)]')
+    },
+  )
 
   it('takes the sidebar surface from the brand variables, already in the server placeholder', () => {
     const layout = readFileSync(join(appDirectory, 'layouts/default.vue'), 'utf8')
