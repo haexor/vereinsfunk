@@ -56,7 +56,7 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `text-xs` | Beschriftungen, Nebentext, kompakte Listen |
 | `.eyebrow` | Kleine Zeile über einem Titel |
 
-[OPEN: Bleiben die Zwischengrößen unter `text-xs` (9 bis 11 Pixel) erlaubt, oder wird `text-xs` die kleinste Stufe?]
+`text-xs` ist die kleinste Stufe. Einzige Ausnahme ist `.eyebrow`.
 
 ## 4. Komponenten
 
@@ -127,6 +127,7 @@ halten sich sofort daran:
 - Die meisten Buttons und Felder sind noch rohe Elemente.
 - Viele Fehlermeldungen sind gelb statt rot.
 - Mehrere Seiten nutzen ein natives `<select>`.
+- Viele Stellen nutzen noch Schrift unter `text-xs` (9 bis 11 Pixel).
 
 ## 9. Prüfungen
 
