@@ -28,7 +28,7 @@ export interface OutboundProxyOptions {
  * wird mit genau der geprueften Adresse, ohne den Namen ein zweites Mal aufzuloesen.
  *
  * Nur https auf Port 443: ein Tunnel zeigt nicht, was in ihm laeuft, und plain http ist auch fuer die
- * Startadresse nicht erlaubt (isAllowedOutboundUrl).
+ * Startadresse nicht erlaubt (isAllowedOutboundUrl). Eine http-Adresse wird auf https umgeleitet.
  */
 export async function startOutboundProxy(options: OutboundProxyOptions = {}): Promise<OutboundProxy> {
   const { lookupImpl = systemLookup, connectImpl = net.connect, connectTimeoutMs = CONNECT_TIMEOUT_MS } = options
@@ -40,9 +40,19 @@ export async function startOutboundProxy(options: OutboundProxyOptions = {}): Pr
     socket.on('error', () => {})
   }
 
-  // Verbindungsabbruch statt eines 403: dessen Antwort zeigte Chromium als geladene Seite an, und die
-  // Analyse liefe mit einem leeren Bild weiter.
-  const server = createServer((request) => { request.socket.destroy() })
+  // Viele Websites leiten einmal ueber http um (https -> http://www -> https://www). Der Proxy schickt
+  // den Browser gleich auf dieselbe Adresse mit https, ohne je unverschluesselt zu verbinden; geprueft
+  // wird sie wie jede andere beim CONNECT. Alles Uebrige bricht ab statt eines 403: dessen Antwort
+  // zeigte Chromium als geladene Seite an, und die Analyse liefe mit einem leeren Bild weiter.
+  const server = createServer((request, response) => {
+    const target = request.headers.upgrade === undefined && URL.canParse(request.url ?? '') ? new URL(request.url!) : null
+    if (target?.protocol !== 'http:' || target.port !== '') {
+      request.socket.destroy()
+      return
+    }
+    target.protocol = 'https:'
+    response.writeHead(307, { location: target.href, connection: 'close' }).end()
+  })
   server.on('connection', track)
   server.on('connect', (request, client, head) => {
     void openTunnel(request.url ?? '', client, head)

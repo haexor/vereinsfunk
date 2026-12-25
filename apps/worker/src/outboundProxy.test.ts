@@ -47,12 +47,21 @@ const connectRequest = (authority: string) => `CONNECT ${authority} HTTP/1.1\r\n
 
 describe('startOutboundProxy', () => {
   it.each([
-    ['eine plain-http-Anfrage', 'Connection: keep-alive'],
-    ['ein Upgrade', 'Connection: Upgrade\r\nUpgrade: websocket'],
-  ])('drops %s without an answer', async (_name, headers) => {
+    ['eine http-Anfrage an einen anderen Port', 'http://verein.example.org:8080/', 'Connection: keep-alive'],
+    ['eine Anfrage an den Proxy selbst', '/', 'Connection: keep-alive'],
+    ['ein Upgrade', 'http://verein.example.org/', 'Connection: Upgrade\r\nUpgrade: websocket'],
+  ])('drops %s without an answer', async (_name, target, headers) => {
     const connectImpl = vi.fn((options: net.TcpNetConnectOpts) => net.connect(options))
     const proxy = await startProxy({ connectImpl })
-    expect(await sendRaw(proxy, `GET http://verein.example.org/ HTTP/1.1\r\nHost: verein.example.org\r\n${headers}\r\n\r\n`)).toBe('')
+    expect(await sendRaw(proxy, `GET ${target} HTTP/1.1\r\nHost: verein.example.org\r\n${headers}\r\n\r\n`)).toBe('')
+    expect(connectImpl).not.toHaveBeenCalled()
+  })
+
+  it('sends plain http to the same address on https without connecting', async () => {
+    const connectImpl = vi.fn((options: net.TcpNetConnectOpts) => net.connect(options))
+    const proxy = await startProxy({ connectImpl })
+    const answer = await sendRaw(proxy, 'GET http://www.verein.example.org/start?a=1 HTTP/1.1\r\nHost: www.verein.example.org\r\n\r\n')
+    expect(answer).toMatch(/^HTTP\/1\.1 307 [^]*location: https:\/\/www\.verein\.example\.org\/start\?a=1\r\n/i)
     expect(connectImpl).not.toHaveBeenCalled()
   })
 
@@ -156,6 +165,12 @@ describe('Chromium behind the proxy', () => {
     // Muss scheitern: eine angezeigte Fehlerseite des Proxys liefe sonst als Homepage in die Analyse.
     await expect(page.goto(START_URL)).rejects.toThrow()
     expect(internal.hits).toEqual([])
+  }, 30_000)
+
+  // Port 80 ohne Portangabe nimmt den Weg ueber die Umleitung auf https; erst der CONNECT lehnt dann ab.
+  it('fails a navigation redirected to an internal address on the default http port', async () => {
+    const page = await openGuardedPage({ [START_URL]: { status: 302, location: 'http://127.0.0.1/navigation' } })
+    await expect(page.goto(START_URL)).rejects.toThrow('ERR_TUNNEL_CONNECTION_FAILED')
   }, 30_000)
 
   it('never reaches an internal server through a redirected subresource', async () => {
