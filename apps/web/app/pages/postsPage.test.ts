@@ -8,7 +8,7 @@ const PAGES_DIR = join(import.meta.dirname, '.')
 // Bauart wie targetPlatformDefaults.test.ts.
 describe('Beitraege', () => {
   it('laedt Beitraege, Entwuerfe und Medien bei einem Bereichswechsel gemeinsam neu', () => {
-    const page = readFileSync(join(PAGES_DIR, 'beitraege.vue'), 'utf8')
+    const page = readFileSync(join(PAGES_DIR, 'beitraege/index.vue'), 'utf8')
 
     // Vorher nur einmal beim Setup geladen; "Nur meine" lud danach Medien des neuen Bereichs
     // neben Beitraegen des alten.

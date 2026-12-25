@@ -144,3 +144,12 @@ Prüfung: pgTAP für neue Version, mitgenommene Medien, entwertete Freigabe und 
 
 - **Entschieden (2026-12-26):** Ein freigegebener und eingeplanter Beitrag erscheint zur gewählten Zeit von selbst.
 - **Offen:** Ob mit KI geschriebene Texte gekennzeichnet werden. Die Frage steht seit ADR-010 aus und ist eine Voraussetzung für den echten Betrieb. Das ist eine Rechtsfrage und blockiert keinen der vier PRs. Ein Hinweis auf der Beitragsseite lässt sich nachrüsten.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 1, 2026-12-26)
+
+- **`GET /v1/posts/:id`** (`services/postDetail.ts`) liest mit den Rechten der Person. Der Service-Client kommt erst danach dazu und signiert nur fertige Ableitungen der aktuellen Fassung.
+- **Entscheiden** geht nur noch auf der Beitragsseite. `/freigaben` ist eine Liste, die dorthin führt; Aufgaben auf der Startseite und der Assistent verlinken den Beitrag direkt. Wer zurückgibt oder ablehnt, muss einen Grund nennen.
+- **Eine Vorschau statt einer je Kanal:** Bild und Text sind auf allen Kanälen gleich, nur die Anordnung wäre anders.
+- **Die Vorschau zeigt nur `caption`**, weil auch nur dieser Text veröffentlicht wird. Hashtags und Handlungsaufruf liegen in eigenen Feldern und gehen beim Veröffentlichen nicht mit. Das ist in PR 3 zu klären.
+- **Freigegeben und eingeplant** verweist die Seite bis PR 3 auf den Assistenten und sagt, dass die Veröffentlichung von Hand geschieht.
+- **Wer eingereicht hat**, steht nicht im Verlauf, weil `approval_requests` es nicht speichert.

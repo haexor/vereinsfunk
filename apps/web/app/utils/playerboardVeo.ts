@@ -232,6 +232,12 @@ export function scoreLabel(match: { ownScore: number | null; opponentScore: numb
   return match.ownScore === null || match.opponentScore === null ? '–' : `${match.ownScore}:${match.opponentScore}`
 }
 
+/** Spieltag ausgeschrieben, dahinter Heim oder Auswaerts, sofern bekannt. */
+export function matchDayLabel(match: { kickoffAt: string; isHome: boolean | null }, timezone: string): string {
+  const day = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: timezone }).format(new Date(match.kickoffAt))
+  return match.isHome === null ? day : `${day} · ${match.isHome ? 'Heim' : 'Auswärts'}`
+}
+
 /** Eintrag der Spielauswahl: Datum, Gegner, Ergebnis. */
 export function matchOptionLabel(match: { kickoffAt: string; opponentName: string | null; ownScore: number | null; opponentScore: number | null }, timezone: string): string {
   const date = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: timezone }).format(new Date(match.kickoffAt))

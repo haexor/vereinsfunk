@@ -61,11 +61,22 @@ describe('standard app page layout', () => {
     const shell = readFileSync(join(appDirectory, 'components/AppShell.vue'), 'utf8')
     const fallback = shell.slice(shell.indexOf('<template #fallback>'))
 
-    expect(layout).toContain('surface-class="bg-brand text-on-brand"')
+    expect(layout).toContain('surface-class="lg:bg-brand lg:text-on-brand"')
     expect(layout).toContain(':surface-known="brandRemembered"')
     expect(layout).toContain('if (!brandRemembered) await brandReady')
     expect(fallback).toContain('v-if="surfaceKnown"')
     expect(fallback).toContain(':class="surfaceClass"')
+  })
+
+  // Safari ab iOS 26 setzt die Farbe der unten festen Leiste hinter seiner Adressleiste fort.
+  it('keeps the phone bar at the bottom flat and neutral, only the active area carries the brand', () => {
+    const shell = readFileSync(join(appDirectory, 'components/AppShell.vue'), 'utf8')
+    const bars = shell.match(/class="fixed inset-x-0 bottom-0[^"]*"/g) ?? []
+
+    expect(bars).toHaveLength(2)
+    for (const bar of bars) expect(bar).toMatch(/\bh-16\b.* bg-card /)
+    expect(shell).toContain('bg-brand text-on-brand lg:bg-brand-accent lg:text-on-brand-accent')
+    expect(readFileSync(join(appDirectory, 'layouts/admin.vue'), 'utf8')).toContain('surface-class="lg:bg-forest lg:text-white"')
   })
 
   it('reloads the group brand after a save on the brand page', () => {

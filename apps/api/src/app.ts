@@ -76,6 +76,7 @@ import { registerPolicyRuleRoutes } from './routes/policyRules.routes.js'
 import { registerMemberReviewTrustRoutes } from './routes/memberReviewTrust.js'
 import { registerModuleRoutes } from './routes/modules.js'
 import { registerPlayerboardRoutes } from './routes/playerboard/index.js'
+import { registerPostRoutes } from './routes/posts.js'
 import { registerPublishingRoutes } from './routes/publishing.js'
 import { registerRetentionRoutes } from './routes/retention.js'
 import { createRateLimiter } from './routes/shared.js'
@@ -422,6 +423,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerModuleRoutes(app, context)
   registerPlayerboardRoutes(app, context)
   registerApprovalRoutes(app, context)
+  registerPostRoutes(app, context)
   registerPublishingRoutes(app, context)
   registerChannelQuotaRoutes(app, context)
   registerSubscriptionRoutes(app, context)

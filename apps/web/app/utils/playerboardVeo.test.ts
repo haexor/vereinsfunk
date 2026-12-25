@@ -1,6 +1,6 @@
 import type { PlayerboardVeoMatch } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { categoryLabel, formatStatValue, matchOptionLabel, matchOutcome, ownTeamTotals, personIdLookup, PLAYER_STAT_ORDER, playerSeasonRows, scoreLabel, seasonRecord, statLabel, teamStatsByCategory, veoSeasonMatches } from './playerboardVeo'
+import { categoryLabel, formatStatValue, matchDayLabel, matchOptionLabel, matchOutcome, ownTeamTotals, personIdLookup, PLAYER_STAT_ORDER, playerSeasonRows, scoreLabel, seasonRecord, statLabel, teamStatsByCategory, veoSeasonMatches } from './playerboardVeo'
 
 const stat = (teamAssociation: 'own' | 'opponent', statType: string, value: number, category = 'attacking') => ({ teamAssociation, statType, category, value })
 
@@ -92,6 +92,19 @@ describe('playerboardVeo', () => {
       .toEqual([{ key: playerId, label: 'Mia K.', jerseyNumber: 7, personId, stats }])
     expect(veoSeasonMatches([match], [])[0]!.players).toEqual([{ key: playerId, label: 'Mia K.', jerseyNumber: 7, stats }])
     expect(personIdLookup([{ id: playerId, directoryPersonId: personId }])(null)).toEqual({})
+  })
+})
+
+describe('matchDayLabel', () => {
+  const match = { kickoffAt: '2026-10-31T23:30:00.000Z', isHome: false }
+
+  it('names the day in the club time zone and the side', () => {
+    expect(matchDayLabel(match, 'Europe/Berlin')).toBe('So., 1. November 2026 · Auswärts')
+    expect(matchDayLabel({ ...match, isHome: true }, 'Europe/Berlin')).toBe('So., 1. November 2026 · Heim')
+  })
+
+  it('leaves the side out when it is unknown', () => {
+    expect(matchDayLabel({ ...match, isHome: null }, 'Europe/Berlin')).toBe('So., 1. November 2026')
   })
 })
 

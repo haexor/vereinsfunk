@@ -1,33 +1,17 @@
 <script setup lang="ts">
-import { AlertTriangle, Check, MessageSquareText, RefreshCw, ShieldCheck, X } from '@lucide/vue'
-import { AssignedApprovalStageSchema, StalledApprovalRequestSchema, type AssignedApprovalStage, type MediaGateBlocker, type StalledApprovalRequest } from '@vereinsfunk/contracts'
-import { ApiRequestError } from '../utils/apiClient'
+import { RefreshCw } from '@lucide/vue'
+import { AssignedApprovalStageSchema, StalledApprovalRequestSchema, type AssignedApprovalStage, type StalledApprovalRequest } from '@vereinsfunk/contracts'
+import { approvalTask, sortTasks } from '../utils/startPage'
 
-// Paket 015: Medien-Gate-Blocker (evaluateMediaGate) je Stufe -- eine fehlende oder nicht
-// passende Einwilligung ist jetzt sichtbar, statt nur beim Freigeben selbst zu scheitern.
-const BLOCKER_LABELS: Record<MediaGateBlocker, string> = {
-  scan_pending: 'Medien-Scan nicht abgeschlossen', people_review_pending: 'Foto noch nicht auf Personen geprüft',
-  face_pending: 'Gesichter noch nicht entschieden',
-  consent_invalid: 'Einwilligung ungültig (widerrufen, abgelaufen oder abgelöst)',
-  consent_scope_mismatch: 'Einwilligung deckt diese Verwendung nicht ab',
-  derivative_stale: 'Medien-Derivat nicht aktuell', minor_review_required: 'Minderjährigenprüfung fehlt noch',
-  original_selected: 'Unbearbeitetes Originalbild ausgewählt', naming_not_allowed: 'Namentliche Nennung nicht erlaubt',
-  sensitive_text_data: 'Möglicherweise sensible Angabe im Text',
-}
-
-// Paket 011: ersetzt die zwei erfundenen Beiträge durch die echten Stufen, die auf die
-// anfragende Person warten (GET /v1/approval-stages/mine). Ohne Paket 005/006 (Inhalts-Pipeline)
-// entstehen noch keine echten Beiträge -- die Liste bleibt deshalb ehrlich leer, bis dort ein
-// Beitrag den Status "awaiting_approval" erreicht.
+// Offene Freigaben als Liste; entschieden wird auf der Seite des Beitrags, mit Text und Bild (Plan 060).
 const api = useApiClient()
-const { organizationId } = await useActiveScope()
+const { organizationId, organization } = await useActiveScope()
+const groupLogo = useGroupLogo()
 
 const loading = ref(true)
 const errorMessage = ref('')
-const actionError = ref('')
 const stages = ref<AssignedApprovalStage[]>([])
-const reasonDraft = reactive<Record<string, string>>({})
-const decidingStageId = ref<string | null>(null)
+const tasks = computed(() => (organization.value ? sortTasks(stages.value.map((stage) => approvalTask(organization.value!, stage))) : []))
 
 const { reload: load, ready } = useScopedLoad(() => organizationId.value, async (currentOrganizationId, isLatest) => {
   if (!currentOrganizationId) { stages.value = []; loading.value = false; return }
@@ -44,28 +28,6 @@ const { reload: load, ready } = useScopedLoad(() => organizationId.value, async 
     if (isLatest()) loading.value = false
   }
 })
-
-async function decide(stage: AssignedApprovalStage, decision: 'approved' | 'changes_requested' | 'rejected') {
-  decidingStageId.value = stage.id
-  actionError.value = ''
-  try {
-    await api.request(`/v1/approval-stages/${stage.id}/decide`, {
-      method: 'POST', body: { decision, reason: reasonDraft[stage.id]?.trim() || null },
-    })
-    await load()
-  } catch (error) {
-    // Der Antrag wurde seit dem Laden invalidiert (Medium, Spielplan oder Einwilligung geaendert):
-    // die Stufe ist nicht mehr entscheidbar, die Liste muss neu geladen werden.
-    if (error instanceof ApiRequestError && error.code === 'approval_invalidated') {
-      actionError.value = 'Der Beitrag wurde inzwischen geändert und muss neu zur Freigabe eingereicht werden.'
-      await load()
-    } else {
-      actionError.value = 'Die Entscheidung konnte nicht gespeichert werden.'
-    }
-  } finally {
-    decidingStageId.value = null
-  }
-}
 
 // Paket 024: festhaengende Freigaben der eigenen Ebene -- getrennt von "wartet auf mich" oben, weil
 // eine verwaltende Person hier nicht zwingend selbst Pruefer ist. GET /v1/approval-requests/stalled
@@ -118,59 +80,19 @@ async function reresolve(item: StalledApprovalRequest) {
       Beiträge, die auf deine Entscheidung warten.
     </PageHeader>
 
-    <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
-    <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
-    <template v-else>
-      <p v-if="actionError" class="mb-4 text-sm text-amber-800">{{ actionError }}</p>
-      <div v-if="stages.length" class="grid gap-6 lg:grid-cols-2">
-        <article v-for="stageItem in stages" :key="stageItem.id" class="card p-5">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <h2 class="font-display text-base font-bold">{{ stageItem.post?.title || 'Ohne Titel' }}</h2>
-              <p class="mt-1 text-[11px] text-[#7b827d]">{{ stageItem.label }} · Stufe {{ stageItem.position }} · mindestens {{ stageItem.minimumApprovals }} Freigabe(n)</p>
-            </div>
-            <span v-if="stageItem.isOverdue" class="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">Überfällig</span>
-          </div>
-          <div v-if="stageItem.isMinorStage" class="my-4 flex items-center gap-2 rounded-xl bg-[#f1f4ed] p-3 text-[10px] font-medium text-[#58635b]">
-            <ShieldCheck :size="15" class="text-emerald-700" /> Diese Stufe ist unbefreibar.
-          </div>
-          <ul v-if="stageItem.mediaGateBlockers.length" class="my-4 space-y-1.5">
-            <li v-for="blocker in stageItem.mediaGateBlockers" :key="blocker" class="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-[10px] font-medium text-amber-800">
-              <AlertTriangle :size="14" class="shrink-0" /> {{ BLOCKER_LABELS[blocker] }}
-            </li>
-          </ul>
-          <label class="mb-3 block"><span class="mb-1 block text-xs font-semibold">Begründung (bei Änderung/Ablehnung sichtbar für den Autor)</span>
-            <input v-model="reasonDraft[stageItem.id]" maxlength="2000" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-xs" />
-          </label>
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button" :disabled="decidingStageId === stageItem.id"
-              class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#dfe0d9] px-3 py-2.5 text-xs font-semibold disabled:opacity-60"
-              @click="decide(stageItem, 'changes_requested')"
-            >
-              <MessageSquareText :size="14" /> Änderung
-            </button>
-            <button
-              type="button" :disabled="decidingStageId === stageItem.id"
-              class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#dfe0d9] px-3 py-2.5 text-xs font-semibold text-amber-800 disabled:opacity-60"
-              @click="decide(stageItem, 'rejected')"
-            >
-              <X :size="14" /> Ablehnen
-            </button>
-            <button
-              type="button" :disabled="decidingStageId === stageItem.id"
-              class="focus-ring flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-xs font-bold text-white disabled:opacity-60"
-              @click="decide(stageItem, 'approved')"
-            >
-              <Check :size="14" /> Freigeben
-            </button>
-          </div>
-        </article>
-      </div>
-      <div v-else class="card overflow-hidden">
-        <div class="p-12 text-center text-sm text-[#7b827d]">Keine Freigaben warten derzeit auf dich.</div>
-      </div>
-    </template>
+    <p v-if="loading" class="p-8 text-center text-sm text-muted-foreground">Freigaben werden geladen …</p>
+    <p v-else-if="errorMessage" role="alert" class="card p-5 text-sm text-destructive">{{ errorMessage }}</p>
+    <div v-else class="card overflow-hidden">
+      <ul v-if="tasks.length" class="divide-y divide-border">
+        <li v-for="task in tasks" :key="task.key">
+          <ListRow :title="task.title" :detail="task.groupName" action="Prüfen" :to="withScope(task.to, task.scope)">
+            <GroupLogo :name="task.groupName" :logo-url="groupLogo(task.scope)" />
+            <template v-if="task.isOverdue" #note>, <span class="font-semibold text-warning">überfällig</span></template>
+          </ListRow>
+        </li>
+      </ul>
+      <EmptyState v-else>Keine Freigaben warten derzeit auf dich.</EmptyState>
+    </div>
 
     <!-- Paket 024: festhaengende Freigaben der eigenen Ebene -- nur sichtbar, wenn tatsaechlich
          etwas haengt (leere Liste ist der Normalfall). stalledError bleibt sichtbar, auch wenn die

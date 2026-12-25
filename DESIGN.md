@@ -87,7 +87,9 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `AreaMenu` | Menü des aktiven Bereichs | Spalte, auf dem Telefon eine Zeile zum Wischen | `components/AreaMenu.vue` |
 | `ListRow` | Zeile einer Liste, die zu etwas führt | Zeichen links, Titel, zweite Zeile, Aktion als Wort; die ganze Zeile ist der Link | `components/ListRow.vue` |
 | `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |
-| `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Datum, Gegner, Ergebnis; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört | `components/PlayerboardMatchPicker.vue` |
+| `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Datum, Gegner, Ergebnis; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört; `large` als Überschrift der Spielauswertung, das Ergebnis steht groß daneben | `components/PlayerboardMatchPicker.vue` |
+| `PostPreview` | Beitrag, wie er erscheint | Gruppe, Bilder und genau der Text, der veröffentlicht wird | `components/PostPreview.vue` |
+| `PostProgress` | Stand eines Beitrags | vier Stationen; bei einem abgelehnten Beitrag weglassen | `components/PostProgress.vue` |
 | `KpiCard` | Eine Kennzahl | optional Symbol (nicht auf dem Telefon) und Trend | `components/KpiCard.vue` |
 | `UsageBar` | Verbrauch gegen eine Grenze | ohne Grenze nur der Wert | `components/UsageBar.vue` |
 | `PlatformIcon` | Zeichen einer Zielplattform | Farbe der Plattform | `components/PlatformIcon.vue` |
@@ -104,7 +106,7 @@ dann verwendet.** Er entsteht nicht lokal in einer Seite.
 
 | Layout | Verwendung | Bereiche | Pfad |
 | ------ | ---------- | -------- | ---- |
-| `default` | Alle Seiten eines Vereins | Hauptleiste (auf dem Telefon unten; Schloss an nicht gebuchten Modulen), Gruppenwahl und Konto oben, Bereichsmenü, Inhalt, Speichern-Knopf | `apps/web/app/layouts/default.vue` |
+| `default` | Alle Seiten eines Vereins | Hauptleiste (auf dem Telefon unten, flach und neutral, nur der aktive Bereich in der Marke; Schloss an nicht gebuchten Modulen), Gruppenwahl und Konto oben, Bereichsmenü, Inhalt, Speichern-Knopf | `apps/web/app/layouts/default.vue` |
 | `admin` | Plattformverwaltung | wie `default`, mit nur einem Bereich | `apps/web/app/layouts/admin.vue` |
 | `auth` | Anmeldung und Einladung | eine zentrierte Karte | `apps/web/app/layouts/auth.vue` |
 

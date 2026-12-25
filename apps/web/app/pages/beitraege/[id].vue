@@ -1,0 +1,172 @@
+<script setup lang="ts">
+import { AlertTriangle, ArrowLeft, ShieldCheck } from '@lucide/vue'
+import { PostDetailSchema, type PostDetail } from '@vereinsfunk/contracts'
+import { mediaGateLabels } from '../../composables/mediaGateLabels'
+import { ApiRequestError } from '../../utils/apiClient'
+import { historyLabel, postStep, postSummary } from '../../utils/postPage'
+import { nearestGroup } from '../../utils/startPage'
+
+// Plan 060: Wie sieht der Beitrag aus, wo steht er, was ist als Naechstes zu tun? Was jemand sieht und
+// entscheiden darf, bestimmt die API.
+const route = useRoute()
+const api = useApiClient()
+const { organizationId, organizationTimezone } = await useActiveScope()
+const session = await useSession()
+const groupLogo = useGroupLogo()
+const postId = computed(() => String(route.params.id))
+
+const post = ref<PostDetail | null>(null)
+const notFound = ref(false)
+const loadError = ref('')
+const { reload, ready } = useScopedLoad(() => postId.value, async (id, isLatest) => {
+  notFound.value = false
+  loadError.value = ''
+  try {
+    const loaded = await api.request(`/v1/posts/${id}`, {}, PostDetailSchema)
+    if (isLatest()) post.value = loaded
+  } catch (error) {
+    if (!isLatest()) return
+    if (error instanceof ApiRequestError && error.statusCode === 404) notFound.value = true
+    else loadError.value = 'Der Beitrag konnte nicht geladen werden. Bitte lade die Seite neu.'
+  }
+})
+await ready
+// Ein Beitrag gehoert zu einem Verein; nach dem Wechsel geht es mit dessen Liste weiter.
+watch(organizationId, () => { void navigateTo('/beitraege') })
+
+const group = computed(() => {
+  const organization = session.value?.scopes.find((item) => item.organizationId === post.value?.organizationId)
+  return organization && post.value ? nearestGroup(organization, post.value) : null
+})
+const summary = computed(() => (post.value ? postSummary(post.value, organizationTimezone.value) : null))
+const step = computed(() => (post.value ? postStep(post.value) : null))
+
+const reason = ref('')
+const returning = ref(false)
+const deciding = ref(false)
+const decisionError = ref('')
+const reasonError = ref('')
+const done = ref('')
+const DONE_MESSAGES = { approved: 'Deine Freigabe ist gespeichert.', changes_requested: 'Der Beitrag ist zurückgegeben.', rejected: 'Der Beitrag ist abgelehnt.' }
+
+async function decide(decision: 'approved' | 'changes_requested' | 'rejected') {
+  const stageId = post.value?.decision?.stageId
+  if (!stageId) return
+  reasonError.value = ''
+  decisionError.value = ''
+  if (decision !== 'approved' && !reason.value.trim()) {
+    reasonError.value = 'Bitte schreib kurz, woran es liegt.'
+    return
+  }
+  deciding.value = true
+  try {
+    await api.request(`/v1/approval-stages/${stageId}/decide`, { method: 'POST', body: { decision, reason: decision === 'approved' ? null : reason.value.trim() } })
+    done.value = DONE_MESSAGES[decision]
+    returning.value = false
+    reason.value = ''
+    await reload()
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.code === 'approval_invalidated') {
+      decisionError.value = 'Der Beitrag wurde inzwischen geändert. Die Freigabe muss neu starten.'
+      await reload()
+    } else if (error instanceof ApiRequestError && error.statusCode !== undefined && [403, 409].includes(error.statusCode)) {
+      // Jemand anderes hat schon entschieden oder es gibt eine neue Fassung: Erneut versuchen hilft nicht.
+      decisionError.value = 'Deine Entscheidung wurde nicht gespeichert, weil sich der Stand inzwischen geändert hat.'
+      returning.value = false
+      await reload()
+    } else {
+      decisionError.value = 'Die Entscheidung konnte nicht gespeichert werden. Bitte versuche es erneut.'
+    }
+  } finally {
+    deciding.value = false
+  }
+}
+
+function formatTime(value: string): string {
+  return new Date(value).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: organizationTimezone.value })
+}
+</script>
+
+<template>
+  <div>
+    <NuxtLink to="/beitraege" class="focus-ring mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-forest">
+      <ArrowLeft :size="15" /> Alle Beiträge
+    </NuxtLink>
+
+    <p v-if="notFound" class="card p-6 text-sm">Diesen Beitrag gibt es nicht, oder du darfst ihn nicht sehen.</p>
+    <p v-else-if="loadError && !post" role="alert" class="card p-6 text-sm text-destructive">{{ loadError }}</p>
+    <template v-else-if="post && summary">
+      <PageHeader :eyebrow="group?.name ?? 'Social Media'" :title="post.version?.title || 'Beitrag ohne Titel'">
+        <template v-if="post.version?.authorName">Von {{ post.version.authorName }}</template>
+      </PageHeader>
+      <p v-if="loadError" role="alert" class="mb-6 text-sm text-destructive">{{ loadError }}</p>
+      <PostProgress v-if="step !== null" :step="step" class="mb-8" />
+
+      <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <PostPreview v-if="post.version" :group-name="group?.name ?? ''" :logo-url="group ? groupLogo(group.scope) : undefined" :caption="post.version.caption" :media="post.media" />
+        <div v-else class="card"><EmptyState>Hier erscheint die Vorschau, sobald es einen Text gibt.</EmptyState></div>
+
+        <!-- Auf dem Telefon steht der naechste Schritt oben, ausser es ist etwas zu pruefen. -->
+        <div class="space-y-6" :class="{ 'max-lg:order-first': !post.decision }">
+          <section class="card p-5 sm:p-6" aria-labelledby="post-step">
+            <p v-if="done" role="status" class="mb-3 text-sm font-semibold text-success">{{ done }}</p>
+            <h2 id="post-step" class="font-display text-lg font-bold">{{ summary.title }}</h2>
+            <p class="mt-1 text-sm break-words whitespace-pre-line text-muted-foreground">{{ summary.text }}</p>
+            <p v-if="decisionError" role="alert" class="mt-3 text-sm text-destructive">{{ decisionError }}</p>
+
+            <template v-if="post.decision">
+              <p v-if="post.decision.isOverdue" class="mt-3 text-sm font-semibold text-warning">Die Freigabe ist überfällig.</p>
+              <p v-if="post.decision.isMinorStage" class="mt-3 flex items-center gap-2 text-sm">
+                <ShieldCheck :size="16" class="shrink-0 text-forest" /> Diese Prüfung schützt Minderjährige und kann nicht entfallen.
+              </p>
+              <ul v-if="post.decision.blockers.length" class="mt-3 space-y-1.5">
+                <li v-for="blocker in post.decision.blockers" :key="blocker" class="flex items-center gap-2 text-sm text-warning">
+                  <AlertTriangle :size="16" class="shrink-0" /> {{ mediaGateLabels[blocker] }}
+                </li>
+              </ul>
+
+              <div v-if="returning" class="mt-5">
+                <UiTextarea v-model="reason" label="Was soll sich ändern?" maxlength="2000" rows="4" />
+                <p v-if="reasonError" role="alert" class="mt-1 text-sm text-destructive">{{ reasonError }}</p>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <ShadcnButton class="min-h-11" :disabled="deciding" @click="decide('changes_requested')">Zur Änderung zurückgeben</ShadcnButton>
+                  <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="decide('rejected')">Ganz ablehnen</ShadcnButton>
+                  <ShadcnButton class="min-h-11" variant="ghost" :disabled="deciding" @click="returning = false">Abbrechen</ShadcnButton>
+                </div>
+              </div>
+              <div v-else class="mt-5 flex flex-wrap gap-2">
+                <ShadcnButton class="min-h-11" :disabled="deciding" @click="decide('approved')">Freigeben</ShadcnButton>
+                <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="returning = true">Zurückgeben</ShadcnButton>
+              </div>
+            </template>
+            <NuxtLink
+              v-else-if="post.canEdit"
+              :to="`/erstellen?postId=${post.id}`"
+              class="focus-ring mt-5 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white"
+            >
+              Weiter bearbeiten
+            </NuxtLink>
+            <NuxtLink
+              v-else-if="!post.approvalInvalidated && (post.status === 'approved' || post.status === 'scheduled')"
+              to="/assistent"
+              class="focus-ring mt-5 inline-flex min-h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold"
+            >
+              Zum Assistenten
+            </NuxtLink>
+          </section>
+
+          <section v-if="post.history.length" class="card p-5 sm:p-6" aria-labelledby="post-history">
+            <h2 id="post-history" class="font-display text-lg font-bold">Verlauf</h2>
+            <ol class="mt-3 space-y-4">
+              <li v-for="entry in post.history" :key="`${entry.kind}:${entry.id}`">
+                <p class="text-sm font-semibold">{{ historyLabel(entry) }}</p>
+                <p v-if="entry.reason" class="text-sm break-words whitespace-pre-line">{{ entry.reason }}</p>
+                <time class="text-xs text-muted-foreground" :datetime="entry.createdAt">{{ formatTime(entry.createdAt) }}</time>
+              </li>
+            </ol>
+          </section>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>

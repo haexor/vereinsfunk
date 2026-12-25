@@ -3,7 +3,7 @@ import { PlayerboardPlayerSchema, UuidSchema, type PlayerboardPlayer, type Playe
 import { DEFAULT_MATCH_PLAYER_COLUMNS } from '@vereinsfunk/domain'
 import { ApiRequestError } from '../../../utils/apiClient'
 import { playerboardErrorMessage } from '../../../utils/playerboardErrors'
-import { matchOutcome, scoreLabel } from '../../../utils/playerboardVeo'
+import { matchDayLabel, matchOutcome, scoreLabel } from '../../../utils/playerboardVeo'
 import { availabilityHint, isPartAvailable, periodOptions } from '../../../utils/playerboardVeoAnalysis'
 import { matchPlayerRows, playerRowName, type VeoPlayerRow } from '../../../utils/playerboardVeoPlayers'
 
@@ -50,7 +50,6 @@ async function load() {
     else errorMessage.value = playerboardErrorMessage(error, 'Die Spielauswertung konnte nicht geladen werden.')
   }
 }
-await load()
 watch([teamId, fixtureId], () => { void load() })
 
 // Alle Spiele der Mannschaft fuer die Auswahl im Kopf. Faellt sie aus, bleibt der Weg ueber die Liste.
@@ -66,13 +65,16 @@ async function loadMatchOptions() {
     // Nur die Auswahl fehlt; die Auswertung bleibt vollstaendig.
   }
 }
-void loadMatchOptions()
+// Zusammen laden, damit die Ueberschrift nicht erst als Text und dann als Auswahl erscheint.
+await Promise.all([load(), loadMatchOptions()])
 watch(teamId, () => { void loadMatchOptions() })
 const selectedFixtureId = computed<string | null>({
   get: () => fixtureId.value,
   set: (value) => { if (value && value !== fixtureId.value) void navigateTo(`/playerboard/spiele/${value}?team=${teamId.value}`) },
 })
-const opponentName = computed(() => analysis.value?.opponentName ?? matches.value.find((match) => match.fixtureId === fixtureId.value)?.opponentName ?? 'unbekannt')
+// Aus der Liste, damit das Ergebnis beim Wechsel sofort zur Auswahl passt; ohne Liste aus der Auswertung.
+const shownMatch = computed(() => matches.value.find((match) => match.fixtureId === fixtureId.value) ?? analysis.value)
+const outcome = computed(() => (shownMatch.value ? matchOutcome(shownMatch.value) : null))
 
 // Kader fuer Position und eigene Zeile in der Spielertabelle. Ohne Kader (Fehler, fehlendes Recht)
 // zeigt die Tabelle die Werte trotzdem, die Spielerkarte nimmt dann Veos Rueckfall-Kacheln.
@@ -129,10 +131,6 @@ const statusNote = computed(() => {
   if (status === 'unavailable') return 'Veo liefert für dieses Spiel keine Analyse.'
   return ''
 })
-const dateLabel = computed(() => (analysis.value ? new Intl.DateTimeFormat('de-DE', {
-  weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: organizationTimezone.value,
-}).format(new Date(analysis.value.kickoffAt)) : ''))
-const outcome = computed(() => (analysis.value ? matchOutcome(analysis.value) : null))
 // Positionsdaten einmal je Spiel laden; Heatmap der Mannschaft und Spielerkarte teilen sie.
 let tracksRequest: { key: string; promise: Promise<PlayerboardVeoMatchTracks> } | null = null
 const tracksLoader = () => {
@@ -160,17 +158,29 @@ const READ_ME = {
 
 <template>
   <div>
-    <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <header class="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div class="min-w-0">
         <NuxtLink to="/playerboard/spiele" class="focus-ring inline-flex min-h-11 items-center text-sm font-semibold text-forest">← Spiele</NuxtLink>
-        <div class="eyebrow mb-3">PlayerBoard · Spielauswertung</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">gegen {{ opponentName }}</h1>
-        <p v-if="analysis" class="mt-1 text-sm text-[#6c756f]">{{ dateLabel }}<template v-if="analysis.isHome !== null"> · {{ analysis.isHome ? 'Heim' : 'Auswärts' }}</template></p>
+        <div class="eyebrow">PlayerBoard · Spielauswertung</div>
       </div>
       <PlayerboardTeamPicker />
     </header>
-    <div v-if="matches.length" class="mb-4 flex">
-      <PlayerboardMatchPicker v-model="selectedFixtureId" :matches="matches" :timezone="organizationTimezone" />
+    <div class="mb-5 flex flex-wrap items-stretch gap-3">
+      <div class="flex w-full min-w-0 items-stretch gap-3 lg:w-auto lg:max-w-3xl lg:flex-1">
+        <h1 v-if="matches.length" class="flex min-w-0 flex-1">
+          <PlayerboardMatchPicker v-model="selectedFixtureId" :matches="matches" :timezone="organizationTimezone" large />
+        </h1>
+        <div v-else class="min-w-0 flex-1 self-center">
+          <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">{{ shownMatch ? `gegen ${shownMatch.opponentName ?? 'unbekannt'}` : 'Spielauswertung' }}</h1>
+          <p v-if="shownMatch" class="mt-1 text-sm text-muted-foreground">{{ matchDayLabel(shownMatch, organizationTimezone) }}</p>
+        </div>
+        <p
+          v-if="shownMatch"
+          class="flex shrink-0 items-center rounded-2xl px-4 font-display text-4xl font-extrabold tabular-nums sm:px-7 sm:text-6xl"
+          :class="outcome === 'win' ? 'bg-[#e4f1e7] text-forest' : outcome === 'loss' ? 'bg-[#fbeee6] text-[#9a3b12]' : 'bg-[#eef1ea] text-ink'"
+        ><span class="sr-only">Ergebnis </span>{{ scoreLabel(shownMatch) }}</p>
+      </div>
+      <a v-if="analysis?.veoUrl" :href="analysis.veoUrl" target="_blank" rel="noopener" class="focus-ring inline-flex min-h-11 items-center self-center rounded-xl border border-[#dfe0d9] bg-white px-4 text-sm font-semibold text-ink">In Veo öffnen ↗</a>
     </div>
 
     <PlayerboardTeamEmpty v-if="!team" />
@@ -180,14 +190,6 @@ const READ_ME = {
     </div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800" role="alert">{{ errorMessage }}</p>
     <template v-else-if="analysis">
-      <div class="mb-4 flex flex-wrap items-center gap-3">
-        <p
-          class="rounded-xl px-3 py-1 font-display text-2xl font-extrabold tabular-nums"
-          :class="outcome === 'win' ? 'bg-[#e4f1e7] text-forest' : outcome === 'loss' ? 'bg-[#fbeee6] text-[#9a3b12]' : 'bg-[#eef1ea] text-ink'"
-          :aria-label="`Ergebnis ${scoreLabel(analysis)}`"
-        >{{ scoreLabel(analysis) }}</p>
-        <a v-if="analysis.veoUrl" :href="analysis.veoUrl" target="_blank" rel="noopener" class="focus-ring inline-flex min-h-11 items-center rounded-xl border border-[#dfe0d9] bg-white px-4 text-sm font-semibold text-ink">In Veo öffnen ↗</a>
-      </div>
       <p v-if="statusNote" class="mb-4 rounded-xl bg-[#f7f8f4] p-3 text-sm text-[#5b625d]">{{ statusNote }}</p>
 
       <div class="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Ansicht">

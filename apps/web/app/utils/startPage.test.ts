@@ -28,19 +28,19 @@ describe('nearestGroup', () => {
 })
 
 describe('approvalTask', () => {
-  it('names the post and opens the approvals in its group', () => {
+  it('names the post and opens it in its group', () => {
     expect(approvalTask(CLUB, stage({ id: 'p', title: 'Heimsieg', departmentId: 'fussball', teamId: 'u13' }))).toMatchObject({
       title: 'Beitrag freigeben: Heimsieg',
       groupName: 'U13',
       area: 'Social Media',
-      to: '/freigaben',
+      to: '/beitraege/p',
       scope: { organizationId: 'verein', departmentId: 'fussball', teamId: 'u13' },
     })
   })
 
   it('works without a title and without a post', () => {
     expect(approvalTask(CLUB, stage({ id: 'p', title: '', departmentId: null, teamId: null })).title).toBe('Beitrag freigeben')
-    expect(approvalTask(CLUB, stage(null)).groupName).toBe('SV Nordstadt')
+    expect(approvalTask(CLUB, stage(null))).toMatchObject({ groupName: 'SV Nordstadt', to: '/freigaben' })
   })
 })
 
