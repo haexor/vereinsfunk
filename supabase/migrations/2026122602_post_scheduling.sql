@@ -308,29 +308,39 @@ begin
 end;
 $$;
 
--- Der Widerruf einer Einwilligung storniert wartende Kanaele (2026080801). Danach fragt niemand mehr nach
--- dem Beitrag, also hier. Laeuft nach invalidate_approval_after_consent_revocation: Trigger feuern in der
--- Reihenfolge ihrer Namen.
+-- Der Widerruf einer Einwilligung storniert wartende Kanaele (invalidate_approval_after_consent_revocation,
+-- 2026080801). Davor sperren wir die Beitraege, in derselben Reihenfolge wie claim_publication_for_execution,
+-- danach leiten wir ihren Stand neu ab. AFTER-Trigger feuern in der Reihenfolge ihrer Namen.
 create or replace function public.settle_posts_for_consent_revocation() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  affected_post_id uuid;
 begin
-  perform public.settle_post_publications(affected.post_id)
-    from (
-      select distinct version.post_id
-        from public.face_regions face
-        join public.media_derivatives derivative
-          on derivative.organization_id = face.organization_id and derivative.media_asset_id = face.media_asset_id
-        join public.post_media media
-          on media.organization_id = derivative.organization_id and media.media_derivative_id = derivative.id
-        join public.post_versions version
-          on version.organization_id = media.organization_id and version.id = media.post_version_id
-       where face.organization_id = new.organization_id and face.consent_record_id = new.id
-       order by version.post_id
-    ) affected;
-  return null;
+  for affected_post_id in
+    select post.id from public.posts post
+     where post.organization_id = new.organization_id and exists (
+       select 1
+         from public.face_regions face
+         join public.media_derivatives derivative
+           on derivative.organization_id = face.organization_id and derivative.media_asset_id = face.media_asset_id
+         join public.post_media media
+           on media.organization_id = derivative.organization_id and media.media_derivative_id = derivative.id
+         join public.post_versions version
+           on version.organization_id = media.organization_id and version.id = media.post_version_id
+        where version.post_id = post.id and face.organization_id = new.organization_id and face.consent_record_id = new.id
+     )
+     order by post.id
+       for update of post
+  loop
+    if tg_when = 'AFTER' then perform public.settle_post_publications(affected_post_id); end if;
+  end loop;
+  return new;
 end;
 $$;
 revoke all on function public.settle_posts_for_consent_revocation() from public, anon, authenticated;
+create trigger lock_posts_before_consent_revocation before update on public.consent_records
+  for each row when (new.revoked_at is not null and old.revoked_at is distinct from new.revoked_at)
+  execute function public.settle_posts_for_consent_revocation();
 create trigger settle_posts_after_consent_revocation after update on public.consent_records
   for each row when (new.revoked_at is not null and old.revoked_at is distinct from new.revoked_at)
   execute function public.settle_posts_for_consent_revocation();

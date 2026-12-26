@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(55);
 
 -- 2026122602: Einplanen auf mehrere Kanaele, Zeit aendern, Aufheben und der Stand des Beitrags aus
 -- allen Kanaelen. Beitraege:
@@ -223,6 +223,11 @@ set local role postgres;
 update public.publications set status = 'published' where id = pg_temp.publication('7', 'instagram');
 set local role service_role;
 select lives_ok($$update public.consent_records set revoked_at = now(), revoked_by = 'organization' where id = 'a3000000-4000-4000-8000-000000000001'$$, 'a consent can be revoked while a post is appearing');
+-- Dieselbe Reihenfolge wie beim Senden: erst der Beitrag, dann seine Kanaele. Sonst sperren sich beide gegenseitig.
+select is(
+  (select action_timing::text from information_schema.triggers where event_object_schema = 'public' and trigger_name = 'lock_posts_before_consent_revocation'),
+  'BEFORE', 'the posts are locked before any channel is cancelled'
+);
 select is(pg_temp.state('7'), 'published:facebook=cancelled,instagram=published', 'the post counts as published where it already is');
 
 set local role postgres;

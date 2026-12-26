@@ -22,6 +22,10 @@ describe('scheduling on the post page', () => {
     expect(page).toContain("givesUp ? 'Nicht mehr versuchen' : 'Planung aufheben'")
   })
 
+  it('does not send a channel that is no longer offered', () => {
+    expect(read('./PostSchedule.vue')).toContain("emit('submit', { socialConnectionIds: offeredChoice.value, scheduledFor })")
+  })
+
   it('keeps "tomorrow" true on a page that stays open overnight', () => {
     expect(read('./PostSchedule.vue')).toContain('useNow({ interval: 60_000 })')
   })
