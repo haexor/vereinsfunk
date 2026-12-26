@@ -89,7 +89,7 @@ describe('POST /v1/consents mit Abteilung statt Person', () => {
 })
 
 describe('POST /v1/consents, wenn schon ein Formular hinterlegt ist', () => {
-  async function upload(fields: Record<string, string>) {
+  async function upload(fields: Record<string, string>, policies: unknown[] = []) {
     const updates: { values: Record<string, unknown>; filters: unknown[][] }[] = []
     const audited: Record<string, unknown>[] = []
     const update = (values: Record<string, unknown>) => {
@@ -107,7 +107,7 @@ describe('POST /v1/consents, wenn schon ein Formular hinterlegt ist', () => {
         return { insert: async (row: Record<string, unknown>) => { audited.push(row); return { error: null } } }
       },
     } as unknown as SupabaseClient
-    const user = { from: (table: string) => chain({ data: table === 'directory_people' ? { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, is_minor: false } : [], error: null }) } as unknown as SupabaseClient
+    const user = { from: (table: string) => chain({ data: table === 'directory_people' ? { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, is_minor: false } : policies, error: null }) } as unknown as SupabaseClient
     const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => user, forService: () => service } })
     const boundary = '----vereinsfunkConsentReplaceBoundary'
     const all = { organizationId: ORGANIZATION_ID, directoryPersonId: PERSON_ID, scopeStructured: JSON.stringify(scopeStructured), signedAt: '2026-09-01', signerRole: 'self', guardianConfirmed: 'false', ...fields }
@@ -128,12 +128,14 @@ describe('POST /v1/consents, wenn schon ein Formular hinterlegt ist', () => {
     expect(updates[0]!.values).toEqual({ superseded_by: id })
     expect(updates[0]!.filters).toEqual(expect.arrayContaining([
       ['eq', 'organization_id', ORGANIZATION_ID], ['eq', 'directory_person_id', PERSON_ID], ['eq', 'origin', 'paper'], ['neq', 'id', id],
-      ['is', 'superseded_by', null], ['is', 'revoked_at', null], ['or', 'signed_at.is.null,signed_at.lte.2026-09-01'],
+      ['is', 'superseded_by', null], ['is', 'revoked_at', null], // Strenge Reihenfolge: Zwei gleichzeitig hinterlegte Formulare loesen sich sonst gegenseitig ab.
+      ['or', 'signed_at.is.null,signed_at.lt.2026-09-01,and(signed_at.eq.2026-09-01,created_at.lt."2026-08-01T00:00:00Z")'],
     ]))
     expect(audited).toContainEqual(expect.objectContaining({ action: 'consent.registered', metadata: { supersedes: [CONSENT_ID] } }))
   })
 
-  it('keeps them while the new form does not count yet', async () => {
+  it('keeps them when the new form does not count yet or no longer', async () => {
+    expect((await upload({ signedAt: '2020-01-01' }, [{ scope: 'organization', department_id: null, consent_validity_months: 12 }])).updates).toEqual([])
     expect((await upload({ signedAt: '2099-01-01' })).updates).toEqual([])
     expect((await upload({ signerRole: 'guardian', guardianConfirmed: 'false' })).updates).toEqual([])
   })

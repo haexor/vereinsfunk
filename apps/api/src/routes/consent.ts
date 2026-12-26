@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
   ALLOWED_EVIDENCE_MIME,
+  computeConsentRecordStatus,
   computeConsentValidity,
   currentOrganizationConsentText,
   DEFAULT_CONSENT_TEXT_VERSION,
@@ -184,9 +185,14 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     }
 
     // Das neuere Formular gilt: ein frueheres liefe sonst mit seinem womoeglich weiteren Umfang daneben weiter.
-    const counts = Date.parse(validity.validFrom) <= Date.now() && (fields.signerRole !== 'guardian' || fields.guardianConfirmed)
-    const supersedes = fields.directoryPersonId && counts
-      ? await replacePaperConsents(service, { organizationId: fields.organizationId, personId: fields.directoryPersonId, successorId: consentId, signedAt: fields.signedAt })
+    // Ein noch nicht oder nicht mehr gueltiges Formular loest nichts ab.
+    const status = computeConsentRecordStatus({
+      superseded_by: null, revoked_at: null, signer_role: fields.signerRole, guardian_confirmed: fields.guardianConfirmed, valid_from: validity.validFrom, valid_until: validity.validUntil,
+    }, new Date())
+    const supersedes = fields.directoryPersonId && (status === 'valid' || status === 'expiring_soon')
+      ? await replacePaperConsents(service, {
+        organizationId: fields.organizationId, personId: fields.directoryPersonId, successorId: consentId, signedAt: fields.signedAt, createdAt: (insert.data as ConsentRecordRow).created_at,
+      })
       : []
 
     await recordAuditEvent(request, { organizationId: fields.organizationId, action: 'consent.registered', entityType: 'consent_records', entityId: consentId, metadata: { supersedes } })

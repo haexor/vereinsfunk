@@ -99,13 +99,16 @@ export function mapConsentRecordRow(row: ConsentRecordRow, now: Date) {
   })
 }
 
-/** Loest die geltenden, nicht spaeter unterschriebenen Papiererklaerungen einer Person durch eine neue ab. */
+/**
+ * Loest die frueheren Papiererklaerungen einer Person durch eine neue ab. "Frueher" ist streng geordnet (Unterschrift,
+ * dann Anlage), damit zwei gleichzeitig hinterlegte sich nicht gegenseitig abloesen.
+ */
 export async function replacePaperConsents(
-  service: SupabaseClient, { organizationId, personId, successorId, signedAt }: { organizationId: string; personId: string; successorId: string; signedAt: string },
+  service: SupabaseClient, { organizationId, personId, successorId, signedAt, createdAt }: { organizationId: string; personId: string; successorId: string; signedAt: string; createdAt: string },
 ): Promise<string[]> {
   const replaced = await service.from('consent_records').update({ superseded_by: successorId })
     .eq('organization_id', organizationId).eq('directory_person_id', personId).eq('origin', 'paper').neq('id', successorId)
-    .is('superseded_by', null).is('revoked_at', null).or(`signed_at.is.null,signed_at.lte.${signedAt}`)
+    .is('superseded_by', null).is('revoked_at', null).or(`signed_at.is.null,signed_at.lt.${signedAt},and(signed_at.eq.${signedAt},created_at.lt."${createdAt}")`)
     .select('id')
   if (replaced.error) throw replaced.error
   return replaced.data.map((row) => row.id as string)
