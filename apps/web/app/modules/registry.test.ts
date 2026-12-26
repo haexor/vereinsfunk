@@ -114,7 +114,7 @@ describe('module registry', () => {
       .filter((item) => item.permissions.some((permission) => hasPermission(['player'], permission)))
       .map((item) => item.label)
 
-    expect(approverSocialPages).toEqual(['Beiträge', 'Freigaben', 'Auswertung'])
+    expect(approverSocialPages).toEqual(['Beiträge', 'Auswertung'])
     expect(playerSocialPages).toEqual([])
     expect(teamManagerSocialSettings).toEqual(['Bildstil', 'Bildkomposition', 'Stilprofile', 'Textbausteine'])
     expect(playerboardPages).toEqual(['Übersicht', 'Rangliste', 'Spiele', 'Veo Analytics', 'Trainings', 'Kader'])

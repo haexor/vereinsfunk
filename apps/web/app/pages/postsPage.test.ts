@@ -1,22 +1,49 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const PAGES_DIR = join(import.meta.dirname, '.')
+const APP_DIR = join(import.meta.dirname, '..')
+const read = (path: string) => readFileSync(join(APP_DIR, path), 'utf8')
 
-// Ladereihenfolge der Beitragsliste -- ohne Seiten-Mount nur im Quelltext festzuhalten, dieselbe
-// Bauart wie targetPlatformDefaults.test.ts.
+// Ohne Seiten-Mount nur im Quelltext festzuhalten, dieselbe Bauart wie targetPlatformDefaults.test.ts.
 describe('Beitraege', () => {
-  it('laedt Beitraege, Entwuerfe und Medien bei einem Bereichswechsel gemeinsam neu', () => {
-    const page = readFileSync(join(PAGES_DIR, 'beitraege/index.vue'), 'utf8')
+  const page = read('pages/beitraege/index.vue')
 
-    // Vorher nur einmal beim Setup geladen; "Nur meine" lud danach Medien des neuen Bereichs
-    // neben Beitraegen des alten.
-    expect(page).not.toContain('if (scope.value?.organizationId) {\n  const query')
-    expect(page).toContain('useScopedLoad(() => `${activeOrganizationId.value}:${activeDepartmentId.value}:${activeTeamId.value}`')
-    expect(page).toContain('if (!isLatest()) return\n  await loadMedia()')
-    // Eine noch laufende Medien-Anfrage des vorigen Bereichs darf nicht mehr schreiben.
-    expect(page).toContain('mediaRuns.begin()\n  posts.value = []')
-    expect(page).toContain('if (isLatest()) mediaAssets.value = assets')
+  it('laedt beim Wechsel der Gruppe neu und verwirft veraltete Antworten', () => {
+    expect(page).toContain('useScopedLoad(() => `${organizationId.value}:${departmentId.value}:${teamId.value}`')
+    expect(page).toContain('if (!isLatest()) return')
+    // "Mehr anzeigen" haengt an, was zur gewaehlten Gruppe gehoert -- nicht an der Liste davor.
+    expect(page).toMatch(/const isLatest = moreRuns\.begin\(\)/)
+  })
+
+  it('zeigt einen Ladefehler nie als leere Liste', () => {
+    expect(page).toMatch(/<EmptyState v-else-if="!openFailed && !draftsFailed && !doneFailed/)
+    for (const flag of ['openFailed', 'draftsFailed', 'doneFailed']) expect(page).toContain(`v-if="${flag}"`)
+  })
+
+  it('zeigt keine Rohwerte des Status', () => {
+    expect(page).not.toMatch(/\{\{[^}]*\.status/)
+  })
+
+  it('behaelt alte Links auf die Freigaben', () => {
+    expect(read('pages/freigaben.vue')).toContain("definePageMeta({ redirect: '/beitraege' })")
+    expect(read('modules/registry.ts')).not.toContain("label: 'Freigaben'")
+  })
+})
+
+describe('Beitrag erstellen', () => {
+  it('bietet Anlaesse und vorhandene Medien an, solange noch nichts begonnen ist', () => {
+    expect(read('pages/erstellen.vue')).toMatch(/<PostStarters v-if="[^"]*!contentText[^"]*"/)
+    const starters = read('components/PostStarters.vue')
+    expect(starters).toContain('<ContentSuggestionList')
+    expect(starters).toContain('`/erstellen?mediaAssetId=${asset.id}`')
+  })
+
+  it('oeffnet einen Vorschlag auf derselben Seite als neuen Beitrag', () => {
+    expect(read('pages/erstellen.vue')).toContain('definePageMeta({ key: (route) => route.fullPath })')
+  })
+
+  it('laesst keine ungenutzte Uebersicht zurueck', () => {
+    for (const path of ['composables/usePostsOverview.ts', 'components/DashboardWeekPlan.vue', 'utils/dashboardWeek.ts']) expect(existsSync(join(APP_DIR, path)), path).toBe(false)
   })
 })

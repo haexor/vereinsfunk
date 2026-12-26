@@ -9,13 +9,11 @@ const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path
 // dort an. Ohne Seiten-Mount im Quelltext festgehalten, Bauart wie dashboard.test.ts.
 describe('Mannschaft als Arbeitsbereich', () => {
   it.each([
-    ['pages/beitraege/index.vue', "if (teamId) query.eq('team_id', teamId)"],
+    ['pages/beitraege/index.vue', 'teamId: teamId.value ?? undefined'],
     ['pages/kalender.vue', "postsQuery = postsQuery.eq('team_id', teamId)"],
     ['pages/kalender.vue', "fixturesQuery = fixturesQuery.eq('team_id', teamId)"],
     // Termine der Abteilung und des Vereins betreffen auch die Mannschaft, die einer anderen nicht.
     ['pages/kalender.vue', 'eventsQuery.or(`team_id.eq.${teamId},team_id.is.null`)'],
-    ['composables/usePostsOverview.ts', "weekQuery = weekQuery.eq('team_id', team)"],
-    ['composables/usePostsOverview.ts', "return team ? query.eq('team_id', team) : query"],
     ['pages/auswertung.vue', 'if (activeTeamId.value) query.teamId = activeTeamId.value'],
   ])('%s fragt nur Daten der Mannschaft ab: %s', (page, filter) => {
     expect(read(page)).toContain(filter)

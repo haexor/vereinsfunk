@@ -60,10 +60,4 @@ describe('Erfolg und Fehler', () => {
   it('verraet bei der Anmeldung nicht, ob es ein Konto gibt, und zeigt andere Fehler weiter', () => {
     expect(page('anmelden.vue')).toContain("if (error && error.code !== 'otp_disabled') throw error")
   })
-
-  it('zaehlt veroeffentlichte Beitraege in der Datenbank statt in der auf 1000 Zeilen begrenzten Liste', () => {
-    const dashboard = page('../composables/usePostsOverview.ts')
-    expect(dashboard).toContain("select('id', { count: 'exact', head: true })")
-    expect(dashboard).toContain('published: published.count ?? 0')
-  })
 })

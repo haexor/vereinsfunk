@@ -3,7 +3,7 @@ import { CalendarDays, X } from '@lucide/vue'
 import { ContentSuggestionsResponseSchema, type ContentSuggestion } from '@vereinsfunk/contracts'
 import { ApiRequestError } from '../utils/apiClient'
 
-// Anlassvorschlaege des Dashboards (Spielankuendigung, Ergebnis, Veranstaltung) fuer die aktive
+// Anlassvorschlaege fuer einen neuen Beitrag (Spielankuendigung, Ergebnis, Veranstaltung) fuer die aktive
 // Abteilung oder Mannschaft. Nur wer dort Beitraege anlegen darf, bekommt sie; die Seite bindet die Liste nur ein,
 // solange Social Media aktiv ist.
 const props = defineProps<{
@@ -15,23 +15,20 @@ const props = defineProps<{
 
 const api = useApiClient()
 const suggestions = ref<ContentSuggestion[]>([])
-const loaded = ref(false)
 
 // Die Sidebar wechselt Verein/Abteilung ohne Remount: nur der zuletzt gestartete Lauf schreibt.
 useScopedLoad(() => `${props.organizationId}:${props.departmentId}:${props.teamId}`, async (_key, isLatest) => {
   if (import.meta.server) return
   suggestions.value = []
-  loaded.value = false
   const { organizationId, departmentId, teamId } = props
   if (!organizationId || !departmentId || !useCan('post.create', { organizationId, departmentId, teamId: teamId ?? undefined })) return
   try {
     const response = await api.request(`/v1/departments/${departmentId}/content-suggestions`, { query: { teamId: teamId ?? undefined } }, ContentSuggestionsResponseSchema)
     if (!isLatest()) return
     suggestions.value = response.suggestions
-    loaded.value = true
   } catch {
-    // Anlassvorschlaege sind ein Zusatz, kein Kern-Dashboard-Datum -- ein Ausfall bleibt hier
-    // unsichtbar statt das Dashboard mit einer Fehlermeldung zu stoeren.
+    // Anlassvorschlaege sind ein Zusatz, kein Kern der Seite -- ein Ausfall bleibt hier
+    // unsichtbar statt das Schreiben mit einer Fehlermeldung zu stoeren.
   }
 })
 
@@ -70,7 +67,7 @@ async function dismissSuggestion(item: ContentSuggestion) {
 </script>
 
 <template>
-  <article v-if="loaded && suggestions.length > 0" class="card p-5">
+  <article v-if="suggestions.length > 0" class="card p-5">
     <div class="mb-4 flex items-center justify-between">
       <h2 class="font-display text-sm font-bold">Anlassvorschläge</h2>
       <span class="grid h-8 w-8 place-items-center rounded-xl bg-sky-100 text-sky-700"
@@ -99,8 +96,5 @@ async function dismissSuggestion(item: ContentSuggestion) {
         </button>
       </li>
     </ul>
-  </article>
-  <article v-else-if="loaded" class="card p-5 text-center text-xs text-[#7b827d]">
-    Keine offenen Anlässe.
   </article>
 </template>

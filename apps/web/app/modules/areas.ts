@@ -67,7 +67,7 @@ export const areaDefinitions: readonly AreaDefinition[] = [
     ],
   },
   moduleArea('social_media', [
-    { label: 'Beiträge', pages: ['/beitraege', '/freigaben'], detailRoutes: ['/erstellen'] },
+    { label: 'Beiträge', pages: ['/beitraege'], detailRoutes: ['/erstellen'] },
     { label: 'Assistent', pages: ['/assistent'] },
     { label: 'Auswertung', pages: ['/auswertung'] },
     {

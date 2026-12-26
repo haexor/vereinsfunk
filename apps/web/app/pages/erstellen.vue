@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// Bewusst noch eine Datei (gut 500 Zeilen): Entwurfsspeicherung, Sitzungs-Polling und Einreichen teilen sich
-// Sitzung, Kandidat, Entwurfs-ID und den Bereichswechsel. Spaeterer Schnitt: die Entwurfsspeicherung (persistDraft
-// bis restoreDraft) in ein Composable useTextWorkshopDraft, die Kandidatenansicht in eine Komponente.
+// Bewusst noch eine Datei (gut 500 Zeilen): Entwurfsspeicherung, Sitzungs-Polling und Einreichen teilen sich den
+// Zustand. Spaeterer Schnitt: persistDraft bis restoreDraft als useTextWorkshopDraft, die Kandidatenansicht als Komponente.
 import { Check, LoaderCircle, RefreshCw, Save, Sparkles } from '@lucide/vue'
 import { MaxCharactersSchema, RequestApprovalResponseSchema, TEXT_GENERATION_DEFAULT_TEMPERATURE, TextGenerationPlatformAvailabilitySchema, TextWorkshopDraftPayloadSchema, TextWorkshopDraftRowSchema, UuidSchema, type SocialPlatform, type TextGenerationPlatformAvailability } from '@vereinsfunk/contracts'
 import { z } from 'zod'
@@ -11,6 +10,8 @@ import { CandidateSchema, CompositionSessionDraftSchema, resolveStoredDraft, spl
 import { occasionReference, occasionReferenceFromQuery, type ScheduleOccasionReference } from '../utils/scheduleOccasion'
 
 type Profile = { id: string | null; slug: string; kind: 'system' | 'persona' | 'custom'; name: string; description: string }
+// Ein Vorschlag fuehrt auf dieselbe Seite; ein neuer Link beginnt einen neuen Beitrag.
+definePageMeta({ key: (route) => route.fullPath })
 const DEFAULT_TEXT_WORKSHOP_PROFILE = 'lebendig_sportlich'
 // Der Rohtext landet unveraendert in payload.observation des Werkstatt-Entwurfs. Jede Generierung
 // setzt einen gespeicherten Entwurf voraus -- ein laengeres Feld liess die Speicherung am Vertrag
@@ -234,9 +235,7 @@ async function loadPlatformAvailability() {
 function hasUnfinishedCandidate(): boolean {
   return candidate.value !== null && (candidate.value.status === 'pending' || candidate.value.status === 'generating')
 }
-// Derselbe 4s-Poll wie plattform-admin/vision-vergleich.vue: der Worker verarbeitet die
-// Generierung im Hintergrund, diese Seite hat sonst keinen Weg, von "pending"/"generating" zu
-// erfahren, ohne dass die Person selbst auf "Aktualisieren" klickt.
+// Derselbe 4s-Poll wie plattform-admin/vision-vergleich.vue: nur so erfaehrt die Seite, dass der Worker fertig ist.
 const { refresh: refreshSession, ensurePolling } = usePolling(async () => {
   const requestedSessionId = sessionId.value
   if (!requestedSessionId) return
@@ -537,5 +536,6 @@ onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
     </section>
     <section v-if="sessionId" class="card mt-6 p-5 sm:p-7"><div class="flex items-center justify-between"><h2 class="font-display text-xl font-bold">{{ candidateFinished ? 'Textkandidat bereit' : candidateErrored ? 'Textkandidat fehlgeschlagen' : 'Text wird erzeugt' }}</h2><button type="button" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-xs" @click="refreshSession"><RefreshCw :size="14" /> Aktualisieren</button></div><p v-if="candidate && !candidateFinished && !candidateErrored" class="mt-4 text-sm text-[#727a75]">Der Worker verarbeitet die Anfrage im Hintergrund. Diese Seite enthält keinen Prompt und keine Providerdaten.</p><p v-if="candidate?.triggered_by === 'automatic_recovery'" class="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Diese Version wurde nach einem technischen Fehler automatisch neu erzeugt.</p><template v-if="candidate?.generated_content"><textarea :value="candidate.generated_content.caption" readonly rows="10" class="mt-5 w-full rounded-xl border p-3 text-sm" /><div class="mt-3 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900">{{ candidate.generated_content.verifiedFacts.length }} belegte Angaben · {{ candidate.generated_content.missingFacts.length }} offene Angaben</div><label class="mt-5 block"><span class="mb-1 block text-xs font-semibold">Überarbeitungswunsch</span><textarea v-model="revisionInstruction" rows="2" maxlength="500" class="w-full rounded-xl border p-3 text-sm" placeholder="z. B. kürzer und mit direkter Einladung" /></label><button class="mt-3 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60" :disabled="submitting || !revisionInstruction.trim()" @click="reviseCandidate"><RefreshCw :size="15" class="mr-1 inline" /> Überarbeiten</button><button class="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-60" :disabled="submitting" @click="acceptCandidate"><LoaderCircle v-if="submitting" class="animate-spin" :size="16" /><Check v-else :size="16" /> Übernehmen und zur Freigabe</button></template><p v-if="candidateErrored" class="mt-4 text-sm text-red-700">Die Anfrage konnte nicht verarbeitet werden. Bitte prüfe deine Angaben und erzeuge die Textkandidaten erneut.</p></section>
     <p v-if="notice" class="mt-4 text-sm text-amber-800">{{ notice }}</p>
+    <PostStarters v-if="!occasion && !contentText && !sessionId && !mediaAssetIds.length && !resumeMediaAssetId.success" class="mt-8" />
   </div>
 </template>

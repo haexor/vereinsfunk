@@ -80,7 +80,7 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `Select*` | Auswahl aus einer festen Liste | Tastatur und Fokus über reka-ui | `components/ui/select/` |
 | `SearchableSelect` | Auswahl aus einer langen oder gruppierten Liste | Suchfeld, Gruppen | `components/SearchableSelect.vue` |
 | `PageSaveFab` | Speichern einer ganzen Seite | über `usePageSaveFab` anmelden, nie selbst einsetzen | `components/PageSaveFab.vue` |
-| `PageHeader` | Kopf jeder Seite | Bereich, Titel, ein Satz; `note` für einen Verweis darunter | `components/PageHeader.vue` |
+| `PageHeader` | Kopf jeder Seite | Titel, optional Bereich und ein Satz; den Bereich weglassen, wenn ihn das Menü schon nennt; `note` für einen Verweis darunter | `components/PageHeader.vue` |
 | `EmptyState` | Leere Liste oder fehlende Auswahl | ein Satz, optional Symbol; nie für Ladefehler | `components/EmptyState.vue` |
 | `GroupLogo` | Logo von Verein, Abteilung oder Mannschaft | Initialen ohne Logo, leere Kachel beim Laden | `components/GroupLogo.vue` |
 | `PageTabs` | Unterseiten eines Menüpunkts | die Shell setzt sie über den Seitenkopf, nie selbst einsetzen; auf Detailseiten fehlen sie | `components/PageTabs.vue` |
@@ -90,6 +90,7 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Datum, Gegner, Ergebnis; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört; `large` als Überschrift der Spielauswertung, das Ergebnis steht groß daneben | `components/PlayerboardMatchPicker.vue` |
 | `PostPreview` | Beitrag, wie er erscheint | Gruppe, Bilder und genau der Text, der veröffentlicht wird | `components/PostPreview.vue` |
 | `PostProgress` | Stand eines Beitrags | vier Stationen; bei einem abgelehnten Beitrag weglassen | `components/PostProgress.vue` |
+| `PostStarters` | Anfang eines neuen Beitrags | Anlässe und vorhandene Bilder; nur zeigen, solange nichts begonnen ist | `components/PostStarters.vue` |
 | `KpiCard` | Eine Kennzahl | optional Symbol (nicht auf dem Telefon) und Trend | `components/KpiCard.vue` |
 | `UsageBar` | Verbrauch gegen eine Grenze | ohne Grenze nur der Wert | `components/UsageBar.vue` |
 | `PlatformIcon` | Zeichen einer Zielplattform | Farbe der Plattform | `components/PlatformIcon.vue` |

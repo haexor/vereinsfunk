@@ -13,7 +13,7 @@ import type { Component } from 'vue'
 // Routen mit; die Shell zeigt nur, was im aktiven Arbeitsbereich wirksam ist. Gespiegelt zu
 // public.app_module / AppModuleSchema -- registry.test.ts haelt beide deckungsgleich.
 //
-// Die URLs des Social-Media-Moduls bleiben bewusst ohne Praefix (/beitraege, /freigaben, ...),
+// Die URLs des Social-Media-Moduls bleiben bewusst ohne Praefix (/beitraege, /erstellen, ...),
 // damit keine Lesezeichen sterben. Neue Module bekommen ein eigenes Praefix (/playerboard/...).
 
 export interface ModuleNavItem {
@@ -52,7 +52,6 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
         permissions: ['post.create', 'post.edit', 'post.submit', 'post.approve', 'post.publish'],
         activeScopeOnly: true,
       },
-      { label: 'Freigaben', to: '/freigaben', permissions: ['post.approve'] },
       { label: 'Auswertung', to: '/auswertung', permissions: ['analytics.view'], activeScopeOnly: true },
     ],
     managementNavigation: [
@@ -62,7 +61,8 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
       { label: 'Stilprofile', to: '/stilprofile', permissions: ['post.create'], activeScopeOnly: true },
       { label: 'Textbausteine', to: '/textbausteine', permissions: ['post.create'], activeScopeOnly: true, notForTeams: true },
     ],
-    extraRoutes: ['/erstellen'],
+    // /freigaben leitet auf /beitraege weiter; alte Links bleiben gueltig.
+    extraRoutes: ['/erstellen', '/freigaben'],
   },
   playerboard: {
     key: 'playerboard',

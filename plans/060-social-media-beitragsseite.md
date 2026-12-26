@@ -153,3 +153,12 @@ Prüfung: pgTAP für neue Version, mitgenommene Medien, entwertete Freigabe und 
 - **Die Vorschau zeigt nur `caption`**, weil auch nur dieser Text veröffentlicht wird. Hashtags und Handlungsaufruf liegen in eigenen Feldern und gehen beim Veröffentlichen nicht mit. Das ist in PR 3 zu klären.
 - **Freigegeben und eingeplant** verweist die Seite bis PR 3 auf den Assistenten und sagt, dass die Veröffentlichung von Hand geschieht.
 - **Wer eingereicht hat**, steht nicht im Verlauf, weil `approval_requests` es nicht speichert.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 2, 2026-12-26)
+
+- **`GET /v1/posts`** liefert mit `view=open` alle offenen Beiträge und mit `view=done` die abgeschlossenen in Seiten zu 20. Offene kommen vollständig, weil ihre Gruppe erst aus den Rechten der Person folgt. Liste und Beitragsseite nutzen denselben Lesepfad (`services/postStates.ts`).
+- **Die vierte Gruppe heißt „Abgeschlossen“** statt „Veröffentlicht“, weil auch abgelehnte Beiträge darin stehen.
+- **`/freigaben` leitet auf `/beitraege` um.** Eine festhängende Freigabe startet die Leitung auf der Seite des Beitrags neu. `GET /v1/approval-requests/stalled` bleibt bestehen, die Oberfläche nutzt es nicht mehr.
+- **Löschen** eines Entwurfs geht auf der Seite des Beitrags; angefangene Texte ohne Beitrag lassen sich in der Liste löschen.
+- **Vorschläge und Bilder** stehen unter dem Formular von „Beitrag erstellen“, solange nichts begonnen ist. Gezeigt werden nur Bilder mit abgeschlossener Personen-Prüfung, weil sich nur diese verwenden lassen. PR 4 stellt den Anlass an den Anfang.
+- **Offen:** Verlangt beim Neustarten keine Richtlinie mehr eine Prüfung, bleibt der Beitrag ohne Prüfstufe in „Wartet auf Freigabe“ stehen (`reresolve_approval_route`). `request_approval` gibt ihn im selben Fall direkt frei. Das bestand schon vorher und braucht eine Entscheidung.

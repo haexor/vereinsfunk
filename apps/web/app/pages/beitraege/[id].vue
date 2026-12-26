@@ -82,6 +82,59 @@ async function decide(decision: 'approved' | 'changes_requested' | 'rejected') {
   }
 }
 
+// Eine haengende Freigabe neu starten: Die API bestimmt die Pruefenden neu und verlangt eine Begruendung.
+const restarting = ref(false)
+const restartReason = ref('')
+async function restartApproval() {
+  const approvalId = post.value?.restartableApprovalId
+  if (!approvalId) return
+  reasonError.value = ''
+  decisionError.value = ''
+  if (restartReason.value.trim().length < 10) {
+    reasonError.value = 'Bitte schreib mindestens 10 Zeichen.'
+    return
+  }
+  deciding.value = true
+  try {
+    await api.request(`/v1/approval-requests/${approvalId}/reresolve`, { method: 'POST', body: { reason: restartReason.value.trim() } })
+    done.value = 'Die Freigabe läuft neu.'
+    restarting.value = false
+    restartReason.value = ''
+    await reload()
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.code === 'only_author_as_reviewer') {
+      decisionError.value = 'Außer der Person, die den Beitrag geschrieben hat, darf ihn niemand prüfen. Gib zuerst jemandem das Recht dazu.'
+    } else if (error instanceof ApiRequestError && error.statusCode !== undefined && [403, 404, 409].includes(error.statusCode)) {
+      decisionError.value = 'Die Freigabe wurde nicht neu gestartet, weil sich der Stand inzwischen geändert hat.'
+      restarting.value = false
+      await reload()
+    } else {
+      decisionError.value = 'Die Freigabe konnte nicht neu gestartet werden. Bitte versuche es erneut.'
+    }
+  } finally {
+    deciding.value = false
+  }
+}
+
+async function deletePost() {
+  if (!post.value || !(await confirmAction({ title: 'Entwurf löschen?', action: 'Löschen' }))) return
+  decisionError.value = ''
+  deciding.value = true
+  try {
+    await api.request(`/v1/posts/${post.value.id}`, { method: 'DELETE' })
+    await navigateTo('/beitraege')
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.code === 'post_not_deletable') {
+      decisionError.value = 'Der Beitrag war schon in der Freigabe und bleibt als Nachweis erhalten.'
+      await reload()
+    } else {
+      decisionError.value = 'Der Entwurf konnte nicht gelöscht werden. Bitte versuche es erneut.'
+    }
+  } finally {
+    deciding.value = false
+  }
+}
+
 function formatTime(value: string): string {
   return new Date(value).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: organizationTimezone.value })
 }
@@ -139,6 +192,18 @@ function formatTime(value: string): string {
                 <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="returning = true">Zurückgeben</ShadcnButton>
               </div>
             </template>
+            <template v-else-if="post.restartableApprovalId">
+              <div v-if="restarting" class="mt-5">
+                <UiTextarea v-model="restartReason" label="Grund" maxlength="2000" rows="3" />
+                <p class="mt-1 text-xs text-muted-foreground">Wer den Beitrag geschrieben hat, kann den Grund lesen.</p>
+                <p v-if="reasonError" role="alert" class="mt-1 text-sm text-destructive">{{ reasonError }}</p>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <ShadcnButton class="min-h-11" :disabled="deciding" @click="restartApproval">Neu starten</ShadcnButton>
+                  <ShadcnButton class="min-h-11" variant="ghost" :disabled="deciding" @click="restarting = false">Abbrechen</ShadcnButton>
+                </div>
+              </div>
+              <ShadcnButton v-else class="mt-5 min-h-11" @click="restarting = true">Freigabe neu starten</ShadcnButton>
+            </template>
             <NuxtLink
               v-else-if="post.canEdit"
               :to="`/erstellen?postId=${post.id}`"
@@ -153,6 +218,7 @@ function formatTime(value: string): string {
             >
               Zum Assistenten
             </NuxtLink>
+            <ShadcnButton v-if="post.canDelete" class="mt-5 min-h-11" variant="outline" :disabled="deciding" @click="deletePost">Entwurf löschen</ShadcnButton>
           </section>
 
           <section v-if="post.history.length" class="card p-5 sm:p-6" aria-labelledby="post-history">
