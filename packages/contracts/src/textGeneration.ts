@@ -21,7 +21,7 @@ export const CompositionSessionStatusSchema = z.enum(['draft', 'queued', 'genera
 // mindestens so gross bleiben wie die groesste Plattform-Vorgabe, sonst weist das eigene Schema einen
 // zulaessigen Blogbeitrag ab, bevor assertCaptionLength (packages/content-engine) ueberhaupt greift.
 // Sichtbar aneinandergekoppelt statt zufaellig uebereinstimmend.
-const MAX_CHARACTERS_CEILING = 10_000
+export const MAX_CHARACTERS_CEILING = 10_000
 export const MaxCharactersSchema = z.int().min(100).max(MAX_CHARACTERS_CEILING)
 export const TEXT_GENERATION_DEFAULT_MAX_CHARACTERS = 2200
 // Reines Modell-Budget, absichtlich nicht pro Plattform: es verhindert einen davonlaufenden

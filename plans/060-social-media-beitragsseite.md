@@ -173,3 +173,16 @@ Prüfung: pgTAP für neue Version, mitgenommene Medien, entwertete Freigabe und 
 - **„Jetzt veröffentlichen“** plant mit der aktuellen Zeit ein; der Beitrag erscheint mit dem nächsten Takt.
 - **Beitrag ohne Bild:** Instagram ist dann nicht wählbar.
 - **Hashtags und Handlungsaufruf** gehen weiterhin nicht mit. Vorschau und Freigabe zeigen genau den Text, der erscheint. Wer sie im Text haben will, braucht das Bearbeiten aus PR 4; dort gehören sie in den Text.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 4, 2026-12-26)
+
+- **Aufgeteilt:** Dieser PR bringt das Ändern des Textes und das Einreichen auf der Beitragsseite. Das Erstellen in Schritten folgt als eigener PR; bis dahin bleibt `erstellen.vue` knapp über 500 Zeilen.
+- **`change_post_text`** (Migration 2026122603) legt eine neue Fassung an und nimmt Bilder, Reihenfolge und Fakten mit. Offene und erteilte Freigaben verfallen, der Beitrag ist wieder ein Entwurf. Wer nur seinen eigenen Beitrag schreiben darf (`post.create`), kann ihn ändern, alle anderen brauchen `post.edit`. Eingeplante Beiträge ändert man erst nach „Planung aufheben“.
+- **Schutz Minderjähriger:** Ändert eine erwachsene Person den Text einer minderjährigen, bleibt die Prüfung durch eine erwachsene Person erhalten. Sie gilt, sobald eine Fassung des Beitrags von einer minderjährigen Person stammt (`authz.has_minor_author`).
+- **Gleichzeitige Änderung:** Gespeichert wird nur auf Grundlage der angezeigten Fassung. Sonst zeigt die Seite die neue Fassung, und das Getippte bleibt stehen.
+- **Einreichen** geschieht auf der Beitragsseite. „Übernehmen“ in der Textwerkstatt öffnet den Beitrag, statt ihn ungesehen einzureichen.
+- **„Mit KI neu schreiben“** gibt es nur, solange keine Person den Text geändert hat. Auch ein Vorschlag aus einem alten Fenster ersetzt sie nicht.
+- **Hashtags** stehen ab jetzt im Text, den die KI vorschlägt, soweit die Länge reicht. Damit erscheinen sie auch. Bestehende Entwürfe bleiben unverändert. Der Handlungsaufruf bleibt ein eigenes Feld und erscheint nicht.
+- **Verfasser einer Fassung** ist, wer sie zuletzt geändert hat, wie schon beim Übernehmen eines Vorschlags. Danach richten sich Selbstfreigabe und Vertrauensstufe; nur der Schutz Minderjähriger schaut auf alle Fassungen.
+- **Zu lange Texte** sperren den Kanal schon beim Einplanen, zum Beispiel über 2.200 Zeichen auf Instagram.
+- **Offen:** Die Richtlinie `requiredHashtags` wirkt sich weiterhin nicht auf den Text aus.

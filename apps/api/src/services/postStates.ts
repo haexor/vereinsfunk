@@ -15,7 +15,7 @@ export interface PostRow {
 }
 export const POST_COLUMNS = 'id, organization_id, department_id, team_id, status, current_version_id, scheduled_for'
 
-interface VersionRow { id: string; title: string; caption: string; created_by_user_id: string | null }
+interface VersionRow { id: string; title: string; caption: string; created_by_type: string; created_by_user_id: string | null }
 interface RequestRow {
   id: string; post_version_id: string; invalidated_at: string | null; created_at: string
   self_approval_allowed: boolean; allow_same_reviewer_across_stages: boolean
@@ -63,7 +63,7 @@ export async function loadPostStates(
   if (posts.length === 0) return new Map()
   const versionIds = posts.flatMap((post) => post.current_version_id ?? [])
   const [versions, readableRequests, latestRequests, publications, workshopSessions, rolesByScope] = await Promise.all([
-    fetchAllRowsForIds<VersionRow>(versionIds, (batch, from, to) => client.from('post_versions').select('id, title, caption, created_by_user_id').in('id', batch).order('id').range(from, to)),
+    fetchAllRowsForIds<VersionRow>(versionIds, (batch, from, to) => client.from('post_versions').select('id, title, caption, created_by_type, created_by_user_id').in('id', batch).order('id').range(from, to)),
     fetchAllRowsForIds<RequestRow>(versionIds, (batch, from, to) =>
       client.from('approval_requests').select('id, post_version_id, invalidated_at, self_approval_allowed, allow_same_reviewer_across_stages, created_at').in('post_version_id', batch).order('id').range(from, to)),
     // Freigaben darf nicht jede Person lesen, die den Beitrag sieht. Dass eine nicht mehr gilt, muss sie trotzdem erfahren.
@@ -121,9 +121,13 @@ export async function loadPostStates(
     const canDecide = openStage !== undefined && decidable.has(openStage.id)
     const isOverdue = Boolean(openStage?.deadline_at && new Date(openStage.deadline_at).getTime() < Date.now())
     const approvalInvalidated = Boolean(version && validityByVersion.get(version.id)?.invalidated_at)
-    const approvalLapsed = approvalInvalidated && (status === 'approved' || status === 'scheduled') && !ownPublications.some((row) => POSSIBLY_PUBLISHED.includes(row.status))
+    const mayHaveAppeared = ownPublications.some((row) => POSSIBLY_PUBLISHED.includes(row.status))
+    const approvalLapsed = approvalInvalidated && (status === 'approved' || status === 'scheduled') && !mayHaveAppeared
     const needsTime = status === 'scheduled' && ownPublications.some((row) => row.status === 'queued' && missedPublicationTime(row.scheduled_for))
-    const canEdit = (status === 'draft_ready' || status === 'changes_requested' || approvalLapsed) && editablePostIds.has(post.id) && hasPermission(roles, 'post.create')
+    // Wie change_post_text(): mit post.edit jeden Beitrag, sonst den, den man selbst geschrieben hat.
+    const mayWrite = version !== null && (hasPermission(roles, 'post.edit') || (hasPermission(roles, 'post.create') && (isOwn || editablePostIds.has(post.id))))
+    const isDraft = status === 'draft_ready' || status === 'changes_requested'
+    const canEdit = mayWrite && (isDraft || approvalLapsed)
     // Wie reresolve_approval_route: verwalten duerfen, aber nicht den eigenen Beitrag.
     const canRestart = status === 'awaiting_approval' && request !== undefined && (approvalInvalidated || isOverdue) && !isOwn && hasPermission(roles, 'department.manage')
     return [post.id, {
@@ -139,6 +143,9 @@ export async function loadPostStates(
       approvalInvalidated,
       restartableApprovalId: canRestart ? request.id : null,
       canEdit,
+      canChangeText: canEdit || (mayWrite && !mayHaveAppeared && (status === 'awaiting_approval' || status === 'approved')),
+      canRewrite: canEdit && editablePostIds.has(post.id) && version.created_by_type === 'llm',
+      canSubmit: isDraft && version !== null && hasPermission(roles, 'post.submit'),
       publications: ownPublications.map((row) => ({ id: row.id, platform: row.platform, status: row.status, scheduledFor: row.scheduled_for })),
     }]
   }))

@@ -139,6 +139,22 @@ describe('GET /v1/posts/:id', () => {
     ])
   })
 
+  it('lets the text change until the post is planned, a new suggestion only before a person changed it', async () => {
+    const may = async (status: string, options: Parameters<typeof load>[0] = {}) => {
+      const { canChangeText, canRewrite, canSubmit } = (await load({ roles: ['editor'], ...options, visibleRows: { posts: { ...post, status }, ...options.visibleRows } })).response.json()
+      return { canChangeText, canRewrite, canSubmit }
+    }
+    const written = (type: string) => ({ visibleRows: { post_versions: [{ ...(visible.post_versions as Rows[])[0], created_by_type: type }] } })
+
+    expect(await may('draft_ready', written('llm'))).toEqual({ canChangeText: true, canRewrite: true, canSubmit: true })
+    expect(await may('draft_ready', written('user'))).toEqual({ canChangeText: true, canRewrite: false, canSubmit: true })
+    expect(await may('awaiting_approval', written('llm'))).toEqual({ canChangeText: true, canRewrite: false, canSubmit: false })
+    expect(await may('approved')).toMatchObject({ canChangeText: true, canSubmit: false })
+    expect(await may('scheduled')).toMatchObject({ canChangeText: false })
+    expect(await may('published')).toMatchObject({ canChangeText: false })
+    expect(await may('draft_ready', { roles: ['viewer'] })).toEqual({ canChangeText: false, canRewrite: false, canSubmit: false })
+  })
+
   it('lets editors continue a post that came back, but not one waiting for approval', async () => {
     const roles = ['department_admin']
     const returned = await load({ roles, visibleRows: { posts: { ...post, status: 'changes_requested' } } })
@@ -238,7 +254,7 @@ describe('GET /v1/posts/:id', () => {
     const publisher = await load({ roles: ['department_admin'], visibleRows: approved, mediaRows: oneReadyPicture })
     const editor = await load({ roles: ['editor'], visibleRows: approved })
 
-    expect(publisher.response.json().publishing).toEqual({ isEnabled: true, canSchedule: true, canChange: false, canCancel: false, blockers: [], channels: [{ id: INSTAGRAM_ID, platform: 'instagram', name: '@sv_nordstadt', needsPicture: false }] })
+    expect(publisher.response.json().publishing).toEqual({ isEnabled: true, canSchedule: true, canChange: false, canCancel: false, blockers: [], channels: [{ id: INSTAGRAM_ID, platform: 'instagram', name: '@sv_nordstadt', needsPicture: false, isTextTooLong: false }] })
     expect(editor.response.json().publishing).toBeNull()
   })
 
@@ -246,6 +262,14 @@ describe('GET /v1/posts/:id', () => {
     const { response } = await load({ roles: ['department_admin'], visibleRows: { ...channels, posts: { ...post, status: 'approved' } }, mediaRows: { post_media: [] } })
 
     expect(response.json().publishing.channels).toMatchObject([{ platform: 'instagram', needsPicture: true }])
+  })
+
+  it('says beforehand that a text is too long for a platform', async () => {
+    const tooLong = async (caption: string) => {
+      const { response } = await load({ roles: ['department_admin'], visibleRows: { ...channels, posts: { ...post, status: 'approved' }, post_versions: [{ ...channels.post_versions[0], caption }] } })
+      return response.json().publishing.channels[0].isTextTooLong
+    }
+    expect([await tooLong('a'.repeat(2200)), await tooLong('a'.repeat(2201))]).toEqual([false, true])
   })
 
   it('names what stands in the way before anyone picks a time', async () => {

@@ -18,14 +18,14 @@ describe('Textwerkstatt-Entwurf', () => {
     expect(page).toContain('if (contentText.value.length > CONTENT_TEXT_MAX_LENGTH)')
   })
 
-  it('legt nach dem Einreichen beim Verlassen der Seite keinen neuen Entwurf an', () => {
+  it('legt nach dem Uebernehmen beim Verlassen der Seite keinen neuen Entwurf an', () => {
     const page = readFileSync(join(PAGES_DIR, 'erstellen.vue'), 'utf8')
 
     // acceptCandidate setzt serverDraftId zurueck, behaelt aber den Formularinhalt -- ohne die
     // Sperre speicherte onBeforeRouteLeave ihn unter einer frischen UUID als verwaisten Entwurf.
-    expect(page).toContain("RequestApprovalResponseSchema)\n      submittedForApproval = true\n      clearDraft()\n      serverDraftId.value = null\n      await navigateTo('/beitraege')")
-    expect(page).toContain('if (submittedForApproval || restoringDraft || !scope.value?.organizationId')
-    expect(page).toContain('if (submittedForApproval || restoringDraft || !hasDraftContent()) return')
+    expect(page).toContain("    isAccepted = true\n    clearDraft()\n    serverDraftId.value = null\n    await navigateTo(`/beitraege/${accepted.postId}`)")
+    expect(page).toContain('if (isAccepted || restoringDraft || !scope.value?.organizationId')
+    expect(page).toContain('if (isAccepted || restoringDraft || !hasDraftContent()) return')
     expect(page).toContain('onBeforeRouteLeave(async () => { await saveServerDraft() })')
   })
 
@@ -37,14 +37,6 @@ describe('Textwerkstatt-Entwurf', () => {
     expect(page).toContain('const requestedSessionId = sessionId.value')
     expect(page).toContain('/v1/text-workshop/sessions/${requestedSessionId}')
     expect(page).toContain('if (sessionId.value !== requestedSessionId) return\n  sessionProfile.value =')
-  })
-
-  it('erklaert, warum eine ueberholte Fassung nicht zur Freigabe eingereicht werden kann', () => {
-    const page = readFileSync(join(PAGES_DIR, 'erstellen.vue'), 'utf8')
-
-    // request-approval lehnt eine nicht mehr aktuelle Fassung mit 409 version_not_current ab.
-    expect(page).toContain("version_not_current: 'Inzwischen gibt es eine neuere Fassung dieses Beitrags.")
-    expect(page).toContain('notice.value = REQUEST_APPROVAL_ERROR_MESSAGES[code] ??')
   })
 
   // Kalender und Anlassvorschlaege verlinkten schon auf ?fixtureId=/?clubEventId=, die Seite

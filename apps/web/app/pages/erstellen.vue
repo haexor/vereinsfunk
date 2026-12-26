@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Bewusst noch eine Datei (gut 500 Zeilen): Entwurfsspeicherung, Sitzungs-Polling und Einreichen teilen sich den
+// Bewusst noch eine Datei (gut 500 Zeilen): Entwurfsspeicherung, Sitzungs-Polling und Uebernehmen teilen sich den
 // Zustand. Spaeterer Schnitt: persistDraft bis restoreDraft als useTextWorkshopDraft, die Kandidatenansicht als Komponente.
 import { Check, LoaderCircle, RefreshCw, Save, Sparkles } from '@lucide/vue'
-import { MaxCharactersSchema, RequestApprovalResponseSchema, TEXT_GENERATION_DEFAULT_TEMPERATURE, TextGenerationPlatformAvailabilitySchema, TextWorkshopDraftPayloadSchema, TextWorkshopDraftRowSchema, UuidSchema, type SocialPlatform, type TextGenerationPlatformAvailability } from '@vereinsfunk/contracts'
+import { MaxCharactersSchema, TEXT_GENERATION_DEFAULT_TEMPERATURE, TextGenerationPlatformAvailabilitySchema, TextWorkshopDraftPayloadSchema, TextWorkshopDraftRowSchema, UuidSchema, type SocialPlatform, type TextGenerationPlatformAvailability } from '@vereinsfunk/contracts'
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
 import { optionalNumber } from '../utils/numberInput'
@@ -17,21 +17,6 @@ const DEFAULT_TEXT_WORKSHOP_PROFILE = 'lebendig_sportlich'
 // setzt einen gespeicherten Entwurf voraus -- ein laengeres Feld liess die Speicherung am Vertrag
 // scheitern und blockierte damit still die Generierung.
 const CONTENT_TEXT_MAX_LENGTH = TextWorkshopDraftPayloadSchema.shape.observation.maxLength ?? 5_000
-// Nur die drei Faelle, die auf diesem Weg realistisch auftreten (routes/approvals.ts,
-// request_approval-RPC-Fehlermeldungen); die uebrigen (invalid_reviewer_snapshot,
-// invalid_stage_positions, empty_reviewer_snapshot) sind laut deren eigenen Kommentaren ueber
-// diese Route nicht erreichbar und fallen auf die generische Meldung unten zurueck.
-const REQUEST_APPROVAL_ERROR_MESSAGES: Record<string, string> = {
-  forbidden: 'Du hast keine Berechtigung, diesen Beitrag zur Freigabe einzureichen.',
-  invalid_status: 'Dieser Beitrag wurde bereits zur Freigabe eingereicht oder befindet sich nicht mehr im Entwurf.',
-  minor_stage_required: 'Für diesen Beitrag ist eine besondere Freigabestufe für minderjährige Verfasser:innen nötig, die sich aktuell nicht auflösen lässt. Bitte an eine Vereinsverwaltung wenden.',
-  review_required: 'Laut Richtlinie ist für diesen Beitrag eine Prüfung nötig, es ist aber niemand zum Prüfen hinterlegt. Bitte an eine Vereinsverwaltung wenden.',
-  unfulfillable_stage: 'Für diesen Beitrag lässt sich aktuell keine gültige Freigaberoute bilden. Bitte an eine Vereinsverwaltung wenden.',
-  only_author_as_reviewer: 'Du bist die einzige mögliche Prüfperson für diesen Beitrag. Bitte an eine Vereinsverwaltung wenden.',
-  // Freigaben gelten nur fuer die aktuelle Fassung: wurde inzwischen (etwa in einem anderen Tab)
-  // eine neuere uebernommen, lehnt die API die alte ab.
-  version_not_current: 'Inzwischen gibt es eine neuere Fassung dieses Beitrags. Bitte reiche die aktuelle Fassung zur Freigabe ein.',
-}
 type PlatformUnavailableReason = 'no_channel' | 'restricted_by_policy'
 const PLATFORM_UNAVAILABLE_REASONS: Record<PlatformUnavailableReason, string> = {
   no_channel: 'Kein Kanal eingerichtet.',
@@ -116,7 +101,7 @@ let latestServerDraftSave = 0
 // Nach dem Einreichen gehoert der Formularinhalt zum Beitrag. Die Speicherung beim Verlassen der
 // Seite legte ihn sonst unter einer neuen ID erneut als Entwurf an -- jeder eingereichte Beitrag
 // hinterliess einen verwaisten Entwurf in /beitraege.
-let submittedForApproval = false
+let isAccepted = false
 
 function sourceMaterial() { return { facts: { ...occasionFacts.value }, observations: splitObservations(contentText.value.trim()), quotes: [] } }
 function persistDraft() {
@@ -139,7 +124,7 @@ async function saveServerDraft({ explicit = false, required = false }: { explici
   // Ein bloss geoeffneter Termin-Link legt beim Verlassen keinen Entwurf an; ausdruecklich
   // gespeichert oder zum Erzeugen reicht er als Inhalt.
   const hasContent = hasDraftContent() || ((explicit || required) && occasion.value !== null)
-  if (submittedForApproval || restoringDraft || !scope.value?.organizationId || (!explicit && !hasContent)) return false
+  if (isAccepted || restoringDraft || !scope.value?.organizationId || (!explicit && !hasContent)) return false
   if (!hasContent) { notice.value = 'Gib zuerst etwas für den Entwurf ein.'; return false }
   if (!explicit && !required && !draftChanged()) return false
   // Die ID gehoert sofort in den lokalen Stand: ein Neuladen vor der Antwort legte sonst einen zweiten Entwurf an.
@@ -173,7 +158,7 @@ async function saveServerDraft({ explicit = false, required = false }: { explici
   return queuedSave
 }
 function queueServerDraftSave() {
-  if (submittedForApproval || restoringDraft || !hasDraftContent()) return
+  if (isAccepted || restoringDraft || !hasDraftContent()) return
   if (draftSaveTimer) clearTimeout(draftSaveTimer)
   draftSaveTimer = setTimeout(() => { void saveServerDraft() }, 900)
 }
@@ -205,7 +190,7 @@ function finishRestoring(hasUnsavedInput: boolean) {
   restoringDraft = false
 }
 watch([communicationGoal, contentText, selectedProfile, selectedPlatforms, maxCharactersOverride, occasion], () => { persistDraft(); queueServerDraftSave() }, { flush: 'sync', deep: true })
-watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; submittedForApproval = false; sessionId.value = null; sessionProfile.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; revisionInstruction.value = ''; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
+watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; isAccepted = false; sessionId.value = null; sessionProfile.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; revisionInstruction.value = ''; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
 
 async function loadProfiles() {
   if (!scope.value?.organizationId) return
@@ -374,26 +359,15 @@ async function acceptCandidate() {
   submitting.value = true; notice.value = ''
   try {
     if (hasDraftContent() && !(await saveServerDraft({ required: true }))) return
-    const accepted = await api.request(`/v1/text-workshop/candidates/${candidate.value.id}/accept`, { method: 'POST', body: serverDraftId.value ? { draftId: serverDraftId.value } : {} }, z.union([
-      z.object({ postId: z.string(), postVersionId: z.string(), alreadyAccepted: z.literal(false) }),
-      z.object({ postVersionId: z.string(), alreadyAccepted: z.literal(true) }),
-    ]))
-    candidate.value = { ...candidate.value, status: 'accepted' }
-    // Uebernehmen und Einreichen sind zwei getrennte, je fuer sich wiederholbare Schritte: der
-    // post_version-Datensatz existiert ab hier auch dann, wenn das Einreichen unten scheitert --
-    // die Person bleibt auf dieser Seite und kann den Button erneut anklicken (accept liefert dann
-    // ueber alreadyAccepted denselben postVersionId zurueck).
-    try {
-      await api.request(`/v1/post-versions/${accepted.postVersionId}/request-approval`, { method: 'POST' }, RequestApprovalResponseSchema)
-      submittedForApproval = true
-      clearDraft()
-      serverDraftId.value = null
-      await navigateTo('/beitraege')
-    } catch (error) {
-      const code = error instanceof ApiRequestError ? error.code : ''
-      notice.value = REQUEST_APPROVAL_ERROR_MESSAGES[code] ?? 'Der Entwurf wurde gespeichert, konnte aber nicht zur Freigabe eingereicht werden.'
-    }
-  } catch { notice.value = 'Der Kandidat konnte nicht übernommen werden.' } finally { submitting.value = false }
+    const accepted = await api.request(`/v1/text-workshop/candidates/${candidate.value.id}/accept`, { method: 'POST', body: serverDraftId.value ? { draftId: serverDraftId.value } : {} }, z.object({ postId: UuidSchema }))
+    // Einreichen geschieht auf der Beitragsseite, wo der Beitrag so zu sehen ist, wie er erscheint.
+    isAccepted = true
+    clearDraft()
+    serverDraftId.value = null
+    await navigateTo(`/beitraege/${accepted.postId}`)
+  } catch (error) {
+    notice.value = error instanceof ApiRequestError && error.code === 'text_changed_by_person' ? 'Jemand hat den Text des Beitrags inzwischen von Hand geändert. Der Vorschlag ersetzt ihn deshalb nicht.' : 'Der Kandidat konnte nicht übernommen werden.'
+  } finally { submitting.value = false }
 }
 // 'accepted' wird seit dem Wiedereinstieg per postId erreichbar: der zuletzt uebernommene
 // Kandidat einer wiedereroeffneten Sitzung traegt diesen Status, zeigt aber denselben fertigen
@@ -534,7 +508,7 @@ onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
       </details>
       <div class="flex flex-wrap items-center gap-3"><button class="inline-flex items-center justify-center gap-2 rounded-xl border border-primary px-5 py-3 text-sm font-bold text-primary disabled:opacity-60" :disabled="submitting || draftSaveState === 'saving'" @click="saveServerDraft({ explicit: true })"><LoaderCircle v-if="draftSaveState === 'saving'" class="animate-spin" :size="16" /><Save v-else :size="16" /> Als Entwurf speichern</button><span v-if="draftSaveState === 'saved'" class="text-xs text-[#727a75]">Entwurf gespeichert</span><span v-else-if="draftSaveState === 'error'" class="text-xs text-amber-800">Lokale Sicherung aktiv</span></div>
     </section>
-    <section v-if="sessionId" class="card mt-6 p-5 sm:p-7"><div class="flex items-center justify-between"><h2 class="font-display text-xl font-bold">{{ candidateFinished ? 'Textkandidat bereit' : candidateErrored ? 'Textkandidat fehlgeschlagen' : 'Text wird erzeugt' }}</h2><button type="button" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-xs" @click="refreshSession"><RefreshCw :size="14" /> Aktualisieren</button></div><p v-if="candidate && !candidateFinished && !candidateErrored" class="mt-4 text-sm text-[#727a75]">Der Worker verarbeitet die Anfrage im Hintergrund. Diese Seite enthält keinen Prompt und keine Providerdaten.</p><p v-if="candidate?.triggered_by === 'automatic_recovery'" class="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Diese Version wurde nach einem technischen Fehler automatisch neu erzeugt.</p><template v-if="candidate?.generated_content"><textarea :value="candidate.generated_content.caption" readonly rows="10" class="mt-5 w-full rounded-xl border p-3 text-sm" /><div class="mt-3 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900">{{ candidate.generated_content.verifiedFacts.length }} belegte Angaben · {{ candidate.generated_content.missingFacts.length }} offene Angaben</div><label class="mt-5 block"><span class="mb-1 block text-xs font-semibold">Überarbeitungswunsch</span><textarea v-model="revisionInstruction" rows="2" maxlength="500" class="w-full rounded-xl border p-3 text-sm" placeholder="z. B. kürzer und mit direkter Einladung" /></label><button class="mt-3 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60" :disabled="submitting || !revisionInstruction.trim()" @click="reviseCandidate"><RefreshCw :size="15" class="mr-1 inline" /> Überarbeiten</button><button class="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-60" :disabled="submitting" @click="acceptCandidate"><LoaderCircle v-if="submitting" class="animate-spin" :size="16" /><Check v-else :size="16" /> Übernehmen und zur Freigabe</button></template><p v-if="candidateErrored" class="mt-4 text-sm text-red-700">Die Anfrage konnte nicht verarbeitet werden. Bitte prüfe deine Angaben und erzeuge die Textkandidaten erneut.</p></section>
+    <section v-if="sessionId" class="card mt-6 p-5 sm:p-7"><div class="flex items-center justify-between"><h2 class="font-display text-xl font-bold">{{ candidateFinished ? 'Textkandidat bereit' : candidateErrored ? 'Textkandidat fehlgeschlagen' : 'Text wird erzeugt' }}</h2><button type="button" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-xs" @click="refreshSession"><RefreshCw :size="14" /> Aktualisieren</button></div><p v-if="candidate && !candidateFinished && !candidateErrored" class="mt-4 text-sm text-[#727a75]">Der Worker verarbeitet die Anfrage im Hintergrund. Diese Seite enthält keinen Prompt und keine Providerdaten.</p><p v-if="candidate?.triggered_by === 'automatic_recovery'" class="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Diese Version wurde nach einem technischen Fehler automatisch neu erzeugt.</p><template v-if="candidate?.generated_content"><textarea :value="candidate.generated_content.caption" readonly rows="10" class="mt-5 w-full rounded-xl border p-3 text-sm" /><div class="mt-3 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900">{{ candidate.generated_content.verifiedFacts.length }} belegte Angaben · {{ candidate.generated_content.missingFacts.length }} offene Angaben</div><label class="mt-5 block"><span class="mb-1 block text-xs font-semibold">Überarbeitungswunsch</span><textarea v-model="revisionInstruction" rows="2" maxlength="500" class="w-full rounded-xl border p-3 text-sm" placeholder="z. B. kürzer und mit direkter Einladung" /></label><button class="mt-3 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60" :disabled="submitting || !revisionInstruction.trim()" @click="reviseCandidate"><RefreshCw :size="15" class="mr-1 inline" /> Überarbeiten</button><button class="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-60" :disabled="submitting" @click="acceptCandidate"><LoaderCircle v-if="submitting" class="animate-spin" :size="16" /><Check v-else :size="16" /> Übernehmen</button></template><p v-if="candidateErrored" class="mt-4 text-sm text-red-700">Die Anfrage konnte nicht verarbeitet werden. Bitte prüfe deine Angaben und erzeuge die Textkandidaten erneut.</p></section>
     <p v-if="notice" class="mt-4 text-sm text-amber-800">{{ notice }}</p>
     <PostStarters v-if="!occasion && !contentText && !sessionId && !mediaAssetIds.length && !additionalMediaAssetIds.length && !resumeMediaAssetId.success" class="mt-8" />
   </div>

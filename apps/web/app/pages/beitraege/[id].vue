@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { AlertTriangle, ArrowLeft, ShieldCheck } from '@lucide/vue'
-import { PostDetailSchema, ReresolveApprovalRouteResponseSchema, type PostDetail } from '@vereinsfunk/contracts'
+import { PostDetailSchema, RequestApprovalResponseSchema, ReresolveApprovalRouteResponseSchema, type PostDetail } from '@vereinsfunk/contracts'
 import { mediaGateLabels } from '../../composables/mediaGateLabels'
 import { ApiRequestError } from '../../utils/apiClient'
 import { historyLabel, isPublishing, postStep, postSummary } from '../../utils/postPage'
 import { scheduleErrorMessage } from '../../utils/postSchedule'
+import { postTextActions, submitErrorMessage, textErrorMessage } from '../../utils/postText'
 import { nearestGroup } from '../../utils/startPage'
 
 // Plan 060: Wie sieht der Beitrag aus, wo steht er, was ist als Naechstes zu tun? Was jemand sieht und
@@ -158,6 +159,49 @@ const schedule = (input: { socialConnectionIds: string[]; scheduledFor: string |
 const changeTime = ({ scheduledFor }: { scheduledFor: string | null }) => updateSchedule(`/v1/posts/${post.value!.id}/reschedule`, { scheduledFor }, 'Die neue Zeit ist gespeichert.')
 const cancelSchedule = () => updateSchedule(`/v1/posts/${post.value!.id}/unschedule`, null, givesUp.value ? 'Es bleibt dabei.' : 'Die Planung ist aufgehoben.')
 
+// Text aendern und einreichen. Beides gilt der Fassung, die die Person gerade sieht.
+const editingText = ref(false)
+const showsTextForm = computed(() => editingText.value && Boolean(post.value?.canChangeText))
+// Ein Aenderungswunsch bleibt beim Schreiben stehen.
+const hidesSummary = computed(() => showsTextForm.value && post.value?.status !== 'changes_requested')
+const textActions = computed(() => (post.value ? postTextActions(post.value) : null))
+function editText() {
+  decisionError.value = ''
+  done.value = ''
+  editingText.value = true
+}
+async function saveText(text: { title: string; caption: string }) {
+  decisionError.value = ''
+  deciding.value = true
+  try {
+    await api.request(`/v1/posts/${post.value!.id}/versions`, { method: 'POST', body: { expectedVersionId: post.value!.version!.id, ...text } })
+    editingText.value = false
+    await reload()
+    done.value = 'Der Text ist gespeichert.'
+  } catch (error) {
+    decisionError.value = textErrorMessage(error)
+    // Das Getippte bleibt stehen, solange sich der Text noch aendern laesst.
+    if (error instanceof ApiRequestError && error.statusCode !== undefined && [403, 404, 409].includes(error.statusCode)) await reload()
+  } finally {
+    deciding.value = false
+  }
+}
+async function submitForApproval() {
+  decisionError.value = ''
+  done.value = ''
+  deciding.value = true
+  try {
+    await api.request(`/v1/post-versions/${post.value!.version!.id}/request-approval`, { method: 'POST' }, RequestApprovalResponseSchema)
+    await reload()
+    done.value = 'Der Beitrag ist abgeschickt.'
+  } catch (error) {
+    decisionError.value = submitErrorMessage(error)
+    if (error instanceof ApiRequestError && error.statusCode === 409) await reload()
+  } finally {
+    deciding.value = false
+  }
+}
+
 async function deletePost() {
   if (!post.value || !(await confirmAction({ title: 'Entwurf löschen?', action: 'Löschen' }))) return
   decisionError.value = ''
@@ -205,11 +249,15 @@ function formatTime(value: string): string {
         <div class="space-y-6" :class="{ 'max-lg:order-first': !post.decision }">
           <section class="card p-5 sm:p-6" aria-labelledby="post-step">
             <p v-if="done" role="status" class="mb-3 text-sm font-semibold text-success">{{ done }}</p>
-            <h2 id="post-step" class="font-display text-lg font-bold">{{ summary.title }}</h2>
-            <p class="mt-1 text-sm break-words whitespace-pre-line text-muted-foreground">{{ summary.text }}</p>
+            <h2 id="post-step" class="font-display text-lg font-bold">{{ hidesSummary ? 'Text bearbeiten' : summary.title }}</h2>
+            <p v-if="!hidesSummary" class="mt-1 text-sm break-words whitespace-pre-line text-muted-foreground">{{ summary.text }}</p>
             <p v-if="decisionError" role="alert" class="mt-3 text-sm text-destructive">{{ decisionError }}</p>
 
-            <template v-if="post.decision">
+            <PostTextForm
+              v-if="showsTextForm" :key="post.id" class="mt-5" :title="post.version?.title ?? ''" :caption="post.version?.caption ?? ''"
+              :needs-new-approval="textActions?.needsNewApproval ?? false" :disabled="deciding" @save="saveText" @cancel="editingText = false; decisionError = ''"
+            />
+            <template v-else-if="post.decision">
               <p v-if="post.decision.isOverdue" class="mt-3 text-sm font-semibold text-warning">Die Freigabe ist überfällig.</p>
               <p v-if="post.decision.isMinorStage" class="mt-3 flex items-center gap-2 text-sm">
                 <ShieldCheck :size="16" class="shrink-0 text-forest" /> Diese Prüfung schützt Minderjährige und kann nicht entfallen.
@@ -234,13 +282,6 @@ function formatTime(value: string): string {
                 <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="returning = true">Zurückgeben</ShadcnButton>
               </div>
             </template>
-            <NuxtLink
-              v-else-if="post.canEdit"
-              :to="`/erstellen?postId=${post.id}`"
-              class="focus-ring mt-5 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white"
-            >
-              Weiter bearbeiten
-            </NuxtLink>
             <div v-else-if="post.publishing" class="mt-5 space-y-5">
               <ul v-if="post.publishing.blockers.length" class="space-y-1.5">
                 <li v-for="blocker in post.publishing.blockers" :key="blocker" class="flex items-center gap-2 text-sm text-warning">
@@ -263,8 +304,13 @@ function formatTime(value: string): string {
                 <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="cancelSchedule">{{ givesUp ? 'Nicht mehr versuchen' : 'Planung aufheben' }}</ShadcnButton>
               </div>
             </div>
+            <div v-if="textActions && (post.canSubmit || post.canChangeText) && !showsTextForm && !returning && !restarting && !showsTimeForm" class="mt-5 flex flex-wrap items-center gap-2">
+              <ShadcnButton v-if="post.canSubmit" class="min-h-11" :variant="textActions.primary === 'submit' ? 'default' : 'outline'" :disabled="deciding" @click="submitForApproval">Zur Freigabe schicken</ShadcnButton>
+              <ShadcnButton v-if="post.canChangeText" class="min-h-11" :variant="textActions.primary === 'text' ? 'default' : 'outline'" :disabled="deciding" @click="editText">Text bearbeiten</ShadcnButton>
+              <NuxtLink v-if="post.canRewrite" :to="`/erstellen?postId=${post.id}`" class="focus-ring inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold underline underline-offset-4">Mit KI neu schreiben</NuxtLink>
+            </div>
             <!-- Auch wer selbst entscheiden kann, darf den Kreis der Pruefenden neu bestimmen lassen. -->
-            <template v-if="post.restartableApprovalId && !returning">
+            <template v-if="post.restartableApprovalId && !returning && !showsTextForm">
               <div v-if="restarting" class="mt-5">
                 <UiTextarea v-model="restartReason" label="Grund" maxlength="2000" rows="3" />
                 <p class="mt-1 text-xs text-muted-foreground">Wer den Beitrag geschrieben hat, kann den Grund lesen.</p>
@@ -276,7 +322,7 @@ function formatTime(value: string): string {
               </div>
               <ShadcnButton v-else class="mt-5 min-h-11" :variant="post.decision ? 'outline' : 'default'" @click="restarting = true">Freigabe neu starten</ShadcnButton>
             </template>
-            <ShadcnButton v-if="post.canDelete" class="mt-5 min-h-11" variant="outline" :disabled="deciding" @click="deletePost">Entwurf löschen</ShadcnButton>
+            <ShadcnButton v-if="post.canDelete && !showsTextForm" class="mt-5 min-h-11" variant="outline" :disabled="deciding" @click="deletePost">Entwurf löschen</ShadcnButton>
           </section>
 
           <section v-if="post.history.length" class="card p-5 sm:p-6" aria-labelledby="post-history">

@@ -15,7 +15,7 @@ export interface PublicationResult { externalId: string; status: Extract<Publica
 export interface SocialPublisher { validate(input: PublicationInput): Promise<ValidationResult>; publish(input: PublicationInput): Promise<PublicationResult>; reconcile(input: PublicationReference): Promise<PublicationResult>; delete?(input: PublicationReference): Promise<void> }
 
 // Echte Plattform-Maxima (Paket 045: X 280, LinkedIn 3000), Instagram/Facebook unveraendert.
-const CAPTION_LIMITS: Record<Platform, number> = { instagram: 2_200, facebook: 63_206, twitter: 280, linkedin: 3_000 }
+export const CAPTION_LIMITS: Record<Platform, number> = { instagram: 2_200, facebook: 63_206, twitter: 280, linkedin: 3_000 }
 // Nur Instagram verlangt technisch zwingend ein Bild -- Facebook/X/LinkedIn erlauben reine
 // Text-Posts (Paket 045: Facebooks bisheriger unconditional-Foto-Zwang war eine Einschraenkung
 // dieses Adapters, keine echte API-Grenze, siehe MetaPublisher unten).

@@ -113,6 +113,26 @@ export function assertCaptionLength(post: GeneratedPost, maxCharacters: number |
   if (length > maxCharacters) throw new ContentGenerationError('caption_too_long', false, length - maxCharacters)
 }
 
+/**
+ * Hashtags gehoeren in den Text: Veroeffentlicht wird nur caption, und Vorschau und Freigabe zeigen genau
+ * diesen Text. Was nicht mehr in die Zeichengrenze passt, faellt weg.
+ */
+export function withHashtags(post: GeneratedPost, maxCharacters: number): GeneratedPost {
+  const present = new Set(post.caption.toLocaleLowerCase('de').match(/#[\p{L}\p{N}_]+/gu))
+  let caption = post.caption
+  let separator = '\n\n'
+  for (const hashtag of post.hashtags) {
+    const key = hashtag.toLocaleLowerCase('de')
+    if (present.has(key) || !/^#[\p{L}\p{N}_]+$/u.test(hashtag)) continue
+    const next = `${caption}${separator}${hashtag}`
+    if (countCharactersForPlatform(next) > maxCharacters) continue
+    present.add(key)
+    caption = next
+    separator = ' '
+  }
+  return { ...post, caption }
+}
+
 // The output contract below is part of the prompt. Bump this whenever its wording or shape
 // changes so accepted post versions retain accurate generation provenance.
 // v3: missingFacts/presetSlug dropped from the user JSON alongside the Anlass removal -- the

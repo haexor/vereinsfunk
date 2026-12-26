@@ -14,7 +14,7 @@ describe('Freigeben', () => {
     // Ohne verbleibende Pruefung gibt der Neustart den Beitrag frei; dann laeuft nichts neu.
     expect(page).toContain('RESTART_MESSAGES[restarted.status]')
     // Auch neben der eigenen Entscheidung.
-    expect(page).toContain('v-if="post.restartableApprovalId && !returning"')
+    expect(page).toContain('v-if="post.restartableApprovalId && !returning && !showsTextForm"')
   })
 
   it('erklaert eine inzwischen invalidierte Freigabe und laedt den Beitrag neu', () => {

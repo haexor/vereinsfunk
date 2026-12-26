@@ -59,6 +59,12 @@ describe('TextGenerationExecutor', () => {
     expect(repo.markReady).toHaveBeenCalledTimes(1)
     expect(repo.markFailed).not.toHaveBeenCalled()
   })
+  it('stores the suggestion with its hashtags in the text, as it will be published', async () => {
+    const repo = repository()
+    const generator = { generateText: vi.fn().mockResolvedValue({ ...post, caption: 'Heimsieg!', hashtags: ['#SVN'] }) }
+    await new TextGenerationExecutor(config, repo, generator).execute(payload)
+    expect(vi.mocked(repo.markReady).mock.calls[0]?.[3]).toMatchObject({ caption: 'Heimsieg!\n\n#SVN' })
+  })
   it('releases a retryable provider failure for Hatchet retry', async () => {
     const repo = repository()
     const generator = { generateText: vi.fn().mockRejectedValue(new ContentGenerationError('provider_rate_limit', true)) }

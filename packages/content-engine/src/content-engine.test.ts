@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AnthropicStructuredContentGenerator, assertCaptionLength, buildStructuredTextPrompt, countCharactersForPlatform, FakeContentGenerator, OpenAiCompatibleStructuredContentGenerator, createGroundedContentBrief, type ContentGenerationError } from './index.js'
+import { AnthropicStructuredContentGenerator, assertCaptionLength, buildStructuredTextPrompt, countCharactersForPlatform, FakeContentGenerator, OpenAiCompatibleStructuredContentGenerator, createGroundedContentBrief, withHashtags, type ContentGenerationError } from './index.js'
 import type { GeneratedPost } from '@vereinsfunk/contracts'
 
 describe('fake content generator', () => {
@@ -200,6 +200,20 @@ describe('structured content generator', () => {
   it('skips the length check when maxCharacters is absent, as in the preview path', async () => {
     const generator = new OpenAiCompatibleStructuredContentGenerator(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ ...grounded, caption: 'a'.repeat(5_000) }) } }] }), { status: 200 }))
     await expect(generator.generateText(input)).resolves.toMatchObject({ caption: 'a'.repeat(5_000) })
+  })
+})
+
+describe('withHashtags', () => {
+  const post = { caption: 'Heimsieg! #SVN', hashtags: ['#svn', '#heimsieg', '#heimsieg', 'kein tag', '#fussball'] } as GeneratedPost
+  const caption = (maxCharacters: number) => withHashtags(post, maxCharacters).caption
+
+  it('puts hashtags into the text that is published, each once', () => {
+    expect(caption(2200)).toBe('Heimsieg! #SVN\n\n#heimsieg #fussball')
+  })
+
+  it('leaves out what no longer fits', () => {
+    expect(caption(25)).toBe('Heimsieg! #SVN\n\n#heimsieg')
+    expect(caption(24)).toBe('Heimsieg! #SVN')
   })
 })
 

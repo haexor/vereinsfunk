@@ -153,7 +153,8 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
     let drafts = client.from('text_workshop_drafts').select(TEXT_WORKSHOP_DRAFT_COLUMNS).eq('organization_id', query.organizationId)
     drafts = (query.departmentId ? drafts.eq('department_id', query.departmentId) : drafts.is('department_id', null)) as typeof drafts
     drafts = (query.teamId ? drafts.eq('team_id', query.teamId) : drafts.is('team_id', null)) as typeof drafts
-    const result = await drafts.order('updated_at', { ascending: false })
+    // Frueher uebernommene Texte sind Beitraege und stehen als solche in der Liste.
+    const result = await drafts.is('post_id', null).order('updated_at', { ascending: false })
     if (result.error) throw result.error
     return reply.send({ drafts: z.array(TextWorkshopDraftRowSchema).parse(result.data) })
   })
@@ -311,27 +312,27 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
     if (accepted.error) {
       // Der Beitrag wird gerade veroeffentlicht oder ist es schon -- er bekommt keine neue Fassung mehr.
       if (accepted.error.message.includes('invalid_status')) return reply.code(409).send({ error: 'invalid_status', correlationId: request.id })
+      if (accepted.error.message.includes('text_changed_by_person')) return reply.code(409).send({ error: 'text_changed_by_person', correlationId: request.id })
       throw accepted.error
     }
+    // An idempotent re-accept only returns the version ID; composition_sessions.post_id is the
+    // stable fallback once any candidate of the session has been accepted.
+    const postId = z.object({ postId: UuidSchema.optional() }).parse(accepted.data).postId ?? session.data.post_id
+    // Aus dem Entwurf ist ein Beitrag geworden. Bliebe er stehen, tauchte er nach dem Loeschen des Beitrags wieder auf.
     if (draftId) {
-      // An idempotent re-accept only returns the version ID; composition_sessions.post_id is the
-      // stable fallback once any candidate of the session has been accepted.
-      const postId = z.object({ postId: UuidSchema.optional() }).parse(accepted.data).postId ?? session.data.post_id
-      if (postId) {
-        let update = service.from('text_workshop_drafts').update({ post_id: postId })
-          .eq('id', draftId)
-          .eq('organization_id', candidate.data.organization_id)
-          .eq('created_by', request.auth!.userId)
-        update = session.data.department_id
-          ? update.eq('department_id', session.data.department_id)
-          : update.is('department_id', null)
-        update = session.data.team_id
-          ? update.eq('team_id', session.data.team_id)
-          : update.is('team_id', null)
-        const linked = await update
-        if (linked.error) throw linked.error
-      }
+      let removal = service.from('text_workshop_drafts').delete()
+        .eq('id', draftId)
+        .eq('organization_id', candidate.data.organization_id)
+        .eq('created_by', request.auth!.userId)
+      removal = session.data.department_id
+        ? removal.eq('department_id', session.data.department_id)
+        : removal.is('department_id', null)
+      removal = session.data.team_id
+        ? removal.eq('team_id', session.data.team_id)
+        : removal.is('team_id', null)
+      const removed = await removal
+      if (removed.error) throw removed.error
     }
-    return reply.send(accepted.data)
+    return reply.send({ ...accepted.data, postId })
   })
 }

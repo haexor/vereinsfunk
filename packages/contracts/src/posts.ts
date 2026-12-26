@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { MediaGateBlockerSchema } from './media.js'
 import { ApprovalDecisionTypeSchema } from './policy.js'
 import { UuidSchema } from './primitives.js'
+import { MAX_CHARACTERS_CEILING } from './textGeneration.js'
 
 // Plan 060: ein Beitrag auf einer Seite. Werte wie im Enum post_status (packages/domain/src/postStatus.ts).
 export const PostStatusSchema = z.enum([
@@ -52,8 +53,13 @@ export const PostStateSchema = z.object({
   approvalInvalidated: z.boolean(),
   // Haengende Freigabe, die die Person neu starten kann (reresolve_approval_route).
   restartableApprovalId: UuidSchema.nullable(),
-  // Die Person kann in der Textwerkstatt an diesem Beitrag weiterarbeiten.
+  // Der Beitrag ist ein Entwurf oder braucht eine neue Fassung, und die Person darf ihn weiterschreiben.
   canEdit: z.boolean(),
+  // Titel und Text lassen sich aendern. Auch in der Freigabe und danach; der Beitrag braucht dann eine neue.
+  canChangeText: z.boolean(),
+  // Ein neuer Vorschlag der KI; nicht mehr, sobald eine Person den Text geaendert hat, sonst ginge das verloren.
+  canRewrite: z.boolean(),
+  canSubmit: z.boolean(),
   publications: z.array(z.object({
     id: UuidSchema,
     platform: z.string(),
@@ -87,10 +93,19 @@ export const PostDetailSchema = PostStateSchema.extend({
     blockers: z.array(MediaGateBlockerSchema),
     // Leer, solange nichts einzuplanen ist.
     // needsPicture: Die Plattform nimmt keinen Beitrag ohne Bild an, und dieser hat keines.
-    channels: z.array(z.object({ id: UuidSchema, platform: z.string(), name: z.string(), needsPicture: z.boolean() })),
+    // isTextTooLong: Der Text ist laenger, als die Plattform erlaubt.
+    channels: z.array(z.object({ id: UuidSchema, platform: z.string(), name: z.string(), needsPicture: z.boolean(), isTextTooLong: z.boolean() })),
   }).nullable(),
   // Neueste zuerst.
   history: z.array(PostHistoryEntrySchema),
+})
+
+// Dieselben Grenzen wie change_post_text().
+export const ChangePostTextRequestSchema = z.object({
+  // Die Fassung, die die Person vor sich hatte.
+  expectedVersionId: UuidSchema,
+  title: z.string().trim().max(200),
+  caption: z.string().trim().min(1).max(MAX_CHARACTERS_CEILING),
 })
 
 // Ohne Zeit heisst: sofort.

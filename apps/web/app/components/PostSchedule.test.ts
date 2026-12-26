@@ -30,9 +30,10 @@ describe('scheduling on the post page', () => {
     expect(read('./PostSchedule.vue')).toContain('useNow({ interval: 60_000 })')
   })
 
-  it('does not pick a channel that needs a picture', () => {
+  it('does not pick a channel that needs a picture or a shorter text', () => {
     const form = read('./PostSchedule.vue')
-    expect(form).toContain('filter((channel) => !channel.needsPicture)')
-    expect(form).toContain(':disabled="channel.needsPicture"')
+    expect(form).toContain('const isUsable = (channel: Channel) => !channel.needsPicture && !channel.isTextTooLong')
+    expect(form).toContain('filter(isUsable)')
+    expect(form).toContain(':disabled="!isUsable(channel)"')
   })
 })

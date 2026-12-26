@@ -1378,7 +1378,7 @@ describe('text workshop drafts', () => {
     expect((auditEvent.metadata as Record<string, unknown>)).not.toHaveProperty('payload')
   })
 
-  it('links a draft only when it has the accepted candidate’s complete scope', async () => {
+  it('removes a draft only when it has the accepted candidate’s complete scope', async () => {
     const filters: Array<[string, string, string | null]> = []
     const update = {
       eq: (field: string, value: string) => { filters.push(['eq', field, value]); return update },
@@ -1394,7 +1394,7 @@ describe('text workshop drafts', () => {
       forService: () => ({
         rpc: async () => ({ data: { postId: POST_ID, postVersionId: '3f000000-0000-4000-8000-000000000005' }, error: null }),
         from: (table: string) => {
-          if (table === 'text_workshop_drafts') return { update: () => update }
+          if (table === 'text_workshop_drafts') return { delete: () => update }
           // No photo attached to this session -- accept proceeds text-only, exactly as before Plan 045.
           if (table === 'composition_session_post_media') return chain({ data: [], error: null })
           throw new Error(`unexpected service table: ${table}`)
