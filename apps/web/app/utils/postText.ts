@@ -21,6 +21,7 @@ const SUBMIT_MESSAGES: Record<string, string> = {
   minor_stage_required: 'Der Beitrag braucht eine Prüfung zum Schutz Minderjähriger, aber niemand ist dafür eingetragen. Bitte wende dich an die Vereinsleitung.',
   review_required: 'Der Beitrag muss geprüft werden, aber niemand ist dafür eingetragen. Bitte wende dich an die Vereinsleitung.',
   unfulfillable_stage: 'Für diesen Beitrag gibt es gerade niemanden, der ihn prüfen darf. Bitte wende dich an die Vereinsleitung.',
+  empty_reviewer_snapshot: 'Für diesen Beitrag gibt es gerade niemanden, der ihn prüfen darf. Bitte wende dich an die Vereinsleitung.',
   only_author_as_reviewer: 'Nur du selbst könntest diesen Beitrag prüfen, und das ist nicht erlaubt. Bitte wende dich an die Vereinsleitung.',
 }
 

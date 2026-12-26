@@ -183,5 +183,6 @@ Prüfung: pgTAP für neue Version, mitgenommene Medien, entwertete Freigabe und 
 - **Einreichen** geschieht auf der Beitragsseite. „Übernehmen“ in der Textwerkstatt öffnet den Beitrag, statt ihn ungesehen einzureichen.
 - **„Mit KI neu schreiben“** gibt es nur, solange keine Person den Text geändert hat. Auch ein Vorschlag aus einem alten Fenster ersetzt sie nicht.
 - **Hashtags** stehen ab jetzt im Text, den die KI vorschlägt, soweit die Länge reicht. Damit erscheinen sie auch. Bestehende Entwürfe bleiben unverändert. Der Handlungsaufruf bleibt ein eigenes Feld und erscheint nicht.
+- **Verfasser einer Fassung** ist, wer sie zuletzt geändert hat, wie schon beim Übernehmen eines Vorschlags. Danach richten sich Selbstfreigabe und Vertrauensstufe; nur der Schutz Minderjähriger schaut auf alle Fassungen.
 - **Zu lange Texte** sperren den Kanal schon beim Einplanen, zum Beispiel über 2.200 Zeichen auf Instagram.
 - **Offen:** Die Richtlinie `requiredHashtags` wirkt sich weiterhin nicht auf den Text aus.

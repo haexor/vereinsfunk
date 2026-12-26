@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(32);
 
 -- 2026122603: Eine Person aendert den Text, daraus wird eine neue Fassung. Beitraege:
 --   1: Entwurf mit zwei Bildern, geschrieben von einer minderjaehrigen Person.
@@ -138,6 +138,17 @@ insert into public.composition_sessions (organization_id, department_id, post_id
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'a4000000-0000-4000-8000-000000000003', true);
 select lives_ok($$select public.change_post_text('a4000000-2000-4000-8000-000000000004', (pg_temp.current_version(4)).id, 'Neu', 'Von der Person mit der Idee')$$, 'the person who started the suggestion may change it');
+
+-- Ein Vorschlag aus einem alten Fenster ersetzt den Text dieser Person nicht.
+set local role postgres;
+insert into public.llm_provider_configurations (id, label, protocol, base_url, model) values
+  ('a4000000-7200-4000-8000-000000000001', 'Text Provider', 'openai', 'https://provider.example.test', 'smoke-test-model');
+insert into public.generation_candidates (id, organization_id, composition_session_id, generation_intent, status, input_hash, generated_content, provider_configuration_id, provider_model_id, provider_parameter_hash, prompt_template_version)
+  select 'a4000000-7000-4000-8000-000000000004', session.organization_id, session.id, 'initial', 'ready', repeat('c', 64), '{"headline":"KI","caption":"Text der KI","safetyFlags":[]}'::jsonb,
+         'a4000000-7200-4000-8000-000000000001', 'smoke-test-model', repeat('d', 64), 'v1'
+    from public.composition_sessions session where session.post_id = 'a4000000-2000-4000-8000-000000000004';
+select throws_ok($$select public.accept_text_generation_candidate('a4000000-7000-4000-8000-000000000004', 'a4000000-0000-4000-8000-000000000001')$$, 'P0001', 'text_changed_by_person', 'a suggestion does not replace what a person has written');
+select is((select caption from pg_temp.current_version(4)), 'Von der Person mit der Idee', 'their text stays');
 
 select * from finish();
 rollback;

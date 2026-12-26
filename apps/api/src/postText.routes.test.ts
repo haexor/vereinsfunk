@@ -54,40 +54,32 @@ describe('changing the text of a post', () => {
   })
 })
 
-async function accept(candidateStatus: string, latestVersion: string | null) {
-  const calls: string[] = []
+async function accept(options: { rpcError?: string } = {}) {
   const app = await startApp({
     roleProvider: { rolesForScope: async () => ['contributor'] as never },
     supabaseClients: {
       forUser: () => ({
-        from: (table: string) => chain({ data: table === 'generation_candidates' ? { organization_id: ORGANIZATION_ID, composition_session_id: VERSION_ID, status: candidateStatus } : { department_id: DEPARTMENT_ID, team_id: null, post_id: POST_ID }, error: null }),
+        from: (table: string) => chain({ data: table === 'generation_candidates' ? { organization_id: ORGANIZATION_ID, composition_session_id: VERSION_ID } : { department_id: DEPARTMENT_ID, team_id: null, post_id: POST_ID }, error: null }),
       }) as unknown as SupabaseClient,
       forService: () => ({
-        rpc: async (name: string) => { calls.push(name); return { data: { postVersionId: VERSION_ID, alreadyAccepted: candidateStatus === 'accepted' }, error: null } },
-        from: (table: string) => chain({ data: table === 'post_versions' ? latestVersion && { created_by_type: latestVersion } : [], error: null }),
+        rpc: async () => options.rpcError ? { data: null, error: { message: options.rpcError } } : { data: { postVersionId: VERSION_ID, alreadyAccepted: true }, error: null },
+        from: () => chain({ data: [], error: null }),
       }) as unknown as SupabaseClient,
     },
   })
-  const response = await app.inject({ method: 'POST', url: `/v1/text-workshop/candidates/${NEW_VERSION_ID}/accept`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
-  return { response, calls }
+  return app.inject({ method: 'POST', url: `/v1/text-workshop/candidates/${NEW_VERSION_ID}/accept`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
 }
 
 describe('accepting a suggestion', () => {
-  it('names the post again when the suggestion was already accepted, even if the text was changed since', async () => {
-    const { response } = await accept('accepted', 'user')
+  it('names the post again when the suggestion was already accepted', async () => {
+    const response = await accept()
     expect(response.json()).toMatchObject({ postId: POST_ID, alreadyAccepted: true })
   })
 
   it('does not replace a text that a person has changed', async () => {
-    const { response, calls } = await accept('ready', 'user')
+    const response = await accept({ rpcError: 'text_changed_by_person' })
     expect(response.statusCode).toBe(409)
-    expect(response.json()).toMatchObject({ error: 'text_changed_by_person', postId: POST_ID })
-    expect(calls).toEqual([])
-  })
-
-  it('replaces an earlier suggestion', async () => {
-    const { response } = await accept('ready', 'llm')
-    expect(response.statusCode).toBe(200)
+    expect(response.json()).toMatchObject({ error: 'text_changed_by_person' })
   })
 })
 

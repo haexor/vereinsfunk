@@ -28,6 +28,7 @@ describe('error messages', () => {
   it('explains why a post could not be sent for approval', () => {
     expect(submitErrorMessage(failure('version_not_current', 409))).toContain('neuere Fassung')
     expect(submitErrorMessage(failure('only_author_as_reviewer', 422))).toContain('selbst')
+    expect(submitErrorMessage(failure('empty_reviewer_snapshot', 422))).toContain('niemanden')
     expect(submitErrorMessage(new Error('offline'))).toContain('versuche es erneut')
   })
 

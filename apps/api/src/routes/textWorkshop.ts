@@ -153,7 +153,7 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
     let drafts = client.from('text_workshop_drafts').select(TEXT_WORKSHOP_DRAFT_COLUMNS).eq('organization_id', query.organizationId)
     drafts = (query.departmentId ? drafts.eq('department_id', query.departmentId) : drafts.is('department_id', null)) as typeof drafts
     drafts = (query.teamId ? drafts.eq('team_id', query.teamId) : drafts.is('team_id', null)) as typeof drafts
-    // Uebernommene Texte sind Beitraege und stehen als solche in der Liste.
+    // Frueher uebernommene Texte sind Beitraege und stehen als solche in der Liste.
     const result = await drafts.is('post_id', null).order('updated_at', { ascending: false })
     if (result.error) throw result.error
     return reply.send({ drafts: z.array(TextWorkshopDraftRowSchema).parse(result.data) })
@@ -285,19 +285,13 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
     const id = z.object({ id: UuidSchema }).parse(request.params).id
     const draftId = z.object({ draftId: UuidSchema.optional() }).parse(request.body ?? {}).draftId
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const candidate = await client.from('generation_candidates').select('organization_id, composition_session_id, status').eq('id', id).maybeSingle()
+    const candidate = await client.from('generation_candidates').select('organization_id, composition_session_id').eq('id', id).maybeSingle()
     if (candidate.error) throw candidate.error
     if (!candidate.data) return reply.code(404).send({ error: 'candidate_not_found' })
     const session = await client.from('composition_sessions').select('department_id, team_id, post_id').eq('id', candidate.data.composition_session_id).single()
     if (session.error) throw session.error
     if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(candidate.data.organization_id, session.data.department_id, session.data.team_id)))) return
     const service = supabaseClients.forService()
-    // Hat eine Person den Text geaendert, ersetzt ihn kein Vorschlag aus einem alten Fenster.
-    if (session.data.post_id && candidate.data.status !== 'accepted') {
-      const latest = await service.from('post_versions').select('created_by_type').eq('organization_id', candidate.data.organization_id).eq('post_id', session.data.post_id).order('version_number', { ascending: false }).limit(1).maybeSingle()
-      if (latest.error) throw latest.error
-      if (latest.data?.created_by_type === 'user') return reply.code(409).send({ error: 'text_changed_by_person', postId: session.data.post_id, correlationId: request.id })
-    }
     // Plan 047, PR 0: die Sitzung kann jetzt mehrere Foto-Anhaenge tragen
     // (composition_session_post_media), in der Reihenfolge ihrer position. Die Sharp/Storage-Arbeit
     // dahinter kann keine reine SQL-Funktion leisten, deshalb wird sie hier, vor dem RPC-Aufruf,
@@ -318,26 +312,26 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
     if (accepted.error) {
       // Der Beitrag wird gerade veroeffentlicht oder ist es schon -- er bekommt keine neue Fassung mehr.
       if (accepted.error.message.includes('invalid_status')) return reply.code(409).send({ error: 'invalid_status', correlationId: request.id })
+      if (accepted.error.message.includes('text_changed_by_person')) return reply.code(409).send({ error: 'text_changed_by_person', correlationId: request.id })
       throw accepted.error
     }
     // An idempotent re-accept only returns the version ID; composition_sessions.post_id is the
     // stable fallback once any candidate of the session has been accepted.
     const postId = z.object({ postId: UuidSchema.optional() }).parse(accepted.data).postId ?? session.data.post_id
+    // Aus dem Entwurf ist ein Beitrag geworden. Bliebe er stehen, tauchte er nach dem Loeschen des Beitrags wieder auf.
     if (draftId) {
-      if (postId) {
-        let update = service.from('text_workshop_drafts').update({ post_id: postId })
-          .eq('id', draftId)
-          .eq('organization_id', candidate.data.organization_id)
-          .eq('created_by', request.auth!.userId)
-        update = session.data.department_id
-          ? update.eq('department_id', session.data.department_id)
-          : update.is('department_id', null)
-        update = session.data.team_id
-          ? update.eq('team_id', session.data.team_id)
-          : update.is('team_id', null)
-        const linked = await update
-        if (linked.error) throw linked.error
-      }
+      let removal = service.from('text_workshop_drafts').delete()
+        .eq('id', draftId)
+        .eq('organization_id', candidate.data.organization_id)
+        .eq('created_by', request.auth!.userId)
+      removal = session.data.department_id
+        ? removal.eq('department_id', session.data.department_id)
+        : removal.is('department_id', null)
+      removal = session.data.team_id
+        ? removal.eq('team_id', session.data.team_id)
+        : removal.is('team_id', null)
+      const removed = await removal
+      if (removed.error) throw removed.error
     }
     return reply.send({ ...accepted.data, postId })
   })
