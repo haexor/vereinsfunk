@@ -24,7 +24,7 @@ const MESSAGES: Record<string, string> = {
   quota_exceeded: 'Die Grenze für Beiträge auf diesem Kanal ist erreicht.',
   content_quota_exceeded: 'Die Grenze eures Tarifs für Beiträge dieser Art ist in diesem Monat erreicht.',
   content_duration_exceeded: 'Das Video ist länger, als euer Tarif erlaubt.',
-  channel_not_allowed: 'Ein gewählter Kanal darf diesen Beitrag nicht mehr veröffentlichen. Lade die Seite neu und wähle noch einmal.',
+  channel_not_allowed: 'Ein Kanal steht für diesen Beitrag nicht mehr zur Verfügung. Sieh unter „Kanäle“ nach, ob er noch verbunden und freigegeben ist.',
   media_gate_blocked: 'Ein Bild oder Video ist noch nicht freigegeben. Der Hinweis dazu steht oben.',
   publishing_disabled: 'Das Veröffentlichen ist gerade abgeschaltet.',
   approval_invalidated: 'Die Freigabe gilt nicht mehr, weil sich etwas geändert hat.',

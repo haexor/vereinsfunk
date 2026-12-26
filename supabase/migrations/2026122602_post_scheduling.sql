@@ -95,9 +95,9 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   post public.posts;
   new_time timestamptz := coalesce(target_scheduled_for, now());
-  failed_connection_ids uuid[];
-  connection_id uuid;
+  failed_publication record;
   moved_count integer;
+  is_channel_refused boolean := false;
 begin
   post := authz.lock_post_for_publishing(target_post_id);
   if post.status not in ('scheduled', 'partially_published') then raise exception 'invalid_status'; end if;
@@ -107,18 +107,27 @@ begin
   get diagnostics moved_count = row_count;
 
   -- Ein gescheiterter Kanal geht denselben Weg wie beim ersten Mal, samt Medien-, Kanal- und
-  -- Kontingentpruefung.
-  with released as (
-    update public.publications set status = 'cancelled'
+  -- Kontingentpruefung. Darf der Beitrag dort nicht mehr erscheinen, bleibt der Kanal gescheitert und
+  -- haelt die anderen nicht auf.
+  for failed_publication in
+    select id, social_connection_id from public.publications
      where organization_id = post.organization_id and post_version_id = post.current_version_id and status = 'failed'
-    returning social_connection_id
-  )
-  select array_agg(social_connection_id order by social_connection_id) into failed_connection_ids from released;
-  foreach connection_id in array coalesce(failed_connection_ids, '{}') loop
-    update public.posts set status = 'approved' where id = post.id;
-    perform public.schedule_publication(post.current_version_id, connection_id, new_time);
+     order by social_connection_id
+  loop
+    begin
+      update public.publications set status = 'cancelled' where id = failed_publication.id;
+      update public.posts set status = 'approved' where id = post.id;
+      perform public.schedule_publication(post.current_version_id, failed_publication.social_connection_id, new_time);
+      moved_count := moved_count + 1;
+    exception when raise_exception then
+      if sqlerrm <> 'channel_not_allowed' then raise; end if;
+      is_channel_refused := true;
+    end;
   end loop;
-  if moved_count = 0 and failed_connection_ids is null then raise exception 'invalid_status'; end if;
+  if moved_count = 0 then
+    if is_channel_refused then raise exception 'channel_not_allowed'; end if;
+    raise exception 'invalid_status';
+  end if;
 
   update public.posts set scheduled_for = new_time, updated_at = now() where id = post.id;
   insert into public.audit_events (organization_id, actor_user_id, action, entity_type, entity_id, correlation_id, metadata)
@@ -146,8 +155,40 @@ $$;
 revoke all on function public.cancel_post_publications(uuid) from public, anon;
 grant execute on function public.cancel_post_publications(uuid) to authenticated;
 
--- Wie in 2026122501, dazu: Startzeit unter der Sperre pruefen und den Beitrag nach einer Absage aus
--- allen Kanaelen ableiten.
+-- Darf auf diesem Kanal noch gesendet werden? Verbindung, Freigabe des Kanals und verantwortliche Person
+-- wie in schedule_publication. Anders als dort zaehlt action_required nicht als Absage: Den Stand
+-- bekommt ein Kanal schon sieben Tage vor Ablauf seines Zugangs, senden kann er dann noch.
+create or replace function authz.channel_accepts_post(target_connection_id uuid, target_post_id uuid) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (
+    select 1
+      from public.posts post
+      join public.social_connections connection
+        on connection.organization_id = post.organization_id and connection.id = target_connection_id
+     where post.id = target_post_id
+       and connection.status <> 'disconnected' and connection.archived_at is null
+       and exists (
+         select 1 from public.channel_scopes grant_row
+          where grant_row.organization_id = post.organization_id and grant_row.social_connection_id = connection.id and grant_row.can_schedule
+            and (
+              grant_row.scope = 'organization'
+              or (grant_row.scope = 'department' and grant_row.department_id = post.department_id)
+              or (grant_row.scope = 'team' and post.team_id is not null and grant_row.team_id = post.team_id)
+            )
+       )
+       and (
+         connection.responsible_profile_id is not null
+         or not exists (
+           select 1 from public.policy_settings policy
+            where policy.organization_id = post.organization_id and policy.scope = 'organization' and policy.require_channel_responsible
+         )
+       )
+  );
+$$;
+revoke all on function authz.channel_accepts_post(uuid, uuid) from public, anon, authenticated;
+
+-- Wie in 2026122501, dazu: Startzeit und Kanal unter der Sperre pruefen und den Beitrag nach einer Absage
+-- aus allen Kanaelen ableiten.
 create or replace function public.claim_publication_for_execution(target_publication_id uuid) returns text
 language plpgsql
 security definer
@@ -160,7 +201,7 @@ declare
 begin
   -- Die Sperre auf den Beitrag serialisiert gegen accept_text_generation_candidate: entweder sieht
   -- dieses die laufende Veroeffentlichung, oder hier ist die neue Fassung schon die aktuelle.
-  select publication.id, publication.organization_id, publication.post_version_id,
+  select publication.id, publication.organization_id, publication.post_version_id, publication.social_connection_id,
          post.id as post_id, post.current_version_id, post.department_id, post.team_id
     into target
     from public.publications publication
@@ -226,9 +267,31 @@ begin
             where other.organization_id = target.organization_id and other.post_version_id = target.post_version_id
               and other.status in ('uploading', 'processing', 'published', 'unknown', 'action_required')
          );
+      -- Nach erneuter Freigabe derselben Fassung sind alle Kanaele wieder frei.
+      if found then
+        update public.publications set status = 'cancelled'
+         where organization_id = target.organization_id and post_version_id = target.post_version_id and status = 'failed';
+      end if;
     end if;
     perform public.settle_post_publications(target.post_id);
     return refusal;
+  end if;
+
+  -- Hier sendet der Worker, ohne dass noch jemand hinsieht. 'failed' statt 'cancelled', damit der Beitrag
+  -- bei "Braucht dich" steht.
+  if not authz.channel_accepts_post(target.social_connection_id, target.post_id) then
+    update public.publications set status = 'failed'
+     where id = target.id and status = 'queued' and (scheduled_for is null or scheduled_for <= now());
+    if found then
+      insert into public.publication_attempts (organization_id, publication_id, attempt_number, status, error_class)
+        values (
+          target.organization_id, target.id,
+          (select coalesce(max(attempt.attempt_number), 0) + 1 from public.publication_attempts attempt where attempt.publication_id = target.id),
+          'failed', 'channel_not_allowed'
+        );
+      perform public.settle_post_publications(target.post_id);
+      return 'channel_not_allowed';
+    end if;
   end if;
 
   -- Die Zeit steht unter derselben Sperre wie das Aendern der Zeit: Wer sie gerade verschoben hat,
@@ -244,5 +307,32 @@ begin
   return 'claimed';
 end;
 $$;
+
+-- Der Widerruf einer Einwilligung storniert wartende Kanaele (2026080801). Danach fragt niemand mehr nach
+-- dem Beitrag, also hier. Laeuft nach invalidate_approval_after_consent_revocation: Trigger feuern in der
+-- Reihenfolge ihrer Namen.
+create or replace function public.settle_posts_for_consent_revocation() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.settle_post_publications(affected.post_id)
+    from (
+      select distinct version.post_id
+        from public.face_regions face
+        join public.media_derivatives derivative
+          on derivative.organization_id = face.organization_id and derivative.media_asset_id = face.media_asset_id
+        join public.post_media media
+          on media.organization_id = derivative.organization_id and media.media_derivative_id = derivative.id
+        join public.post_versions version
+          on version.organization_id = media.organization_id and version.id = media.post_version_id
+       where face.organization_id = new.organization_id and face.consent_record_id = new.id
+       order by version.post_id
+    ) affected;
+  return null;
+end;
+$$;
+revoke all on function public.settle_posts_for_consent_revocation() from public, anon, authenticated;
+create trigger settle_posts_after_consent_revocation after update on public.consent_records
+  for each row when (new.revoked_at is not null and old.revoked_at is distinct from new.revoked_at)
+  execute function public.settle_posts_for_consent_revocation();
 
 commit;

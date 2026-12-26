@@ -238,7 +238,7 @@ describe('GET /v1/posts/:id', () => {
     const publisher = await load({ roles: ['department_admin'], visibleRows: approved, mediaRows: oneReadyPicture })
     const editor = await load({ roles: ['editor'], visibleRows: approved })
 
-    expect(publisher.response.json().publishing).toEqual({ isEnabled: true, canSchedule: true, canChange: false, blockers: [], channels: [{ id: INSTAGRAM_ID, platform: 'instagram', name: '@sv_nordstadt', needsPicture: false }] })
+    expect(publisher.response.json().publishing).toEqual({ isEnabled: true, canSchedule: true, canChange: false, canCancel: false, blockers: [], channels: [{ id: INSTAGRAM_ID, platform: 'instagram', name: '@sv_nordstadt', needsPicture: false }] })
     expect(editor.response.json().publishing).toBeNull()
   })
 
@@ -272,6 +272,18 @@ describe('GET /v1/posts/:id', () => {
     expect(await change('failed')).toBe(true)
     expect(await change('uploading')).toBe(false)
     expect(await change('action_required')).toBe(false)
+  })
+
+  it('lets a failed channel be given up although the approval no longer holds', async () => {
+    const { response } = await load({
+      roles: ['department_admin'],
+      visibleRows: {
+        posts: { ...post, status: 'partially_published' }, publications: [publication('failed', minutesAgo(5))],
+        approval_requests: [{ ...(visible.approval_requests as Rows[])[0], invalidated_at: at(9) }],
+      },
+    })
+
+    expect(response.json().publishing).toMatchObject({ canChange: false, canCancel: true })
   })
 
   it('asks for a new time once a post is more than an hour late, or has none', async () => {

@@ -297,6 +297,8 @@ describe('Paket 016: Auswertung: interne Kennzahlen', () => {
                     { post_id: 'p1', to_status: 'published', occurred_at: '2026-07-10T11:00:00Z' },
                     // p2 bleibt in der Freigabe stehen.
                     { post_id: 'p2', to_status: 'awaiting_approval', occurred_at: '2026-07-11T09:00:00Z' },
+                    // p3 steht nur auf einem seiner Kanaele: Er ist trotzdem erschienen.
+                    { post_id: 'p3', to_status: 'partially_published', occurred_at: '2026-07-12T09:00:00Z' },
                   ],
                   error: null,
                 })
@@ -313,7 +315,7 @@ describe('Paket 016: Auswertung: interne Kennzahlen', () => {
       expect(response.statusCode).toBe(200)
       expect((response.json() as { stages: unknown[] }).stages).toEqual([
         { stage: 'draft', count: 2 }, { stage: 'approval_requested', count: 2 }, { stage: 'approved', count: 1 },
-        { stage: 'scheduled', count: 1 }, { stage: 'published', count: 1 },
+        { stage: 'scheduled', count: 1 }, { stage: 'published', count: 2 },
       ])
     })
   })

@@ -12,9 +12,18 @@ describe('scheduling on the post page', () => {
   })
 
   it('lets a plan be cancelled even while publishing is switched off', () => {
-    const actions = page.slice(page.indexOf('v-if="post.publishing.canChange && !changingTime"'))
-    expect(actions).toMatch(/v-if="post\.publishing\.isEnabled"[^>]*@click="changingTime = true"/)
+    const actions = page.slice(page.indexOf('v-if="post.publishing.canCancel && !showsTimeForm"'))
+    expect(actions).toMatch(/v-if="post\.publishing\.canChange && post\.publishing\.isEnabled"[^>]*@click="changingTime = true"/)
     expect(actions).toMatch(/<ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="cancelSchedule">/)
+  })
+
+  it('does not call it giving up while another channel still waits', () => {
+    expect(page).toMatch(/const givesUp = computed\(\(\) => hasFailed\.value && !post\.value\?\.publications\.some\(\(item\) => item\.status === 'queued'\)\)/)
+    expect(page).toContain("givesUp ? 'Nicht mehr versuchen' : 'Planung aufheben'")
+  })
+
+  it('keeps "tomorrow" true on a page that stays open overnight', () => {
+    expect(read('./PostSchedule.vue')).toContain('useNow({ interval: 60_000 })')
   })
 
   it('does not pick a channel that needs a picture', () => {

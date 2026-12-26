@@ -131,7 +131,11 @@ async function restartApproval() {
 
 // Einplanen, Zeit aendern und Aufheben gelten immer fuer alle Kanaele, die noch nicht begonnen haben.
 const changingTime = ref(false)
+// Geht das Aendern inzwischen nicht mehr, treten die Knoepfe wieder an die Stelle der Zeitwahl.
+const showsTimeForm = computed(() => changingTime.value && Boolean(post.value?.publishing?.isEnabled && post.value.publishing.canChange))
 const hasFailed = computed(() => post.value?.publications.some((item) => item.status === 'failed') ?? false)
+// Aufheben trifft auch wartende Kanaele; von Aufgeben ist nur die Rede, wenn keiner mehr wartet.
+const givesUp = computed(() => hasFailed.value && !post.value?.publications.some((item) => item.status === 'queued'))
 async function updateSchedule(path: string, body: Record<string, unknown> | null, message: string) {
   decisionError.value = ''
   done.value = ''
@@ -152,7 +156,7 @@ async function updateSchedule(path: string, body: Record<string, unknown> | null
 const schedule = (input: { socialConnectionIds: string[]; scheduledFor: string | null }) =>
   updateSchedule(`/v1/post-versions/${post.value!.version!.id}/schedule-channels`, input, 'Eingeplant. Du musst nichts weiter tun.')
 const changeTime = ({ scheduledFor }: { scheduledFor: string | null }) => updateSchedule(`/v1/posts/${post.value!.id}/reschedule`, { scheduledFor }, 'Die neue Zeit ist gespeichert.')
-const cancelSchedule = () => updateSchedule(`/v1/posts/${post.value!.id}/unschedule`, null, hasFailed.value ? 'Es bleibt dabei.' : 'Die Planung ist aufgehoben.')
+const cancelSchedule = () => updateSchedule(`/v1/posts/${post.value!.id}/unschedule`, null, givesUp.value ? 'Es bleibt dabei.' : 'Die Planung ist aufgehoben.')
 
 async function deletePost() {
   if (!post.value || !(await confirmAction({ title: 'Entwurf löschen?', action: 'Löschen' }))) return
@@ -251,12 +255,12 @@ function formatTime(value: string): string {
                   <NuxtLink to="/kanaele" class="focus-ring rounded font-semibold underline underline-offset-4">Kanäle ansehen</NuxtLink>
                 </p>
               </template>
-              <PostSchedule v-else-if="changingTime" :time-zone="organizationTimezone" :disabled="deciding" @submit="changeTime">
+              <PostSchedule v-else-if="showsTimeForm" :time-zone="organizationTimezone" :disabled="deciding" @submit="changeTime">
                 <ShadcnButton type="button" class="min-h-11" variant="ghost" :disabled="deciding" @click="changingTime = false">Abbrechen</ShadcnButton>
               </PostSchedule>
-              <div v-if="post.publishing.canChange && !changingTime" class="flex flex-wrap gap-2">
-                <ShadcnButton v-if="post.publishing.isEnabled" class="min-h-11" :variant="post.group === 'needs_you' ? 'default' : 'outline'" :disabled="deciding" @click="changingTime = true">{{ hasFailed ? 'Noch einmal versuchen' : post.needsTime ? 'Neue Zeit wählen' : 'Zeit ändern' }}</ShadcnButton>
-                <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="cancelSchedule">{{ hasFailed ? 'Nicht mehr versuchen' : 'Planung aufheben' }}</ShadcnButton>
+              <div v-if="post.publishing.canCancel && !showsTimeForm" class="flex flex-wrap gap-2">
+                <ShadcnButton v-if="post.publishing.canChange && post.publishing.isEnabled" class="min-h-11" :variant="post.group === 'needs_you' ? 'default' : 'outline'" :disabled="deciding" @click="changingTime = true">{{ hasFailed ? 'Noch einmal versuchen' : post.needsTime ? 'Neue Zeit wählen' : 'Zeit ändern' }}</ShadcnButton>
+                <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="cancelSchedule">{{ givesUp ? 'Nicht mehr versuchen' : 'Planung aufheben' }}</ShadcnButton>
               </div>
             </div>
             <!-- Auch wer selbst entscheiden kann, darf den Kreis der Pruefenden neu bestimmen lassen. -->

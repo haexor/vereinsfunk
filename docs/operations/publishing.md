@@ -28,6 +28,11 @@ storniert (`cancelled`, mit Versuchszeile) und die API antwortet mit `409 versio
 `409 approval_invalidated`. Bei invalidierter Freigabe geht der Beitrag zurück auf
 `changes_requested`; nach erneuter Freigabe lässt sich dieselbe Fassung wieder einplanen.
 
+Ist der Kanal inzwischen getrennt, für den Beitrag nicht mehr freigegeben oder ohne die vorgeschriebene
+verantwortliche Person, gilt die Einplanung als gescheitert (`failed`, Versuchszeile mit
+`channel_not_allowed`), und der Beitrag steht bei „Braucht dich“. `action_required` hält das Senden nicht
+auf: Diesen Stand bekommt ein Kanal schon sieben Tage vor Ablauf seines Zugangs.
+
 Instagram lädt Bilder asynchron: vor `media_publish` fragt der Publisher den Containerstatus bis zu
 15-mal ab. Ein Aufruf dauert dadurch bis zu einer halben Minute länger, bei hängenden
 Statusabfragen rund 100 Sekunden. Reverse-Proxys vor der API müssen das zulassen.

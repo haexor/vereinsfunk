@@ -86,10 +86,12 @@ export async function loadPostDetail(clients: PostClients, auth: { userId: strin
   const versionId = state.version?.id
   const mayDelete = DELETABLE_STATUSES.includes(post.status) && hasPermission(roles, 'post.edit')
   // Wie in den Einplanungs-RPCs: Veroeffentlichen darf, wer es in der Abteilung oder im Verein darf.
-  const canPublish = versionId !== undefined && !state.approvalInvalidated && hasPermission(roles, 'post.publish')
-  const canSchedule = canPublish && state.status === 'approved'
-  const canChange = canPublish && (state.status === 'scheduled' || state.status === 'partially_published')
+  const mayPublish = versionId !== undefined && hasPermission(roles, 'post.publish')
+  const canSchedule = mayPublish && !state.approvalInvalidated && state.status === 'approved'
+  const canCancel = mayPublish && (state.status === 'scheduled' || state.status === 'partially_published')
     && state.publications.some((item) => item.status === 'queued' || item.status === 'failed')
+  // Ohne gueltige Freigabe gibt es keine neue Zeit, aufgeben laesst sich ein Kanal trotzdem.
+  const canChange = canCancel && !state.approvalInvalidated
   const [media, blockers, hasHistory, isEnabled, channels] = await Promise.all([
     versionId ? signedPostMedia(service, organizationId, [versionId]) : null,
     versionId && (state.decision || canSchedule || canChange)
@@ -97,7 +99,7 @@ export async function loadPostDetail(clients: PostClients, auth: { userId: strin
           computeMediaGateBlockersForPostVersion(service, versionId, departmentId, { consentExpiresOnLeave: config.policies.consentExpiresOnLeave }))
       : [],
     mayDelete ? hasApprovalHistory(service, organizationId, post.id) : false,
-    canSchedule || canChange ? isPublishingEnabled() : false,
+    canSchedule || canCancel ? isPublishingEnabled() : false,
     canSchedule ? loadChannels(clients, post) : [],
   ])
   const postMedia = (versionId && media?.get(versionId)) || []
@@ -106,8 +108,8 @@ export async function loadPostDetail(clients: PostClients, auth: { userId: strin
     media: postMedia,
     decision: state.decision && { ...state.decision, blockers },
     canDelete: mayDelete && !hasHistory,
-    publishing: canSchedule || canChange
-      ? { isEnabled, canSchedule, canChange, blockers: blockers.filter((blocker) => HARD_PUBLISH_BLOCKERS.includes(blocker)),
+    publishing: canSchedule || canCancel
+      ? { isEnabled, canSchedule, canChange, canCancel, blockers: blockers.filter((blocker) => HARD_PUBLISH_BLOCKERS.includes(blocker)),
           // Wie MetaPublisher.validate() (packages/publishing).
           channels: channels.map((channel) => ({ ...channel, needsPicture: channel.platform === 'instagram' && postMedia.length === 0 })) }
       : null,

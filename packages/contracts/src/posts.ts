@@ -80,8 +80,9 @@ export const PostDetailSchema = PostStateSchema.extend({
     // false, solange das Veroeffentlichen abgeschaltet ist. Aufheben geht trotzdem.
     isEnabled: z.boolean(),
     canSchedule: z.boolean(),
-    // Neue Zeit und Aufheben: solange ein Kanal wartet oder gescheitert ist.
+    // Neue Zeit: solange ein Kanal wartet oder gescheitert ist und die Freigabe gilt. Aufheben geht auch ohne.
     canChange: z.boolean(),
+    canCancel: z.boolean(),
     // Was dem Erscheinen im Weg steht.
     blockers: z.array(MediaGateBlockerSchema),
     // Leer, solange nichts einzuplanen ist.

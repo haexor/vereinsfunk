@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PostDetail, SocialPlatform } from '@vereinsfunk/contracts'
+import { useNow } from '@vueuse/core'
 import { platformLabels } from '../composables/platformLabels'
 import { localDateKey, zonedTimeIso } from '../utils/memberDates'
 import { timeChoices } from '../utils/postSchedule'
@@ -18,14 +19,15 @@ function toggleChannel(id: string) {
   chosenChannels.value = chosenChannels.value.includes(id) ? chosenChannels.value.filter((entry) => entry !== id) : [...chosenChannels.value, id]
 }
 
-const now = new Date()
-const choices = [{ label: 'Jetzt', scheduledFor: null }, ...timeChoices(now, props.timeZone)]
+// Bleibt die Seite ueber Nacht offen, muss "Morgen" trotzdem stimmen.
+const now = useNow({ interval: 60_000 })
+const choices = computed(() => [{ label: 'Jetzt', scheduledFor: null }, ...timeChoices(now.value, props.timeZone)])
 const choice = ref<number | 'own'>(1)
-const ownTime = ref(`${localDateKey(now, props.timeZone)}T18:00`)
+const ownTime = ref(`${localDateKey(now.value, props.timeZone)}T18:00`)
 const isNow = computed(() => choice.value === 0)
 
 function submit() {
-  const scheduledFor = choice.value === 'own' ? zonedTimeIso(ownTime.value, props.timeZone) : choices[choice.value]!.scheduledFor
+  const scheduledFor = choice.value === 'own' ? zonedTimeIso(ownTime.value, props.timeZone) : choices.value[choice.value]!.scheduledFor
   emit('submit', { socialConnectionIds: chosenChannels.value, scheduledFor })
 }
 

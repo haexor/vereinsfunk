@@ -73,7 +73,7 @@ async function execute(options: { claim?: string; publishedStatus?: 'published' 
 }
 
 describe('POST /v1/publications/:id/execute -- post status', () => {
-  for (const refusal of ['approval_invalidated', 'version_not_current']) {
+  for (const refusal of ['approval_invalidated', 'version_not_current', 'channel_not_allowed']) {
     it(`answers 409 ${refusal} and publishes nothing when the claim is refused`, async () => {
       const { response, published } = await execute({ claim: refusal })
       expect(response.statusCode).toBe(409)

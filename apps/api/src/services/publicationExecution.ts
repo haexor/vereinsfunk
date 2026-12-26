@@ -101,8 +101,9 @@ export async function executePublication(
   if (claim.data === 'not_found') return { statusCode: 404, body: { error: 'not_found' } }
   if (claim.data === 'module_disabled') return { statusCode: 403, body: { error: 'module_disabled', module: 'social_media' } }
   // Neue Fassung oder invalidierte Freigabe seit dem Einplanen: die Einplanung ist damit storniert.
+  // channel_not_allowed: Der Kanal wurde seitdem getrennt oder entzogen, die Einplanung gilt als gescheitert.
   // not_due_yet: Die Zeit wurde nach dem Laden oben verschoben.
-  if (claim.data === 'approval_invalidated' || claim.data === 'version_not_current' || claim.data === 'not_due_yet') return { statusCode: 409, body: { error: claim.data } }
+  if (['approval_invalidated', 'version_not_current', 'channel_not_allowed', 'not_due_yet'].includes(claim.data as string)) return { statusCode: 409, body: { error: claim.data } }
   if (claim.data !== 'claimed') return { statusCode: 409, body: { error: 'invalid_status' } }
 
   // Nach dem CAS ist die Zeile beansprucht -- jeder Abbruch vor publisher.publish() muss sie
