@@ -134,7 +134,7 @@ async function saveLimit() {
 
 <template>
   <div>
-    <PageHeader eyebrow="Plattform-Administration" title="Einstellungen">
+    <PageHeader title="Einstellungen">
       Globale Limits. Tarife, Preise und Beitragskontingente werden unter <NuxtLink to="/plattform-admin/tarife" class="underline hover:text-forest">Tarife</NuxtLink> verwaltet.
     </PageHeader>
 

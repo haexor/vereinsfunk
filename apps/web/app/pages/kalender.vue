@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/vue'
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { idsWithPost } from '../utils/occasionPosts'
 import { localDateKey } from '../utils/memberDates'
 
@@ -229,30 +229,18 @@ const hasAnyItem = computed(
 
 <template>
   <div>
-    <header class="mb-8 flex items-end justify-between">
-      <div>
-        <div class="eyebrow mb-3">Planung</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">{{ monthLabel }}</h1>
-        <p class="mt-2 text-sm text-[#727a75]">Euer gemeinsamer Redaktionskalender.</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button
-          class="focus-ring rounded-lg border border-[#dfe0d9] p-2"
-          aria-label="Vorheriger Monat"
-          @click="monthOffset--"
-        >
+    <PageHeader title="Kalender">
+      <template #actions>
+        <button type="button" class="focus-ring grid h-11 w-11 place-items-center rounded-xl border border-border bg-card" aria-label="Vorheriger Monat" @click="monthOffset--">
           <ChevronLeft :size="16" />
         </button>
-        <CalendarDays class="text-forest" />
-        <button
-          class="focus-ring rounded-lg border border-[#dfe0d9] p-2"
-          aria-label="Nächster Monat"
-          @click="monthOffset++"
-        >
+        <!-- Feste Breite, damit die Pfeile beim Blaettern stehen bleiben. -->
+        <span class="min-w-36 text-center font-semibold" aria-live="polite">{{ monthLabel }}</span>
+        <button type="button" class="focus-ring grid h-11 w-11 place-items-center rounded-xl border border-border bg-card" aria-label="Nächster Monat" @click="monthOffset++">
           <ChevronRight :size="16" />
         </button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
     <div class="card overflow-hidden">
       <div
         class="grid grid-cols-7 border-b border-[#e5e6df] bg-[#f5f5ef] text-center text-[10px] font-bold uppercase tracking-wider text-[#818782]"

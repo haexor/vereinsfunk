@@ -9,7 +9,7 @@ import {
   type AgentMessage,
   type AgentWorkspace,
 } from '@vereinsfunk/contracts'
-import { ArrowUp, Bot, CalendarDays, CheckCircle2, FileText, History, LoaderCircle, Paperclip, Plus, Send, Sparkles, UserPlus, X } from '@lucide/vue'
+import { ArrowUp, CalendarDays, CheckCircle2, FileText, History, LoaderCircle, Paperclip, Plus, Send, Sparkles, UserPlus, X } from '@lucide/vue'
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
 import { toAgentScopeRequest, type AgentScopeRequest } from '../utils/agentScope'
@@ -311,15 +311,8 @@ function formatDate(value: string | null) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-7xl">
-    <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div class="eyebrow mb-3">Arbeitsplatz</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Vereinsassistent</h1>
-        <p class="mt-2 text-sm text-[#727a75]">Organisiere deine Arbeit im Chat. Änderungen und Veröffentlichungen werden immer erst bestätigt.</p>
-      </div>
-      <span class="inline-flex items-center gap-2 rounded-full bg-[#edf1e8] px-3 py-1.5 text-xs font-semibold text-[#496052]"><Bot :size="15" /> Aktiver Bereich: {{ scopeLabel }}</span>
-    </header>
+  <div>
+    <PageHeader title="Assistent">Organisiere deine Arbeit im Chat. Änderungen und Veröffentlichungen werden immer erst bestätigt.</PageHeader>
 
     <p v-if="errorMessage" class="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ errorMessage }}</p>
     <div v-if="loading" class="card grid min-h-80 place-items-center text-sm text-[#727a75]"><LoaderCircle class="animate-spin" :size="20" /> <span class="mt-3">Assistent wird vorbereitet …</span></div>

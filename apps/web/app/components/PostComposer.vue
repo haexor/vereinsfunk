@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Zweiter Schritt eines Beitrags: erzaehlen, Bild waehlen, schreiben lassen. Entwurfsspeicherung,
 // Sitzungs-Polling und Uebernehmen teilen sich den Zustand und bleiben deshalb zusammen.
-import { ArrowLeft, LoaderCircle } from '@lucide/vue'
+import { LoaderCircle } from '@lucide/vue'
 import { MaxCharactersSchema, TEXT_GENERATION_DEFAULT_TEMPERATURE, TextGenerationPlatformAvailabilitySchema, TextWorkshopDraftPayloadSchema, TextWorkshopDraftRowSchema, UuidSchema, type SocialPlatform, type TextGenerationPlatformAvailability } from '@vereinsfunk/contracts'
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
@@ -417,8 +417,7 @@ onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
 
 <template>
   <div>
-    <NuxtLink :to="isRewriting ? `/beitraege/${route.query.postId}` : '/erstellen'" class="focus-ring mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-forest"><ArrowLeft :size="15" /> {{ isRewriting ? 'Zurück zum Beitrag' : 'Anderer Anlass' }}</NuxtLink>
-    <PageHeader :title="title" />
+    <PageHeader :title="title" :back-to="isRewriting ? `/beitraege/${route.query.postId}` : '/erstellen'" :back-label="isRewriting ? 'Zurück zum Beitrag' : 'Anderer Anlass'" />
     <p v-if="isWriting" role="status" class="card flex items-center gap-3 p-5 text-sm sm:p-7"><LoaderCircle class="shrink-0 animate-spin" :size="18" /> Dein Beitrag wird geschrieben. Er öffnet sich von selbst, sobald er fertig ist.</p>
     <PostSuggestion v-else-if="candidateFinished || isRewriting" :candidate="candidate" :can-open="candidate?.status === 'ready' || (candidateFinished && !isRewriting)" :disabled="submitting" @accept="acceptCandidate" @revise="reviseCandidate" />
     <!-- v-show statt v-if: Schlaegt das Schreiben fehl, sind Fotos und Eingaben noch da. -->

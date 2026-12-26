@@ -69,7 +69,7 @@ const membershipGroups = computed(() =>
 
 <template>
   <div>
-    <PageHeader eyebrow="Mein Konto" title="Profil">
+    <PageHeader title="Profil">
       Selbstbedienung: Anzeigename und ein Blick auf deine Vereinsmitgliedschaften.
     </PageHeader>
 

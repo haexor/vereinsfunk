@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronDown } from '@lucide/vue'
+import { ChevronDown } from '@lucide/vue'
 import { PersonProfileSchema, type PersonProfile, type PersonProfilePeriod } from '@vereinsfunk/contracts'
 import { ApiRequestError } from '../../utils/apiClient'
 import { playerboardErrorMessage } from '../../utils/playerboardErrors'
@@ -66,21 +66,13 @@ function toggleTeam(teamId: string) {
 
 <template>
   <div>
-    <button type="button" class="focus-ring mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg text-xs font-semibold text-[#6c756f]" @click="back">
-      <ArrowLeft :size="15" /> Zurück
-    </button>
+    <PageHeader :title="profile ? `${profile.firstName} ${profile.lastName}` : 'Profil'" back-label="Zurück" @back="back">
+      <template v-if="statusLabel" #actions><span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{{ statusLabel }}</span></template>
+    </PageHeader>
 
     <p v-if="notFound" class="card p-6 text-sm text-[#435047]">Diese Person gibt es nicht, oder du darfst sie nicht sehen.</p>
     <p v-else-if="loadError" class="card p-6 text-sm text-amber-800">{{ loadError }}</p>
     <template v-else-if="profile">
-      <header class="mb-6">
-        <div class="eyebrow mb-3">Profil</div>
-        <div class="flex flex-wrap items-center gap-3">
-          <h1 class="font-display text-2xl font-extrabold tracking-[-.04em] text-ink sm:text-3xl">{{ profile.firstName }} {{ profile.lastName }}</h1>
-          <span v-if="statusLabel" class="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">{{ statusLabel }}</span>
-        </div>
-      </header>
-
       <section aria-labelledby="teams-heading">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="teams-heading" class="font-display text-lg font-bold text-ink">Mannschaften</h2>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Database, HardDrive, Server } from '@lucide/vue'
+import { Database, HardDrive, Server } from '@lucide/vue'
 import {
   PlatformAdminOrganizationDetailSchema,
   PlatformAdminOrganizationSubscriptionSchema,
@@ -148,17 +148,13 @@ await Promise.all([load(), loadSubscription()])
 
 <template>
   <div>
-    <NuxtLink to="/plattform-admin" class="focus-ring mb-6 inline-flex items-center gap-2 rounded-lg px-1 py-1 text-xs font-semibold text-[#5c6861] hover:text-forest">
-      <ArrowLeft :size="15" /> Zur Übersicht
-    </NuxtLink>
+    <PageHeader :title="organization?.name ?? 'Verein'" back-to="/plattform-admin" back-label="Zur Übersicht">
+      <template v-if="organization">Angelegt am {{ new Date(organization.createdAt).toLocaleDateString('de-DE') }} · Zeitzone {{ organization.timezone }}</template>
+    </PageHeader>
 
     <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
     <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
     <template v-else-if="organization">
-      <PageHeader eyebrow="Vereinsaccount" :title="organization.name">
-        Angelegt am {{ new Date(organization.createdAt).toLocaleDateString('de-DE') }} · Zeitzone {{ organization.timezone }}
-      </PageHeader>
-
       <section class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="card p-5"><p class="text-xs text-[#727a75]">Mitglieder</p><p class="mt-1 font-display text-2xl font-bold">{{ organization.memberCount }}</p></div>
         <div class="card p-5"><p class="text-xs text-[#727a75]">Abteilungen</p><p class="mt-1 font-display text-2xl font-bold">{{ organization.departmentCount }}</p></div>

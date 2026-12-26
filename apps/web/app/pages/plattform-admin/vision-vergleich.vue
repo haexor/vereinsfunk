@@ -65,7 +65,7 @@ const SWATCH_FIELDS = [
 
 <template>
   <div>
-    <PageHeader eyebrow="Plattform-Administration" title="Vision-Vergleich">
+    <PageHeader title="Vision-Vergleich">
       Eine Test-URL gegen alle aktuell aktiven Vision-Provider laufen lassen und die Farb-/Font-Vorschläge nebeneinander vergleichen -- Grundlage für die Entscheidung, welche Modelle für die echte Markenerkennung aktiv bleiben.
     </PageHeader>
 

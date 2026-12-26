@@ -43,7 +43,7 @@ await load()
 
 <template>
   <div>
-    <PageHeader eyebrow="Plattform-Administration" title="Übersicht">
+    <PageHeader title="Übersicht">
       Angemeldete Vereine, Abos und Nutzung der Content-Erzeugung.
     </PageHeader>
 

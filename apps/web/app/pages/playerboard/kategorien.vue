@@ -151,14 +151,10 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
 
 <template>
   <div>
-    <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div class="eyebrow mb-3">PlayerBoard verwalten</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">Kategorien</h1>
-        <p class="mt-2 max-w-2xl text-sm text-[#6c756f]">Wofür es im Training Punkte gibt. Kategorien des Vereins und der Abteilung gelten für alle Mannschaften darunter; eine Mannschaft kann eigene ergänzen, wenn das oben erlaubt ist.</p>
-      </div>
-      <PlayerboardTeamPicker />
-    </header>
+    <PageHeader title="Kategorien">
+      Wofür es im Training Punkte gibt. Kategorien des Vereins und der Abteilung gelten für alle Mannschaften darunter; eine Mannschaft kann eigene ergänzen, wenn das oben erlaubt ist.
+      <template #actions><PlayerboardTeamPicker /></template>
+    </PageHeader>
 
     <PlayerboardLevelTabs v-model="selectedScope" :levels="levels" />
 

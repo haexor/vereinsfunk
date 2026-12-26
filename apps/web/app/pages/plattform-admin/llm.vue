@@ -254,7 +254,7 @@ async function removeProvider(id: string) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Plattform-Administration" title="LLM-Provider">
+    <PageHeader title="LLM-Provider">
       Routing für die ausschließlich asynchrone Textgenerierung. Ein hinterlegter Schlüssel wird nie wieder im Klartext angezeigt; nur der abgesicherte Server nutzt ihn für die Modellauswahl.
     </PageHeader>
 

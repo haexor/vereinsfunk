@@ -11,7 +11,7 @@ const connectDepartmentIdModel = computed({
 
 <template>
   <div>
-    <PageHeader eyebrow="Verein" title="Kanäle">
+    <PageHeader title="Kanäle">
       Instagram-, Facebook-, X- und LinkedIn-Konten sowie die eigene Website/den Blog verbinden und festlegen, welche Abteilung sie bespielen darf.
     </PageHeader>
 

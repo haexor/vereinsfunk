@@ -111,7 +111,7 @@ async function removePersona(persona: PlatformStylePersona) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Plattform-Administration" title="Personas">
+    <PageHeader title="Personas">
       Kuratierte Stilprofile, die allen Vereinen in der Textwerkstatt zusätzlich zu den Basismodi und eigenen Vereinsprofilen zur Auswahl stehen. Inhaltliche Kuration realer Personen ist eine redaktionelle Entscheidung außerhalb dieser Oberfläche.
     </PageHeader>
 

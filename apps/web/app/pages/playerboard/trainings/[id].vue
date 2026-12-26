@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, CheckCircle2, Pencil, RotateCcw, Trash2 } from '@lucide/vue'
+import { CheckCircle2, Pencil, RotateCcw, Trash2 } from '@lucide/vue'
 import {
   PlayerboardCategorySchema,
   PlayerboardPhotoConsentSchema,
@@ -120,25 +120,20 @@ const formattedDate = computed(() => (detail.value ? dateFormat.format(new Date(
 
 <template>
   <div>
-    <NuxtLink to="/playerboard/trainings" class="focus-ring mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg text-xs font-semibold text-[#6c756f]">
-      <ArrowLeft :size="15" /> Alle Trainings
-    </NuxtLink>
+    <PageHeader :title="formattedDate || 'Training'" back-to="/playerboard/trainings" back-label="Alle Trainings">
+      <template v-if="detail?.training.title">{{ detail.training.title }}</template>
+      <template v-if="detail" #actions>
+        <span v-if="detail.training.status === 'draft'" class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Entwurf – nur für Trainer sichtbar</span>
+        <span v-else class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-forest">Abgeschlossen – für die Mannschaft sichtbar</span>
+      </template>
+    </PageHeader>
 
     <p v-if="loadError" class="card p-6 text-sm text-amber-800">{{ loadError }}</p>
     <template v-else-if="detail">
-      <header class="mb-6">
-        <div class="eyebrow mb-3">PlayerBoard · {{ teamPath?.teamName ?? 'Training' }}</div>
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h1 class="font-display text-2xl font-extrabold tracking-[-.04em] text-ink sm:text-3xl">{{ formattedDate }}</h1>
-            <p v-if="detail.training.title" class="mt-1 text-sm font-semibold text-[#5b625d]">{{ detail.training.title }}</p>
-          </div>
-          <span v-if="detail.training.status === 'draft'" class="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">Entwurf – nur für Trainer sichtbar</span>
-          <span v-else class="rounded-full bg-[#e4f1e7] px-3 py-1 text-[11px] font-bold text-forest">Abgeschlossen – für die Mannschaft sichtbar</span>
-        </div>
-        <p v-if="detail.training.note && !editing" class="mt-3 whitespace-pre-line rounded-xl bg-white/70 p-3 text-sm text-[#435047]">{{ detail.training.note }}</p>
+      <div class="mb-6 space-y-4 empty:hidden">
+        <p v-if="detail.training.note && !editing" class="whitespace-pre-line rounded-xl bg-white/70 p-3 text-sm text-[#435047]">{{ detail.training.note }}</p>
 
-        <div v-if="canManage && !editing" class="mt-4 flex flex-wrap gap-2">
+        <div v-if="canManage && !editing" class="flex flex-wrap gap-2">
           <button v-if="detail.training.status === 'draft'" type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="setStatus('saved')">
             <CheckCircle2 :size="15" /> Abschließen und für die Mannschaft freigeben
           </button>
@@ -172,7 +167,7 @@ const formattedDate = computed(() => (detail.value ? dateFormat.format(new Date(
           </div>
         </form>
         <p v-if="actionError" class="mt-3 text-sm font-semibold text-amber-800" role="alert">{{ actionError }}</p>
-      </header>
+      </div>
 
       <PlayerboardPointEntry
         :training-id="detail.training.id"

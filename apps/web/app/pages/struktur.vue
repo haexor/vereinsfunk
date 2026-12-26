@@ -277,7 +277,7 @@ async function updatePolicySetting(scopeLevel: ScopeLevel, scopeId: string, flag
 
 <template>
   <div>
-    <PageHeader eyebrow="Vereinsstruktur" title="Struktur">
+    <PageHeader title="Struktur">
       Abteilungen und Teams anlegen, umbenennen und archivieren.
     </PageHeader>
 

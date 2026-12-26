@@ -59,11 +59,11 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 
 | Stufe | Verwendung |
 | ----- | ---------- |
-| `text-3xl`, `text-2xl` | Seitentitel |
+| `text-3xl` | Seitentitel, nur über `PageHeader` |
 | `text-base`, `text-lg`, `text-xl` | Titel von Karten und Abschnitten, Kennzahlen |
 | `text-sm` | Fließtext und Eingaben |
 | `text-xs` | Beschriftungen, Nebentext, kompakte Listen |
-| `.eyebrow` | Kleine Zeile über einem Titel |
+| `.eyebrow` | Kleine Zeile über einem Titel, nur außerhalb der App-Shell |
 
 `text-xs` ist die kleinste Stufe. Einzige Ausnahme ist `.eyebrow`.
 
@@ -80,10 +80,10 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `Select*` | Auswahl aus einer festen Liste | Tastatur und Fokus über reka-ui | `components/ui/select/` |
 | `SearchableSelect` | Auswahl aus einer langen oder gruppierten Liste | Suchfeld, Gruppen | `components/SearchableSelect.vue` |
 | `PageSaveFab` | Speichern einer ganzen Seite | über `usePageSaveFab` anmelden, nie selbst einsetzen | `components/PageSaveFab.vue` |
-| `PageHeader` | Kopf jeder Seite | Titel, optional Bereich und ein Satz; den Bereich weglassen, wenn ihn das Menü schon nennt; `note` für einen Verweis darunter | `components/PageHeader.vue` |
+| `PageHeader` | Kopf jeder Seite, immer als Erstes | `title` heißt wie der Menüpunkt; darunter setzt er selbst die Reiter, dann ein Satz (Standard-Slot) und `note`; Knöpfe und Auswahl in `actions`; Detailseiten bekommen mit `back-to` und `back-label` einen Pfeil links im Rand; der Kopf steht auch, während die Seite lädt | `components/PageHeader.vue` |
 | `EmptyState` | Leere Liste oder fehlende Auswahl | ein Satz, optional Symbol; nie für Ladefehler | `components/EmptyState.vue` |
 | `GroupLogo` | Logo von Verein, Abteilung oder Mannschaft | Initialen ohne Logo, leere Kachel beim Laden | `components/GroupLogo.vue` |
-| `PageTabs` | Unterseiten eines Menüpunkts | die Shell setzt sie über den Seitenkopf, nie selbst einsetzen; auf Detailseiten fehlen sie | `components/PageTabs.vue` |
+| `PageTabs` | Unterseiten eines Menüpunkts | `PageHeader` setzt sie unter den Titel, nie selbst einsetzen; der Titel ist dann der Menüpunkt; auf Detailseiten fehlen sie | `components/PageTabs.vue` |
 | `AreaMenu` | Menü des aktiven Bereichs | Spalte, auf dem Telefon eine Zeile zum Wischen | `components/AreaMenu.vue` |
 | `ListRow` | Zeile einer Liste, die zu etwas führt | Zeichen links, Titel, zweite Zeile, Aktion als Wort; die ganze Zeile ist der Link | `components/ListRow.vue` |
 | `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |
@@ -149,7 +149,6 @@ nicht die Seite. Jede Seite muss auf dem Telefon ohne waagerechtes Scrollen bedi
 **Entschieden, im Code noch nicht umgesetzt.** Bestehende Stellen werden schrittweise umgestellt, neue
 halten sich sofort daran:
 
-- Seiten mit einer Aktion neben dem Titel haben noch einen eigenen Seitenkopf.
 - Die meisten Seiten nutzen feste Farbwerte statt der Rollen, besonders für Nebentext und Linien.
 - Die meisten Buttons und Felder sind noch rohe Elemente.
 - Viele Fehlermeldungen sind gelb statt rot.

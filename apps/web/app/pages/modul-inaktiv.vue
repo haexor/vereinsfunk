@@ -47,53 +47,57 @@ watch(
 </script>
 
 <template>
-  <p v-if="!loaded" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
-  <section v-else class="card mx-auto max-w-xl p-8 text-center">
-    <span class="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-muted text-foreground">
-      <component :is="definition?.icon ?? Blocks" :size="22" />
-    </span>
+  <div>
+    <PageHeader :title="label" />
 
-    <template v-if="offer?.kind === 'plan'">
-      <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">{{ label }} gehört nicht zu eurem Tarif</h1>
-      <template v-if="offer.canChangePlan">
-        <p v-if="matchingPlans?.length === 0" class="mt-2 text-sm text-muted-foreground">Zurzeit gibt es keinen Tarif mit {{ label }}, den ihr selbst wählen könnt.</p>
-        <template v-else-if="matchingPlans">
-          <p class="mt-2 text-sm text-muted-foreground">In diesen Tarifen ist {{ label }} enthalten:</p>
-          <ul class="mt-4 divide-y divide-border rounded-2xl border border-border text-left text-sm">
-            <li v-for="plan in matchingPlans" :key="plan.key" class="flex justify-between gap-4 px-4 py-3">
-              <span class="font-semibold">{{ plan.displayName }}</span>
-              <span class="text-muted-foreground">{{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}{{ plan.monthlyPriceCents === null ? '' : ' / Monat' }}</span>
-            </li>
-          </ul>
+    <p v-if="!loaded" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
+    <section v-else class="card mx-auto max-w-xl p-8 text-center">
+      <span class="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-muted text-foreground">
+        <component :is="definition?.icon ?? Blocks" :size="22" />
+      </span>
+
+      <template v-if="offer?.kind === 'plan'">
+        <h2 class="font-display text-xl font-extrabold tracking-[-.03em]">{{ label }} gehört nicht zu eurem Tarif</h2>
+        <template v-if="offer.canChangePlan">
+          <p v-if="matchingPlans?.length === 0" class="mt-2 text-sm text-muted-foreground">Zurzeit gibt es keinen Tarif mit {{ label }}, den ihr selbst wählen könnt.</p>
+          <template v-else-if="matchingPlans">
+            <p class="mt-2 text-sm text-muted-foreground">In diesen Tarifen ist {{ label }} enthalten:</p>
+            <ul class="mt-4 divide-y divide-border rounded-2xl border border-border text-left text-sm">
+              <li v-for="plan in matchingPlans" :key="plan.key" class="flex justify-between gap-4 px-4 py-3">
+                <span class="font-semibold">{{ plan.displayName }}</span>
+                <span class="text-muted-foreground">{{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}{{ plan.monthlyPriceCents === null ? '' : ' / Monat' }}</span>
+              </li>
+            </ul>
+          </template>
+          <p v-else class="mt-2 text-sm text-muted-foreground">Auf der Tarifseite seht ihr, welche Tarife {{ label }} enthalten.</p>
         </template>
-        <p v-else class="mt-2 text-sm text-muted-foreground">Auf der Tarifseite seht ihr, welche Tarife {{ label }} enthalten.</p>
+        <p v-else class="mt-2 text-sm text-muted-foreground">Den Tarif ändern können Vereinsinhaber und Personen mit der Rolle „Abrechnung“.</p>
       </template>
-      <p v-else class="mt-2 text-sm text-muted-foreground">Den Tarif ändern können Vereinsinhaber und Personen mit der Rolle „Abrechnung“.</p>
-    </template>
 
-    <template v-else-if="offer?.kind === 'no_access'">
-      <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Du hast hier keinen Zugriff auf {{ label }}</h1>
-      <p class="mt-2 text-sm text-muted-foreground">Deine Rolle umfasst keine Aufgaben in diesem Modul. Rollen vergibt die Vereins-, Abteilungs- oder Mannschaftsleitung.</p>
-    </template>
+      <template v-else-if="offer?.kind === 'no_access'">
+        <h2 class="font-display text-xl font-extrabold tracking-[-.03em]">Du hast hier keinen Zugriff auf {{ label }}</h2>
+        <p class="mt-2 text-sm text-muted-foreground">Deine Rolle umfasst keine Aufgaben in diesem Modul. Rollen vergibt die Vereins-, Abteilungs- oder Mannschaftsleitung.</p>
+      </template>
 
-    <template v-else>
-      <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">{{ label }} ist {{ offer?.name ? `für ${offer.name}` : 'hier' }} abgeschaltet</h1>
-      <p class="mt-2 text-sm text-muted-foreground">
-        <template v-if="offer?.canEnable">Du kannst es unter „Module“ wieder einschalten.</template>
-        <template v-else>Einschalten kann es {{ responsibleForBlock(offer?.level ?? null) }}.</template>
-      </p>
-    </template>
+      <template v-else>
+        <h2 class="font-display text-xl font-extrabold tracking-[-.03em]">{{ label }} ist {{ offer?.name ? `für ${offer.name}` : 'hier' }} abgeschaltet</h2>
+        <p class="mt-2 text-sm text-muted-foreground">
+          <template v-if="offer?.canEnable">Du kannst es unter „Module“ wieder einschalten.</template>
+          <template v-else>Einschalten kann es {{ responsibleForBlock(offer?.level ?? null) }}.</template>
+        </p>
+      </template>
 
-    <div class="mt-6 flex flex-wrap justify-center gap-3">
-      <NuxtLink v-if="offer?.kind === 'plan' && offer.canChangePlan" :to="planTo" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
-        <CreditCard :size="16" /> Zum Tarif
-      </NuxtLink>
-      <NuxtLink v-else-if="offer?.kind === 'deselected' && offer.canEnable" to="/einstellungen/module" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
-        <Blocks :size="16" /> Module verwalten
-      </NuxtLink>
-      <NuxtLink to="/" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-5 text-sm font-semibold">
-        <ArrowLeft :size="16" /> Zur Startseite
-      </NuxtLink>
-    </div>
-  </section>
+      <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <NuxtLink v-if="offer?.kind === 'plan' && offer.canChangePlan" :to="planTo" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
+          <CreditCard :size="16" /> Zum Tarif
+        </NuxtLink>
+        <NuxtLink v-else-if="offer?.kind === 'deselected' && offer.canEnable" to="/einstellungen/module" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
+          <Blocks :size="16" /> Module verwalten
+        </NuxtLink>
+        <NuxtLink to="/" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-5 text-sm font-semibold">
+          <ArrowLeft :size="16" /> Zur Startseite
+        </NuxtLink>
+      </div>
+    </section>
+  </div>
 </template>

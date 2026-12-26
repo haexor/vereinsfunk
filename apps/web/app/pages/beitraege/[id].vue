@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, ArrowLeft, ShieldCheck } from '@lucide/vue'
+import { AlertTriangle, ShieldCheck } from '@lucide/vue'
 import { PostDetailSchema, RequestApprovalResponseSchema, ReresolveApprovalRouteResponseSchema, type PostDetail } from '@vereinsfunk/contracts'
 import { mediaGateLabels } from '../../composables/mediaGateLabels'
 import { ApiRequestError } from '../../utils/apiClient'
@@ -228,16 +228,13 @@ function formatTime(value: string): string {
 
 <template>
   <div>
-    <NuxtLink to="/beitraege" class="focus-ring mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-forest">
-      <ArrowLeft :size="15" /> Alle Beiträge
-    </NuxtLink>
+    <PageHeader :title="post ? post.version?.title || 'Beitrag ohne Titel' : 'Beitrag'" back-to="/beitraege" back-label="Alle Beiträge">
+      <template v-if="post && group">{{ post.version?.authorName ? `Von ${post.version.authorName}, ${group.name}` : group.name }}</template>
+    </PageHeader>
 
     <p v-if="notFound" class="card p-6 text-sm">Diesen Beitrag gibt es nicht, oder du darfst ihn nicht sehen.</p>
     <p v-else-if="loadError && !post" role="alert" class="card p-6 text-sm text-destructive">{{ loadError }}</p>
     <template v-else-if="post && summary">
-      <PageHeader :eyebrow="group?.name ?? 'Social Media'" :title="post.version?.title || 'Beitrag ohne Titel'">
-        <template v-if="post.version?.authorName">Von {{ post.version.authorName }}</template>
-      </PageHeader>
       <p v-if="loadError" role="alert" class="mb-6 text-sm text-destructive">{{ loadError }}</p>
       <PostProgress v-if="step !== null" :step="step" class="mb-8" />
 

@@ -167,7 +167,7 @@ async function deletePreset(preset: PhotoLayoutPreset) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Vereinsprofil" title="Bildkomposition">
+    <PageHeader title="Bildkomposition">
       Layouts, mit denen mehrere Fotos zu einem Bild zusammengefügt werden — je Verein, Abteilung oder Mannschaft.
     </PageHeader>
 

@@ -40,19 +40,17 @@ const todayLabel = computed(() =>
 
 <template>
   <div>
-    <header class="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-      <div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Guten Tag, {{ firstName }}.</h1>
-        <p class="mt-2 text-sm text-muted-foreground">{{ todayLabel }}. Das steht für dich an.</p>
-      </div>
-      <NuxtLink
-        v-if="canCreatePost"
-        to="/erstellen"
-        class="focus-ring inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5"
-      >
-        <Plus :size="17" /> Neuer Beitrag
-      </NuxtLink>
-    </header>
+    <PageHeader :title="`Guten Tag, ${firstName}.`">
+      {{ todayLabel }}. Das steht für dich an.
+      <template v-if="canCreatePost" #actions>
+        <NuxtLink
+          to="/erstellen"
+          class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:-translate-y-0.5"
+        >
+          <Plus :size="17" /> Neuer Beitrag
+        </NuxtLink>
+      </template>
+    </PageHeader>
 
     <div class="grid items-start gap-6" :class="{ 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]': lastMatch }">
       <section class="card overflow-hidden" aria-labelledby="tasks-heading">

@@ -349,7 +349,7 @@ async function resendRequest(request: ConsentRequest) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Verein" title="Einwilligungen">
+    <PageHeader title="Einwilligungen">
       Wer darf gezeigt werden, in welchem Umfang, und woher der Nachweis kommt.
     </PageHeader>
 

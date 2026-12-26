@@ -345,7 +345,7 @@ usePageSaveFab({ label: 'Änderungen speichern', save, saving })
 
 <template>
   <div>
-    <PageHeader eyebrow="Vereinsprofil" title="Marke">
+    <PageHeader title="Marke">
       So erkennt man euren Verein, seine Abteilungen und Mannschaften in jedem Beitrag wieder.
     </PageHeader>
 

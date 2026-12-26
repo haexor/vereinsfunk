@@ -169,7 +169,7 @@ function formatPrice(cents: number | null, currency: string): string {
 
 <template>
   <div>
-    <PageHeader eyebrow="Plattform-Administration" title="Tarife">
+    <PageHeader title="Tarife">
       Preise, Grenzen und Beitragskontingente sind Daten -- Änderungen wirken sofort, ohne Deployment.
     </PageHeader>
 

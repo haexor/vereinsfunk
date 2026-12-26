@@ -136,7 +136,7 @@ async function deleteBlock(block: ContentSignatureBlock) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Vereinsprofil" title="Textbausteine">
+    <PageHeader title="Textbausteine">
       Wiederverwendbare Signaturen — CTA, Footer oder ein Verweis auf eure Homepage — die sich einem Beitrag beim Erstellen anhängen lassen.
     </PageHeader>
 

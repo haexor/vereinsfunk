@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ArrowLeft } from '@lucide/vue'
 import { PlayerboardTrainingDetailSchema } from '@vereinsfunk/contracts'
 import { localDateKey } from '../../../utils/memberDates'
 import { playerboardErrorMessage } from '../../../utils/playerboardErrors'
@@ -33,21 +32,14 @@ async function create() {
 </script>
 
 <template>
-  <div class="max-w-xl">
-    <NuxtLink to="/playerboard/trainings" class="focus-ring mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg text-xs font-semibold text-[#6c756f]">
-      <ArrowLeft :size="15" /> Alle Trainings
-    </NuxtLink>
-    <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div class="eyebrow mb-3">PlayerBoard</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">Training anlegen</h1>
-      </div>
-      <PlayerboardTeamPicker />
-    </header>
+  <div>
+    <PageHeader title="Training anlegen" back-to="/playerboard/trainings" back-label="Alle Trainings">
+      <template #actions><PlayerboardTeamPicker /></template>
+    </PageHeader>
 
     <PlayerboardTeamEmpty v-if="!team" />
     <p v-else-if="!canManage" class="card p-6 text-sm text-[#6c756f]">Trainings legen die Trainer dieser Mannschaft an.</p>
-    <form v-else class="card grid gap-4 p-5" @submit.prevent="create">
+    <form v-else class="card grid max-w-xl gap-4 p-5" @submit.prevent="create">
       <label class="grid gap-1.5 text-xs font-semibold text-[#5b625d]">
         Datum
         <input v-model="form.trainingDate" type="date" required :max="today" class="focus-ring h-11 rounded-xl border border-[#dfe0d9] px-3 text-sm text-ink" />

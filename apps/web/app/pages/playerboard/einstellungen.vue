@@ -159,14 +159,10 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
 
 <template>
   <div>
-    <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div class="eyebrow mb-3">PlayerBoard verwalten</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">Einstellungen</h1>
-        <p class="mt-2 max-w-2xl text-sm text-[#6c756f]">Was der Verein vorgibt, gilt darunter. Abweichen kann eine Ebene nur, wenn die Ebene darüber es freigibt; Erlaubnisse lassen sich nach unten nur einschränken.</p>
-      </div>
-      <PlayerboardTeamPicker />
-    </header>
+    <PageHeader title="Einstellungen">
+      Was der Verein vorgibt, gilt darunter. Abweichen kann eine Ebene nur, wenn die Ebene darüber es freigibt; Erlaubnisse lassen sich nach unten nur einschränken.
+      <template #actions><PlayerboardTeamPicker /></template>
+    </PageHeader>
 
     <PlayerboardLevelTabs v-model="selectedScope" :levels="levels" />
 
