@@ -6,7 +6,7 @@ const PAGES_DIR = join(import.meta.dirname, '.')
 
 describe('API-client migration', () => {
   for (const page of [
-    'marke.vue', 'mitglieder.vue', 'integrationen.vue',
+    'marke.vue', 'mitglieder/index.vue', 'mitglieder/neu.vue', 'mitglieder/zugang.vue', 'integrationen.vue',
     'einladung.vue', 'einwilligung/[token].vue', 'einwilligung/widerruf/[token].vue', 'impressum/[organizationId].vue',
     'datenschutz/anfragen.vue', 'einwilligungen.vue', 'einstellungen/index.vue',
     'beitraege/index.vue', 'auswertung.vue',

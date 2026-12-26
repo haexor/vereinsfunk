@@ -50,7 +50,7 @@ describe('useShellNavigation', () => {
     const { areas, activeArea, activeItem } = shell(ORGANIZATION, '/verzeichnis')
     expect(activeArea.value?.key).toBe('verein')
     expect(activeItem.value?.label).toBe('Mitglieder')
-    expect(tabsForPath(areas.value, '/verzeichnis')?.pages.map((tab) => tab.label)).toEqual(['Mitglieder', 'Verzeichnis', 'Struktur'])
+    expect(tabsForPath(areas.value, '/verzeichnis')?.pages.map((tab) => tab.label)).toEqual(['Personen', 'Verzeichnis', 'Zugang', 'Struktur'])
   })
 
   it.each([

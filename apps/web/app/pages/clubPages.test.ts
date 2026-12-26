@@ -34,8 +34,8 @@ describe('Vereinsseiten', () => {
     expect(setter).toContain("if (departmentId !== editForm.departmentId) editForm.teamId = ''")
   })
 
-  it('verwirft nach einem Vereinswechsel spaete Antworten auf /mitglieder und /struktur', () => {
-    const membersPage = read('mitglieder.vue')
+  it('verwirft nach einem Vereinswechsel spaete Antworten auf /mitglieder/zugang und /struktur', () => {
+    const membersPage = read('mitglieder/zugang.vue')
     const members = membersPage.slice(membersPage.indexOf('useScopedLoad(() => organizationId.value'))
     expect(before(members, 'if (!isLatest()) return', 'members.value = membersResponse')).toBe(true)
     expect(members).toContain('/v1/organizations/${requestedOrganizationId}/policy-settings')
@@ -46,7 +46,7 @@ describe('Vereinsseiten', () => {
   })
 
   it('prueft die Antwort einer Einladung mit dem Vertragsschema', () => {
-    const page = read('mitglieder.vue')
+    const page = read('mitglieder/zugang.vue')
 
     expect(page).not.toContain('api.request<{ emailDelivered')
     expect(page.match(/PlayerboardInviteResponseSchema\)/g)).toHaveLength(2)

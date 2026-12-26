@@ -26,7 +26,9 @@ const STRUCTURE_MANAGE: readonly Permission[] = ['organization.manage', 'departm
 export const frameworkNavigation: readonly FrameworkNavItem[] = [
   { label: 'Marke', to: '/marke', permissions: ['brand.manage'], activeScopeOnly: true, notForTeams: true },
   { label: 'Struktur', to: '/struktur', permissions: STRUCTURE_MANAGE },
-  { label: 'Mitglieder', to: '/mitglieder', permissions: ['organization.manage'] },
+  { label: 'Personen', to: '/mitglieder', permissions: ['directory.read', 'member.invite'] },
+  // Plan 061: Rollen und Einladungen, bis sie auf die Seite der Person umziehen.
+  { label: 'Zugang', to: '/mitglieder/zugang', permissions: ['organization.manage'] },
   { label: 'Verzeichnis', to: '/verzeichnis', permissions: ['directory.read'] },
   { label: 'Einwilligungen', to: '/einwilligungen', permissions: ['consent.manage'] },
   { label: 'Integrationen', to: '/integrationen', permissions: ['integration.manage'] },

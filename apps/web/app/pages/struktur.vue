@@ -112,7 +112,7 @@ const creatingTeamFor = ref<string | null>(null)
 const actionError = ref('')
 
 // Ein Wechsel des aktiven Vereins in der Sidebar aktualisierte diese Seite nicht -- load() lief
-// nur einmal beim Setup. Dieselbe Luecke wie auf /mitglieder, dort bereits behoben.
+// nur einmal beim Setup. Dieselbe Luecke wie auf /mitglieder/zugang, dort bereits behoben.
 watch(organizationId, () => {
   newDepartmentName.value = ''
   actionError.value = ''
@@ -120,7 +120,7 @@ watch(organizationId, () => {
 })
 
 // Abteilungen und Teams stecken auch in useSession() (authz.membership_scopes speist den
-// Abteilungswaehler der Sidebar und die Ebenen-/Rollenauswahl auf /mitglieder). Ohne
+// Abteilungswaehler der Sidebar und die Ebenen-/Rollenauswahl auf /mitglieder/zugang). Ohne
 // refreshSession() taucht eine hier neu angelegte Abteilung bzw. ein neues Team dort erst nach
 // einem vollen Seiten-Reload auf -- eine Einladung in ein frisch angelegtes Team war deshalb
 // nicht moeglich.

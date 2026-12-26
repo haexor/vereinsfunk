@@ -75,14 +75,14 @@ Eine Ausnahme vom Satz oben: Trainer dürfen Aufgaben ihrer Mannschaft vergeben 
 ## Technischer Entwurf
 
 ```text
-/mitglieder ──> GET /v1/organizations/:id/people?departmentId&teamId&filter&q&cursor
+/mitglieder ──> GET /v1/organizations/:id/people?departmentId&teamId&filter&q&includeLeft&offset
                 Person, Stand der Einwilligung, Aufgaben, Zähler je Filter
 Seite       ──> GET /v1/people/:id/record          Angaben, Einwilligung, offene Anfrage, Aufgaben, erlaubte Schritte
             ──> GET /v1/people/:id/profile         vorhanden, Punkte und Spiele
 Schreiben   ──> vorhandene Routen für Verzeichnis, Einwilligungen, Anfragen, Mitgliedschaften, Einladungen
 ```
 
-1. **Lesen über die API, seitenweise.** Die Personen kommen mit den Rechten der anfragenden Person aus der Datenbank. Erst für diese IDs lädt die API Einwilligung und Aufgaben dazu. Heute lädt der Browser drei vollständige Listen.
+1. **Lesen über die API, seitenweise.** Die Personen kommen mit den Rechten der anfragenden Person aus der Datenbank. Einwilligungen und Aufgaben liest die API danach für den Verein und gibt nur heraus, was die Person sehen darf. So brauchen die Zähler auch bei großen Vereinen nur wenige Abfragen. Heute lädt der Browser drei vollständige Listen.
 2. **Suche und Zähler** rechnet der Server; der Browser hat nie alle Personen.
 3. **Erlaubte Schritte** berechnet der Server je Person, wie bei `GET /v1/posts/:id`.
 4. **Einladen einer Person.** `create_invitation` nimmt eine Verzeichnisperson an, wenn sie im Kader der Mannschaft steht oder die einladende Person sie mit `directory.read` lesen darf. `accept_invitation` verbindet sie bereits.
@@ -123,6 +123,7 @@ Jeder PR ist für sich auslieferbar. Die alten Seiten verschwinden erst, wenn ih
 - `GET /v1/organizations/:id/people`, Suche, Filter, Stand der Einwilligung, Aufgaben.
 - `/mitglieder` zeigt die Liste, `/verzeichnis` und `/einwilligungen` bleiben vorerst erreichbar.
 - „Person hinzufügen“ als eigener Schritt.
+- Rollen, Einladungen und Vertrauen liegen bis PR 3 unverändert auf `/mitglieder/zugang` (Reiter „Zugang“). Dort stehen bis dahin auch die offenen Einladungen.
 
 Prüfung: Isolationstest zwischen zwei Vereinen und zwei Mannschaften; Trainer sieht keine Aufgaben fremder Gruppen; jeder Einwilligungsstatus ergibt genau einen Stand; mehr als 1000 Personen; ein Ladefehler sieht nicht wie eine leere Liste aus.
 

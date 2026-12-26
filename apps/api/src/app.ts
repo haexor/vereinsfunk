@@ -63,6 +63,7 @@ import { registerIntegrationRoutes } from './routes/integrations.js'
 import { registerLlmProviderRoutes } from './routes/llmProviders.routes.js'
 import { registerVisionProviderComparisonRoutes } from './routes/visionProviderComparisons.routes.js'
 import { registerInvitationRoutes } from './routes/invitations.js'
+import { serializeRequest } from './requestLog.js'
 import { registerMemberRoutes } from './routes/members.js'
 import { registerPhotoLayoutRoutes } from './routes/photoLayout.js'
 import { registerOrganizationRoutes } from './routes/organization.js'
@@ -76,6 +77,7 @@ import { registerPolicyRuleRoutes } from './routes/policyRules.routes.js'
 import { registerMemberReviewTrustRoutes } from './routes/memberReviewTrust.js'
 import { registerModuleRoutes } from './routes/modules.js'
 import { registerPlayerboardRoutes } from './routes/playerboard/index.js'
+import { registerPeopleRoutes } from './routes/people.js'
 import { registerPostRoutes } from './routes/posts.js'
 import { registerPublishingRoutes } from './routes/publishing.js'
 import { registerRetentionRoutes } from './routes/retention.js'
@@ -173,6 +175,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         ? false
         : {
             level: environment.LOG_LEVEL,
+            serializers: { req: serializeRequest },
             redact: {
               paths: [
                 'req.headers.authorization',
@@ -380,7 +383,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     // jede PATCH/PUT/DELETE-Anfrage aus dem echten Browser scheiterte dadurch am Preflight
     // (Access-Control-Allow-Methods liess die angefragte Methode nie zu), obwohl die Route selbst
     // existierte. Betraf u. a. das Umbenennen/Archivieren/Loeschen auf /struktur, Rollenwechsel und
-    // Entfernen auf /mitglieder sowie die neuen Richtlinien-/Befristungsrouten aus Paket 023 (beim
+    // Entfernen auf /mitglieder/zugang sowie die neuen Richtlinien-/Befristungsrouten aus Paket 023 (beim
     // manuellen Browser-Test dieses Pakets gefunden). vitest/app.inject() umgeht CORS vollstaendig
     // und deckte das nie auf.
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
@@ -423,6 +426,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerModuleRoutes(app, context)
   registerPlayerboardRoutes(app, context)
   registerApprovalRoutes(app, context)
+  registerPeopleRoutes(app, context)
   registerPostRoutes(app, context)
   registerPublishingRoutes(app, context)
   registerChannelQuotaRoutes(app, context)

@@ -9,7 +9,7 @@ const PAGES_DIR = join(import.meta.dirname, '.')
 const PAGES = [
   'mannschaft/[orgSlug]/[departmentSlug]/[teamSlug].vue',
   'marke.vue',
-  'mitglieder.vue',
+  'mitglieder/index.vue', 'mitglieder/neu.vue', 'mitglieder/zugang.vue',
   'onboarding/index.vue',
   'plattform-admin-einladung.vue',
   'plattform-admin/admins.vue',

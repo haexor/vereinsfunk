@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import { DirectoryPersonSchema } from '@vereinsfunk/contracts'
+import { fromScopeSelection, toScopeSelection } from '../../composables/useScope'
+import { groupsForNewPerson } from '../../utils/peopleList'
+
+// Plan 061: Der Name genuegt. Die Gruppe bleibt fuer die naechste Person stehen, damit sich eine Mannschaft am Stueck eintragen laesst.
+const api = useApiClient()
+const { organizationId, organization, scope } = await useActiveScope()
+
+const firstName = ref('')
+const lastName = ref('')
+const birthYear = ref('')
+const email = ref('')
+const saving = ref(false)
+const saveError = ref('')
+const added = ref('')
+
+const groups = computed(() => organization.value ? groupsForNewPerson(organization.value, (target) => useCan('directory.read', target)) : [])
+const group = ref('')
+watch([scope, groups], () => {
+  const chosen = toScopeSelection(scope.value)
+  group.value = groups.value.find((item) => item.value === chosen)?.value ?? groups.value[0]?.value ?? ''
+}, { immediate: true })
+// Eine Rueckmeldung zum Verein davor waere hier falsch.
+watch(organizationId, () => { added.value = ''; saveError.value = '' })
+
+async function addPerson() {
+  const target = organization.value && fromScopeSelection(organization.value, group.value)
+  if (!target) return
+  const name = `${firstName.value.trim()} ${lastName.value.trim()}`
+  saving.value = true
+  saveError.value = ''
+  added.value = ''
+  try {
+    await api.request(`/v1/organizations/${target.organizationId}/directory-people`, {
+      method: 'POST',
+      body: {
+        firstName: firstName.value.trim(), lastName: lastName.value.trim(), departmentId: target.departmentId, teamId: target.teamId,
+        ...(birthYear.value ? { birthYear: Number(birthYear.value) } : {}), ...(email.value.trim() ? { email: email.value.trim() } : {}),
+      },
+    }, DirectoryPersonSchema)
+    added.value = `${name} ist hinzugefügt.`
+    firstName.value = ''; lastName.value = ''; birthYear.value = ''; email.value = ''
+  } catch {
+    saveError.value = `${name} konnte nicht hinzugefügt werden. Bitte versuche es erneut.`
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <PageHeader title="Person hinzufügen" back-to="/mitglieder" back-label="Zurück zu den Mitgliedern">
+      Der Name genügt. Alles andere kannst du später ergänzen.
+    </PageHeader>
+
+    <EmptyState v-if="!groups.length" class="card">Hier darfst du keine Personen hinzufügen. Das kann die Leitung von Verein, Abteilung oder Mannschaft.</EmptyState>
+    <form v-else class="card max-w-2xl p-6" @submit.prevent="addPerson">
+      <div class="grid gap-4 sm:grid-cols-2 [&_[data-slot=input-group]]:h-11">
+        <UiInput v-model="firstName" label="Vorname" required maxlength="80" autocomplete="off" />
+        <UiInput v-model="lastName" label="Nachname" required maxlength="80" autocomplete="off" />
+        <div>
+          <UiInput v-model="birthYear" label="Geburtsjahr (freiwillig)" type="number" min="1900" max="2100" inputmode="numeric" />
+          <p class="mt-1 text-xs text-muted-foreground">Bei Minderjährigen unterschreiben die Eltern.</p>
+        </div>
+        <UiInput v-model="email" label="E-Mail (freiwillig)" type="email" maxlength="254" autocomplete="off" />
+        <label class="sm:col-span-2"><span class="mb-1 block text-sm font-semibold">Gruppe</span>
+          <Select v-model="group">
+            <SelectTrigger class="min-h-11"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem v-for="item in groups" :key="item.value" :value="item.value">{{ item.label }}</SelectItem></SelectContent>
+          </Select>
+        </label>
+      </div>
+      <p v-if="saveError" role="alert" class="mt-4 text-sm text-destructive">{{ saveError }}</p>
+      <p role="status" class="text-sm text-success" :class="added ? 'mt-4' : ''">{{ added }}</p>
+      <ShadcnButton type="submit" class="mt-5 min-h-11" :disabled="saving || !firstName.trim() || !lastName.trim()">{{ saving ? 'Wird hinzugefügt …' : 'Hinzufügen' }}</ShadcnButton>
+    </form>
+  </div>
+</template>

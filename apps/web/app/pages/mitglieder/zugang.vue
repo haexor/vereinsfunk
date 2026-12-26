@@ -16,8 +16,8 @@ import {
   type ReviewRequirement,
   type ScopeLevel,
 } from '@vereinsfunk/contracts'
-import { ApiRequestError } from '../utils/apiClient'
-import { endOfDayIso, localDateKey } from '../utils/memberDates'
+import { ApiRequestError } from '../../utils/apiClient'
+import { endOfDayIso, localDateKey } from '../../utils/memberDates'
 
 const api = useApiClient()
 const { organizationId, organization, organizationTimezone: timezone } = await useActiveScope()
@@ -423,7 +423,7 @@ const canInviteHere = computed(() => availableInviteScopes.value.length > 0)
 
 <template>
   <div>
-    <PageHeader title="Mitglieder">
+    <PageHeader title="Zugang">
       Rollen gelten immer für Verein, Abteilung oder Team.
     </PageHeader>
 

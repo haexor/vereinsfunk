@@ -1,4 +1,4 @@
-import type { Role } from '@vereinsfunk/authorization'
+import { rolePermissions, type Role } from '@vereinsfunk/authorization'
 import { describe, expect, it } from 'vitest'
 import { areaDefinitions, menuForPath, visibleAreas } from './areas'
 import { frameworkNavigation, visibleFrameworkNavigation } from './frameworkNavigation'
@@ -53,6 +53,7 @@ describe('areas', () => {
     ['/einstellungen/tarif', 'verein', 'Einstellungen'],
     ['/erstellen', 'social_media', 'Beiträge'],
     ['/personen/42', 'verein', 'Mitglieder'],
+    ['/mitglieder/neu', 'verein', 'Mitglieder'],
     ['/playerboard', 'playerboard', 'Übersicht'],
     ['/playerboard/trainings/neu', 'playerboard', 'Trainings'],
     ['/playerboard/spiele/42', 'playerboard', 'Spiele'],
@@ -87,6 +88,14 @@ describe('areas', () => {
       Verein: ['Kalender'],
       PlayerBoard: ['Übersicht', 'Trainings', 'Rangliste', 'Kader', 'Spiele'],
     })
+  })
+
+  it('leads a coach to the list of members, but not to accounts', () => {
+    const pages = visibleFrameworkNavigation(frameworkNavigation, {
+      inDepartment: true, inTeam: true, canUse: (permission) => rolePermissions.team_manager.has(permission), canUseAtActiveScope: () => false, isModuleVisible: () => true,
+    }).map((page) => page.to)
+    expect(pages).toContain('/mitglieder')
+    expect(pages).not.toContain('/mitglieder/zugang')
   })
 
   it('shows a coach no club settings', () => {
