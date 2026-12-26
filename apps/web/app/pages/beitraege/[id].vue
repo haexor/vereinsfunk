@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AlertTriangle, ArrowLeft, ShieldCheck } from '@lucide/vue'
-import { PostDetailSchema, type PostDetail } from '@vereinsfunk/contracts'
+import { PostDetailSchema, ReresolveApprovalRouteResponseSchema, type PostDetail } from '@vereinsfunk/contracts'
 import { mediaGateLabels } from '../../composables/mediaGateLabels'
 import { ApiRequestError } from '../../utils/apiClient'
 import { historyLabel, postStep, postSummary } from '../../utils/postPage'
@@ -96,8 +96,8 @@ async function restartApproval() {
   }
   deciding.value = true
   try {
-    await api.request(`/v1/approval-requests/${approvalId}/reresolve`, { method: 'POST', body: { reason: restartReason.value.trim() } })
-    done.value = 'Die Freigabe läuft neu.'
+    const restarted = await api.request(`/v1/approval-requests/${approvalId}/reresolve`, { method: 'POST', body: { reason: restartReason.value.trim() } }, ReresolveApprovalRouteResponseSchema)
+    done.value = restarted.status === 'approved' ? 'Es ist keine Prüfung mehr nötig.' : 'Die Freigabe läuft neu.'
     restarting.value = false
     restartReason.value = ''
     await reload()

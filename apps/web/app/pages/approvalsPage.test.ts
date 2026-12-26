@@ -11,6 +11,8 @@ describe('Freigeben', () => {
 
     expect(page).toContain('/reresolve`')
     expect(page).toContain('restartReason.value.trim().length < 10')
+    // Ohne verbleibende Pruefung gibt der Neustart den Beitrag frei; dann laeuft nichts neu.
+    expect(page).toContain("restarted.status === 'approved'")
   })
 
   it('erklaert eine inzwischen invalidierte Freigabe und laedt den Beitrag neu', () => {
