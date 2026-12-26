@@ -5,18 +5,20 @@ import { platformLabels } from '../composables/platformLabels'
 import { localDateKey, zonedTimeIso } from '../utils/memberDates'
 import { timeChoices } from '../utils/postSchedule'
 
+type Channel = NonNullable<PostDetail['publishing']>['channels'][number]
 // channels weglassen, wenn nur eine neue Zeit gefragt ist.
 const props = defineProps<{
-  channels?: NonNullable<PostDetail['publishing']>['channels']
+  channels?: Channel[]
   timeZone: string
   disabled: boolean
 }>()
 // scheduledFor null heisst: sofort.
 const emit = defineEmits<{ submit: [{ socialConnectionIds: string[]; scheduledFor: string | null }] }>()
 
-const chosenChannels = ref((props.channels ?? []).filter((channel) => !channel.needsPicture).map((channel) => channel.id))
+const isUsable = (channel: Channel) => !channel.needsPicture && !channel.isTextTooLong
+const chosenChannels = ref((props.channels ?? []).filter(isUsable).map((channel) => channel.id))
 // Nach dem Neuladen kann ein gewaehlter Kanal weggefallen sein.
-const offeredChoice = computed(() => (props.channels ?? []).filter((channel) => !channel.needsPicture && chosenChannels.value.includes(channel.id)).map((channel) => channel.id))
+const offeredChoice = computed(() => (props.channels ?? []).filter((channel) => isUsable(channel) && chosenChannels.value.includes(channel.id)).map((channel) => channel.id))
 function toggleChannel(id: string) {
   chosenChannels.value = chosenChannels.value.includes(id) ? chosenChannels.value.filter((entry) => entry !== id) : [...chosenChannels.value, id]
 }
@@ -46,13 +48,14 @@ const chipClass = (active: boolean) => [
       <div class="flex flex-wrap gap-2">
         <button
           v-for="channel in channels" :key="channel.id" type="button"
-          :class="chipClass(chosenChannels.includes(channel.id))" :aria-pressed="chosenChannels.includes(channel.id)" :disabled="channel.needsPicture" @click="toggleChannel(channel.id)"
+          :class="chipClass(chosenChannels.includes(channel.id))" :aria-pressed="chosenChannels.includes(channel.id)" :disabled="!isUsable(channel)" @click="toggleChannel(channel.id)"
         >
           {{ platformLabels[channel.platform as SocialPlatform] ?? channel.platform }}: {{ channel.name }}
         </button>
       </div>
       <p v-if="channels.some((channel) => channel.needsPicture)" class="mt-2 text-sm text-muted-foreground">Auf Instagram geht nur ein Beitrag mit Bild.</p>
-      <p v-else-if="!offeredChoice.length" class="mt-2 text-sm text-warning">Wähle mindestens einen Kanal.</p>
+      <p v-for="channel in channels.filter((item) => item.isTextTooLong)" :key="channel.id" class="mt-2 text-sm text-warning">Der Text ist zu lang für {{ platformLabels[channel.platform as SocialPlatform] ?? channel.platform }}.</p>
+      <p v-if="channels.some(isUsable) && !offeredChoice.length" class="mt-2 text-sm text-warning">Wähle mindestens einen Kanal.</p>
     </fieldset>
     <fieldset>
       <legend class="mb-2 text-sm font-semibold">Wann?</legend>

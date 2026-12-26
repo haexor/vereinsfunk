@@ -93,7 +93,8 @@ export const PostDetailSchema = PostStateSchema.extend({
     blockers: z.array(MediaGateBlockerSchema),
     // Leer, solange nichts einzuplanen ist.
     // needsPicture: Die Plattform nimmt keinen Beitrag ohne Bild an, und dieser hat keines.
-    channels: z.array(z.object({ id: UuidSchema, platform: z.string(), name: z.string(), needsPicture: z.boolean() })),
+    // isTextTooLong: Der Text ist laenger, als die Plattform erlaubt.
+    channels: z.array(z.object({ id: UuidSchema, platform: z.string(), name: z.string(), needsPicture: z.boolean(), isTextTooLong: z.boolean() })),
   }).nullable(),
   // Neueste zuerst.
   history: z.array(PostHistoryEntrySchema),

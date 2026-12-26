@@ -153,7 +153,8 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
     let drafts = client.from('text_workshop_drafts').select(TEXT_WORKSHOP_DRAFT_COLUMNS).eq('organization_id', query.organizationId)
     drafts = (query.departmentId ? drafts.eq('department_id', query.departmentId) : drafts.is('department_id', null)) as typeof drafts
     drafts = (query.teamId ? drafts.eq('team_id', query.teamId) : drafts.is('team_id', null)) as typeof drafts
-    const result = await drafts.order('updated_at', { ascending: false })
+    // Uebernommene Texte sind Beitraege und stehen als solche in der Liste.
+    const result = await drafts.is('post_id', null).order('updated_at', { ascending: false })
     if (result.error) throw result.error
     return reply.send({ drafts: z.array(TextWorkshopDraftRowSchema).parse(result.data) })
   })
@@ -284,13 +285,19 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
     const id = z.object({ id: UuidSchema }).parse(request.params).id
     const draftId = z.object({ draftId: UuidSchema.optional() }).parse(request.body ?? {}).draftId
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const candidate = await client.from('generation_candidates').select('organization_id, composition_session_id').eq('id', id).maybeSingle()
+    const candidate = await client.from('generation_candidates').select('organization_id, composition_session_id, status').eq('id', id).maybeSingle()
     if (candidate.error) throw candidate.error
     if (!candidate.data) return reply.code(404).send({ error: 'candidate_not_found' })
     const session = await client.from('composition_sessions').select('department_id, team_id, post_id').eq('id', candidate.data.composition_session_id).single()
     if (session.error) throw session.error
     if (!(await requirePermission(request, reply, 'post.create', toPermissionScope(candidate.data.organization_id, session.data.department_id, session.data.team_id)))) return
     const service = supabaseClients.forService()
+    // Hat eine Person den Text geaendert, ersetzt ihn kein Vorschlag aus einem alten Fenster.
+    if (session.data.post_id && candidate.data.status !== 'accepted') {
+      const latest = await service.from('post_versions').select('created_by_type').eq('organization_id', candidate.data.organization_id).eq('post_id', session.data.post_id).order('version_number', { ascending: false }).limit(1).maybeSingle()
+      if (latest.error) throw latest.error
+      if (latest.data?.created_by_type === 'user') return reply.code(409).send({ error: 'text_changed_by_person', postId: session.data.post_id, correlationId: request.id })
+    }
     // Plan 047, PR 0: die Sitzung kann jetzt mehrere Foto-Anhaenge tragen
     // (composition_session_post_media), in der Reihenfolge ihrer position. Die Sharp/Storage-Arbeit
     // dahinter kann keine reine SQL-Funktion leisten, deshalb wird sie hier, vor dem RPC-Aufruf,

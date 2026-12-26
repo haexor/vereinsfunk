@@ -54,21 +54,54 @@ describe('changing the text of a post', () => {
   })
 })
 
+async function accept(candidateStatus: string, latestVersion: string | null) {
+  const calls: string[] = []
+  const app = await startApp({
+    roleProvider: { rolesForScope: async () => ['contributor'] as never },
+    supabaseClients: {
+      forUser: () => ({
+        from: (table: string) => chain({ data: table === 'generation_candidates' ? { organization_id: ORGANIZATION_ID, composition_session_id: VERSION_ID, status: candidateStatus } : { department_id: DEPARTMENT_ID, team_id: null, post_id: POST_ID }, error: null }),
+      }) as unknown as SupabaseClient,
+      forService: () => ({
+        rpc: async (name: string) => { calls.push(name); return { data: { postVersionId: VERSION_ID, alreadyAccepted: candidateStatus === 'accepted' }, error: null } },
+        from: (table: string) => chain({ data: table === 'post_versions' ? latestVersion && { created_by_type: latestVersion } : [], error: null }),
+      }) as unknown as SupabaseClient,
+    },
+  })
+  const response = await app.inject({ method: 'POST', url: `/v1/text-workshop/candidates/${NEW_VERSION_ID}/accept`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+  return { response, calls }
+}
+
 describe('accepting a suggestion', () => {
-  it('names the post again when the suggestion was already accepted', async () => {
+  it('names the post again when the suggestion was already accepted, even if the text was changed since', async () => {
+    const { response } = await accept('accepted', 'user')
+    expect(response.json()).toMatchObject({ postId: POST_ID, alreadyAccepted: true })
+  })
+
+  it('does not replace a text that a person has changed', async () => {
+    const { response, calls } = await accept('ready', 'user')
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: 'text_changed_by_person', postId: POST_ID })
+    expect(calls).toEqual([])
+  })
+
+  it('replaces an earlier suggestion', async () => {
+    const { response } = await accept('ready', 'llm')
+    expect(response.statusCode).toBe(200)
+  })
+})
+
+describe('listing unfinished texts', () => {
+  it('leaves out those that have become a post', async () => {
+    const filters: unknown[] = []
+    const query = chain({ data: [], error: null })
+    query.is = (...filter: unknown[]) => { filters.push(filter); return query }
     const app = await startApp({
       roleProvider: { rolesForScope: async () => ['contributor'] as never },
-      supabaseClients: {
-        forUser: () => ({
-          from: (table: string) => chain({ data: table === 'generation_candidates' ? { organization_id: ORGANIZATION_ID, composition_session_id: VERSION_ID } : { department_id: DEPARTMENT_ID, team_id: null, post_id: POST_ID }, error: null }),
-        }) as unknown as SupabaseClient,
-        forService: () => ({
-          rpc: async () => ({ data: { postVersionId: VERSION_ID, alreadyAccepted: true }, error: null }),
-          from: () => chain({ data: [], error: null }),
-        }) as unknown as SupabaseClient,
-      },
+      supabaseClients: { forUser: () => ({ from: () => query }) as unknown as SupabaseClient, forService: () => { throw new Error('unused') } },
     })
-    const response = await app.inject({ method: 'POST', url: `/v1/text-workshop/candidates/${NEW_VERSION_ID}/accept`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
-    expect(response.json()).toMatchObject({ postId: POST_ID, alreadyAccepted: true })
+    const response = await app.inject({ method: 'GET', url: `/v1/text-workshop/drafts?organizationId=${ORGANIZATION_ID}&departmentId=${DEPARTMENT_ID}`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+    expect(response.statusCode).toBe(200)
+    expect(filters).toContainEqual(['post_id', null])
   })
 })

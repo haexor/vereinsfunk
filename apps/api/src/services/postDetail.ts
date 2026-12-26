@@ -1,5 +1,6 @@
 import { PostDetailSchema, type PostDetail, type PostHistoryEntry } from '@vereinsfunk/contracts'
 import { hasPermission } from '@vereinsfunk/authorization'
+import { CAPTION_LIMITS, type Platform } from '@vereinsfunk/publishing'
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
 import { resolveAvailableChannelIdsForPostVersion } from './channelAvailability.js'
 import { computeMediaGateBlockersForPostVersion, HARD_PUBLISH_BLOCKERS } from './mediaGate.js'
@@ -53,7 +54,7 @@ async function hasApprovalHistory(service: PostClients['service'], organizationI
 }
 
 /** Kanaele, auf denen die aktuelle Fassung erscheinen darf, mit Namen. */
-async function loadChannels({ client }: PostClients, post: PostRow): Promise<Omit<NonNullable<PostDetail['publishing']>['channels'][number], 'needsPicture'>[]> {
+async function loadChannels({ client }: PostClients, post: PostRow): Promise<Omit<NonNullable<PostDetail['publishing']>['channels'][number], 'needsPicture' | 'isTextTooLong'>[]> {
   const version = await client.from('post_versions').select('effective_config_snapshot').eq('id', post.current_version_id!).limit(1)
   if (version.error) throw version.error
   const available = await resolveAvailableChannelIdsForPostVersion(client, {
@@ -111,7 +112,11 @@ export async function loadPostDetail(clients: PostClients, auth: { userId: strin
     publishing: canSchedule || canCancel
       ? { isEnabled, canSchedule, canChange, canCancel, blockers: blockers.filter((blocker) => HARD_PUBLISH_BLOCKERS.includes(blocker)),
           // Wie MetaPublisher.validate() (packages/publishing).
-          channels: channels.map((channel) => ({ ...channel, needsPicture: channel.platform === 'instagram' && postMedia.length === 0 })) }
+          channels: channels.map((channel) => ({
+            ...channel,
+            needsPicture: channel.platform === 'instagram' && postMedia.length === 0,
+            isTextTooLong: (state.version?.caption.length ?? 0) > (CAPTION_LIMITS[channel.platform as Platform] ?? Infinity),
+          })) }
       : null,
     history,
   })

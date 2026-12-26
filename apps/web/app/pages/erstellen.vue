@@ -365,7 +365,9 @@ async function acceptCandidate() {
     clearDraft()
     serverDraftId.value = null
     await navigateTo(`/beitraege/${accepted.postId}`)
-  } catch { notice.value = 'Der Kandidat konnte nicht übernommen werden.' } finally { submitting.value = false }
+  } catch (error) {
+    notice.value = error instanceof ApiRequestError && error.code === 'text_changed_by_person' ? 'Jemand hat den Text des Beitrags inzwischen von Hand geändert. Der Vorschlag ersetzt ihn deshalb nicht.' : 'Der Kandidat konnte nicht übernommen werden.'
+  } finally { submitting.value = false }
 }
 // 'accepted' wird seit dem Wiedereinstieg per postId erreichbar: der zuletzt uebernommene
 // Kandidat einer wiedereroeffneten Sitzung traegt diesen Status, zeigt aber denselben fertigen

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(30);
 
 -- 2026122603: Eine Person aendert den Text, daraus wird eine neue Fassung. Beitraege:
 --   1: Entwurf mit zwei Bildern, geschrieben von einer minderjaehrigen Person.
@@ -85,7 +85,7 @@ set local role postgres;
 select is((select string_agg(position || role || alt_text || right(media_derivative_id::text, 1), ',' order by position) from public.post_media where post_version_id = (pg_temp.current_version(1)).id),
   '0primaryErstes2,1slideZweites1', 'so do the pictures, in their order');
 select is((select caption from public.post_versions where id = 'a4000000-3000-4000-8000-000000000001'), 'Alter Text', 'the old version stays as it was');
-select ok((select 'minor' = any(safety_flags) from pg_temp.current_version(1)), 'the review that protects minors is not lost when an adult corrects the text');
+select ok((select not 'minor' = any(safety_flags) from pg_temp.current_version(1)), 'the pictures are not declared to show minors');
 select is((select metadata->>'previousVersionId' from public.audit_events where action = 'post.text_changed' and actor_user_id = 'a4000000-0000-4000-8000-000000000001' and entity_id = 'a4000000-2000-4000-8000-000000000001'),
   'a4000000-3000-4000-8000-000000000001', 'the change is audited');
 
@@ -112,6 +112,32 @@ select throws_ok($$select pg_temp.change(5)$$, 'P0001', 'invalid_status', 'a pos
 set local role postgres;
 select is((select count(*)::integer from public.post_versions where post_id = 'a4000000-2000-4000-8000-000000000005'), 1, 'and gets no new version');
 select is((select count(*)::integer from public.post_versions where post_id = 'a4000000-2000-4000-8000-000000000006'), 1, 'neither does the post of another club');
+
+-- Schutz Minderjaehriger: Toni (minderjaehrig) hat Beitrag 2 geschrieben, eine erwachsene Person hat ihn
+-- geaendert. Toni darf im Verein freigeben, die Schutzstufe bleibt trotzdem Erwachsenen vorbehalten.
+insert into public.organization_memberships (organization_id, user_id, role) values
+  ('a4000000-1000-4000-8000-000000000001', 'a4000000-0000-4000-8000-000000000001', 'organization_admin'),
+  ('a4000000-1000-4000-8000-000000000001', 'a4000000-0000-4000-8000-000000000002', 'social_manager');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'a4000000-0000-4000-8000-000000000001', true);
+select lives_ok($$select public.change_post_text('a4000000-2000-4000-8000-000000000002', (pg_temp.current_version(2)).id, 'Neu', 'Tippfehler behoben')$$, 'an adult corrects what a minor has written');
+set local role postgres;
+select is((select created_by_user_id from pg_temp.current_version(2)), 'a4000000-0000-4000-8000-000000000001', 'the current version is written by an adult');
+select is((select array_agg(uid) from authz.resolve_review_route((pg_temp.current_version(2)).id) route, unnest(route.reviewer_user_ids) uid where route.label = 'Minderjährige:r Verfasser:in'),
+  array['a4000000-0000-4000-8000-000000000001']::uuid[], 'only an adult can release what a minor has written, also after a correction');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'a4000000-0000-4000-8000-000000000001', true);
+select lives_ok($$select public.request_approval((pg_temp.current_version(2)).id)$$, 'the corrected post can be sent for approval');
+set local role postgres;
+select is((select count(*)::integer from public.approval_stages stage join public.approval_requests request on request.id = stage.approval_request_id
+   where request.post_version_id = (pg_temp.current_version(2)).id and stage.is_minor_stage), 1, 'and has to pass that review');
+
+-- Wer den Vorschlag erzeugt hat, darf ihn weiterschreiben, auch wenn jemand anderes ihn uebernommen hat.
+insert into public.composition_sessions (organization_id, department_id, post_id, communication_goal, requested_formats, source_material, style_profile_snapshot, source_revision, input_hash, created_by) values
+  ('a4000000-1000-4000-8000-000000000001', 'a4000000-1100-4000-8000-000000000001', 'a4000000-2000-4000-8000-000000000004', 'inform', '["text_post"]', '{"facts":{"title":"Training"},"observations":[],"quotes":[],"forbiddenTopics":[]}', '{}', 1, repeat('4', 64), 'a4000000-0000-4000-8000-000000000003');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'a4000000-0000-4000-8000-000000000003', true);
+select lives_ok($$select public.change_post_text('a4000000-2000-4000-8000-000000000004', (pg_temp.current_version(4)).id, 'Neu', 'Von der Person mit der Idee')$$, 'the person who started the suggestion may change it');
 
 select * from finish();
 rollback;
