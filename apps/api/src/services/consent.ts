@@ -290,8 +290,8 @@ export async function findConsentRecordByRevocationToken(
   if (!found.data) return null
   const tokenRow = found.data as ConsentRecordRow
   let head = tokenRow
-  // consent_records_superseded_unique und _not_self_superseded schliessen Verzweigungen und
-  // Selbstbezug aus; die Obergrenze bricht trotzdem jeden denkbaren Zyklus ab.
+  // Jede Zeile hat hoechstens eine Nachfolgerin, und _not_self_superseded schliesst Selbstbezug
+  // aus; die Obergrenze bricht trotzdem jeden denkbaren Zyklus ab.
   for (let hops = 0; head.superseded_by !== null; hops += 1) {
     if (hops >= 100) throw new Error('consent supersede chain too long')
     const next = await service.from('consent_records').select(CONSENT_RECORD_SELECT).eq('organization_id', head.organization_id).eq('id', head.superseded_by).single()
