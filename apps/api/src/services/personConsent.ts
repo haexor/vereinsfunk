@@ -27,7 +27,7 @@ export function personConsent<Row extends PersonConsentRow>(
   const upcoming = withStatus('not_yet_valid')
   // Schliesst eine Verlaengerung nahtlos an, ist nichts mehr zu tun.
   const allowed = valid.find(coversPhotos)
-    ?? ending.find((row) => coversPhotos(row) && upcoming.some((next) => coversPhotos(next) && Date.parse(next.valid_from) <= Date.parse(row.valid_until!)))
+    ?? ending.find((row) => coversPhotos(row) && upcoming.some((next) => coversPhotos(next) && Date.parse(next.valid_from) <= Date.parse(row.valid_until!) && endsLater(next, row)))
   if (allowed) return { state: 'allowed', record: allowed }
   if (ending[0]) return { state: 'expiring', record: ending[0] }
   if (valid[0]) return { state: 'limited', record: valid[0] }
@@ -44,6 +44,10 @@ export function personConsent<Row extends PersonConsentRow>(
 /** Weder abgeloest noch widerrufen; ein Widerruf beendet genau diese. */
 export function isLive(row: Pick<PersonConsentRow, 'superseded_by' | 'revoked_at'>): boolean {
   return row.superseded_by === null && row.revoked_at === null
+}
+
+function endsLater(next: PersonConsentRow, row: PersonConsentRow): boolean {
+  return next.valid_until === null || Date.parse(next.valid_until) > Date.parse(row.valid_until!)
 }
 
 function coversPhotos(row: PersonConsentRow): boolean {

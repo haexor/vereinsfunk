@@ -22,13 +22,15 @@ watch([scope, groups], () => {
   const chosen = toScopeSelection(scope.value)
   group.value = groups.value.find((item) => item.value === chosen)?.value ?? groups.value[0]?.value ?? ''
 }, { immediate: true })
-// Eine Rueckmeldung zum Verein davor waere hier falsch.
-watch(organizationId, () => { added.value = ''; saveError.value = '' })
+// Eine Rueckmeldung zum Verein davor waere hier falsch, auch wenn sie erst nach dem Wechsel kommt.
+const saves = useLatestRequest()
+watch(organizationId, () => { saves.begin(); saving.value = false; added.value = ''; saveError.value = '' })
 
 async function addPerson() {
   const target = organization.value && fromScopeSelection(organization.value, group.value)
   if (!target) return
   const name = `${firstName.value.trim()} ${lastName.value.trim()}`
+  const isLatest = saves.begin()
   saving.value = true
   saveError.value = ''
   added.value = ''
@@ -40,12 +42,13 @@ async function addPerson() {
         ...(birthYear.value ? { birthYear: Number(birthYear.value) } : { isMinor: isMinor.value }), ...(email.value.trim() ? { email: email.value.trim() } : {}),
       },
     }, DirectoryPersonSchema)
+    if (!isLatest()) return
     added.value = `${name} ist hinzugefügt.`
     firstName.value = ''; lastName.value = ''; birthYear.value = ''; email.value = ''
   } catch {
-    saveError.value = `${name} konnte nicht hinzugefügt werden. Bitte versuche es erneut.`
+    if (isLatest()) saveError.value = `${name} konnte nicht hinzugefügt werden. Bitte versuche es erneut.`
   } finally {
-    saving.value = false
+    if (isLatest()) saving.value = false
   }
 }
 </script>
@@ -58,7 +61,7 @@ async function addPerson() {
 
     <EmptyState v-if="!groups.length" class="card">Hier darfst du keine Personen hinzufügen. Das kann die Leitung von Verein, Abteilung oder Mannschaft.</EmptyState>
     <form v-else class="card max-w-2xl p-6" @submit.prevent="addPerson">
-      <div class="grid gap-4 sm:grid-cols-2 [&_[data-slot=input-group]]:h-11">
+      <fieldset :disabled="saving" class="grid gap-4 sm:grid-cols-2 [&_[data-slot=input-group]]:h-11">
         <UiInput v-model="firstName" label="Vorname" required maxlength="80" autocomplete="off" />
         <UiInput v-model="lastName" label="Nachname" required maxlength="80" autocomplete="off" />
         <div>
@@ -73,7 +76,7 @@ async function addPerson() {
             <SelectContent><SelectItem v-for="item in groups" :key="item.value" :value="item.value">{{ item.label }}</SelectItem></SelectContent>
           </Select>
         </label>
-      </div>
+      </fieldset>
       <p v-if="saveError" role="alert" class="mt-4 text-sm text-destructive">{{ saveError }}</p>
       <p role="status" class="text-sm text-success" :class="added ? 'mt-4' : ''">{{ added }}</p>
       <ShadcnButton type="submit" class="mt-5 min-h-11" :disabled="saving || !firstName.trim() || !lastName.trim()">{{ saving ? 'Wird hinzugefügt …' : 'Hinzufügen' }}</ShadcnButton>

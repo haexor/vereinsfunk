@@ -21,6 +21,13 @@ describe('Mitglieder', () => {
     expect(page).toContain('<EmptyState v-else-if="!people.length"')
   })
 
+  // Sonst laedt "Mehr anzeigen" dieselbe Seite immer wieder, wenn inzwischen Personen dazugekommen sind.
+  it('zaehlt beim Nachladen, was der Server geliefert hat', () => {
+    expect(page).toContain('await loadPage(offset.value)')
+    expect(page.match(/offset\.value \+= page\.items\.length/g)).toHaveLength(1)
+    expect(page).toContain('offset.value = page.items.length')
+  })
+
   it('bietet keinen zweiten Abteilungsfilter an', () => {
     expect(page).not.toContain('<Select')
   })
@@ -43,6 +50,12 @@ describe('Person hinzufuegen', () => {
   it('fragt ohne Geburtsjahr, ob die Person minderjaehrig ist', () => {
     expect(page).toMatch(/<label v-if="!birthYear"[^>]*><input v-model="isMinor" type="checkbox"/)
     expect(page).toContain(': { isMinor: isMinor.value }')
+  })
+
+  it('sperrt die Eingaben beim Speichern und verwirft die Antwort nach einem Vereinswechsel', () => {
+    expect(page).toContain('<fieldset :disabled="saving"')
+    expect(page).toContain("watch(organizationId, () => { saves.begin(); saving.value = false; added.value = ''; saveError.value = '' })")
+    expect(page.match(/if \(!?isLatest\(\)\)/g)).toHaveLength(3)
   })
 
   it('behaelt die Gruppe fuer die naechste Person und leert nur, was zur Person gehoert', () => {
