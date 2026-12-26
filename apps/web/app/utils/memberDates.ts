@@ -21,3 +21,11 @@ export function startOfDayIso(dateKey: string, timeZone: string): string {
   const utcGuess = Date.parse(`${dateKey}T00:00:00Z`)
   return new Date(utcGuess - tzOffsetMinutes(new Date(utcGuess), timeZone) * 60000).toISOString()
 }
+
+/** Ortszeit "JJJJ-MM-TTThh:mm" (Wert von datetime-local) als Zeitpunkt. */
+export function zonedTimeIso(localTime: string, timeZone: string): string {
+  const asUtc = Date.parse(`${localTime}:00Z`)
+  // Der erste Versatz gilt fuer die falsche Stunde; rund um die Zeitumstellung stimmt erst der zweite.
+  const guess = asUtc - tzOffsetMinutes(new Date(asUtc), timeZone) * 60000
+  return new Date(asUtc - tzOffsetMinutes(new Date(guess), timeZone) * 60000).toISOString()
+}

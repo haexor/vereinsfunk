@@ -1,9 +1,9 @@
 import { PostStatusSchema, type PostDetail, type PostListItem } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { groupPosts, historyLabel, postAction, postLine, postStep, postSummary } from './postPage'
+import { groupPosts, historyLabel, isPublishing, postAction, postLine, postStep, postSummary } from './postPage'
 
 const post = (values: Partial<PostDetail>) => ({
-  status: 'awaiting_approval', scheduledFor: null, decision: null, waitingFor: [], approvalInvalidated: false, restartableApprovalId: null, returned: null, isOwn: false, canEdit: false, publications: [], history: [],
+  status: 'awaiting_approval', scheduledFor: null, decision: null, waitingFor: [], approvalInvalidated: false, restartableApprovalId: null, returned: null, needsTime: false, isOwn: false, canEdit: false, publications: [], history: [],
   version: { id: 'v', title: 'Heimsieg', caption: 'Spiel gedreht!', authorName: 'Mika' }, ...values,
 }) as PostDetail
 const summary = (values: Partial<PostDetail>) => postSummary(post(values), 'Europe/Berlin')
@@ -75,10 +75,32 @@ describe('postSummary', () => {
     expect(planned('cancelled').title).toBe('Nicht mehr eingeplant')
   })
 
-  it('does not promise that a planned post appears on its own', () => {
-    const planned = summary({ status: 'scheduled', scheduledFor: '2027-03-13T09:00:00+00:00', publications: [publication('instagram', 'queued')] })
-    expect(planned.title).toBe('Eingeplant für Sa., 13. März, 10:00 Uhr')
-    expect(planned.text).toContain('von Hand')
+  it('says when and where a planned post appears, without anyone doing anything', () => {
+    const values = { status: 'scheduled', scheduledFor: '2099-03-13T09:00:00+00:00' } as const
+    expect(summary({ ...values, publications: [publication('instagram', 'queued'), publication('facebook', 'queued')] }))
+      .toEqual({ title: 'Eingeplant für Fr., 13. März, 10:00 Uhr', text: 'Erscheint von selbst auf Instagram und Facebook.' })
+    expect(summary({ ...values, publications: [publication('instagram', 'published'), publication('facebook', 'queued')] }).text).toBe('Instagram: erschienen. Facebook: noch nicht veröffentlicht.')
+    expect(summary({ ...values, publications: [] }).text).toBe('Es ist kein Kanal dafür eingetragen.')
+  })
+
+  it('says that a post is on its way once its time has come', () => {
+    expect(summary({ status: 'scheduled', scheduledFor: new Date(Date.now() - 60_000).toISOString(), publications: [publication('instagram', 'queued')] }).title).toBe('Erscheint in den nächsten Minuten')
+  })
+
+  it('asks for a new time when nothing appears on its own any more', () => {
+    const values = { status: 'scheduled', needsTime: true, publications: [publication('instagram', 'queued')] } as const
+    expect(summary({ ...values, publications: [...values.publications], scheduledFor: '2020-03-13T09:00:00+00:00' })).toEqual({ title: 'Der Termin ist verstrichen', text: 'Der Beitrag ist nicht erschienen. Er braucht eine neue Zeit.' })
+    expect(summary({ ...values, publications: [...values.publications] }).title).toBe('Noch ohne Zeit')
+    expect(summary({ ...values, publications: [publication('facebook', 'published'), ...values.publications], scheduledFor: '2020-03-13T09:00:00+00:00' }).text).toBe('Facebook: erschienen. Instagram: noch nicht veröffentlicht.')
+  })
+
+  it('tells only those who may publish to pick a time', () => {
+    expect(summary({ status: 'approved', group: 'needs_you' }).text).toContain('Wähle')
+    expect(summary({ status: 'approved', group: 'in_progress' }).text).toBe('Der Beitrag ist noch nicht eingeplant.')
+  })
+
+  it('does not mention a channel that was given up once the post is out', () => {
+    expect(summary({ status: 'published', publications: [publication('facebook', 'published'), publication('instagram', 'cancelled')] }).text).toBe('Facebook: erschienen.')
   })
 
   it('never calls an unclear result a failure', () => {
@@ -89,6 +111,20 @@ describe('postSummary', () => {
 
   it('has a sentence for every status', () => {
     for (const status of PostStatusSchema.options) expect(summary({ status, version: null }).title, status).not.toBe('')
+  })
+})
+
+describe('isPublishing', () => {
+  const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString()
+  const state = (values: Partial<PostDetail>) => isPublishing(post({ status: 'scheduled', scheduledFor: at(-1), publications: [publication('instagram', 'queued')], ...values }))
+
+  it('is true only while something is on its way', () => {
+    expect(state({})).toBe(true)
+    expect(state({ publications: [publication('instagram', 'uploading')], scheduledFor: null })).toBe(true)
+    expect(state({ scheduledFor: at(5) })).toBe(false)
+    expect(state({ needsTime: true })).toBe(false)
+    expect(state({ publications: [publication('instagram', 'failed')] })).toBe(false)
+    expect(state({ status: 'published', publications: [publication('instagram', 'published')] })).toBe(false)
   })
 })
 
@@ -118,9 +154,9 @@ describe('postLine', () => {
   })
 
   it('names time and channels of planned and published posts', () => {
-    const values = { scheduledFor: '2027-03-13T09:00:00+00:00', publications: [publication('instagram', 'queued'), publication('facebook', 'queued')] }
-    expect(line({ ...values, status: 'scheduled', group: 'planned' })).toBe('Sa., 13. März, 10:00 Uhr, auf Instagram und Facebook')
-    expect(line({ ...values, status: 'published', group: 'done' })).toBe('Sa., 13. März, 10:00 Uhr, auf Instagram und Facebook')
+    const values = { scheduledFor: '2099-03-13T09:00:00+00:00', publications: [publication('instagram', 'queued'), publication('facebook', 'queued')] }
+    expect(line({ ...values, status: 'scheduled', group: 'planned' })).toBe('Fr., 13. März, 10:00 Uhr, auf Instagram und Facebook')
+    expect(line({ ...values, status: 'published', group: 'done' })).toBe('Fr., 13. März, 10:00 Uhr, auf Instagram und Facebook')
     expect(line({ status: 'published', group: 'done' })).toBe('Der Beitrag ist erschienen')
     expect(line({ status: 'scheduled', group: 'needs_you', publications: [publication('facebook', 'failed')] })).toBe('Das Veröffentlichen hat nicht geklappt')
   })
@@ -128,6 +164,9 @@ describe('postLine', () => {
   it('names the action as a word', () => {
     expect(postAction(post({ decision: { stageId: 's', label: '', isMinorStage: false, isOverdue: false, blockers: [] } }))).toBe('Prüfen')
     expect(postAction(post({ canEdit: true }))).toBe('Weiter')
+    expect(postAction(post({ status: 'approved', group: 'needs_you' }))).toBe('Einplanen')
+    expect(postAction(post({ status: 'scheduled', needsTime: true, group: 'needs_you' }))).toBe('Zeit wählen')
+    expect(postAction(post({ status: 'approved', group: 'in_progress' }))).toBe('Ansehen')
     expect(postAction(post({}))).toBe('Ansehen')
   })
 })

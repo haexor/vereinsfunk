@@ -46,7 +46,14 @@ function platformName(platform: string): string {
 }
 
 function publicationResults(post: PostState): string {
-  return post.publications.map((item) => `${platformName(item.platform)}: ${PUBLICATION_RESULTS[item.status]}.`).join(' ')
+  const current = post.publications.filter((item) => item.status !== 'cancelled')
+  return (current.length ? current : post.publications).map((item) => `${platformName(item.platform)}: ${PUBLICATION_RESULTS[item.status]}.`).join(' ')
+}
+
+/** Die Plattformen des Beitrags als Aufzaehlung; null, wenn es keine gibt. */
+function platformList(post: PostState): string | null {
+  const platforms = [...new Set(post.publications.filter((item) => item.status !== 'cancelled').map((item) => platformName(item.platform)))]
+  return platforms.length ? new Intl.ListFormat('de').format(platforms) : null
 }
 
 function reviewerNames(names: readonly string[]): string {
@@ -116,7 +123,7 @@ export function postSummary(post: PostState, timeZone: string): PostSummary {
       }
     case 'approved':
       if (approvalLapsed(post)) return APPROVAL_LAPSED
-      return { title: 'Freigegeben', text: 'Der Beitrag ist noch nicht eingeplant. Das geht im Moment über den Assistenten.' }
+      return { title: 'Freigegeben', text: post.group === 'needs_you' ? 'Wähle, wo und wann der Beitrag erscheint. Das passiert dann von selbst.' : 'Der Beitrag ist noch nicht eingeplant.' }
     case 'scheduled': {
       if (approvalLapsed(post)) return APPROVAL_LAPSED
       // Der Beitrag selbst bleibt eingeplant, wenn das Veroeffentlichen scheitert; was war, steht an der Veroeffentlichung.
@@ -126,8 +133,19 @@ export function postSummary(post: PostState, timeZone: string): PostSummary {
       if (hasPublication(post, 'failed')) return { title: 'Das Veröffentlichen hat nicht geklappt', text: publicationResults(post) }
       if (hasPublication(post, 'uploading', 'processing')) return { title: 'Wird gerade veröffentlicht', text: publicationResults(post) }
       if (hasPublication(post, 'cancelled') && !hasPublication(post, 'queued')) return { title: 'Nicht mehr eingeplant', text: publicationResults(post) }
+      const partly = hasPublication(post, 'published') ? publicationResults(post) : null
+      if (post.needsTime) {
+        return post.scheduledFor
+          ? { title: 'Der Termin ist verstrichen', text: partly ?? 'Der Beitrag ist nicht erschienen. Er braucht eine neue Zeit.' }
+          : { title: 'Noch ohne Zeit', text: partly ?? 'Der Beitrag braucht eine Zeit, damit er erscheint.' }
+      }
       const time = scheduledTime(post, timeZone)
-      return { title: time ? `Eingeplant für ${time}` : 'Eingeplant', text: 'Zur geplanten Zeit muss ihn im Moment noch jemand von Hand über den Assistenten veröffentlichen.' }
+      const platforms = platformList(post)
+      const isDue = isPublishing(post)
+      return {
+        title: isDue ? 'Erscheint in den nächsten Minuten' : time ? `Eingeplant für ${time}` : 'Eingeplant',
+        text: partly ?? (platforms ? `Erscheint von selbst auf ${platforms}.` : 'Es ist kein Kanal dafür eingetragen.'),
+      }
     }
     case 'publishing':
       return { title: 'Wird gerade veröffentlicht', text: publicationResults(post) }
@@ -142,6 +160,12 @@ export function postSummary(post: PostState, timeZone: string): PostSummary {
   }
 }
 
+/** Laeuft das Veroeffentlichen gerade, oder ist die Zeit eben gekommen? */
+export function isPublishing(post: PostState): boolean {
+  if (hasPublication(post, 'uploading')) return true
+  return post.status === 'scheduled' && !post.needsTime && hasPublication(post, 'queued') && post.scheduledFor !== null && Date.parse(post.scheduledFor) <= Date.now()
+}
+
 /** Stand eines Beitrags in einem Satz, fuer die Liste. */
 export function postLine(post: PostState, timeZone: string): string {
   const author = post.version?.authorName
@@ -152,13 +176,16 @@ export function postLine(post: PostState, timeZone: string): string {
   if (post.restartableApprovalId && !post.approvalInvalidated) return `${title}, überfällig`
   const time = scheduledTime(post, timeZone)
   if (!time || (post.status !== 'published' && title !== `Eingeplant für ${time}`)) return title
-  const platforms = [...new Set(post.publications.filter((item) => item.status !== 'cancelled').map((item) => platformName(item.platform)))]
-  return platforms.length ? `${time}, auf ${new Intl.ListFormat('de').format(platforms)}` : time
+  const platforms = platformList(post)
+  return platforms ? `${time}, auf ${platforms}` : time
 }
 
 /** Was die Person mit dem Beitrag tun kann, als Wort am Ende der Zeile. */
 export function postAction(post: PostState): string {
-  return post.decision ? 'Prüfen' : post.canEdit ? 'Weiter' : 'Ansehen'
+  if (post.decision) return 'Prüfen'
+  if (post.canEdit) return 'Weiter'
+  if (post.group !== 'needs_you') return 'Ansehen'
+  return post.status === 'approved' ? 'Einplanen' : post.needsTime ? 'Zeit wählen' : 'Ansehen'
 }
 
 /** Beitraege je Gruppe. Geplante in der Reihenfolge, in der sie erscheinen, alle anderen wie geliefert. */
