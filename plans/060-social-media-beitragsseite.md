@@ -162,3 +162,14 @@ Prüfung: pgTAP für neue Version, mitgenommene Medien, entwertete Freigabe und 
 - **Löschen** eines Entwurfs geht auf der Seite des Beitrags; angefangene Texte ohne Beitrag lassen sich in der Liste löschen.
 - **Vorschläge und Bilder** stehen unter dem Formular von „Beitrag erstellen“, solange nichts begonnen ist. Gezeigt werden nur Bilder mit abgeschlossener Personen-Prüfung, weil sich nur diese verwenden lassen. PR 4 stellt den Anlass an den Anfang.
 - **Neustart ohne nötige Prüfung:** Verlangt keine Richtlinie mehr eine Prüfung, ist der Beitrag nach dem Neustart freigegeben, wie beim ersten Einreichen (Migration 2026122601, vom Betreiber entschieden). Vorher blieb er ohne Prüfstufe in „Wartet auf Freigabe“ stehen. Verlangt eine Richtlinie weiter eine Prüfung und hat sich der Beitrag seit den vorhandenen Entscheidungen geändert, geht er stattdessen zurück und braucht eine neue Einreichung.
+
+## Umsetzung: Ergebnis und Abweichungen (PR 3, 2026-12-26)
+
+- **Drei RPCs für alle Kanäle zusammen** (Migration 2026122602): `schedule_post_publications`, `reschedule_post_publications`, `cancel_post_publications`. Sie setzen auf `schedule_publication` auf, das der Assistent weiter für einen Kanal nutzt. Statt `POST /v1/publications/:id/cancel` gibt es deshalb `POST /v1/posts/:id/unschedule`.
+- **Der Stand des Beitrags folgt aus allen Kanälen** (`settle_post_publications`): „erschienen“ erst, wenn kein Kanal mehr aussteht, „nicht überall erschienen“, wenn einer scheitert.
+- **Gescheiterte Kanäle** lassen sich mit einer neuen Zeit erneut versuchen oder aufgeben. Ohne diesen Schritt bliebe der Beitrag für immer bei „Braucht dich“. Unklare Ergebnisse bleiben davon ausgenommen (ADR-007).
+- **Start gegen Verschieben:** `claim_publication_for_execution` prüft die Zeit unter derselben Sperre noch einmal. Verliert ein Beitrag die Freigabe, nachdem er auf einem Kanal erschienen ist, geht er nicht mehr zurück.
+- **Interner Aufruf:** `POST /v1/internal/publications/:id/execute` mit gemeinsamem Schlüssel. Ohne `INTERNAL_API_TOKEN` ist das Einplanen auf der Beitragsseite gesperrt, weil nichts erscheinen würde. Beim Ausrollen setzen (Runbook `docs/operations/publishing.md`).
+- **„Jetzt veröffentlichen“** plant mit der aktuellen Zeit ein; der Beitrag erscheint mit dem nächsten Takt.
+- **Beitrag ohne Bild:** Instagram ist dann nicht wählbar.
+- **Hashtags und Handlungsaufruf** gehen weiterhin nicht mit. Vorschau und Freigabe zeigen genau den Text, der erscheint. Wer sie im Text haben will, braucht das Bearbeiten aus PR 4; dort gehören sie in den Text.
