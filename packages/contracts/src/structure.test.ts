@@ -11,7 +11,7 @@ describe('structure and invitation contracts', () => {
     expect(UpdateDepartmentRequestSchema.safeParse({ archived: true }).success).toBe(true)
   })
 
-  // Gegenstueck zum Fall darunter: das ist die Payload-Form, die pages/mitglieder.vue senden
+  // Gegenstueck zum Fall darunter: das ist die Payload-Form, die pages/mitglieder/zugang.vue senden
   // muss -- teamId allein liess jede Team-Einladung aus der Oberflaeche an dieser Regel scheitern.
   it('accepts a team-scoped invitation that carries both departmentId and teamId', () => {
     expect(

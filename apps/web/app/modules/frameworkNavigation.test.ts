@@ -35,12 +35,12 @@ describe('framework navigation', () => {
   })
 
   it('shows a coach the pages of the own team', () => {
-    expect(labelsFor({ team: ['team_manager'] })).toEqual(['Verzeichnis'])
+    expect(labelsFor({ team: ['team_manager'] })).toEqual(['Personen', 'Verzeichnis'])
   })
 
-  it('hides the organization-wide member page from a department admin', () => {
+  it('hides the organization-wide access page from a department admin', () => {
     expect(labelsFor({ department: ['department_admin'] })).toEqual([
-      'Struktur', 'Verzeichnis', 'Einwilligungen', 'Integrationen', 'Module', 'Richtlinien',
+      'Struktur', 'Personen', 'Verzeichnis', 'Einwilligungen', 'Integrationen', 'Module', 'Richtlinien',
     ])
   })
 
@@ -49,12 +49,12 @@ describe('framework navigation', () => {
     expect(labelsFor({ department: ['department_admin'] })).not.toContain('Marke')
   })
 
-  it('hides the organization-wide member page from a department and team lead without an organization role', () => {
-    expect(labelsFor({ department: ['department_admin'], team: ['team_manager'] })).not.toContain('Mitglieder')
+  it('hides the organization-wide access page from a department and team lead without an organization role', () => {
+    expect(labelsFor({ department: ['department_admin'], team: ['team_manager'] })).not.toContain('Zugang')
   })
 
-  it('keeps the organization-wide member page visible to an organization admin', () => {
-    expect(labelsFor({ organization: ['organization_admin'] })).toContain('Mitglieder')
+  it('keeps the organization-wide access page visible to an organization admin', () => {
+    expect(labelsFor({ organization: ['organization_admin'] })).toContain('Zugang')
   })
 
   it('shows the owner everything in the organization working area and hides organization-only pages in a department', () => {
@@ -64,7 +64,7 @@ describe('framework navigation', () => {
 
   it('hides pages without a team level in a team', () => {
     expect(labelsFor({ organization: ['organization_owner'], team: ['team_manager'] }, { inTeam: true })).not.toContain('Marke')
-    expect(labelsFor({ team: ['team_manager'] }, { inTeam: true })).toEqual(['Verzeichnis'])
+    expect(labelsFor({ team: ['team_manager'] }, { inTeam: true })).toEqual(['Personen', 'Verzeichnis'])
   })
 
   it('hides the post policies when social media is not visible', () => {

@@ -61,7 +61,7 @@ export function hashPublicToken(rawToken: string): string {
 // Reine Aussage ueber die Zeile selbst (Ampel fuer die Uebersicht) -- unabhaengig von jedem
 // konkreten Verwendungszweck. evaluateConsent (packages/domain) prueft zusaetzlich die Deckung
 // eines KONKRETEN Beitrags und wird separat fuer die Gate-Auswertung verwendet, nicht hier.
-export function computeConsentRecordStatus(row: ConsentRecordRow, now: Date): ConsentStatus {
+export function computeConsentRecordStatus(row: Pick<ConsentRecordRow, 'superseded_by' | 'revoked_at' | 'signer_role' | 'guardian_confirmed' | 'valid_from' | 'valid_until'>, now: Date): ConsentStatus {
   if (row.superseded_by !== null) return 'superseded'
   if (row.revoked_at !== null) return 'revoked'
   if (row.signer_role === 'guardian' && !row.guardian_confirmed) return 'guardian_missing'

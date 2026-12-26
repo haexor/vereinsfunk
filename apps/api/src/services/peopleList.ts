@@ -1,0 +1,164 @@
+import { hasPermission, type Permission, type Role } from '@vereinsfunk/authorization'
+import { PeopleListResponseSchema, type PeopleListQuery, type PeopleListResponse, type PersonConsentState, type PersonListItem, type ScopeLevel } from '@vereinsfunk/contracts'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { findDisabledModule, permissionScopeKey, type RoleProvider } from '../auth.js'
+import type { ModuleStatusProvider } from '../moduleStatus.js'
+import { fetchAllRows, fetchAllRowsForIds, notExpiredFilter } from '../supabase.js'
+import { OPEN_CONSENT_STATES, PERSON_CONSENT_COLUMNS, personConsentState, type PersonConsentRow } from './personConsent.js'
+import { resolveRolesForScopes, toPermissionScope } from './scopeAuthorization.js'
+
+const PAGE_SIZE = 50
+const ACCESS_PERMISSIONS: readonly Permission[] = ['member.invite', 'member.remove']
+const CONSENT_PERMISSIONS: readonly Permission[] = ['consent.manage', 'post.edit']
+
+interface PeopleListContext { client: SupabaseClient; service: SupabaseClient; roleProvider: RoleProvider; moduleStatusProvider: ModuleStatusProvider }
+interface Group { departmentId: string | null; teamId: string | null }
+type PersonRow = { id: string; department_id: string | null; team_id: string | null; first_name: string; last_name: string; is_minor: boolean; status: string; profile_id: string | null }
+type MembershipRow = { user_id: string; role: Role; department_id?: string; team_id?: string }
+type Entry = PersonListItem & { sortKey: string }
+
+function groupBy<T, K>(rows: readonly T[], keyOf: (row: T) => K): Map<K, T[]> {
+  const grouped = new Map<K, T[]>()
+  for (const row of rows) {
+    const key = keyOf(row)
+    const group = grouped.get(key)
+    if (group) group.push(row)
+    else grouped.set(key, [row])
+  }
+  return grouped
+}
+
+const byName = new Intl.Collator('de')
+const searchable = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+/** Aufgaben des ganzen Vereins, ohne abgelaufene. Was davon sichtbar ist, entscheidet der Aufrufer. */
+async function loadMemberships(service: SupabaseClient, organizationId: string): Promise<(Group & { userId: string; role: Role })[]> {
+  const load = (table: string, columns: string) => fetchAllRows<MembershipRow>((from, to) =>
+    service.from(table).select(columns).eq('organization_id', organizationId).or(notExpiredFilter()).order('id').range(from, to) as never)
+  const rows = await Promise.all([
+    load('organization_memberships', 'user_id, role'),
+    load('department_memberships', 'user_id, role, department_id'),
+    load('team_memberships', 'user_id, role, department_id, team_id'),
+  ])
+  return rows.flat().map((row) => ({ userId: row.user_id, role: row.role, departmentId: row.department_id ?? null, teamId: row.team_id ?? null }))
+}
+
+/** Stand der Einwilligung je Person. Der ganze Verein auf einmal, damit die Zaehler nicht je hundert Personen eine Abfrage brauchen. */
+async function loadConsentStates(service: SupabaseClient, organizationId: string, people: readonly PersonRow[]): Promise<Map<string, PersonConsentState>> {
+  if (people.length === 0) return new Map()
+  const now = new Date()
+  const [records, requests] = await Promise.all([
+    fetchAllRows<PersonConsentRow>((from, to) =>
+      service.from('consent_records').select(PERSON_CONSENT_COLUMNS).eq('organization_id', organizationId).is('superseded_by', null).order('id').range(from, to) as never),
+    fetchAllRows<{ directory_person_id: string; status: string; expires_at: string; responded_at: string | null }>((from, to) =>
+      service.from('consent_requests').select('directory_person_id, status, expires_at, responded_at').eq('organization_id', organizationId).in('status', ['sent', 'declined']).order('id').range(from, to)),
+  ])
+  const recordsByPerson = groupBy(records, (row) => row.directory_person_id)
+  const requested = new Set(requests.filter((row) => row.status === 'sent' && Date.parse(row.expires_at) > now.getTime()).map((row) => row.directory_person_id))
+  const declined = new Map<string, string>()
+  for (const { directory_person_id: id, status, responded_at: at } of requests) {
+    if (status === 'declined' && at && Date.parse(at) > Date.parse(declined.get(id) ?? '1970-01-01')) declined.set(id, at)
+  }
+  return new Map(people.map((person) => [person.id, personConsentState(recordsByPerson.get(person.id) ?? [], { isMinor: person.is_minor, hasOpenRequest: requested.has(person.id), declinedAt: declined.get(person.id) ?? null }, now)]))
+}
+
+/**
+ * Alle, die zur gewaehlten Gruppe gehoeren. Jeder Teil hat sein eigenes Recht: Personen ueber RLS mit dem
+ * Nutzer-Client, Aufgaben und Einwilligungen nach eigener Pruefung ueber die Service Role, weil
+ * team_memberships_select einer Mannschaftsleitung die Aufgaben ihrer Mannschaft nicht zeigt.
+ */
+export async function loadPeopleList(
+  { client, service, roleProvider, moduleStatusProvider }: PeopleListContext,
+  auth: { userId: string; accessToken: string },
+  organizationId: string,
+  query: PeopleListQuery,
+): Promise<PeopleListResponse | 'not_found' | 'forbidden'> {
+  const [departments, teams] = await Promise.all([
+    fetchAllRows<{ id: string }>((from, to) => service.from('departments').select('id').eq('organization_id', organizationId).order('id').range(from, to)),
+    fetchAllRows<{ id: string; department_id: string }>((from, to) => service.from('teams').select('id, department_id').eq('organization_id', organizationId).order('id').range(from, to)),
+  ])
+  const groups: Group[] = [
+    { departmentId: null, teamId: null },
+    ...departments.map(({ id }) => ({ departmentId: id, teamId: null })),
+    ...teams.map((team) => ({ departmentId: team.department_id, teamId: team.id })),
+  ]
+  const chosen: Group = { departmentId: query.departmentId ?? null, teamId: query.teamId ?? null }
+  if (!groups.some((group) => group.departmentId === chosen.departmentId && group.teamId === chosen.teamId)) return 'not_found'
+
+  const scopeOf = (group: Group) => toPermissionScope(organizationId, group.departmentId, group.teamId)
+  const rolesByScope = await resolveRolesForScopes(roleProvider, auth, groups.map(scopeOf))
+  const permitted = (group: Group, permissions: readonly Permission[]) => {
+    const roles = rolesByScope.get(permissionScopeKey(scopeOf(group))) ?? []
+    return permissions.filter((permission) => hasPermission(roles, permission))
+  }
+  const isChosen = (group: Group) => (!chosen.departmentId || group.departmentId === chosen.departmentId) && (!chosen.teamId || group.teamId === chosen.teamId)
+  if (!groups.some((group) => isChosen(group) && permitted(group, ['directory.read', ...ACCESS_PERMISSIONS]).length > 0)) return 'forbidden'
+
+  // post.edit gehoert zu Social Media: ohne das Modul zaehlt es nicht (wie requirePermissionAnyOf).
+  const consentAccess = new Map<string, Promise<boolean>>()
+  const canSeeConsent = (group: Group) => {
+    const key = permissionScopeKey(scopeOf(group))
+    const granted = permitted(group, CONSENT_PERMISSIONS)
+    if (!consentAccess.has(key)) consentAccess.set(key, granted.length === 0 ? Promise.resolve(false) : findDisabledModule(moduleStatusProvider, granted, scopeOf(group)).then((module) => module === null))
+    return consentAccess.get(key)!
+  }
+
+  const [people, memberships] = await Promise.all([
+    // Auch ausserhalb der Gruppe: Wer hier nur eine Aufgabe hat, soll mit dem Namen aus dem Verzeichnis erscheinen.
+    fetchAllRows<PersonRow>((from, to) =>
+      client.from('directory_people').select('id, department_id, team_id, first_name, last_name, is_minor, status, profile_id').eq('organization_id', organizationId).order('id').range(from, to)),
+    loadMemberships(service, organizationId),
+  ])
+  const accounts = new Set(memberships.map((membership) => membership.userId))
+  const visible = groupBy(memberships.filter((membership) => permitted(membership, ACCESS_PERMISSIONS).length > 0), (membership) => membership.userId)
+  const rolesOfAccount = (userId: string | null) => (userId ? visible.get(userId) ?? [] : [])
+  // Geschwister teilen sich oft das Konto der Eltern: Eine Aufgabe gehoert dann zu der Person ihrer Gruppe.
+  const linked = groupBy(people, (person) => person.profile_id)
+  const isOwnGroup = (person: PersonRow, group: Group) => person.department_id === group.departmentId && person.team_id === group.teamId
+  const rolesOfPerson = (person: PersonRow) => rolesOfAccount(person.profile_id).filter((role) =>
+    isOwnGroup(person, role) || !linked.get(person.profile_id)!.some((other) => isOwnGroup(other, role)))
+
+  const shownPeople = people.filter((person) => isChosen({ departmentId: person.department_id, teamId: person.team_id }) || rolesOfPerson(person).some(isChosen))
+  const accountIds = [...visible.keys()].filter((userId) => !linked.has(userId) && rolesOfAccount(userId).some(isChosen))
+  const current = shownPeople.filter((person) => person.status !== 'left')
+  const consentVisible = await Promise.all(current.map((person) => canSeeConsent({ departmentId: person.department_id, teamId: person.team_id })))
+  const [consents, profiles] = await Promise.all([
+    loadConsentStates(service, organizationId, current.filter((_, index) => consentVisible[index])),
+    fetchAllRowsForIds<{ id: string; display_name: string }>(accountIds, (batch, from, to) => service.from('profiles').select('id, display_name').in('id', batch).order('id').range(from, to)),
+  ])
+  const accountNames = new Map(profiles.map((profile) => [profile.id, profile.display_name]))
+
+  const toRoles = (roles: ReturnType<typeof rolesOfAccount>) => roles.map(({ departmentId, teamId, role }) => {
+    const scope: ScopeLevel = teamId ? 'team' : departmentId ? 'department' : 'organization'
+    return { scope, scopeId: teamId ?? departmentId ?? organizationId, role }
+  })
+  const entries: Entry[] = [
+    ...shownPeople.map((person) => ({
+      personId: person.id, accountId: person.profile_id, name: `${person.first_name} ${person.last_name}`, departmentId: person.department_id, teamId: person.team_id,
+      hasAccess: person.profile_id !== null && accounts.has(person.profile_id), hasLeft: person.status === 'left',
+      roles: toRoles(rolesOfPerson(person)), consent: consents.get(person.id) ?? null, sortKey: `${person.last_name} ${person.first_name} ${person.id}`,
+    })),
+    ...accountIds.map((userId) => {
+      const name = accountNames.get(userId) ?? 'Unbekannt'
+      return { personId: null, accountId: userId, name, departmentId: null, teamId: null, hasAccess: true, hasLeft: false, roles: toRoles(rolesOfAccount(userId)), consent: null, sortKey: `${name.split(' ').at(-1)} ${name} ${userId}` }
+    }),
+  ]
+
+  const isOpen = (entry: Entry) => entry.consent !== null && OPEN_CONSENT_STATES.has(entry.consent)
+  const members = entries.filter((entry) => !entry.hasLeft)
+  const words = searchable(query.q).split(/\s+/).filter(Boolean)
+  const matches = (query.includeLeft && words.length > 0 ? entries : members)
+    .filter((entry) => query.filter === 'all' || (query.filter === 'consent_open' ? isOpen(entry) : entry.hasAccess))
+    .filter((entry) => { const name = searchable(entry.name); return words.every((word) => name.includes(word)) })
+    .sort((a, b) => byName.compare(a.sortKey, b.sortKey))
+
+  return PeopleListResponseSchema.parse({
+    items: matches.slice(query.offset, query.offset + PAGE_SIZE),
+    hasMore: matches.length > query.offset + PAGE_SIZE,
+    counts: {
+      all: members.length,
+      consentOpen: consentVisible.includes(true) || (await canSeeConsent(chosen)) ? members.filter(isOpen).length : null,
+      withAccess: members.filter((entry) => entry.hasAccess).length,
+    },
+  })
+}
