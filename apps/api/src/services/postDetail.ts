@@ -9,7 +9,7 @@ import { toPermissionScope } from './scopeAuthorization.js'
 
 interface DecisionRow { id: string; decided_by: string; decision: 'approved' | 'changes_requested' | 'rejected'; reason: string | null; created_at: string }
 
-// Deckungsgleich mit delete_post_if_deletable (Migration 2026082408).
+// Deckungsgleich mit delete_post_if_deletable (Migration 2026122504).
 const DELETABLE_STATUSES = ['draft', 'facts_required', 'generating', 'draft_ready', 'changes_requested']
 
 /** Was mit dem Beitrag geschah, ueber alle Fassungen. Neueste zuerst. */
@@ -40,6 +40,17 @@ async function loadHistory({ client }: PostClients, postId: string): Promise<Pos
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
+/** War der Beitrag je in der Freigabe oder eingeplant? Auch dann, wenn die Person das nicht lesen darf. */
+async function hasApprovalHistory(service: PostClients['service'], organizationId: string, postId: string): Promise<boolean> {
+  const [requests, publications] = await Promise.all([
+    service.from('approval_requests').select('id').eq('organization_id', organizationId).eq('post_id', postId).limit(1),
+    service.from('publications').select('id, post_versions!inner(post_id)').eq('organization_id', organizationId).eq('post_versions.post_id', postId).limit(1),
+  ])
+  if (requests.error) throw requests.error
+  if (publications.error) throw publications.error
+  return requests.data.length > 0 || publications.data.length > 0
+}
+
 /**
  * Alles fuer die Seite eines Beitrags; null, wenn die Person ihn nicht sehen darf. Was sie sieht,
  * entscheidet RLS ueber den Nutzer-Client. Der Service-Client kommt erst danach dazu (postStates.ts,
@@ -60,18 +71,20 @@ export async function loadPostDetail(clients: PostClients, auth: { userId: strin
   ])
   const state = states.get(post.id)!
   const versionId = state.version?.id
-  const [media, blockers] = await Promise.all([
+  const mayDelete = DELETABLE_STATUSES.includes(post.status) && hasPermission(roles, 'post.edit')
+  const [media, blockers, hasHistory] = await Promise.all([
     versionId ? signedPostMedia(service, organizationId, [versionId]) : null,
     versionId && state.decision
       ? resolveScopedEffectiveConfig(service, organizationId, departmentId, teamId).then((config) =>
           computeMediaGateBlockersForPostVersion(service, versionId, departmentId, { consentExpiresOnLeave: config.policies.consentExpiresOnLeave }))
       : [],
+    mayDelete ? hasApprovalHistory(service, organizationId, post.id) : false,
   ])
   return PostDetailSchema.parse({
     ...state,
     media: (versionId && media?.get(versionId)) || [],
     decision: state.decision && { ...state.decision, blockers },
-    canDelete: DELETABLE_STATUSES.includes(post.status) && hasPermission(roles, 'post.edit'),
+    canDelete: mayDelete && !hasHistory,
     history,
   })
 }

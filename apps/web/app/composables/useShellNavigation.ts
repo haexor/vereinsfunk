@@ -33,8 +33,8 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
 
   // Eine Seite erscheint nur mit einem der fuer sie noetigen Rechte (Paket 056); Menuepunkte und
   // Bereiche ohne sichtbare Seite entfallen ganz.
-  const navItemVisible = (item: ModuleNavItem) => !(item.notForTeams && scope.value?.teamId) && item.permissions.some((permission) =>
-    item.activeScopeOnly ? canUseAtActiveScope(permission) : canUse(permission))
+  const navItemVisible = (item: ModuleNavItem) => !(item.notForTeams && scope.value?.teamId) && (item.permissions.some((permission) =>
+    item.activeScopeOnly ? canUseAtActiveScope(permission) : canUse(permission)) || Boolean(item.anyScopePermissions?.some(canUse)))
   const areas = computed(() => [...visibleAreas([
     ...corePages,
     ...visibleFrameworkNavigation(frameworkNavigation, {

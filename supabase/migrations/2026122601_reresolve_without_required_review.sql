@@ -1,5 +1,6 @@
 -- Plan 060, PR 2: Eine neu gestartete Freigabe ohne verbleibende Pruefstufe liess den Beitrag fuer
--- immer auf awaiting_approval stehen. Sie gibt ihn jetzt frei, wie request_approval im selben Fall.
+-- immer auf awaiting_approval stehen. Sie gibt ihn jetzt frei, wie request_approval im selben Fall,
+-- oder zurueck, wenn die vorhandenen Entscheidungen fuer einen geaenderten Stand nicht mehr gelten.
 -- Sonst unveraendert gegenueber 2026122501; Rechte bleiben durch create or replace erhalten.
 create or replace function public.reresolve_approval_route(
   target_approval_request_id uuid, reason text
@@ -245,23 +246,27 @@ begin
     where id = first_open_stage_id;
   end if;
 
-  update public.approval_requests set
-    required_approvals = (select coalesce(sum(minimum_approvals), 1) from public.approval_stages where approval_request_id = request.id),
-    requires_minor_approval = (select coalesce(bool_or(is_minor_stage), false) from public.approval_stages where approval_request_id = request.id),
-    invalidated_at = null,
-    updated_at = now()
-  where id = request.id;
-
-  -- Verlangt keine Richtlinie mehr eine Pruefung, bleibt keine Stufe offen und niemand koennte den
-  -- Beitrag je entscheiden. Er gilt dann als freigegeben, wie beim Einreichen ohne Stufen
-  -- (request_approval). assert_valid_stage_list oben hat eine noetige Pruefung bereits ausgeschlossen.
-  -- Eine offene Stufe mit Entscheidungen bleibt stehen und haelt den Beitrag in der Freigabe.
+  -- Bleibt keine Stufe offen, koennte niemand den Beitrag je entscheiden. Ohne noetige Pruefung oder
+  -- mit lauter gueltigen Entscheidungen ist er freigegeben, wie bei request_approval ohne Stufen.
+  -- Hat sich seit den Entscheidungen etwas geaendert und verlangt eine Richtlinie weiter eine Pruefung,
+  -- zaehlen die alten nicht: Der Beitrag geht zurueck und braucht eine neue Einreichung.
+  -- Eine offene Stufe mit Entscheidungen bleibt stehen und haelt ihn in der Freigabe.
   if not exists (
     select 1 from public.approval_stages where approval_request_id = request.id and status in ('pending', 'open', 'stalled')
   ) then
-    post_status := 'approved';
+    post_status := case
+      when request.invalidated_at is not null and jsonb_array_length(new_stages) > 0 then 'changes_requested'
+      else 'approved'
+    end;
     update public.posts set status = post_status, updated_at = now() where id = post.id;
   end if;
+
+  update public.approval_requests set
+    required_approvals = (select coalesce(sum(minimum_approvals), 1) from public.approval_stages where approval_request_id = request.id),
+    requires_minor_approval = (select coalesce(bool_or(is_minor_stage), false) from public.approval_stages where approval_request_id = request.id),
+    invalidated_at = case when post_status = 'changes_requested' then request.invalidated_at end,
+    updated_at = now()
+  where id = request.id;
 
   insert into public.approval_route_changes (organization_id, approval_request_id, changed_by, reason, stages_before)
   values (post.organization_id, request.id, auth.uid(), reason, stages_before);

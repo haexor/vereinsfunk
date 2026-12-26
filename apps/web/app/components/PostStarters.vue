@@ -15,11 +15,11 @@ const { ready } = useScopedLoad(() => `${organizationId.value}:${departmentId.va
   if (!organizationId.value) return
   loading.value = true
   try {
+    // reviewedOnly: Ein Bild ohne abgeschlossene Personen-Pruefung lehnt die Textwerkstatt ab.
     const loaded = await api.request('/v1/media-assets', {
-      query: { organizationId: organizationId.value, departmentId: departmentId.value ?? undefined, teamId: teamId.value ?? undefined, mimeTypePrefix: 'image/', createdBy: onlyMine.value ? 'me' : undefined },
+      query: { organizationId: organizationId.value, departmentId: departmentId.value ?? undefined, teamId: teamId.value ?? undefined, mimeTypePrefix: 'image/', reviewedOnly: true, createdBy: onlyMine.value ? 'me' : undefined },
     }, MediaAssetSummarySchema.array())
-    // Ein Bild ohne abgeschlossene Personen-Pruefung lehnt die Textwerkstatt ab.
-    if (isLatest()) assets.value = loaded.filter((asset) => asset.peopleReviewedAt && asset.signedUrl)
+    if (isLatest()) assets.value = loaded.filter((asset) => asset.signedUrl)
   } catch {
     if (isLatest()) failed.value = true
   } finally {

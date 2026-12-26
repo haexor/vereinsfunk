@@ -51,10 +51,10 @@ const media: Rows = {
     { id: PENDING_DERIVATIVE_ID, media_asset_id: DERIVATIVE_ID, bucket_id: 'rendered-media', object_path: 'unfertig.jpg', mime_type: 'image/jpeg', status: 'processing' },
   ],
   media_assets: [{ id: DERIVATIVE_ID, mime_type: 'image/jpeg', scan_status: 'clean', people_reviewed_at: at(6) }],
-  face_regions: [], approval_decisions: [], approval_stages: [], policy_settings: [], organization_subscriptions: null,
+  face_regions: [], approval_decisions: [], approval_stages: [], policy_settings: [], organization_subscriptions: null, publications: [],
 }
 
-async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[]; latestRequests?: Rows[] } = {}) {
+async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[]; latestRequests?: Rows[]; publications?: Rows[] } = {}) {
   const rows: Rows = { ...visible, ...options.visibleRows }
   const latestRequests = options.latestRequests ?? rows.approval_requests
   const signedPaths: string[] = []
@@ -69,7 +69,7 @@ async function load(options: { visibleRows?: Rows; roles?: readonly string[]; st
       forUser: () => ({ from: read(rows) }) as unknown as SupabaseClient,
       forService: () => ({
         from: (table: string) => {
-          const data = table === 'post_versions' ? { title: 'Heimsieg', caption: 'Spiel gedreht!' } : table === 'approval_requests' ? latestRequests : media[table]
+          const data = table === 'post_versions' ? { title: 'Heimsieg', caption: 'Spiel gedreht!' } : table === 'approval_requests' ? latestRequests : table === 'publications' && options.publications ? options.publications : media[table]
           serviceTables.push(table)
           if (data === undefined) throw new Error(`unexpected service table: ${table}`)
           return chain({ data, error: null })
@@ -169,10 +169,12 @@ describe('GET /v1/posts/:id', () => {
   })
 
   it('offers to delete a draft only to those who may, and never once it was submitted', async () => {
-    const draft = { posts: { ...post, status: 'draft_ready' } }
+    const draft = { visibleRows: { posts: { ...post, status: 'draft_ready' } }, latestRequests: [] }
 
-    expect((await load({ roles: ['editor'], visibleRows: draft })).response.json().canDelete).toBe(true)
-    expect((await load({ roles: ['contributor'], visibleRows: draft })).response.json().canDelete).toBe(false)
+    expect((await load({ roles: ['editor'], ...draft })).response.json().canDelete).toBe(true)
+    expect((await load({ roles: ['contributor'], ...draft })).response.json().canDelete).toBe(false)
+    expect((await load({ roles: ['editor'], ...draft, publications: [{ id: POST_ID }] })).response.json().canDelete).toBe(false)
+    expect((await load({ roles: ['editor'], visibleRows: { posts: { ...post, status: 'changes_requested' } } })).response.json().canDelete).toBe(false)
     expect((await load({ roles: ['editor'] })).response.json().canDelete).toBe(false)
   })
 

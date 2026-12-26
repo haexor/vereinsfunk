@@ -21,6 +21,10 @@ describe('Beitraege', () => {
     for (const flag of ['openFailed', 'draftsFailed', 'doneFailed']) expect(page).toContain(`v-if="${flag}"`)
   })
 
+  it('fragt Entwuerfe nur ab, wenn die Person schreiben darf', () => {
+    expect(page).toContain('canCreate.value ? loadDrafts()')
+  })
+
   it('zeigt keine Rohwerte des Status', () => {
     expect(page).not.toMatch(/\{\{[^}]*\.status/)
   })
@@ -33,8 +37,9 @@ describe('Beitraege', () => {
 
 describe('Beitrag erstellen', () => {
   it('bietet Anlaesse und vorhandene Medien an, solange noch nichts begonnen ist', () => {
-    expect(read('pages/erstellen.vue')).toMatch(/<PostStarters v-if="[^"]*!contentText[^"]*"/)
+    expect(read('pages/erstellen.vue')).toMatch(/<PostStarters v-if="[^"]*!contentText[^"]*!additionalMediaAssetIds.length[^"]*"/)
     const starters = read('components/PostStarters.vue')
+    expect(starters).toContain('reviewedOnly: true')
     expect(starters).toContain('<ContentSuggestionList')
     expect(starters).toContain('`/erstellen?mediaAssetId=${asset.id}`')
   })

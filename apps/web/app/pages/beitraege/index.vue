@@ -43,7 +43,8 @@ const { ready } = useScopedLoad(() => `${organizationId.value}:${departmentId.va
   const [open, done, workshop] = await Promise.all([
     loadPosts('open').catch(() => null),
     loadPosts('done').catch(() => null),
-    loadDrafts().catch(() => null),
+    // Wer nur freigibt, hat keine eigenen Entwuerfe und darf sie nicht abfragen.
+    canCreate.value ? loadDrafts().catch(() => null) : { drafts: [] },
   ])
   if (!isLatest()) return
   openPosts.value = open?.items ?? []

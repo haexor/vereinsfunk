@@ -83,6 +83,10 @@ async function decide(decision: 'approved' | 'changes_requested' | 'rejected') {
 }
 
 // Eine haengende Freigabe neu starten: Die API bestimmt die Pruefenden neu und verlangt eine Begruendung.
+const RESTART_MESSAGES: Record<string, string> = {
+  approved: 'Es ist keine weitere Prüfung nötig.',
+  changes_requested: 'Der Beitrag geht zurück, weil er sich seit der Prüfung geändert hat.',
+}
 const restarting = ref(false)
 const restartReason = ref('')
 async function restartApproval() {
@@ -97,7 +101,7 @@ async function restartApproval() {
   deciding.value = true
   try {
     const restarted = await api.request(`/v1/approval-requests/${approvalId}/reresolve`, { method: 'POST', body: { reason: restartReason.value.trim() } }, ReresolveApprovalRouteResponseSchema)
-    done.value = restarted.status === 'approved' ? 'Es ist keine Prüfung mehr nötig.' : 'Die Freigabe läuft neu.'
+    done.value = RESTART_MESSAGES[restarted.status] ?? 'Die Freigabe läuft neu.'
     restarting.value = false
     restartReason.value = ''
     await reload()
@@ -192,18 +196,6 @@ function formatTime(value: string): string {
                 <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="returning = true">Zurückgeben</ShadcnButton>
               </div>
             </template>
-            <template v-else-if="post.restartableApprovalId">
-              <div v-if="restarting" class="mt-5">
-                <UiTextarea v-model="restartReason" label="Grund" maxlength="2000" rows="3" />
-                <p class="mt-1 text-xs text-muted-foreground">Wer den Beitrag geschrieben hat, kann den Grund lesen.</p>
-                <p v-if="reasonError" role="alert" class="mt-1 text-sm text-destructive">{{ reasonError }}</p>
-                <div class="mt-4 flex flex-wrap gap-2">
-                  <ShadcnButton class="min-h-11" :disabled="deciding" @click="restartApproval">Neu starten</ShadcnButton>
-                  <ShadcnButton class="min-h-11" variant="ghost" :disabled="deciding" @click="restarting = false">Abbrechen</ShadcnButton>
-                </div>
-              </div>
-              <ShadcnButton v-else class="mt-5 min-h-11" @click="restarting = true">Freigabe neu starten</ShadcnButton>
-            </template>
             <NuxtLink
               v-else-if="post.canEdit"
               :to="`/erstellen?postId=${post.id}`"
@@ -218,6 +210,19 @@ function formatTime(value: string): string {
             >
               Zum Assistenten
             </NuxtLink>
+            <!-- Auch wer selbst entscheiden kann, darf den Kreis der Pruefenden neu bestimmen lassen. -->
+            <template v-if="post.restartableApprovalId && !returning">
+              <div v-if="restarting" class="mt-5">
+                <UiTextarea v-model="restartReason" label="Grund" maxlength="2000" rows="3" />
+                <p class="mt-1 text-xs text-muted-foreground">Wer den Beitrag geschrieben hat, kann den Grund lesen.</p>
+                <p v-if="reasonError" role="alert" class="mt-1 text-sm text-destructive">{{ reasonError }}</p>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <ShadcnButton class="min-h-11" :disabled="deciding" @click="restartApproval">Neu starten</ShadcnButton>
+                  <ShadcnButton class="min-h-11" variant="ghost" :disabled="deciding" @click="restarting = false">Abbrechen</ShadcnButton>
+                </div>
+              </div>
+              <ShadcnButton v-else class="mt-5 min-h-11" :variant="post.decision ? 'outline' : 'default'" @click="restarting = true">Freigabe neu starten</ShadcnButton>
+            </template>
             <ShadcnButton v-if="post.canDelete" class="mt-5 min-h-11" variant="outline" :disabled="deciding" @click="deletePost">Entwurf löschen</ShadcnButton>
           </section>
 

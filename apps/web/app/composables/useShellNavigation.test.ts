@@ -22,10 +22,10 @@ describe('useShellNavigation', () => {
   })
 
   // Alle Rechte und Module: unterschieden wird hier nur nach dem Arbeitsbereich.
-  function shell(active: ActiveScope, path = '/', locked: AppModule[] = [], query = {}) {
+  function shell(active: ActiveScope, path = '/', locked: AppModule[] = [], query = {}, permissions: { canUse: (permission: string) => boolean; canUseAtActiveScope: (permission: string) => boolean } = { canUse: () => true, canUseAtActiveScope: () => true }) {
     vi.stubGlobal('useRoute', () => reactive({ path, fullPath: path, query }))
     const scope = ref<ActiveScope | null>(active)
-    const modules = { enabled: ref(null), locked: ref(locked), isEnabled: (module: AppModule) => !locked.includes(module), canUse: () => true, canUseAtActiveScope: () => true, ensureLoaded: vi.fn() }
+    const modules = { enabled: ref(null), locked: ref(locked), isEnabled: (module: AppModule) => !locked.includes(module), ...permissions, ensureLoaded: vi.fn() }
     const navigation = useShellNavigation(scope, modules as unknown as Parameters<typeof useShellNavigation>[1])
     const labels = () => navigation.areas.value.flatMap((area) => area.menu.flatMap((item) => item.pages.map((page) => page.label)))
     return { scope, labels, ...navigation }
@@ -37,6 +37,12 @@ describe('useShellNavigation', () => {
     scope.value = TEAM
     for (const label of ['Marke', 'Bildstil', 'Textbausteine']) expect(labels()).not.toContain(label)
     expect(labels()).toEqual(expect.arrayContaining(['Stilprofile', 'Bildkomposition']))
+  })
+
+  it('leads to the posts when someone reviews them only in a group below', () => {
+    const only = (granted: string) => shell(ORGANIZATION, '/', [], {}, { canUse: (permission) => permission === granted, canUseAtActiveScope: () => false }).labels()
+    expect(only('post.approve')).toContain('Beiträge')
+    expect(only('post.create')).not.toContain('Beiträge')
   })
 
   it('knows the active area, menu entry and tabs of a page', () => {
