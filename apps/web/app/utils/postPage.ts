@@ -82,7 +82,7 @@ export interface PostSummary {
 
 const APPROVAL_LAPSED: PostSummary = {
   title: 'Die Freigabe gilt nicht mehr',
-  text: `Seit der Freigabe ${SOMETHING_CHANGED} Der Beitrag braucht eine neue Fassung und eine neue Freigabe.`,
+  text: `Seit der Freigabe ${SOMETHING_CHANGED} Prüfe den Text, speichere ihn und schick den Beitrag noch einmal zur Freigabe.`,
 }
 
 /** Was gerade ist und was als Naechstes passiert. */
@@ -115,7 +115,7 @@ export function postSummary(post: PostState, timeZone: string): PostSummary {
       }
       if (post.decision) {
         const author = post.version?.authorName
-        return { title: 'Kann der Beitrag so raus?', text: author ? `${author} bittet dich um die Freigabe.` : 'Du kannst ihn freigeben oder zurückgeben.' }
+        return { title: 'Kann der Beitrag so raus?', text: author && !post.isOwn ? `${author} bittet dich um die Freigabe.` : 'Du kannst ihn freigeben oder zurückgeben.' }
       }
       return {
         title: post.waitingFor.length > 0 ? `Liegt bei ${reviewerNames(post.waitingFor)}` : 'Wartet auf Freigabe',

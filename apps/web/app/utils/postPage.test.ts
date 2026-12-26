@@ -23,6 +23,7 @@ describe('postSummary', () => {
   it('asks the reviewer and names the author', () => {
     const decision = { stageId: 's', label: 'Abteilung', isMinorStage: false, isOverdue: false, blockers: [] }
     expect(summary({ decision })).toEqual({ title: 'Kann der Beitrag so raus?', text: 'Mika bittet dich um die Freigabe.' })
+    expect(summary({ decision, isOwn: true }).text).toBe('Du kannst ihn freigeben oder zurückgeben.')
   })
 
   it('says whose turn it is', () => {
