@@ -56,6 +56,8 @@ describe('personConsentState', () => {
 
     expect(state([ending, consent({ created_at: '2026-12-01T00:00:00Z', valid_from: '2027-01-09T00:00:00Z' })])).toBe('allowed')
     expect(state([ending, consent({ created_at: '2026-12-01T00:00:00Z', valid_from: '2027-03-01T00:00:00Z' })])).toBe('expiring')
+    // Endet die neue am selben Tag, verlaengert sie nichts.
+    expect(state([ending, consent({ created_at: '2026-12-01T00:00:00Z', valid_from: '2027-01-09T00:00:00Z', valid_until: '2027-01-10T00:00:00Z' })])).toBe('expiring')
   })
 
   it('takes a declined request as a decision until something newer arrives', () => {

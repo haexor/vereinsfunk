@@ -12,6 +12,8 @@ const { organizationId, departmentId, teamId, organization } = await useActiveSc
 const people = ref<PersonListItem[]>([])
 const counts = ref<PeopleListResponse['counts'] | null>(null)
 const hasMore = ref(false)
+// Zaehlt, was der Server geliefert hat, nicht die sichtbaren Zeilen: Doppelte fallen beim Nachladen heraus.
+const offset = ref(0)
 const loading = ref(true)
 const loadError = ref('')
 const isForbidden = ref(false)
@@ -41,6 +43,7 @@ const { ready } = useScopedLoad(() => [organizationId.value, departmentId.value,
     const page = await loadPage()
     if (!isLatest()) return
     people.value = page.items
+    offset.value = page.items.length
     counts.value = page.counts
     hasMore.value = page.hasMore
     // Der Knopf fuer offene Einwilligungen fehlt ohne das Recht darauf; der Filter darf dann nicht stehen bleiben.
@@ -64,8 +67,9 @@ async function showMore() {
   loadingMore.value = true
   moreFailed.value = false
   try {
-    const page = await loadPage(people.value.length)
+    const page = await loadPage(offset.value)
     if (!isLatest()) return
+    offset.value += page.items.length
     // Kommt inzwischen jemand dazu, verschiebt sich die Seite und eine schon gezeigte Person steht noch einmal darin.
     const shown = new Set(people.value.map(keyOf))
     people.value = [...people.value, ...page.items.filter((person) => !shown.has(keyOf(person)))]

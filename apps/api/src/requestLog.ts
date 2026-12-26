@@ -2,7 +2,7 @@ import type { FastifyRequest } from 'fastify'
 
 /** Suchbegriffe sind Namen von Mitgliedern und gehoeren nicht ins Log. */
 export function withoutSearchTerm(url: string): string {
-  return url.replace(/([?&]q=)[^&]*/g, '$1[REDACTED]')
+  return url.replace(/([?&](?:q|%71)=)[^&]*/g, '$1[REDACTED]')
 }
 
 /** Wie der Standard von Fastify, nur ohne Suchbegriff. */

@@ -23,7 +23,7 @@ export function personConsentState(records: readonly PersonConsentRow[], person:
   const ending = withStatus('expiring_soon')
   const upcoming = withStatus('not_yet_valid')
   // Schliesst eine Verlaengerung nahtlos an, ist nichts mehr zu tun.
-  if (ending.some((row) => coversPhotos(row) && upcoming.some((next) => coversPhotos(next) && Date.parse(next.valid_from) <= Date.parse(row.valid_until!)))) return 'allowed'
+  if (ending.some((row) => coversPhotos(row) && upcoming.some((next) => coversPhotos(next) && Date.parse(next.valid_from) <= Date.parse(row.valid_until!) && endsLater(next, row)))) return 'allowed'
   if (ending.length > 0) return 'expiring'
   if (valid.length > 0) return 'limited'
   if (upcoming.length > 0) return 'not_yet_valid'
@@ -32,6 +32,10 @@ export function personConsentState(records: readonly PersonConsentRow[], person:
   const latest = (dates: string[]) => Math.max(-Infinity, ...dates.map((date) => Date.parse(date)))
   const refusedAt = latest([...records.flatMap((row) => (row.superseded_by === null && row.revoked_at !== null ? [row.revoked_at] : [])), ...(person.declinedAt ? [person.declinedAt] : [])])
   return refusedAt > latest(live.map((row) => row.created_at)) ? 'refused' : 'missing'
+}
+
+function endsLater(next: PersonConsentRow, row: PersonConsentRow): boolean {
+  return next.valid_until === null || Date.parse(next.valid_until) > Date.parse(row.valid_until!)
 }
 
 function coversPhotos(row: PersonConsentRow): boolean {
