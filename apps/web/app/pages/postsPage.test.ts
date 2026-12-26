@@ -46,9 +46,17 @@ describe('Beitrag erstellen', () => {
 
   it('oeffnet nur einen hier angeforderten Vorschlag von selbst, denn ein Link allein legt keinen Beitrag an', () => {
     const composer = read('components/PostComposer.vue')
-    expect(composer).toContain("if (!opensWhenReady || (status !== 'ready' && status !== 'accepted')) return\n  opensWhenReady = false\n  void acceptCandidate()")
-    expect(composer.match(/opensWhenReady = true/g)).toHaveLength(2)
-    expect(composer).toMatch(/isAccepted = false;[^\n]*opensWhenReady = false/)
+    expect(composer).toContain('if (!opensItself(candidate.value, requestedCandidateIds)) return\n  requestedCandidateIds = []\n  void acceptCandidate()')
+    expect(composer.match(/requestedCandidateIds = created\.candidateIds/g)).toHaveLength(2)
+    expect(composer).toMatch(/isAccepted = false;[^\n]*requestedCandidateIds = \[\]/)
+  })
+
+  it('bietet wie die Startseite nur Anlaesse aus Gruppen an, in denen das Modul an ist', () => {
+    expect(read('components/PostStarters.vue')).toContain("canUsePermissionAtScope(moduleEntries.value, anchorScopes(organizationScope, target), target, 'post.create')")
+  })
+
+  it('zeigt auf Vereinsebene keine Bilder der Abteilungen, denn der Beitrag kann sie nicht verwenden', () => {
+    expect(read('components/ReviewedImagePicker.vue')).toContain('clubWideOnly: props.departmentId ? undefined : true')
   })
 
   it('behaelt Fotos und Eingaben, wenn das Schreiben fehlschlaegt', () => {

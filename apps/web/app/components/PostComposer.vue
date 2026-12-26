@@ -6,7 +6,7 @@ import { MaxCharactersSchema, TEXT_GENERATION_DEFAULT_TEMPERATURE, TextGeneratio
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
 import { optionalNumber } from '../utils/numberInput'
-import { CandidateSchema, CompositionSessionDraftSchema, draftScopeKey, resolveStoredDraft, splitObservations, textDraftKey, type Candidate, type RestorableTextWorkshopDraft } from '../utils/textWorkshopDraft'
+import { CandidateSchema, CompositionSessionDraftSchema, draftScopeKey, opensItself, resolveStoredDraft, splitObservations, textDraftKey, type Candidate, type RestorableTextWorkshopDraft } from '../utils/textWorkshopDraft'
 import { occasionReference, occasionReferenceFromQuery, type ScheduleOccasionReference } from '../utils/scheduleOccasion'
 
 type Profile = { id: string | null; slug: string; kind: 'system' | 'persona' | 'custom'; name: string; description: string }
@@ -81,7 +81,7 @@ let latestServerDraftSave = 0
 let isAccepted = false
 // Ein hier angeforderter Vorschlag geht auf der Beitragsseite auf, sobald er fertig ist. Ein Vorschlag, der
 // beim Oeffnen schon fertig war, wartet auf einen Klick: Ein Link allein legt keinen Beitrag an.
-let opensWhenReady = false
+let requestedCandidateIds: string[] = []
 const isOpening = ref(false)
 // Die Plattformen stehen nur dann offen im Formular, wenn die Gruppe keine Vorgabe hat; sonst unter
 // "Mehr einstellen". Einmal je Laden entschieden, damit die Auswahl beim Antippen nicht wegspringt.
@@ -89,6 +89,14 @@ const asksForPlatforms = ref(false)
 const settingsOpen = ref(false)
 
 function sourceMaterial() { return { facts: { ...occasionFacts.value }, observations: splitObservations(contentText.value.trim()), quotes: [] } }
+// Ein neuer Beitrag beginnt immer leer. Sobald etwas darin steht, soll Neuladen oder "Zurueck" ihn
+// wiederfinden. Nur die Adresse wechselt: Eine Navigation baute die Seite neu auf (key: fullPath).
+let startsEmpty = false
+function rememberInAddress() {
+  if (!startsEmpty || restoringDraft || !hasDraftContent()) return
+  startsEmpty = false
+  window.history.replaceState({ ...window.history.state, current: '/erstellen?weiter=1' }, '', '/erstellen?weiter=1')
+}
 function persistDraft() {
   if (restoringDraft || !import.meta.client || !draftKey.value) return
   localStorage.setItem(draftKey.value, JSON.stringify({ ...draftPayload(), serverDraftId: serverDraftId.value, synced: !draftChanged() }))
@@ -174,8 +182,8 @@ function finishRestoring(hasUnsavedInput: boolean) {
   restoringDraft = false
   asksForPlatforms.value = !selectedPlatforms.value.length
 }
-watch([communicationGoal, contentText, selectedProfile, selectedPlatforms, maxCharactersOverride, occasion], () => { persistDraft(); queueServerDraftSave() }, { flush: 'sync', deep: true })
-watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; isAccepted = false; sessionId.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; opensWhenReady = false; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
+watch([communicationGoal, contentText, selectedProfile, selectedPlatforms, maxCharactersOverride, occasion], () => { rememberInAddress(); persistDraft(); queueServerDraftSave() }, { flush: 'sync', deep: true })
+watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; isAccepted = false; sessionId.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; requestedCandidateIds = []; submitting.value = false; isOpening.value = false; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
 
 async function loadProfiles() {
   if (!scope.value?.organizationId) return
@@ -309,7 +317,7 @@ async function createCandidate() {
     // Paket 046: eine Anfrage kann mehrere Kandidaten gleichzeitig erzeugen (Ensemble-Groesse, vom
     // Plattform-Admin konfiguriert). Diese Seite zeigt bis zur eigenen Mehrfachauswahl-UI weiterhin
     // nur den ersten -- refreshSession() unten holt ohnehin die ganze Runde nach.
-    if (!isLatest()) return; sessionId.value = created.sessionId; candidate.value = { id: created.candidateIds[0]!, status: 'pending', generated_content: null, failure_code: null, triggered_by: 'member' }; opensWhenReady = true
+    if (!isLatest()) return; sessionId.value = created.sessionId; candidate.value = { id: created.candidateIds[0]!, status: 'pending', generated_content: null, failure_code: null, triggered_by: 'member' }; requestedCandidateIds = created.candidateIds
     await refreshSession().catch(() => undefined)
   } catch (error) {
     if (!isLatest()) return; const code = error instanceof ApiRequestError ? error.code : ''
@@ -340,18 +348,24 @@ async function createCandidate() {
 }
 async function acceptCandidate() {
   if (!candidate.value) return
+  const isLatest = isCurrentScope
   submitting.value = true; isOpening.value = true; notice.value = ''
   try {
     if (hasDraftContent() && !(await saveServerDraft({ required: true }))) return
+    if (!isLatest()) return
+    const draft = { key: draftKey.value, id: serverDraftId.value }
     const accepted = await api.request(`/v1/text-workshop/candidates/${candidate.value.id}/accept`, { method: 'POST', body: serverDraftId.value ? { draftId: serverDraftId.value } : {} }, z.object({ postId: UuidSchema }))
+    // Wer inzwischen weitergegangen ist, bleibt dort. Den Beitrag gibt es trotzdem, also faellt nur sein
+    // eigener Entwurf weg, nicht ein seither begonnener.
+    if (!isLatest()) { if (draft.key && draft.id && localStorage.getItem(draft.key)?.includes(draft.id)) localStorage.removeItem(draft.key); return }
     // Einreichen geschieht auf der Beitragsseite, wo der Beitrag so zu sehen ist, wie er erscheint.
     isAccepted = true
     clearDraft()
     serverDraftId.value = null
     await navigateTo(`/beitraege/${accepted.postId}`)
   } catch (error) {
-    notice.value = error instanceof ApiRequestError && error.code === 'text_changed_by_person' ? 'Jemand hat den Text des Beitrags inzwischen von Hand geändert. Der Vorschlag ersetzt ihn deshalb nicht.' : 'Der Beitrag konnte nicht geöffnet werden. Bitte versuche es noch einmal.'
-  } finally { submitting.value = false; if (!isAccepted) isOpening.value = false }
+    if (isLatest()) notice.value = error instanceof ApiRequestError && error.code === 'text_changed_by_person' ? 'Jemand hat den Text des Beitrags inzwischen von Hand geändert. Der Vorschlag ersetzt ihn deshalb nicht.' : 'Der Beitrag konnte nicht geöffnet werden. Bitte versuche es noch einmal.'
+  } finally { if (isLatest()) { submitting.value = false; isOpening.value = isAccepted } }
 }
 // 'accepted' wird seit dem Wiedereinstieg per postId erreichbar: der zuletzt uebernommene
 // Kandidat einer wiedereroeffneten Sitzung traegt diesen Status, zeigt aber denselben fertigen
@@ -359,20 +373,21 @@ async function acceptCandidate() {
 const candidateFinished = computed(() => candidate.value?.status === 'ready' || candidate.value?.status === 'accepted')
 // Alle Endzustaende ohne fertigen Text, passend zu hasUnfinishedCandidate().
 const candidateErrored = computed(() => candidate.value?.status === 'failed' || candidate.value?.status === 'abandoned' || candidate.value?.status === 'expired')
-// 'accepted': Dieselben Angaben fuehren zur selben Sitzung, dann oeffnet sich der Beitrag, den es schon gibt.
-watch(() => candidate.value?.status, (status) => {
-  if (!opensWhenReady || (status !== 'ready' && status !== 'accepted')) return
-  opensWhenReady = false
+watch(() => candidate.value?.status, () => {
+  if (!opensItself(candidate.value, requestedCandidateIds)) return
+  requestedCandidateIds = []
   void acceptCandidate()
 })
 async function reviseCandidate(revisionInstruction: string) {
   if (!sessionId.value || !revisionInstruction) return
+  const isLatest = isCurrentScope
   submitting.value = true; notice.value = ''
   try {
     const created = await api.request(`/v1/text-workshop/sessions/${sessionId.value}/generations`, { method: 'POST', body: { generationIntent: 'revise', revisionInstruction } }, z.object({ sessionId: UuidSchema, candidateIds: z.array(UuidSchema).min(1) }))
-    candidate.value = { id: created.candidateIds[0]!, status: 'pending', generated_content: null, failure_code: null, triggered_by: 'member' }; opensWhenReady = true
+    if (!isLatest()) return
+    candidate.value = { id: created.candidateIds[0]!, status: 'pending', generated_content: null, failure_code: null, triggered_by: 'member' }; requestedCandidateIds = created.candidateIds
     await refreshSession().catch(() => undefined)
-  } catch { notice.value = 'Der Beitrag konnte nicht neu geschrieben werden. Bitte versuche es noch einmal.' } finally { submitting.value = false }
+  } catch { if (isLatest()) notice.value = 'Der Beitrag konnte nicht neu geschrieben werden. Bitte versuche es noch einmal.' } finally { if (isLatest()) submitting.value = false }
 }
 // Dieselbe restoringDraft-Klammer wie im Scope-Wechsel oben, und aus demselben Grund:
 // loadPlatformAvailability() schreibt selectedPlatforms, der persistDraft-Watcher laeuft mit
@@ -398,6 +413,7 @@ else if (resumePostId.success) await loadDraftFromPost(resumePostId.data)
 else if (resumeSessionId.success) await loadExistingSession(resumeSessionId.data)
 else if (resumeMediaAssetId.success) { /* PhotoAttachmentList fuellt sich selbst ueber initial-media-asset-ids */ }
 else if (linkedOccasion && linkedOccasion !== 'invalid') {
+  startsEmpty = true
   // Ein neuer Beitrag zum Termin aus Kalender oder Anlassvorschlag, kein Wiederaufnehmen des letzten Entwurfs.
   await applyOccasion(linkedOccasion)
   if (occasion.value) communicationGoal.value = occasion.value.suggestedGoal
@@ -405,13 +421,14 @@ else if (linkedOccasion && linkedOccasion !== 'invalid') {
   if (linkedOccasion === 'invalid' || route.query.postId !== undefined || route.query.draftId !== undefined || route.query.sessionId !== undefined || route.query.mediaAssetId !== undefined) notice.value = 'Der Link zum Entwurf ist ungültig.'
   hasUnsavedInput = await restoreDraft()
   if (route.query.weiter !== undefined && !contentText.value && !occasion.value) notice.value = 'Der angefangene Beitrag ist nicht mehr da. Du kannst hier neu beginnen.'
-}
+} else startsEmpty = true
 if (isInitialScope()) finishRestoring(hasUnsavedInput)
 // Beim Neuschreiben eines Beitrags bestimmt dessen Sitzung Anlass, Stil und Kanaele: Hier zaehlt nur der Wunsch.
 const isRewriting = computed(() => resumePostId.success && sessionId.value !== null)
 const isWriting = computed(() => isOpening.value || (sessionId.value !== null && hasUnfinishedCandidate()))
 const title = computed(() => isRewriting.value ? 'Beitrag überarbeiten' : candidateFinished.value && !isWriting.value ? 'Dein Vorschlag ist fertig' : occasion.value?.label ?? 'Neuer Beitrag')
-onBeforeRouteLeave(async () => { await saveServerDraft() })
+// Ab hier oeffnet sich kein Vorschlag mehr von selbst: Die Person ist schon auf dem Weg woandershin.
+onBeforeRouteLeave(async () => { requestedCandidateIds = []; isCurrentScope = scopeRuns.begin(); await saveServerDraft() })
 onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
 </script>
 

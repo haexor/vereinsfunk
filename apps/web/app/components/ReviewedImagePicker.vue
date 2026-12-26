@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { MediaAssetSummarySchema, type MediaAssetSummary } from '@vereinsfunk/contracts'
 
-// Bilder des Bereichs, die sofort in einen Beitrag koennen.
+// Bilder des Bereichs, die sofort in einen Beitrag koennen. Ein Beitrag des ganzen Vereins nimmt keine
+// Bilder einer Abteilung an.
 const props = defineProps<{ organizationId: string; departmentId: string | null; teamId?: string | null; usedIds: string[] }>()
 defineEmits<{ pick: [assetId: string] }>()
 
@@ -19,7 +20,7 @@ useScopedLoad(() => `${props.organizationId}:${props.departmentId}:${props.teamI
   try {
     // reviewedOnly: Ein Bild ohne abgeschlossene Personen-Pruefung lehnt die Textwerkstatt ab.
     const loaded = await api.request('/v1/media-assets', {
-      query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined, teamId: props.teamId ?? undefined, mimeTypePrefix: 'image/', reviewedOnly: true, createdBy: onlyMine.value ? 'me' : undefined },
+      query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined, clubWideOnly: props.departmentId ? undefined : true, teamId: props.teamId ?? undefined, mimeTypePrefix: 'image/', reviewedOnly: true, createdBy: onlyMine.value ? 'me' : undefined },
     }, MediaAssetSummarySchema.array())
     if (isLatest()) assets.value = loaded.filter((asset) => asset.signedUrl)
   } catch {

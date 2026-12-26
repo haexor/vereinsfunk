@@ -32,12 +32,12 @@ const api = useApiClient()
 const supabase = useSupabaseClient()
 
 const phase = ref<Phase>('idle')
-watch(phase, (value) => { emit('started', value !== 'idle' && value !== 'failed') })
 const errorMessage = ref('')
 const previewUrl = ref('')
 // Die Bearbeitung geschieht vor dem Upload und damit vor der Personenprüfung. So beziehen sich
 // Einwilligungs-Markierungen immer auf genau die Pixel, die später veröffentlicht werden.
 const pendingEditorFile = ref<File | null>(null)
+watch([phase, pendingEditorFile], () => { emit('started', pendingEditorFile.value !== null || (phase.value !== 'idle' && phase.value !== 'failed')) })
 // Die zuletzt übernommene lokale Datei bleibt nur während dieser Bearbeitungssitzung im Browser.
 // So ist der Bildeditor nicht nur beim ersten Dateiauswahldialog erreichbar: vor der
 // Personenprüfung kann der Ausschnitt jederzeit erneut geändert werden. Das Ergebnis wird als

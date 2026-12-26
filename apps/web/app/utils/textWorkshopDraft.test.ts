@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from './apiClient'
-import { resolveStoredDraft, splitObservations, storedDraftText, textDraftKey } from './textWorkshopDraft'
+import { opensItself, resolveStoredDraft, splitObservations, storedDraftText, textDraftKey } from './textWorkshopDraft'
 
 const DRAFT_ID = '10000000-1000-4000-8000-000000000001'
 const payload = { communicationGoal: 'inform', factsText: '', observation: 'lokal', selectedProfile: 'lebendig_sportlich', selectedPlatforms: ['instagram'], maxCharactersOverride: '' }
@@ -67,5 +67,28 @@ describe('splitObservations', () => {
     expect(parts.every((part) => part.length <= 500)).toBe(true)
     expect(parts.join(' ')).toBe(text)
     expect(splitObservations('')).toEqual([])
+  })
+})
+
+describe('opensItself', () => {
+  const own = ['angefragt']
+
+  it('opens the suggestion that was requested here', () => {
+    expect(opensItself({ id: 'angefragt', status: 'ready' }, own)).toBe(true)
+    expect(opensItself({ id: 'angefragt', status: 'pending' }, own)).toBe(false)
+  })
+
+  it('opens the post when the same input already led to one', () => {
+    expect(opensItself({ id: 'frueher', status: 'accepted' }, own)).toBe(true)
+  })
+
+  // Dieselben Angaben fuehren zur selben Sitzung; deren neueste Runde kann eine nie uebernommene Ueberarbeitung sein.
+  it('leaves a rewrite nobody accepted for a click, because it would replace the text of the post', () => {
+    expect(opensItself({ id: 'ueberarbeitung', status: 'ready' }, own)).toBe(false)
+  })
+
+  it('opens nothing when nothing was requested here', () => {
+    expect(opensItself({ id: 'angefragt', status: 'accepted' }, [])).toBe(false)
+    expect(opensItself(null, own)).toBe(false)
   })
 })

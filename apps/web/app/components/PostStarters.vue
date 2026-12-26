@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { anchorScopes, canUsePermissionAtScope } from '../modules/registry'
 import { textDraftKey, storedDraftText } from '../utils/textWorkshopDraft'
 import { idsWithPost } from '../utils/occasionPosts'
 import { occasionLink, postOccasions } from '../utils/postOccasions'
@@ -8,13 +9,14 @@ import { occasionLink, postOccasions } from '../utils/postOccasions'
 const session = await useSession()
 const activeScope = await useActiveScope()
 const { organization, scope, organizationTimezone: timezone } = activeScope
+const { entries: moduleEntries } = await useScopeModules()
 const { recentMatches, dates, loading, failed, ready } = useStartSchedule(activeScope)
 
 const occasions = computed(() => {
   const organizationScope = organization.value
   const selected = scope.value
   if (!organizationScope || !selected) return []
-  const canWrite = (target: typeof selected) => useCan('post.create', { organizationId: target.organizationId, departmentId: target.departmentId ?? undefined, teamId: target.teamId ?? undefined })
+  const canWrite = (target: typeof selected) => canUsePermissionAtScope(moduleEntries.value, anchorScopes(organizationScope, target), target, 'post.create')
   return postOccasions(recentMatches.value, dates.value, timezone.value).flatMap((occasion) => {
     const to = occasionLink(occasion, organizationScope, selected, canWrite)
     return to ? [{ ...occasion, to }] : []
