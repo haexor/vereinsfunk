@@ -1,56 +1,64 @@
 <script setup lang="ts">
-import { MediaAssetSummarySchema, type MediaAssetSummary } from '@vereinsfunk/contracts'
+import { textDraftKey, storedDraftText } from '../utils/textWorkshopDraft'
+import { idsWithPost } from '../utils/occasionPosts'
+import { occasionLink, postOccasions } from '../utils/postOccasions'
 
-// Womit ein neuer Beitrag beginnen kann: ein Anlass aus dem Kalender oder ein Bild, das es schon gibt.
-const api = useApiClient()
-const { organizationId, departmentId, teamId, organizationTimezone } = await useActiveScope()
-const onlyMine = ref(false)
-const assets = ref<MediaAssetSummary[]>([])
-const loading = ref(false)
-const failed = ref(false)
+// Erster Schritt eines neuen Beitrags: Anlass waehlen. Jede Wahl ist eine Adresse, der zweite Schritt
+// (PostComposer) liest daraus, womit er beginnt.
+const session = await useSession()
+const activeScope = await useActiveScope()
+const { organization, scope, organizationTimezone: timezone } = activeScope
+const { recentMatches, dates, loading, failed, ready } = useStartSchedule(activeScope)
 
-const { ready } = useScopedLoad(() => `${organizationId.value}:${departmentId.value}:${teamId.value}:${onlyMine.value}`, async (_key, isLatest) => {
-  assets.value = []
-  failed.value = false
-  if (!organizationId.value) return
-  loading.value = true
-  try {
-    // reviewedOnly: Ein Bild ohne abgeschlossene Personen-Pruefung lehnt die Textwerkstatt ab.
-    const loaded = await api.request('/v1/media-assets', {
-      query: { organizationId: organizationId.value, departmentId: departmentId.value ?? undefined, teamId: teamId.value ?? undefined, mimeTypePrefix: 'image/', reviewedOnly: true, createdBy: onlyMine.value ? 'me' : undefined },
-    }, MediaAssetSummarySchema.array())
-    if (isLatest()) assets.value = loaded.filter((asset) => asset.signedUrl)
-  } catch {
-    if (isLatest()) failed.value = true
-  } finally {
-    if (isLatest()) loading.value = false
-  }
+const occasions = computed(() => {
+  const organizationScope = organization.value
+  const selected = scope.value
+  if (!organizationScope || !selected) return []
+  const canWrite = (target: typeof selected) => useCan('post.create', { organizationId: target.organizationId, departmentId: target.departmentId ?? undefined, teamId: target.teamId ?? undefined })
+  return postOccasions(recentMatches.value, dates.value, timezone.value).flatMap((occasion) => {
+    const to = occasionLink(occasion, organizationScope, selected, canWrite)
+    return to ? [{ ...occasion, to }] : []
+  })
 })
-await ready
 
-function dayLabel(iso: string): string {
-  return new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', timeZone: organizationTimezone.value }).format(new Date(iso))
+const startedText = ref('')
+watch(scope, (selected) => {
+  startedText.value = import.meta.client && session.value && selected ? storedDraftText(localStorage.getItem(textDraftKey(session.value.userId, selected))) : ''
+}, { immediate: true })
+
+// Nur ein Hinweis: Schlaegt die Abfrage fehl, fehlt er, nicht der Anlass.
+const written = ref(new Set<string>())
+const { begin } = useLatestRequest()
+async function markWritten() {
+  const isLatest = begin()
+  written.value = new Set()
+  const selected = scope.value
+  if (!selected || !occasions.value.length) return
+  const idsOf = (kind: 'fixture' | 'event') => occasions.value.filter((occasion) => occasion.kind === kind).map((occasion) => occasion.id)
+  const found = await Promise.all([
+    idsWithPost(useSupabaseClient(), selected.organizationId, 'fixture_id', idsOf('fixture')),
+    idsWithPost(useSupabaseClient(), selected.organizationId, 'club_event_id', idsOf('event')),
+  ])
+  if (isLatest()) written.value = new Set(found.flatMap((ids) => [...(ids ?? [])]))
 }
+watch(occasions, () => { void markWritten().catch(() => undefined) })
+await ready
 </script>
 
 <template>
-  <div class="space-y-6">
-    <ContentSuggestionList :organization-id="organizationId" :department-id="departmentId" :team-id="teamId" :timezone="organizationTimezone" />
-    <section class="card p-5" aria-labelledby="starter-media">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="starter-media" class="font-display text-lg font-bold">Mit einem vorhandenen Bild beginnen</h2>
-        <label class="flex min-h-11 items-center gap-2 text-sm"><input v-model="onlyMine" type="checkbox" class="rounded border-border" /> Nur meine</label>
-      </div>
-      <p v-if="loading" class="mt-3 text-sm text-muted-foreground">Bilder werden geladen …</p>
-      <p v-else-if="failed" role="alert" class="mt-3 text-sm text-destructive">Die Bilder konnten nicht geladen werden. Bitte lade die Seite neu.</p>
-      <EmptyState v-else-if="!assets.length">Hier erscheinen Bilder, sobald ihre Personen-Prüfung abgeschlossen ist.</EmptyState>
-      <ul v-else class="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-6">
-        <li v-for="asset in assets" :key="asset.id">
-          <NuxtLink :to="`/erstellen?mediaAssetId=${asset.id}`" class="focus-ring block overflow-hidden rounded-xl border border-border">
-            <img :src="asset.signedUrl!" :alt="`Bild vom ${dayLabel(asset.createdAt)} verwenden`" loading="lazy" class="aspect-square w-full object-cover transition hover:opacity-85" />
-          </NuxtLink>
-        </li>
-      </ul>
-    </section>
+  <div>
+    <p v-if="failed" role="alert" class="mb-4 text-sm text-destructive">Die Spiele und Termine konnten nicht geladen werden. Du kannst trotzdem frei schreiben.</p>
+    <p v-if="loading" class="mb-4 text-sm text-muted-foreground">Spiele und Termine werden geladen …</p>
+    <ul class="card divide-y divide-border overflow-hidden">
+      <li v-if="startedText">
+        <ListRow class="min-w-0" title="Angefangenen Beitrag weiterschreiben" :detail="startedText.length > 80 ? `${startedText.slice(0, 80)} …` : startedText" action="Weiter" to="/erstellen?weiter=1" />
+      </li>
+      <li v-for="occasion in occasions" :key="occasion.key">
+        <ListRow :title="occasion.title" :detail="occasion.detail" :action="occasion.action" :to="occasion.to">
+          <template v-if="written.has(occasion.id)" #note>, hat schon einen Beitrag</template>
+        </ListRow>
+      </li>
+      <li><ListRow title="Etwas anderes" detail="Eigenes Thema, ohne Termin" action="Schreiben" to="/erstellen?neu=1" /></li>
+    </ul>
   </div>
 </template>

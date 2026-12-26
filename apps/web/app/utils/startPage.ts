@@ -75,6 +75,8 @@ export function sortTasks(tasks: readonly StartTask[]): StartTask[] {
 
 export const UpcomingFixtureSchema = z.object({
   id: z.uuid(),
+  department_id: z.uuid().nullable(),
+  team_id: z.uuid().nullable(),
   opponent_name: z.string().nullable(),
   own_team_label: z.string().nullable(),
   kickoff_at: z.string(),
@@ -84,13 +86,15 @@ export const UpcomingFixtureSchema = z.object({
 })
 export const PlayedFixtureSchema = UpcomingFixtureSchema
   .omit({ venue_name: true, kickoff_time_confirmed: true })
-  .extend({ is_home: z.boolean(), department_id: z.uuid().nullable(), team_id: z.uuid().nullable(), home_score: z.int(), away_score: z.int() })
+  .extend({ is_home: z.boolean(), home_score: z.int(), away_score: z.int() })
 /** Auswertung eines Spiels; null, wenn die Person die Mannschaft im PlayerBoard nicht oeffnen kann. */
 export function matchAnalysisPath(match: { id: string; team_id: string | null }, teams: readonly { id: string }[]): string | null {
   return teams.some((team) => team.id === match.team_id) ? `/playerboard/spiele/${match.id}?team=${match.team_id}` : null
 }
 export const UpcomingEventSchema = z.object({
   id: z.uuid(),
+  department_id: z.uuid().nullable(),
+  team_id: z.uuid().nullable(),
   title: z.string(),
   starts_at: z.string(),
   all_day: z.boolean(),
@@ -103,6 +107,7 @@ export interface UpcomingDate {
   day: string
   title: string
   detail: string
+  source: { kind: 'fixture' | 'event'; id: string; departmentId: string | null; teamId: string | null }
 }
 
 export const UPCOMING_LIMIT = 3
@@ -138,14 +143,16 @@ export function upcomingDates(
     ...rows.events.map((row) => ({
       sort: `${localDateKey(new Date(row.starts_at), timeZone)}T${row.all_day ? '' : time(row.starts_at)}`,
       date: {
-        key: `event:${row.id}`, day: formatDay(row.starts_at, timeZone), title: row.title,
+        key: `event:${row.id}`, source: { kind: 'event' as const, id: row.id, departmentId: row.department_id, teamId: row.team_id },
+        day: formatDay(row.starts_at, timeZone), title: row.title,
         detail: join(!row.all_day && time(row.starts_at), row.location_name),
       },
     })),
     ...rows.fixtures.map((row) => ({
       sort: `${localDateKey(new Date(row.kickoff_at), timeZone)}T${row.kickoff_time_confirmed ? time(row.kickoff_at) : ''}`,
       date: {
-        key: `fixture:${row.id}`, day: formatDay(row.kickoff_at, timeZone), title: matchTitle(row),
+        key: `fixture:${row.id}`, source: { kind: 'fixture' as const, id: row.id, departmentId: row.department_id, teamId: row.team_id },
+        day: formatDay(row.kickoff_at, timeZone), title: matchTitle(row),
         detail: join(row.kickoff_time_confirmed ? time(row.kickoff_at) : 'Uhrzeit offen', row.venue_name ?? (row.is_home === null ? null : row.is_home ? 'zu Hause' : 'auswärts')),
       },
     })),

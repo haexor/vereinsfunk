@@ -25,6 +25,25 @@ const StoredDraftSchema = z.object({
 type StoredDraft = z.infer<typeof StoredDraftSchema>
 export type RestorableTextWorkshopDraft = Pick<StoredDraft, 'serverDraftId' | 'synced'> & { payload: Omit<StoredDraft, 'serverDraftId' | 'synced' | 'contentText'> }
 
+type DraftScope = { departmentId: string | null; teamId: string | null }
+export function draftScopeKey(scope: DraftScope | null): string {
+  return scope?.teamId ? `${scope.departmentId}:${scope.teamId}` : scope?.departmentId ?? 'org'
+}
+/** Ablage des angefangenen Beitrags im Browser, je Person und Gruppe. */
+export function textDraftKey(userId: string, scope: DraftScope & { organizationId: string }): string {
+  return `vf:text-draft:${userId}:${scope.organizationId}:${draftScopeKey(scope)}`
+}
+
+/** Der angefangene Text im Browser; leer, wenn es nichts weiterzuschreiben gibt. */
+export function storedDraftText(raw: string | null): string {
+  try {
+    const { contentText, observation } = StoredDraftSchema.parse(JSON.parse(raw ?? ''))
+    return (contentText ?? observation).trim()
+  } catch {
+    return ''
+  }
+}
+
 /**
  * Waehlt, womit die Textwerkstatt weitermacht. Ist der lokale Stand vollstaendig gesichert, zaehlt
  * der Server: der Entwurf kann inzwischen an einem anderen Geraet geaendert oder in der

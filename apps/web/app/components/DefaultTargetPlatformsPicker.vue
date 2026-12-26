@@ -28,7 +28,7 @@ function setOwn(own: boolean) {
   ownValue.value = own ? [] : null
 }
 // 'plaintext' ist exklusiv (primitives.ts, createTextGenerationSession) -- ohne diesen Ausschluss
-// liesse sich hier eine Vorgabe wie ['plaintext', 'instagram'] anhaken, die erstellen.vue beim
+// liesse sich hier eine Vorgabe wie ['plaintext', 'instagram'] anhaken, die PostComposer.vue beim
 // Laden ueber resolveExclusivePlatforms stillschweigend auf 'plaintext' reduziert (Review PR #181).
 function toggle(platform: SocialPlatform) {
   if (ownValue.value === null) return

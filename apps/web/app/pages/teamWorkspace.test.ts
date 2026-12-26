@@ -25,18 +25,18 @@ describe('Mannschaft als Arbeitsbereich', () => {
     ['pages/assistent.vue', "${scopeInput.value.teamId ?? ''}`"],
     ['pages/stilprofile.vue', 'watch([activeDepartmentId, activeTeamId]'],
     ['pages/bildkomposition.vue', 'watch([activeLevel, activeDepartmentId, activeTeamId]'],
-    ['pages/erstellen.vue', "${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async"],
+    ['components/PostComposer.vue', "${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async"],
   ])('%s laedt beim Wechsel der Mannschaft neu', (page, key) => {
     expect(read(page)).toContain(key)
   })
 
   it('trennt Entwuerfe und Anhaenge in der Textwerkstatt nach Mannschaft', () => {
-    const page = read('pages/erstellen.vue')
-    expect(page).toContain("scope.value?.teamId ? `${scope.value.departmentId}:${scope.value.teamId}` : scope.value?.departmentId ?? 'org'")
-    expect(page).toContain('${scope.value.organizationId}:${scopeKey.value}` : null)')
+    const page = read('components/PostComposer.vue')
+    // Den Schluessel selbst prueft utils/textWorkshopDraft.test.ts.
+    expect(page).toContain('textDraftKey(session.value.userId, scope.value)')
     expect(page).toContain('body: { organizationId, departmentId, teamId, payload }')
     expect(page).toContain('departmentId: scope.value.departmentId, teamId: scope.value.teamId, communicationGoal')
-    for (const component of ['PhotoAttachmentList', 'MediaAttachmentUpload', 'PhotoLayoutGallery']) {
+    for (const component of ['PhotoAttachmentList', 'MediaAttachmentUpload', 'PhotoArrangement']) {
       const tag = page.slice(page.indexOf(`<${component} `)).split('/>')[0]
       expect(tag, component).toContain('${scopeKey}`')
       expect(tag, component).toContain(':team-id="scope.teamId"')
@@ -54,8 +54,7 @@ describe('Mannschaft als Arbeitsbereich', () => {
     const layouts = read('components/PhotoLayoutGallery.vue')
     expect(layouts).toContain("props.teamId ? 'team' : 'department', props.departmentId, props.teamId ?? undefined")
     expect(layouts).toContain('teamId: props.teamId ?? undefined, presetId: preset.id')
-    const suggestions = read('components/ContentSuggestionList.vue')
-    expect(suggestions).toMatch(/content-suggestions`, \{ query: \{ teamId: teamId \?\? undefined/)
+    expect(read('components/ReviewedImagePicker.vue')).toContain('teamId: props.teamId ?? undefined, mimeTypePrefix')
   })
 
   it('zeigt im Umschalter waehlbare Mannschaften und im Kontomenue die eigene Rolle dort', () => {

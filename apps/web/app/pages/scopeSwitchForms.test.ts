@@ -31,7 +31,7 @@ describe('Formularzustand beim Bereichswechsel', () => {
   })
 
   it('schreibt in der Textwerkstatt nur den juengsten Bereich', () => {
-    const workshop = page('erstellen.vue')
+    const workshop = page('../components/PostComposer.vue')
     expect(workshop).toContain('restoringDraft = true; isCurrentScope = scopeRuns.begin();')
     expect(workshop.match(/const isLatest = isCurrentScope\n/g)?.length).toBeGreaterThanOrEqual(5)
     expect(workshop).toContain('if (!isLatest()) return\n    platforms.value = response')
@@ -44,8 +44,8 @@ describe('Formularzustand beim Bereichswechsel', () => {
 
 describe('Entwurf der Textwerkstatt', () => {
   it('speichert beim Verlassen nur, was seit dem Laden geaendert wurde, und immer unter derselben ID', () => {
-    const workshop = page('erstellen.vue')
-    expect(workshop).toContain('if (!explicit && !required && !draftChanged()) return false')
+    const workshop = page('../components/PostComposer.vue')
+    expect(workshop).toContain('if (!required && !draftChanged()) return false')
     expect(workshop).toContain('JSON.stringify({ ...draftPayload(), serverDraftId: serverDraftId.value, synced: !draftChanged() })')
     expect(workshop).toContain('async function applyDraft({ serverDraftId: id, payload, synced }')
     expect(workshop).toContain('  serverDraftId.value = id\n')

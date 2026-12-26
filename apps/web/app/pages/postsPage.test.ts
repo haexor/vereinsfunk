@@ -36,12 +36,34 @@ describe('Beitraege', () => {
 })
 
 describe('Beitrag erstellen', () => {
-  it('bietet Anlaesse und vorhandene Medien an, solange noch nichts begonnen ist', () => {
-    expect(read('pages/erstellen.vue')).toMatch(/<PostStarters v-if="[^"]*!contentText[^"]*!additionalMediaAssetIds.length[^"]*"/)
+  it('fragt ohne Angabe in der Adresse zuerst nach dem Anlass', () => {
+    const page = read('pages/erstellen.vue')
+    expect(page).toContain('const isChoosing = Object.keys(useRoute().query).length === 0')
+    expect(page).toContain('<PostComposer v-else />')
     const starters = read('components/PostStarters.vue')
-    expect(starters).toContain('reviewedOnly: true')
-    expect(starters).toContain('<ContentSuggestionList')
-    expect(starters).toContain('`/erstellen?mediaAssetId=${asset.id}`')
+    for (const to of ['/erstellen?weiter=1', '/erstellen?neu=1']) expect(starters).toContain(`to="${to}"`)
+  })
+
+  it('oeffnet nur einen hier angeforderten Vorschlag von selbst, denn ein Link allein legt keinen Beitrag an', () => {
+    const composer = read('components/PostComposer.vue')
+    expect(composer).toContain("if (!opensWhenReady || (status !== 'ready' && status !== 'accepted')) return\n  opensWhenReady = false\n  void acceptCandidate()")
+    expect(composer.match(/opensWhenReady = true/g)).toHaveLength(2)
+    expect(composer).toMatch(/isAccepted = false;[^\n]*opensWhenReady = false/)
+  })
+
+  it('behaelt Fotos und Eingaben, wenn das Schreiben fehlschlaegt', () => {
+    expect(read('components/PostComposer.vue')).toContain('<div v-show="!isWriting && !candidateFinished && !isRewriting"')
+  })
+
+  it('zeigt eine fehlende Pflichtangabe, statt sie unter "Mehr einstellen" zu verstecken', () => {
+    const composer = read('components/PostComposer.vue')
+    expect(composer).toContain('asksForPlatforms.value = !selectedPlatforms.value.length')
+    expect(composer).toContain('if (!selectedPlatforms.value.length) { asksForPlatforms.value = true;')
+    expect(composer).toContain("if (maxCharacters === 'invalid') { settingsOpen.value = true;")
+  })
+
+  it('bietet nur gepruefte Bilder aus dem Bereich an', () => {
+    expect(read('components/ReviewedImagePicker.vue')).toContain('reviewedOnly: true')
   })
 
   it('oeffnet einen Vorschlag auf derselben Seite als neuen Beitrag', () => {

@@ -126,6 +126,14 @@ Prüfung: pgTAP für zwei Kanäle auf einmal und für Aufheben gegen gleichzeiti
 - `/erstellen`: Anlass aus letztem Spiel, nächsten Terminen oder frei, dann ein paar Sätze und Bild. Stilprofil, Länge und Ähnliches liegen unter „Mehr einstellen“ mit den Vorgaben der Gruppe.
 - Der Vorschlag öffnet die Beitragsseite. Der Überarbeitungswunsch an die KI bleibt neben der direkten Änderung.
 
+Umsetzung des Erstellens:
+
+- `/erstellen` ohne Angabe fragt nach dem Anlass (`PostStarters`), mit Angabe öffnet sich das Formular (`PostComposer`). Beide Schritte haben eigene Adressen, `?neu=1` steht für ein eigenes Thema, `?weiter=1` für den angefangenen Text im Browser.
+- Die Anlässe kommen aus `useStartSchedule` statt aus den Anlassvorschlägen der API. Diese galten nur 48 Stunden nach und 3 Tage vor einem Spiel und fehlten auf Vereinsebene. Gibt es schon einen Beitrag, steht es dabei. Der Endpunkt `content-suggestions` samt „Vorschlag verwerfen“ hat damit im Web keinen Aufrufer mehr.
+- Ein auf der Seite angeforderter Vorschlag wird sofort übernommen und öffnet die Beitragsseite. Ein Link auf einen fertigen Vorschlag legt keinen Beitrag an, dort braucht es einen Klick.
+- Beim Neuschreiben eines Beitrags zählt nur der Wunsch. Vorher legte ein Stilwechsel an dieser Stelle einen zweiten Beitrag an.
+- Nicht enthalten: ein Ergebnisbild in Vereinsfarben, wie es der Entwurf zeigte.
+
 Prüfung: pgTAP für neue Version, mitgenommene Medien, entwertete Freigabe und gleichzeitige Änderung. `erstellen.vue` liegt danach unter 500 Zeilen.
 
 ## Betrieb und Wiederherstellung

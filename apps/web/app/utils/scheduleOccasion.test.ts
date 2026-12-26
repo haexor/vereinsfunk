@@ -30,6 +30,6 @@ describe('scheduleOccasion', () => {
   })
 
   it('names the source and its state in the club timezone', () => {
-    expect(occasionSourceLabel(OCCASION, 'Europe/Berlin')).toBe('aus dem Spielplan · Stand 20.10.2026, 06:00')
+    expect(occasionSourceLabel(OCCASION, 'Europe/Berlin')).toBe('Aus dem Spielplan · Stand 20.10.2026, 06:00')
   })
 })

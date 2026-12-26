@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/vue'
+import { idsWithPost } from '../utils/occasionPosts'
 import { localDateKey } from '../utils/memberDates'
 
 const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organizationTimezone: timezone } = await useActiveScope()
@@ -147,20 +148,9 @@ async function loadMonth(isLatest: () => boolean) {
 
   const fixtures = (fixturesResult.data ?? []) as CalendarFixture[]
   const events = (eventsResult.data ?? []) as CalendarClubEvent[]
-  // Ein Termin hat einen Beitrag, sobald einer daran haengt: aus /v1/submissions oder aus der
-  // Textwerkstatt (eine Sitzung mit uebernommenem Kandidaten, also mit post_id).
-  async function idsWithSubmission(column: 'fixture_id' | 'club_event_id', ids: string[]): Promise<Set<string> | null> {
-    if (!ids.length) return new Set()
-    const [submissions, sessions] = await Promise.all([
-      supabase.from('submissions').select(column).eq('organization_id', organizationId).in(column, ids),
-      supabase.from('composition_sessions').select(column).eq('organization_id', organizationId).not('post_id', 'is', null).in(column, ids),
-    ])
-    if (submissions.error || sessions.error) return null
-    return new Set([...(submissions.data ?? []), ...(sessions.data ?? [])].map((row) => (row as Record<string, string>)[column]!))
-  }
   const [fixtureIdsWithSubmission, eventIdsWithSubmission] = await Promise.all([
-    idsWithSubmission('fixture_id', fixtures.map((fixture) => fixture.id)),
-    idsWithSubmission('club_event_id', events.map((event) => event.id)),
+    idsWithPost(supabase, organizationId, 'fixture_id', fixtures.map((fixture) => fixture.id)),
+    idsWithPost(supabase, organizationId, 'club_event_id', events.map((event) => event.id)),
   ])
   if (!isLatest()) return
   if (!fixtureIdsWithSubmission || !eventIdsWithSubmission) {

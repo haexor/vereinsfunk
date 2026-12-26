@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from './apiClient'
-import { resolveStoredDraft, splitObservations } from './textWorkshopDraft'
+import { resolveStoredDraft, splitObservations, storedDraftText, textDraftKey } from './textWorkshopDraft'
 
 const DRAFT_ID = '10000000-1000-4000-8000-000000000001'
 const payload = { communicationGoal: 'inform', factsText: '', observation: 'lokal', selectedProfile: 'lebendig_sportlich', selectedPlatforms: ['instagram'], maxCharactersOverride: '' }
@@ -38,6 +38,24 @@ describe('resolveStoredDraft', () => {
     const draft = await resolveStoredDraft(JSON.stringify({ communicationGoal: 'inform', contentText: 'alt', selectedProfile: 'x' }), serverRow)
 
     expect(draft).toMatchObject({ serverDraftId: null, synced: false, payload: { observation: 'alt', selectedPlatforms: [], maxCharactersOverride: '' } })
+  })
+})
+
+describe('textDraftKey', () => {
+  it('trennt Entwuerfe nach Person, Verein, Abteilung und Mannschaft', () => {
+    const key = (departmentId: string | null, teamId: string | null) => textDraftKey('p', { organizationId: 'v', departmentId, teamId })
+    expect([key(null, null), key('a', null), key('a', 'm')]).toEqual(['vf:text-draft:p:v:org', 'vf:text-draft:p:v:a', 'vf:text-draft:p:v:a:m'])
+  })
+})
+
+describe('storedDraftText', () => {
+  it('nennt den angefangenen Text, auch aus frueheren Versionen', () => {
+    expect(storedDraftText(JSON.stringify({ ...payload, observation: '  Heute war Training  ' }))).toBe('Heute war Training')
+    expect(storedDraftText(JSON.stringify({ communicationGoal: 'inform', contentText: 'alt', selectedProfile: 'x' }))).toBe('alt')
+  })
+
+  it('bietet nichts an, wenn nichts geschrieben oder der Stand unlesbar ist', () => {
+    expect([null, '{', JSON.stringify({ ...payload, observation: ' ' })].map(storedDraftText)).toEqual(['', '', ''])
   })
 })
 

@@ -92,7 +92,10 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `PostProgress` | Stand eines Beitrags | vier Stationen; bei einem abgelehnten Beitrag weglassen | `components/PostProgress.vue` |
 | `PostSchedule` | Beitrag einplanen oder verschieben | Kanäle und Zeit zum Antippen, eigene Zeit nur auf Wunsch; Zeiten in der Zeitzone des Vereins | `components/PostSchedule.vue` |
 | `PostTextForm` | Titel und Text eines Beitrags ändern | zählt die Zeichen, sagt vorher, wenn eine neue Freigabe nötig wird | `components/PostTextForm.vue` |
-| `PostStarters` | Anfang eines neuen Beitrags | Anlässe und vorhandene Bilder; nur zeigen, solange nichts begonnen ist | `components/PostStarters.vue` |
+| `PostStarters` | Erster Schritt eines neuen Beitrags | letzte Spiele, nächste Termine, eigenes Thema; jede Wahl ist ein Link | `components/PostStarters.vue` |
+| `PostComposer` | Zweiter Schritt: erzählen, Bild, schreiben lassen | alles mit einer Vorgabe liegt unter „Mehr einstellen“; Pflichtangaben ohne Vorgabe stehen offen im Formular | `components/PostComposer.vue` |
+| `PlatformChoice` | Plattformen eines Beitrags wählen | gesperrte bleiben sichtbar, der Grund steht darunter | `components/PlatformChoice.vue` |
+| `ReviewedImagePicker` | Vorhandenes Bild wählen | nur Bilder mit abgeschlossener Personen-Prüfung | `components/ReviewedImagePicker.vue` |
 | `KpiCard` | Eine Kennzahl | optional Symbol (nicht auf dem Telefon) und Trend | `components/KpiCard.vue` |
 | `UsageBar` | Verbrauch gegen eine Grenze | ohne Grenze nur der Wert | `components/UsageBar.vue` |
 | `PlatformIcon` | Zeichen einer Zielplattform | Farbe der Plattform | `components/PlatformIcon.vue` |

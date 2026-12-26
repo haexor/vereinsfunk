@@ -5,12 +5,12 @@ import { z } from 'zod'
 import { selectableAtLevel } from '../utils/scopeSelection'
 
 // Plan 047, PR 1: "Diese Fotos zu einem Bild zusammenfügen" -- eingebettet direkt nach
-// PhotoAttachmentList.vue in erstellen.vue. mediaAssetIds wird nach erfolgreicher Komposition auf
+// PhotoAttachmentList.vue in PostComposer.vue. mediaAssetIds wird nach erfolgreicher Komposition auf
 // genau ein Element (die neue, komponierte media_asset_id) verdichtet, PR 0 bleibt dafuer
 // unveraendert nutzbar. PhotoAttachment.vue/PhotoAttachmentList.vue selbst bleiben unangetastet
 // (PR 0s eigene Entscheidung) -- sie koennen ein von aussen gesetztes, bereits fertiges Foto nicht
 // hydrieren (ihr `phase`-Zustand kennt nur den eigenen Upload-Ablauf). composedPreview ist deshalb
-// eine EIGENE Anzeige, die erstellen.vue anstelle von PhotoAttachmentList einblendet, statt zu
+// eine EIGENE Anzeige, die PostComposer.vue anstelle von PhotoAttachmentList einblendet, statt zu
 // versuchen, deren Slots von aussen auf das komponierte Foto umzubiegen.
 const props = defineProps<{ organizationId: string; departmentId: string; teamId?: string | null }>()
 const mediaAssetIds = defineModel<string[]>('mediaAssetIds', { required: true })
@@ -66,7 +66,7 @@ async function composeLayout(preset: PhotoLayoutPreset) {
     mediaAssetIds.value = [response.mediaAssetId]
     composedPreview.value = { mediaAssetId: response.mediaAssetId, signedUrl: response.signedUrl }
   } catch (thrown) {
-    // Dieselben drei Fehlercodes wie beim Absenden der Textwerkstatt-Sitzung selbst (erstellen.vue,
+    // Dieselben drei Fehlercodes wie beim Absenden der Textwerkstatt-Sitzung selbst (PostComposer.vue,
     // createCandidate) -- die Personen-Pruefung eines angehaengten Fotos kann sich seit dem
     // Anhaengen geaendert haben (2026081802, invalidate_people_review_on_face_change).
     const code = (thrown as { data?: { error?: string } })?.data?.error

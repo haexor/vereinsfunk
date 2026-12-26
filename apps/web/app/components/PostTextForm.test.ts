@@ -27,7 +27,7 @@ describe('changing the text on the post page', () => {
   })
 
   it('opens the post after a suggestion is accepted instead of sending it for approval unseen', () => {
-    const create = read('../pages/erstellen.vue')
+    const create = read('./PostComposer.vue')
     expect(create).not.toContain('request-approval')
     expect(create).toContain('await navigateTo(`/beitraege/${accepted.postId}`)')
   })
