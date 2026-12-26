@@ -19,8 +19,11 @@ const offset = ref(0)
 const loading = ref(true)
 const loadError = ref('')
 const isForbidden = ref(false)
-const filter = ref<PeopleFilter>(filterFromQuery(route.query.filter))
-watch(filter, (value) => { void router.replace({ query: { ...route.query, filter: filterToQuery(value) } }) })
+// Allein die Adresse traegt den Filter, damit auch ein Klick im Menue ihn zuruecksetzt.
+const filter = computed<PeopleFilter>({
+  get: () => filterFromQuery(route.query.filter),
+  set: (value) => { void router.replace({ query: { ...route.query, filter: filterToQuery(value) } }) },
+})
 const query = ref('')
 const search = refDebounced(query, 250)
 const includeLeft = ref(false)

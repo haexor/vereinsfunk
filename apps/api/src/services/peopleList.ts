@@ -119,6 +119,14 @@ export async function loadPeopleList(
   const rolesOfPerson = (person: PersonRow) => rolesOfAccount(person.profile_id).filter((role) =>
     isOwnGroup(person, role) || !linked.get(person.profile_id)!.some((other) => isOwnGroup(other, role)))
 
+  // Wer ausgetreten ist, hat nur Zugang, wenn das Konto nicht das eines gebliebenen Geschwisterkindes ist.
+  const hasAccess = (person: PersonRow) => {
+    if (person.profile_id === null || !accounts.has(person.profile_id)) return false
+    const siblings = linked.get(person.profile_id)!.filter((other) => other.status !== 'left')
+    if (person.status !== 'left' || siblings.length === 0) return true
+    return memberships.some((role) => role.userId === person.profile_id && isOwnGroup(person, role) && !siblings.some((other) => isOwnGroup(other, role)))
+  }
+
   const shownPeople = people.filter((person) => isChosen({ departmentId: person.department_id, teamId: person.team_id }) || rolesOfPerson(person).some(isChosen))
   const accountIds = [...visible.keys()].filter((userId) => !linked.has(userId) && rolesOfAccount(userId).some(isChosen))
   const current = shownPeople.filter((person) => person.status !== 'left')
@@ -136,7 +144,7 @@ export async function loadPeopleList(
   const entries: Entry[] = [
     ...shownPeople.map((person) => ({
       personId: person.id, accountId: person.profile_id, name: `${person.first_name} ${person.last_name}`, departmentId: person.department_id, teamId: person.team_id,
-      hasAccess: person.profile_id !== null && accounts.has(person.profile_id), hasLeft: person.status === 'left',
+      hasAccess: hasAccess(person), hasLeft: person.status === 'left',
       roles: toRoles(rolesOfPerson(person)), consent: consents.get(person.id) ?? null, sortKey: `${person.last_name} ${person.first_name} ${person.id}`,
     })),
     ...accountIds.map((userId) => {

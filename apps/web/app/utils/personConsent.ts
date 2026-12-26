@@ -45,7 +45,8 @@ function missingText(record: StoredConsent | null, person: Pick<Person, 'isMinor
 
 /** Ueberschrift und Satz der Karte: der Stand und woraus er sich ergibt. */
 export function consentSummary({ state, record, openRequest }: PersonConsent, person: Pick<Person, 'isMinor'>, now: Date): { title: string; text: string } {
-  const details = record ? scopeText(record) : ''
+  const asked = openRequest && `eschickt an ${openRequest.recipientEmail} am ${day(openRequest.lastSentAt)}. Der Link gilt bis ${day(openRequest.expiresAt)}.`
+  const details = [record && scopeText(record), asked && `Neue Anfrage g${asked}`].filter(Boolean).join(' ')
   switch (state) {
     case 'allowed': return { title: 'Darf gezeigt werden', text: details }
     case 'limited': return { title: 'Nur eingeschränkt', text: details }
@@ -53,9 +54,7 @@ export function consentSummary({ state, record, openRequest }: PersonConsent, pe
     case 'not_yet_valid': return { title: record ? `Gilt ab ${day(record.validFrom)}` : 'Gilt noch nicht', text: details }
     case 'requested': return {
       title: 'Angefragt, noch keine Antwort',
-      text: openRequest
-        ? `Geschickt an ${openRequest.recipientEmail} am ${day(openRequest.lastSentAt)}. Der Link gilt bis ${day(openRequest.expiresAt)}.`
-        : missingText(null, person, now),
+      text: asked ? `G${asked}` : missingText(null, person, now),
     }
     case 'refused': return { title: 'Darf nicht gezeigt werden', text: record?.revokedAt ? `Widerrufen am ${day(record.revokedAt)}.` : 'Die Anfrage wurde abgelehnt.' }
     case 'missing': return { title: 'Einwilligung fehlt', text: missingText(record, person, now) }
@@ -64,20 +63,23 @@ export function consentSummary({ state, record, openRequest }: PersonConsent, pe
 
 /**
  * Was zum Stand passt, das Naheliegende zuerst. Geaendert wird nur eine Papiererklaerung, denn dort uebertraegt der
- * Verein selbst, was auf dem Formular steht; neben eine digitale Einwilligung kommt ein eigenes Formular.
+ * Verein selbst, was auf dem Formular steht; neben eine digitale Einwilligung kommt ein eigenes Formular, ebenso
+ * wenn noch die Eltern unterschrieben haben und die Person inzwischen erwachsen ist.
  */
-export function consentActions(consent: PersonConsent, person: Pick<DirectoryPerson, 'departmentId'>): ConsentAction[] {
+export function consentActions(consent: PersonConsent, person: Pick<DirectoryPerson, 'departmentId' | 'isMinor'>): ConsentAction[] {
   // Eine Anfrage gehoert der Abteilung der Person; ohne sie lehnt die API ab.
-  return actionsOf(consent).filter((action) => action !== 'request' || person.departmentId !== null)
+  return actionsOf(consent, person.isMinor)
+    .flatMap((action): ConsentAction[] => (action === 'request' && consent.openRequest ? ['resend', 'request'] : [action]))
+    .filter((action) => action !== 'request' || person.departmentId !== null)
 }
 
-function actionsOf({ state, record, canManage }: PersonConsent): ConsentAction[] {
+function actionsOf({ state, record, canManage }: PersonConsent, isMinor: boolean): ConsentAction[] {
   if (!canManage) return []
-  const form: ConsentAction = record?.origin === 'paper' ? 'change' : 'paper'
+  const form: ConsentAction = record?.origin === 'paper' && (isMinor || record.signerRole !== 'guardian') ? 'change' : 'paper'
   switch (state) {
     case 'missing':
-    case 'refused': return ['paper', 'request']
-    case 'requested': return ['paper', 'resend']
+    case 'refused':
+    case 'requested': return ['paper', 'request']
     case 'expiring': return ['paper', 'request', 'revoke']
     case 'limited': return [form, 'request', 'revoke']
     case 'allowed':
@@ -97,7 +99,7 @@ export function startValues(form: ConsentForm, consent: PersonConsent, person: P
     namingAllowed: namingAllowed ?? false,
     signedAt: form === 'change' ? known?.signedAt ?? '' : '',
     guardianConfirmed: form === 'change' && (known?.guardianConfirmed ?? false),
-    recipientEmail: person.isMinor ? '' : person.email ?? '',
+    recipientEmail: person.isMinor || consent.openRequest ? '' : person.email ?? '',
     file: null,
   }
 }
@@ -153,6 +155,12 @@ const ERRORS: Readonly<Record<string, string>> = {
   invalid_file_type: 'Bitte ein PDF oder ein Foto wählen (JPEG, PNG oder WEBP).',
 }
 export const consentErrorMessage = (code: string | undefined, fallback: string) => ERRORS[code ?? ''] ?? fallback
+
+/** Ob nach der Person in der bisher geladenen Liste noch jemand offen ist; sonst muss die naechste Seite her. */
+export function hasLaterOpenPerson(open: readonly PersonListItem[], personId: string): boolean {
+  const at = open.findIndex((item) => item.personId === personId)
+  return at >= 0 && open.slice(at + 1).some((item) => item.consent !== 'requested')
+}
 
 /** Die naechste Person mit offener Einwilligung, nach dem Ende wieder von vorn. Wer schon gefragt wurde, wartet auf Antwort. */
 export function nextOpenPerson(open: readonly PersonListItem[], personId: string): PersonListItem | null {

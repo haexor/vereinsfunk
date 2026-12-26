@@ -9,6 +9,10 @@ describe('PhotoAttachment', () => {
     expect(component).toContain('@update:open="(open: boolean) => { if (open) void loadConsents() }"')
   })
 
+  it('names the person a consent belongs to', () => {
+    expect(component).toContain("row.personName ?? row.signerName ?? 'Unbenannt'")
+  })
+
   it('takes the upload result from the shared upload flow instead of re-reading media_assets', () => {
     expect(component).toContain('uploadMediaAsset(api')
     expect(component).not.toContain(".from('media_assets')")

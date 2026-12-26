@@ -1,6 +1,6 @@
 import type { PersonListItem, PersonRecord } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { consentActions, consentSummary, nextOpenPerson, paperRequest, startValues, submitProblem, type ConsentFormValues } from './personConsent'
+import { consentActions, consentSummary, hasLaterOpenPerson, nextOpenPerson, paperRequest, startValues, submitProblem, type ConsentFormValues } from './personConsent'
 
 type Consent = NonNullable<PersonRecord['consent']>
 type Stored = NonNullable<Consent['record']>
@@ -38,6 +38,12 @@ describe('consentSummary', () => {
     expect(consentSummary(consent({ state: 'requested' }), child, new Date()).text).toBe('Fotos bleiben intern, bis die Eltern zugestimmt haben.')
   })
 
+  it('mentions an open request next to a consent that still applies', () => {
+    const openRequest = { recipientEmail: 'eltern@example.org', lastSentAt: '2026-12-20T12:00:00Z', expiresAt: '2027-01-03T12:00:00Z' } as Consent['openRequest']
+    expect(consentSummary(consent({ state: 'expiring', record: stored(), openRequest }), child, new Date()).text)
+      .toBe('Gilt für Social Media: Fotos und Videos, mit Namen. Unterschrieben am 1.9.2026. Neue Anfrage geschickt an eltern@example.org am 20.12.2026. Der Link gilt bis 3.1.2027.')
+  })
+
   it('does not call an adult a child', () => {
     expect(consentSummary(consent(), adult, new Date()).text).toBe('Fotos bleiben intern, bis die Person zugestimmt hat.')
   })
@@ -47,7 +53,6 @@ describe('consentActions', () => {
   it.each([
     ['missing', null, ['paper', 'request']],
     ['refused', null, ['paper', 'request']],
-    ['requested', null, ['paper', 'resend']],
     ['expiring', stored(), ['paper', 'request', 'revoke']],
     ['allowed', stored(), ['change', 'revoke']],
     // Den Umfang einer digitalen Einwilligung hat die Person gewaehlt: daneben kommt ein Formular, geaendert wird sie nicht.
@@ -62,9 +67,21 @@ describe('consentActions', () => {
     expect(consentActions(consent({ canManage: false }), child)).toEqual([])
   })
 
+  it('offers to send an open request again, whatever else applies', () => {
+    const openRequest = { id: 'request-1' } as Consent['openRequest']
+    expect(consentActions(consent({ state: 'requested', openRequest }), child)).toEqual(['paper', 'resend', 'request'])
+    expect(consentActions(consent({ state: 'expiring', record: stored(), openRequest }), child)).toEqual(['paper', 'resend', 'request', 'revoke'])
+  })
+
+  // Die Unterschrift der Eltern bleibt, wie sie ist; wer erwachsen ist, unterschreibt ein eigenes Formular.
+  it('asks an adult for a new form instead of changing the one of the parents', () => {
+    expect(consentActions(consent({ state: 'allowed', record: stored() }), adult)).toEqual(['paper', 'revoke'])
+    expect(consentActions(consent({ state: 'allowed', record: stored({ signerRole: 'self' }) }), adult)).toEqual(['change', 'revoke'])
+  })
+
   // Die Anfrage gehoert der Abteilung der Person; ohne sie lehnt die API ab.
   it('does not offer an email without a department', () => {
-    expect(consentActions(consent(), { departmentId: null })).toEqual(['paper'])
+    expect(consentActions(consent(), { ...child, departmentId: null })).toEqual(['paper'])
   })
 })
 
@@ -80,6 +97,10 @@ describe('startValues', () => {
   it('asks for social media by email and knows only the address of an adult', () => {
     expect(startValues('request', consent(), adult)).toMatchObject({ purposes: ['social_media'], recipientEmail: 'jo@example.org' })
     expect(startValues('request', consent(), child).recipientEmail).toBe('')
+  })
+
+  it('leaves the address empty for a second request', () => {
+    expect(startValues('request', consent({ state: 'requested', openRequest: { id: 'request-1' } as Consent['openRequest'] }), adult).recipientEmail).toBe('')
   })
 
   it('does not ask for less than what already applies', () => {
@@ -131,6 +152,12 @@ describe('nextOpenPerson', () => {
     expect(nextOpenPerson(list, 'a')?.personId).toBe('b')
     expect(nextOpenPerson(list, 'c')?.personId).toBe('a')
     expect(nextOpenPerson(list, 'x')?.personId).toBe('a')
+  })
+
+  it('knows when the next page of the list is needed', () => {
+    expect(hasLaterOpenPerson([item('a'), item('b')], 'a')).toBe(true)
+    expect(hasLaterOpenPerson([item('a'), item('b', 'requested')], 'a')).toBe(false)
+    expect(hasLaterOpenPerson([item('a')], 'x')).toBe(false)
   })
 
   it('skips who has already been asked and never returns the current person', () => {

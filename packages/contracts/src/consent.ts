@@ -52,6 +52,9 @@ export const ConsentRecordSchema = z.object({
   createdAt: z.iso.datetime({ offset: true }),
 })
 
+/** Zeile der Liste: personName, weil die Unterschrift oft von den Eltern stammt oder kein Name erfasst ist. */
+export const ConsentListItemSchema = ConsentRecordSchema.extend({ personName: z.string().nullable() })
+
 // Multipart-Felder fuer POST /v1/consents (Datei separat, wie CreateBrandAssetRequestSchema).
 // scopeStructured kommt als JSON-Zeichenkette an (multipart kennt nur Strings) und wird vor dieser
 // Validierung bereits geparst -- siehe apps/api.

@@ -38,6 +38,8 @@ const startForm = () => {
 }
 const editing = ref(false)
 const form = ref(startForm())
+// Ein Abgleich kann ein Austrittsdatum bringen, ohne den Status zu aendern: dann muss es sichtbar bleiben.
+const showsLeftAt = computed(() => form.value.status === 'left' || props.person.leftAt !== null)
 const saving = ref(false)
 const saveError = ref('')
 
@@ -58,7 +60,7 @@ async function save() {
       body: {
         firstName: form.value.firstName.trim(), lastName: form.value.lastName.trim(), departmentId: target.departmentId, teamId: target.teamId,
         birthYear: form.value.birthYear ? Number(form.value.birthYear) : null, ...(form.value.birthYear ? {} : { isMinor: form.value.isMinor }),
-        email: form.value.email.trim() || null, status: form.value.status, joinedAt: form.value.joinedAt || null, leftAt: form.value.status === 'left' ? form.value.leftAt || null : null,
+        email: form.value.email.trim() || null, status: form.value.status, joinedAt: form.value.joinedAt || null, leftAt: showsLeftAt.value ? form.value.leftAt || null : null,
       },
     }, DirectoryPersonSchema)
     editing.value = false
@@ -99,7 +101,7 @@ async function save() {
       <label><span class="mb-1 block text-sm font-semibold">Dabei seit</span>
         <input v-model="form.joinedAt" type="date" class="focus-ring min-h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" />
       </label>
-      <label v-if="form.status === 'left'"><span class="mb-1 block text-sm font-semibold">Ausgetreten am</span>
+      <label v-if="showsLeftAt"><span class="mb-1 block text-sm font-semibold">Ausgetreten am</span>
         <input v-model="form.leftAt" type="date" class="focus-ring min-h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" />
       </label>
       <p v-if="saveError" role="alert" class="text-sm text-destructive">{{ saveError }}</p>

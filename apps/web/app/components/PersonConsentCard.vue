@@ -5,7 +5,7 @@ import type { ActiveScope } from '../composables/useScope'
 import { ApiRequestError } from '../utils/apiClient'
 import { CONSENT_PURPOSE_OPTIONS } from '../utils/consentPurposes'
 import {
-  MEDIA_KIND_OPTIONS, consentActions, consentErrorMessage, consentSummary, nextOpenPerson, paperRequest, requestBody, startValues, submitProblem,
+  MEDIA_KIND_OPTIONS, consentActions, consentErrorMessage, consentSummary, hasLaterOpenPerson, nextOpenPerson, paperRequest, requestBody, startValues, submitProblem,
   type ConsentAction, type ConsentForm, type PersonConsent,
 } from '../utils/personConsent'
 
@@ -20,6 +20,7 @@ const LABELS: Readonly<Record<ConsentAction, string>> = {
 }
 
 const summary = computed(() => consentSummary(props.consent, props.person, new Date()))
+const labelOf = (action: ConsentAction) => (action === 'request' && props.consent.openRequest ? 'An andere Adresse senden' : LABELS[action])
 const actions = computed(() => consentActions(props.consent, props.person))
 const form = ref<ConsentForm | null>(null)
 const values = ref(startValues('paper', props.consent, props.person))
@@ -43,10 +44,16 @@ async function findNext() {
   const { scope, person } = props
   if (scope?.organizationId !== person.organizationId) return
   try {
-    const { items } = await api.request(`/v1/organizations/${scope.organizationId}/people`, {
-      query: { departmentId: scope.departmentId ?? undefined, teamId: scope.teamId ?? undefined, filter: 'consent_open' },
+    const load = (offset: number) => api.request(`/v1/organizations/${scope.organizationId}/people`, {
+      query: { departmentId: scope.departmentId ?? undefined, teamId: scope.teamId ?? undefined, filter: 'consent_open', offset },
     }, PeopleListResponseSchema)
-    next.value = nextOpenPerson(items, person.id)
+    let page = await load(0)
+    const open = [...page.items]
+    while (page.hasMore && !hasLaterOpenPerson(open, person.id)) {
+      page = await load(open.length)
+      open.push(...page.items)
+    }
+    next.value = nextOpenPerson(open, person.id)
   } catch {
     // Der Weg zur naechsten Person ist eine Abkuerzung; ohne sie bleibt die Liste.
     next.value = null
@@ -181,7 +188,7 @@ const pickFile = (event: Event) => { values.value.file = (event.target as HTMLIn
       <p role="status" class="text-sm text-success" :class="notice ? 'mt-4' : ''">{{ notice }}</p>
       <div v-if="actions.length" class="mt-4 flex flex-wrap gap-2">
         <NuxtLink v-if="notice && next" :to="`/personen/${next.personId}`" replace class="focus-ring inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white">Weiter mit {{ next.name }}</NuxtLink>
-        <ShadcnButton v-for="(action, index) in actions" :key="action" type="button" class="min-h-11" :variant="index === 0 && action !== 'change' && !(notice && next) ? 'default' : 'outline'" :disabled="busy" @click="start(action)">{{ LABELS[action] }}</ShadcnButton>
+        <ShadcnButton v-for="(action, index) in actions" :key="action" type="button" class="min-h-11" :variant="index === 0 && action !== 'change' && !(notice && next) ? 'default' : 'outline'" :disabled="busy" @click="start(action)">{{ labelOf(action) }}</ShadcnButton>
       </div>
       <p v-if="consent.canManage && !person.departmentId" class="mt-3 text-xs text-muted-foreground">Per E-Mail anfragen geht erst, wenn die Person zu einer Abteilung gehört.</p>
     </template>

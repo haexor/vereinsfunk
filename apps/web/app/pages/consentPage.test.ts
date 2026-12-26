@@ -42,10 +42,20 @@ describe('Person mit Einwilligung und Angaben', () => {
     expect(details).toContain('...(form.value.birthYear ? {} : { isMinor: form.value.isMinor })')
   })
 
+  it('loescht ein gespeichertes Austrittsdatum nicht unbemerkt', () => {
+    expect(details).toContain("const showsLeftAt = computed(() => form.value.status === 'left' || props.person.leftAt !== null)")
+    expect(details).toContain('leftAt: showsLeftAt.value ? form.value.leftAt || null : null')
+    expect(details).toContain('<label v-if="showsLeftAt">')
+  })
+
+  it('sucht die naechste Person ueber alle Seiten der Liste', () => {
+    expect(card).toContain('while (page.hasMore && !hasLaterOpenPerson(open, person.id))')
+  })
+
   it('leitet die alten Adressen in die Mitgliederliste um', () => {
     expect(read('./einwilligungen.vue')).toContain("redirect: '/mitglieder?filter=einwilligung'")
     expect(read('./verzeichnis.vue')).toContain("redirect: '/mitglieder'")
-    expect(read('./mitglieder/index.vue')).toContain("filterFromQuery(route.query.filter)")
+    expect(read('./mitglieder/index.vue')).toContain('get: () => filterFromQuery(route.query.filter)')
   })
 })
 

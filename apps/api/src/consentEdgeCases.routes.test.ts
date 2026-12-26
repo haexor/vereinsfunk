@@ -87,3 +87,63 @@ describe('POST /v1/consents mit Abteilung statt Person', () => {
     expect((await upload('90000000-1000-4000-8000-000000000099', organizationManagerRoleProvider)).statusCode).toBe(404)
   })
 })
+
+describe('POST /v1/consents, wenn schon ein Formular hinterlegt ist', () => {
+  async function upload(fields: Record<string, string>) {
+    const updates: { values: Record<string, unknown>; filters: unknown[][] }[] = []
+    const audited: Record<string, unknown>[] = []
+    const update = (values: Record<string, unknown>) => {
+      const filters: unknown[][] = []
+      updates.push({ values, filters })
+      const query: Record<string, unknown> = {
+        select: () => query, then: (resolve: (value: unknown) => unknown) => resolve({ data: [{ id: CONSENT_ID }], error: null }),
+        ...Object.fromEntries(['eq', 'is', 'neq', 'or'].map((name) => [name, (...args: unknown[]) => { filters.push([name, ...args]); return query }])),
+      }
+      return query
+    }
+    const service = {
+      from: (table: string) => {
+        if (table === 'consent_records') return { insert: (row: Record<string, unknown>) => chain({ data: consentRow({ id: row.id, directory_person_id: PERSON_ID }), error: null }), update }
+        return { insert: async (row: Record<string, unknown>) => { audited.push(row); return { error: null } } }
+      },
+    } as unknown as SupabaseClient
+    const user = { from: (table: string) => chain({ data: table === 'directory_people' ? { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, is_minor: false } : [], error: null }) } as unknown as SupabaseClient
+    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => user, forService: () => service } })
+    const boundary = '----vereinsfunkConsentReplaceBoundary'
+    const all = { organizationId: ORGANIZATION_ID, directoryPersonId: PERSON_ID, scopeStructured: JSON.stringify(scopeStructured), signedAt: '2026-09-01', signerRole: 'self', guardianConfirmed: 'false', ...fields }
+    const body = Object.entries(all).map(([name, value]) => `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`).join('')
+    const response = await app.inject({
+      method: 'POST', url: '/v1/consents', headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}`, 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: `${body}--${boundary}--\r\n`,
+    })
+    return { response, updates, audited }
+  }
+
+  // Sonst gaelte ein altes, weiter gefasstes Formular neben dem neuen weiter.
+  it('replaces the live paper forms signed earlier, and nothing else', async () => {
+    const { response, updates, audited } = await upload({})
+    expect(response.statusCode).toBe(201)
+    expect(updates).toHaveLength(1)
+    const { id } = response.json() as { id: string }
+    expect(updates[0]!.values).toEqual({ superseded_by: id })
+    expect(updates[0]!.filters).toEqual(expect.arrayContaining([
+      ['eq', 'organization_id', ORGANIZATION_ID], ['eq', 'directory_person_id', PERSON_ID], ['eq', 'origin', 'paper'], ['neq', 'id', id],
+      ['is', 'superseded_by', null], ['is', 'revoked_at', null], ['or', 'signed_at.is.null,signed_at.lte.2026-09-01'],
+    ]))
+    expect(audited).toContainEqual(expect.objectContaining({ action: 'consent.registered', metadata: { supersedes: [CONSENT_ID] } }))
+  })
+
+  it('keeps them while the new form does not count yet', async () => {
+    expect((await upload({ signedAt: '2099-01-01' })).updates).toEqual([])
+    expect((await upload({ signerRole: 'guardian', guardianConfirmed: 'false' })).updates).toEqual([])
+  })
+})
+
+describe('GET /v1/consents', () => {
+  it('names the person, because the signer is often a parent or not recorded', async () => {
+    const service = { from: (table: string) => chain({ data: table === 'directory_people' ? [{ id: PERSON_ID, first_name: 'Juna', last_name: 'Becker' }] : [consentRow({ directory_person_id: PERSON_ID }), consentRow()], error: null }) } as unknown as SupabaseClient
+    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => service } })
+    const response = await app.inject({ method: 'GET', url: `/v1/consents?organizationId=${ORGANIZATION_ID}`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+    expect((response.json() as { personName: string | null }[]).map((row) => row.personName)).toEqual(['Juna Becker', null])
+  })
+})
