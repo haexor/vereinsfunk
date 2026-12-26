@@ -73,6 +73,8 @@ describe('personConsentState', () => {
 
     expect(state([ended('2026-01-01T00:00:00Z'), revoked])).toBe('refused')
     expect(state([ended('2026-09-01T00:00:00Z'), revoked])).toBe('missing')
+    // Es zaehlt der Tag des Widerrufs, nicht der der Einwilligung.
+    expect(state([ended('2026-07-15T00:00:00Z'), revoked])).toBe('refused')
   })
 
   it('shows an open request only without a usable consent', () => {

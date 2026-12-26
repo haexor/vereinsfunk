@@ -30,7 +30,7 @@ export function personConsentState(records: readonly PersonConsentRow[], person:
 
   if (person.hasOpenRequest) return 'requested'
   const latest = (dates: string[]) => Math.max(-Infinity, ...dates.map((date) => Date.parse(date)))
-  const refusedAt = latest([...records.filter((row) => row.superseded_by === null && row.revoked_at !== null).map((row) => row.created_at), ...(person.declinedAt ? [person.declinedAt] : [])])
+  const refusedAt = latest([...records.flatMap((row) => (row.superseded_by === null && row.revoked_at !== null ? [row.revoked_at] : [])), ...(person.declinedAt ? [person.declinedAt] : [])])
   return refusedAt > latest(live.map((row) => row.created_at)) ? 'refused' : 'missing'
 }
 
