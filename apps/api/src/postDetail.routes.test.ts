@@ -139,6 +139,22 @@ describe('GET /v1/posts/:id', () => {
     ])
   })
 
+  it('lets the text change until the post is planned, a new suggestion only before a person changed it', async () => {
+    const may = async (status: string, options: Parameters<typeof load>[0] = {}) => {
+      const { canChangeText, canRewrite, canSubmit } = (await load({ roles: ['editor'], ...options, visibleRows: { posts: { ...post, status }, ...options.visibleRows } })).response.json()
+      return { canChangeText, canRewrite, canSubmit }
+    }
+    const written = (type: string) => ({ visibleRows: { post_versions: [{ ...(visible.post_versions as Rows[])[0], created_by_type: type }] } })
+
+    expect(await may('draft_ready', written('llm'))).toEqual({ canChangeText: true, canRewrite: true, canSubmit: true })
+    expect(await may('draft_ready', written('user'))).toEqual({ canChangeText: true, canRewrite: false, canSubmit: true })
+    expect(await may('awaiting_approval', written('llm'))).toEqual({ canChangeText: true, canRewrite: false, canSubmit: false })
+    expect(await may('approved')).toMatchObject({ canChangeText: true, canSubmit: false })
+    expect(await may('scheduled')).toMatchObject({ canChangeText: false })
+    expect(await may('published')).toMatchObject({ canChangeText: false })
+    expect(await may('draft_ready', { roles: ['viewer'] })).toEqual({ canChangeText: false, canRewrite: false, canSubmit: false })
+  })
+
   it('lets editors continue a post that came back, but not one waiting for approval', async () => {
     const roles = ['department_admin']
     const returned = await load({ roles, visibleRows: { posts: { ...post, status: 'changes_requested' } } })

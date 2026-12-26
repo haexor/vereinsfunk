@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { ZodError } from 'zod'
-import { AnthropicStructuredContentGenerator, ContentGenerationError, OpenAiCompatibleStructuredContentGenerator, TEXT_PROMPT_TEMPLATE_VERSION, createTextGroundedContentBrief, type StructuredContentGenerator } from '@vereinsfunk/content-engine'
+import { AnthropicStructuredContentGenerator, ContentGenerationError, OpenAiCompatibleStructuredContentGenerator, TEXT_PROMPT_TEMPLATE_VERSION, createTextGroundedContentBrief, withHashtags, type StructuredContentGenerator } from '@vereinsfunk/content-engine'
 import { deriveTextGenerationMaxOutputTokens, providerSendsTemperature, StoredSourceMaterialSchema, StyleProfileSnapshotSchema, UuidSchema, type GeneratedPost, type WorkflowPayload } from '@vereinsfunk/contracts'
 import type { WorkerEnvironment } from '@vereinsfunk/config'
 import { createLogger } from '@vereinsfunk/observability'
@@ -108,7 +108,7 @@ export class TextGenerationExecutor {
         const revisionInstruction = candidate.revision_instruction ? `${candidate.revision_instruction} ${correction}` : correction
         post = await generator.generateText({ ...generationArgs, revisionInstruction })
       }
-      await this.repository.markReady(candidate.id, session.id, candidate.lease_token, post, { providerConfigurationId: provider.id, providerModelId: provider.model, providerParameterHash: parameterHash(provider, session, maxOutputTokens), promptTemplateVersion: TEXT_PROMPT_TEMPLATE_VERSION })
+      await this.repository.markReady(candidate.id, session.id, candidate.lease_token, withHashtags(post, session.max_characters), { providerConfigurationId: provider.id, providerModelId: provider.model, providerParameterHash: parameterHash(provider, session, maxOutputTokens), promptTemplateVersion: TEXT_PROMPT_TEMPLATE_VERSION })
     } catch (error) {
       // Nur ein Schema-Fehler am gespeicherten Material ist hier deterministisch; alles Unbekannte
       // (etwa ein PostgREST-503 beim Speichern nach einem bereits bezahlten Provider-Aufruf) wird

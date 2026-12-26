@@ -313,10 +313,10 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
       if (accepted.error.message.includes('invalid_status')) return reply.code(409).send({ error: 'invalid_status', correlationId: request.id })
       throw accepted.error
     }
+    // An idempotent re-accept only returns the version ID; composition_sessions.post_id is the
+    // stable fallback once any candidate of the session has been accepted.
+    const postId = z.object({ postId: UuidSchema.optional() }).parse(accepted.data).postId ?? session.data.post_id
     if (draftId) {
-      // An idempotent re-accept only returns the version ID; composition_sessions.post_id is the
-      // stable fallback once any candidate of the session has been accepted.
-      const postId = z.object({ postId: UuidSchema.optional() }).parse(accepted.data).postId ?? session.data.post_id
       if (postId) {
         let update = service.from('text_workshop_drafts').update({ post_id: postId })
           .eq('id', draftId)
@@ -332,6 +332,6 @@ export function registerTextWorkshopRoutes(app: FastifyInstance, context: ApiRou
         if (linked.error) throw linked.error
       }
     }
-    return reply.send(accepted.data)
+    return reply.send({ ...accepted.data, postId })
   })
 }

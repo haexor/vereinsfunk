@@ -1,0 +1,74 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { describe, expect, it } from 'vitest'
+import { DEPARTMENT_ID, ORGANIZATION_ID, USER_ID, chain, signAccessToken, startApp } from './testSupport.js'
+
+const POST_ID = '62000000-0000-4000-8000-000000000001'
+const VERSION_ID = '62000000-0000-4000-8000-000000000002'
+const NEW_VERSION_ID = '62000000-0000-4000-8000-000000000003'
+
+async function change(options: { payload?: object; roles?: readonly string[]; rpcError?: string; isVisible?: boolean } = {}) {
+  const calls: unknown[] = []
+  const app = await startApp({
+    roleProvider: { rolesForScope: async () => (options.roles ?? ['contributor']) as never },
+    supabaseClients: {
+      forUser: () => ({
+        from: () => chain({ data: options.isVisible === false ? null : { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: null }, error: null }),
+        rpc: async (name: string, args: unknown) => { calls.push([name, args]); return options.rpcError ? { data: null, error: { message: options.rpcError } } : { data: NEW_VERSION_ID, error: null } },
+      }) as unknown as SupabaseClient,
+      forService: () => { throw new Error('a text is changed with the rights of the person') },
+    },
+  })
+  const response = await app.inject({
+    method: 'POST', url: `/v1/posts/${POST_ID}/versions`, payload: { expectedVersionId: VERSION_ID, title: ' Heimsieg ', caption: ' Neuer Text ', ...options.payload },
+    headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` },
+  })
+  return { response, calls }
+}
+
+describe('changing the text of a post', () => {
+  it('creates a new version', async () => {
+    const { response, calls } = await change()
+    expect(response.statusCode).toBe(201)
+    expect(response.json()).toEqual({ postVersionId: NEW_VERSION_ID })
+    expect(calls).toEqual([['change_post_text', { target_post_id: POST_ID, expected_version_id: VERSION_ID, new_title: 'Heimsieg', new_caption: 'Neuer Text' }]])
+  })
+
+  it('needs a text and the right to write', async () => {
+    const empty = await change({ payload: { caption: '  ' } })
+    const viewer = await change({ roles: ['viewer'] })
+    const hidden = await change({ isVisible: false })
+    expect([empty, viewer, hidden].map(({ response }) => response.statusCode)).toEqual([400, 403, 404])
+    expect([...empty.calls, ...viewer.calls, ...hidden.calls]).toEqual([])
+  })
+
+  it.each([
+    ['insufficient_permission', 403, 'forbidden'],
+    ['not_found', 404, 'not_found'],
+    ['version_not_current', 409, 'version_not_current'],
+    ['invalid_status', 409, 'invalid_status'],
+    ['invalid_text', 422, 'invalid_text'],
+  ])('answers %s with %i', async (rpcError, statusCode, error) => {
+    const { response } = await change({ rpcError })
+    expect(response.statusCode).toBe(statusCode)
+    expect(response.json()).toMatchObject({ error })
+  })
+})
+
+describe('accepting a suggestion', () => {
+  it('names the post again when the suggestion was already accepted', async () => {
+    const app = await startApp({
+      roleProvider: { rolesForScope: async () => ['contributor'] as never },
+      supabaseClients: {
+        forUser: () => ({
+          from: (table: string) => chain({ data: table === 'generation_candidates' ? { organization_id: ORGANIZATION_ID, composition_session_id: VERSION_ID } : { department_id: DEPARTMENT_ID, team_id: null, post_id: POST_ID }, error: null }),
+        }) as unknown as SupabaseClient,
+        forService: () => ({
+          rpc: async () => ({ data: { postVersionId: VERSION_ID, alreadyAccepted: true }, error: null }),
+          from: () => chain({ data: [], error: null }),
+        }) as unknown as SupabaseClient,
+      },
+    })
+    const response = await app.inject({ method: 'POST', url: `/v1/text-workshop/candidates/${NEW_VERSION_ID}/accept`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+    expect(response.json()).toMatchObject({ postId: POST_ID, alreadyAccepted: true })
+  })
+})
