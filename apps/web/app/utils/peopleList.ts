@@ -37,7 +37,7 @@ export function personLine(person: PersonListItem, organization: SessionScope, c
     const name = scopeId === ownId || scopeId === chosenId ? null : groupName(organization, scopeId)
     return name ? `${roleLabels[role]} (${name})` : roleLabels[role]
   })
-  return [person.hasLeft ? 'Ausgetreten' : null, person.invited ? 'Eingeladen' : null, place, roles.join(', ')].filter(Boolean).join(' · ')
+  return [person.hasLeft ? 'Ausgetreten' : null, person.invited ? 'Eingeladen' : null, person.accessExpired ? 'Zugang abgelaufen' : null, place, roles.join(', ')].filter(Boolean).join(' · ')
 }
 
 /** Gruppen, in denen jemand Personen anlegen darf; der Wert ist der von fromScopeSelection(). */

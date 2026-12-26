@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(19);
 
 -- 2026122605: Zugang fuer jede Person, die der Einladende im Verzeichnis sieht, nicht nur fuer den Kader.
 set local role postgres;
@@ -84,6 +84,28 @@ select lives_ok($$select public.accept_invitation('sam')$$, 'a second account ca
 set local role postgres;
 select is((select profile_id from public.directory_people where id = 'b1000000-2000-4000-8000-000000000004'), 'b1000000-0000-4000-8000-000000000004'::uuid,
   'negative: accepting never replaces the account a person already has');
+
+-- Ein Konto, das in der Gruppe schon eine Aufgabe hat, laesst sich nicht einladen, aber verbinden:
+-- etwa das der Eltern mit dem zweiten Kind.
+insert into public.directory_people (id, organization_id, department_id, team_id, first_name, last_name) values
+  ('b1000000-2000-4000-8000-000000000005', 'b1000000-1000-4000-8000-000000000001', 'b1000000-1100-4000-8000-000000000001', 'b1000000-1200-4000-8000-000000000001', 'Ben', 'Eigene');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'b1000000-0000-4000-8000-000000000003', true);
+select throws_ok($$select public.connect_person_account('b1000000-2000-4000-8000-000000000005', 'mia@pgtap-access.local')$$,
+  'P0001', 'insufficient_permission', 'negative: a player cannot connect anyone');
+select set_config('request.jwt.claim.sub', 'b1000000-0000-4000-8000-000000000002', true);
+select throws_ok($$select public.connect_person_account('b1000000-2000-4000-8000-000000000002', 'mia@pgtap-access.local')$$,
+  'P0001', 'insufficient_permission', 'negative: a coach cannot connect a person of another team');
+select throws_ok($$select public.connect_person_account('b1000000-2000-4000-8000-000000000005', 'viewer@pgtap-access.local')$$,
+  'P0001', 'account_not_found', 'negative: an account outside the own team looks like an unknown one');
+select throws_ok($$select public.connect_person_account('b1000000-2000-4000-8000-000000000005', 'nobody@pgtap-access.local')$$,
+  'P0001', 'account_not_found', 'negative: an unknown address');
+select is(public.connect_person_account('b1000000-2000-4000-8000-000000000005', ' Mia@pgtap-access.local '), 'b1000000-0000-4000-8000-000000000003'::uuid,
+  'a coach connects a sibling with the account the team already knows');
+select throws_ok($$select public.connect_person_account('b1000000-2000-4000-8000-000000000005', 'coach@pgtap-access.local')$$,
+  'P0001', 'person_has_account', 'negative: an account is never replaced');
+set local role postgres;
+select is((select count(*)::integer from public.directory_people where profile_id = 'b1000000-0000-4000-8000-000000000003'), 2, 'both children keep the account');
 
 select * from finish();
 rollback;

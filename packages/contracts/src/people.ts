@@ -34,6 +34,8 @@ export const PersonListItemSchema = z.object({
   hasLeft: z.boolean(),
   // Offene Einladung, die die anfragende Person sehen darf.
   invited: z.boolean(),
+  // Es gab Zugang, aber jede Frist ist abgelaufen.
+  accessExpired: z.boolean(),
   // Nur Aufgaben auf Ebenen, auf denen die anfragende Person sie auch vergeben oder entziehen darf.
   roles: z.array(z.object({ scope: ScopeLevelSchema, scopeId: UuidSchema, role: RoleSchema })),
   // null: kein Recht darauf, keine Verzeichnisperson oder ausgetreten.
@@ -43,7 +45,7 @@ export const PersonListItemSchema = z.object({
 export const PeopleListResponseSchema = z.object({
   items: z.array(PersonListItemSchema),
   hasMore: z.boolean(),
-  // Offene Einladungen der gewaehlten Gruppe, die zu keiner sichtbaren Person gehoeren; unabhaengig von Suche und Filter.
+  // Offene Einladungen der gewaehlten Gruppe, die in keiner Zeile oben stehen: ohne Person oder von jemandem, der ausgetreten ist; unabhaengig von Suche und Filter.
   looseInvitations: z.array(InvitationSchema),
   // Zaehlen die gewaehlte Gruppe, unabhaengig von Suche und Filter. consentOpen null: Einwilligungen nicht sichtbar.
   counts: z.object({ all: z.int().min(0), consentOpen: z.int().min(0).nullable(), withAccess: z.int().min(0) }),
@@ -72,6 +74,9 @@ export const AccountRecordSchema = z.object({
   // Einzige Person ohne Konto mit derselben E-Mail-Adresse.
   suggestedPerson: z.object({ id: UuidSchema, name: z.string().min(1) }).nullable(),
 })
+
+/** Verbindet eine Person mit einem Konto, das in einer Gruppe des Anfragenden schon eine Aufgabe hat. */
+export const ConnectPersonAccountRequestSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email()) })
 
 /** Eine Person mit Zugang und dem Stand ihrer Einwilligung. Wer sie nicht sehen darf, bekommt dieselbe Antwort wie bei einer unbekannten. */
 export const PersonRecordSchema = z.object({

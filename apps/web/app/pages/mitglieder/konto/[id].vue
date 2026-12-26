@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AccountRecordSchema, DirectoryPersonSchema, type AccountRecord, type DirectoryPerson } from '@vereinsfunk/contracts'
 import { ApiRequestError } from '../../../utils/apiClient'
-import { accessErrorMessage } from '../../../utils/personAccess'
+import { accessErrorMessage, placeLabel } from '../../../utils/personAccess'
 
 // Plan 061: ein Konto mit Zugang, zu dem es im Verzeichnis (noch) keine Person gibt.
 const route = useRoute()
@@ -35,9 +35,15 @@ const { ready, reload } = useScopedLoad(() => `${organizationId.value}|${account
 })
 await ready
 
+// Zwei Personen koennen gleich heissen: Gruppe und Geburtsjahr unterscheiden sie.
+function detailOf(person: DirectoryPerson): string {
+  const scope = person.teamId ? 'team' : person.departmentId ? 'department' : 'organization'
+  return [placeLabel(organization.value, scope, person.teamId ?? person.departmentId ?? person.organizationId), person.birthYear ? `Jahrgang ${person.birthYear}` : null].filter(Boolean).join(', ')
+}
+
 const chosenId = ref('')
 watch(account, (value) => { chosenId.value = value?.suggestedPerson?.id ?? '' }, { immediate: true })
-const options = computed(() => [{ label: 'Personen ohne Konto', items: people.value.map((person) => ({ value: person.id, label: `${person.firstName} ${person.lastName}` })) }])
+const options = computed(() => [{ label: 'Personen ohne Konto', items: people.value.map((person) => ({ value: person.id, label: `${person.firstName} ${person.lastName}`, description: detailOf(person) })) }])
 const connecting = ref(false)
 const connectError = ref('')
 
@@ -45,7 +51,7 @@ async function connect() {
   const person = people.value.find((item) => item.id === chosenId.value)
   if (!person || !account.value) return
   if (!(await confirmAction({
-    title: `Gehört das Konto ${person.firstName} ${person.lastName}?`,
+    title: `Gehört das Konto ${person.firstName} ${person.lastName} (${detailOf(person)})?`,
     description: `Konto und Person stehen danach in einer Zeile. Du kannst sie wieder trennen.${person.isMinor ? ' Beiträge dieses Kontos gelten dann als von Minderjährigen verfasst.' : ''}`,
     action: 'Verbinden',
     isHarmless: true,

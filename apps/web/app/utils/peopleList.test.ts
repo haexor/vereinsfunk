@@ -11,7 +11,7 @@ const club = {
   ],
 } as unknown as SessionScope
 const chosen = (departmentId: string | null = null, teamId: string | null = null) => ({ organizationId: 'verein', departmentId, teamId })
-const person = (over: Partial<PersonListItem> = {}): PersonListItem => ({ personId: 'p', accountId: null, name: 'Sam', departmentId: 'fussball', teamId: 'u13', hasAccess: false, hasLeft: false, invited: false, roles: [], consent: null, ...over })
+const person = (over: Partial<PersonListItem> = {}): PersonListItem => ({ personId: 'p', accountId: null, name: 'Sam', departmentId: 'fussball', teamId: 'u13', hasAccess: false, hasLeft: false, invited: false, accessExpired: false, roles: [], consent: null, ...over })
 
 describe('personLine', () => {
   it('names the group of a person', () => {
@@ -38,6 +38,7 @@ describe('personLine', () => {
 
   it('says when someone is invited', () => {
     expect(personLine(person({ invited: true }), club, chosen())).toBe('Eingeladen · U13')
+    expect(personLine(person({ accessExpired: true }), club, chosen())).toBe('Zugang abgelaufen · U13')
   })
 })
 

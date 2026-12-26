@@ -38,6 +38,18 @@ describe('Zugang einer Person', () => {
     }
   })
 
+  // Eine Regel fuer Beitraege braucht eine gueltige Aufgabe: Wer eine abgelaufene verlaengert, muss das zuerst tun.
+  it('verlaengert zuerst und laedt neu, wenn nur ein Teil gespeichert ist', () => {
+    expect(row.indexOf('/expiry`')).toBeLessThan(row.indexOf("'/v1/member-review-trust'"))
+    expect(row.indexOf("'/v1/member-review-trust'")).toBeLessThan(row.indexOf('body: { role: roleDraft.value }'))
+    expect(row).toContain('if (isPartlySaved) emit(\'changed\')')
+  })
+
+  it('verbindet das Konto einer bekannten Adresse erst nach Rueckfrage, etwa bei Geschwistern', () => {
+    expect(form).toContain("code === 'already_a_member' && props.personId")
+    expect(form).toMatch(/if \(!\(await confirmAction\([\s\S]*\/v1\/people\/\$\{props\.personId\}\/account/)
+  })
+
   it('nennt die Aufgabe beim Aendern nicht doppelt', () => {
     expect(row).toContain('<template v-if="!editing">')
     expect(row).toContain('editing && entry.changeableTo.length ? place : roleLabels[entry.role]')
@@ -45,7 +57,7 @@ describe('Zugang einer Person', () => {
 
   it('schreibt beim Speichern nur, was sich geaendert hat', () => {
     expect(row).toContain('if (roleDraft.value !== props.entry.role)')
-    expect(row).toContain('if (props.trust && trustChanged(')
+    expect(row).toContain('if (trust && trustChanged(')
   })
 })
 
@@ -55,6 +67,11 @@ describe('Konto ohne Person', () => {
   it('verbindet nie von selbst, sondern erst nach einer Bestaetigung', () => {
     expect(page).toContain('if (!(await confirmAction(')
     expect(page).toContain("method: 'PATCH', body: { profileId: accountId.value }")
+  })
+
+  it('unterscheidet Personen mit gleichem Namen', () => {
+    expect(page).toContain('description: detailOf(person)')
+    expect(page).toContain('(${detailOf(person)})')
   })
 
   it('ist aus der Liste erreichbar', () => {

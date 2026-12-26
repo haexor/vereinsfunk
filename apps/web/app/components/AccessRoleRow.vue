@@ -54,25 +54,37 @@ async function run(fallback: string, action: () => Promise<void>) {
 }
 const endOfDay = (day: string) => (day ? endOfDayIso(day, props.timezone) : null)
 
-const save = () => run('Die Änderung konnte nicht gespeichert werden.', async () => {
-  const { scope, scopeId } = props.entry
-  if (props.trust && trustChanged(props.trust.record, trustDraft.value, props.timezone)) {
+async function save() {
+  const { scope, scopeId, membershipId } = props.entry
+  // Hier festgehalten: Nach dem Neuladen eines Teils zeigt props schon den neuen Stand.
+  const { trust } = props
+  const steps: (() => Promise<unknown>)[] = []
+  // Zuerst die Frist, denn eine Regel fuer Beitraege braucht eine Aufgabe, die gilt.
+  if (expiryDraft.value !== storedExpiry.value) {
+    steps.push(() => api.request(`/v1/memberships/${membershipId}/expiry`, { method: 'PATCH', query: { scope }, body: { expiresAt: endOfDay(expiryDraft.value) } }, MemberRoleEntrySchema))
+  }
+  if (trust && trustChanged(trust.record, trustDraft.value, props.timezone)) {
     const { submitAllowed, reviewRequirement, reason, expiry } = trustDraft.value
     // Ohne eigene Regel gibt es auch nichts zu begruenden oder zu befristen.
-    await api.request('/v1/member-review-trust', {
+    steps.push(() => api.request('/v1/member-review-trust', {
       method: 'PUT',
       body: { scope, scopeId, userId: props.accountId, submitAllowed, reviewRequirement, reason: (hasOwnTrust.value && reason.trim()) || null, expiresAt: hasOwnTrust.value ? endOfDay(expiry) : null },
-    }, MemberReviewTrustSchema)
-  }
-  if (expiryDraft.value !== storedExpiry.value) {
-    await api.request(`/v1/memberships/${props.entry.membershipId}/expiry`, { method: 'PATCH', query: { scope }, body: { expiresAt: endOfDay(expiryDraft.value) } }, MemberRoleEntrySchema)
+    }, MemberReviewTrustSchema))
   }
   // Zuletzt, denn ein Wechsel ersetzt die Zeile und uebernimmt dabei ihre Frist.
   if (roleDraft.value !== props.entry.role) {
-    await api.request(`/v1/memberships/${props.entry.membershipId}`, { method: 'PATCH', query: { scope }, body: { role: roleDraft.value } }, MemberRoleEntrySchema)
+    steps.push(() => api.request(`/v1/memberships/${membershipId}`, { method: 'PATCH', query: { scope }, body: { role: roleDraft.value } }, MemberRoleEntrySchema))
   }
-  emit('changed')
-})
+  let isPartlySaved = false
+  await run('Die Änderung konnte nicht gespeichert werden.', async () => {
+    try {
+      for (const step of steps) { await step(); isPartlySaved = true }
+    } finally {
+      if (isPartlySaved) emit('changed')
+    }
+  })
+  if (isPartlySaved && errorMessage.value) errorMessage.value = `Nur ein Teil ist gespeichert. ${errorMessage.value}`
+}
 
 async function remove() {
   if (!(await confirmAction({ title: `${roleLabels[props.entry.role]} entziehen?`, description: `Die Aufgabe in ${props.place} endet sofort.`, action: 'Entziehen' }))) return

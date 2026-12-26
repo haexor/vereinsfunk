@@ -28,6 +28,22 @@ const errorMessage = ref('')
 
 const departmentIdOf = (teamId: string) => props.organization?.departments.find((department) => department.teams.some((team) => team.id === teamId))?.id
 
+// Die Adresse hat in dieser Gruppe schon ein Konto, etwa das der Eltern fuer das zweite Kind.
+async function connectExisting() {
+  if (!(await confirmAction({
+    title: 'Vorhandenes Konto verbinden?',
+    description: 'Zu dieser Adresse gibt es in dieser Gruppe schon ein Konto. Auch Geschwister können sich eins teilen.',
+    action: 'Verbinden',
+    isHarmless: true,
+  }))) return
+  try {
+    await api.request(`/v1/people/${props.personId}/account`, { method: 'POST', body: { email: email.value.trim() } })
+    emit('done', 'Das Konto ist verbunden.', '')
+  } catch (error) {
+    errorMessage.value = accessErrorMessage(error instanceof ApiRequestError ? error.code : undefined, 'Das Konto konnte nicht verbunden werden.')
+  }
+}
+
 async function submit() {
   const chosen = place.value
   if (!chosen) return
@@ -53,9 +69,8 @@ async function submit() {
     else emit('done', '', 'Die Einladung ist gespeichert, aber die E-Mail ging nicht raus. Bitte sende sie noch einmal.')
   } catch (error) {
     const code = error instanceof ApiRequestError ? error.code : undefined
-    errorMessage.value = code === 'already_a_member' && !props.accountId
-      ? 'Zu dieser Adresse gehört in dieser Gruppe schon ein Konto. Öffne es in der Mitgliederliste und verbinde es mit dieser Person.'
-      : accessErrorMessage(code, props.accountId ? 'Die Aufgabe konnte nicht vergeben werden.' : 'Die Einladung konnte nicht geschickt werden.')
+    if (code === 'already_a_member' && props.personId && !props.accountId) await connectExisting()
+    else errorMessage.value = accessErrorMessage(code, props.accountId ? 'Die Aufgabe konnte nicht vergeben werden.' : 'Die Einladung konnte nicht geschickt werden.')
   } finally {
     busy.value = false
   }

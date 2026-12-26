@@ -86,7 +86,7 @@ Schreiben   ──> vorhandene Routen für Verzeichnis, Einwilligungen, Anfragen
 2. **Suche und Zähler** rechnet der Server; der Browser hat nie alle Personen.
 3. **Erlaubte Schritte** berechnet der Server je Person, wie bei `GET /v1/posts/:id`.
 4. **Einladen einer Person.** `create_invitation` nimmt eine Verzeichnisperson an, wenn sie im Kader der Mannschaft steht oder die einladende Person sie mit `directory.read` lesen darf. `accept_invitation` verbindet sie bereits.
-5. **Konto verbinden** über `PATCH /v1/directory-people/:id` mit `profileId`. Von Hand lässt sich ein Konto nur mit einer Person verbinden; das prüft die API. Einen eindeutigen Index gibt es nicht: Geschwister nutzen oft das Konto eines Elternteils, und Einladungen verbinden dann beide Kinder damit.
+5. **Konto verbinden** über `PATCH /v1/directory-people/:id` mit `profileId`. Von Hand lässt sich ein Konto nur mit einer Person verbinden; das prüft die API. Einen eindeutigen Index gibt es nicht: Geschwister nutzen oft das Konto eines Elternteils, und Einladungen verbinden dann beide Kinder damit. Hat die Adresse in der Gruppe schon ein Konto, bietet die Seite nach Rückfrage das Verbinden an (`POST /v1/people/:id/account`).
 6. **Zwischenspeicher.** Beide Antworten sind personenbezogen: `Cache-Control: private, no-store`. Suchbegriffe stehen nicht in Logs.
 
 ## Verbleib der heutigen Seiten

@@ -136,9 +136,9 @@ const emptyText = computed(() => {
       </div>
     </template>
 
-    <!-- Etwa vom Assistenten verschickt: Bis jemand annimmt, gibt es dazu weder Konto noch Person. -->
+    <!-- Etwa vom Assistenten verschickt oder von jemandem, der inzwischen ausgetreten ist: Oben gibt es dazu keine Zeile. -->
     <section v-if="looseInvitations.length && !search.trim() && filter !== 'consent_open'" class="card mt-6 px-6 pb-2 pt-6" aria-labelledby="invitations-heading">
-      <h2 id="invitations-heading" class="font-display text-lg font-bold">Einladungen ohne Person</h2>
+      <h2 id="invitations-heading" class="font-display text-lg font-bold">Weitere offene Einladungen</h2>
       <ul class="divide-y divide-border">
         <OpenInvitation v-for="invitation in looseInvitations" :key="invitation.id" :invitation="invitation" :organization="organization" :timezone="organizationTimezone" @changed="reload" />
       </ul>

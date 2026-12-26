@@ -48,7 +48,7 @@ async function get(url: string, setup: Setup = {}) {
   const service: Record<string, Row[]> = {
     departments: [{ id: DEPARTMENT_ID, organization_id: ORGANIZATION_ID }],
     teams: [{ id: TEAM_ID, organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }, { id: OTHER_TEAM, organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }],
-    organization_memberships: [], department_memberships: [], team_memberships: [], invitations: [], policy_settings: [], member_review_trust: [], profiles: [{ id: ACCOUNT, display_name: 'sammy' }],
+    organization_memberships: [], department_memberships: [], team_memberships: [], invitations: [], policy_settings: [], member_review_trust: [], directory_people: setup.people ?? [person()], profiles: [{ id: ACCOUNT, display_name: 'sammy' }],
     consent_records: [], consent_requests: [], ...setup.service,
   }
   const read = (source: Record<string, Row[]>) => (name: string) => {
@@ -118,6 +118,20 @@ describe('GET /v1/people/:id/record -- Zugang', () => {
     expect((await access({ people: [person({ profile_id: null })], service: { invitations } })).invitations.map((row: Row) => row.id)).toEqual([id(20)])
   })
 
+  describe('siblings who share an account', () => {
+    const sibling = person({ id: id(2), team_id: OTHER_TEAM })
+    const inOtherTeam = { team_memberships: [teamRole(1, 'player', { team_id: OTHER_TEAM })] }
+
+    it('does not blame someone who left for the role of the sibling', async () => {
+      expect(await access({ people: [person({ status: 'left' }), sibling], service: inOtherTeam })).toMatchObject({ hasAccess: false, roles: [] })
+    })
+
+    it('shows each of them the own role, and roles of no one in particular on both', async () => {
+      const service = { team_memberships: [teamRole(1, 'player', { team_id: OTHER_TEAM }), teamRole(2, 'player')], organization_memberships: [clubRole(3, 'organization_viewer')] }
+      expect((await access({ people: [person(), sibling], service })).roles.map((role: Row) => role.membershipId)).toEqual([id(3), id(2)])
+    })
+  })
+
   it('hides an invitation into a group in which the person asking cannot invite', async () => {
     expect((await access({ rolesAt: coach, service: { invitations: [invitation(20, { team_id: OTHER_TEAM })] } })).invitations).toEqual([])
   })
@@ -160,5 +174,39 @@ describe('GET /v1/organizations/:id/accounts/:accountId', () => {
     expect((await get(url)).statusCode).toBe(404)
     expect((await get(url, { rolesAt: coach, service: { organization_memberships: [clubRole(1, 'social_manager')] } })).statusCode).toBe(404)
     expect((await get(url, { rolesAt: () => [], service })).statusCode).toBe(404)
+  })
+})
+
+describe('POST /v1/people/:id/account', () => {
+  async function connect(result: { data: unknown; error: unknown }, setup: { visible?: boolean } = {}) {
+    const calls: unknown[] = []
+    const audits: Row[] = []
+    const app = await startApp({
+      supabaseClients: {
+        forUser: () => ({ from: () => table(setup.visible === false ? [] : [person({ profile_id: null })]), rpc: async (name: string, args: unknown) => { calls.push([name, args]); return result } }) as unknown as SupabaseClient,
+        forService: () => ({ from: () => ({ insert: async (row: Row) => { audits.push(row); return { error: null } } }) }) as unknown as SupabaseClient,
+      },
+      roleProvider: { rolesForScope: async () => ['team_manager'] },
+    })
+    const response = await app.inject({ method: 'POST', url: `/v1/people/${PERSON}/account`, payload: { email: 'eltern@example.org' }, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+    return { response, calls, audits }
+  }
+
+  it('connects the account of a known address and records it without the address', async () => {
+    const { response, calls, audits } = await connect({ data: ACCOUNT, error: null })
+    expect(response.statusCode).toBe(204)
+    expect(calls).toEqual([['connect_person_account', { target_person_id: PERSON, target_email: 'eltern@example.org' }]])
+    expect(audits).toMatchObject([{ action: 'directory_person.account_connected', entity_id: PERSON }])
+    expect(JSON.stringify(audits)).not.toContain('eltern@example.org')
+  })
+
+  it.each([['insufficient_permission', 403, 'forbidden'], ['account_not_found', 404, 'account_not_found'], ['person_has_account', 409, 'person_has_account']])('answers %s with %i', async (message, status, error) => {
+    const { response, audits } = await connect({ data: null, error: { message } })
+    expect([response.statusCode, response.json().error, audits]).toEqual([status, error, []])
+  })
+
+  it('does not know a person the caller cannot see', async () => {
+    const { response, calls } = await connect({ data: ACCOUNT, error: null }, { visible: false })
+    expect([response.statusCode, calls]).toEqual([404, []])
   })
 })

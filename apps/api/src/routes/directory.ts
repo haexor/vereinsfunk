@@ -117,7 +117,7 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
       return reply.code(400).send({ error: 'profile_not_a_member', correlationId: request.id })
     }
     // Von Hand verbindet man ein Konto mit genau einer Person: Ein falsch verbundenes entscheidet mit, ob
-    // Beitraege als von Minderjaehrigen verfasst gelten. Geschwister teilen ein Konto nur ueber Einladungen.
+    // Beitraege als von Minderjaehrigen verfasst gelten. Geschwister teilen ein Konto ueber Einladungen oder POST /v1/people/:id/account.
     if (input.profileId && input.profileId !== existing.data.profile_id) {
       if (existing.data.profile_id) return reply.code(409).send({ error: 'person_has_account', correlationId: request.id })
       // Mit der Service Role: Die andere Person kann in einer Gruppe stehen, die der Anfragende nicht sieht.

@@ -11,7 +11,7 @@ export const isExpired = (expiresAt: string | null) => expiresAt !== null && Dat
 export function accessSummary(access: PersonAccess, { hasAccount, hasLeft }: { hasAccount: boolean; hasLeft: boolean }): { title: string; text: string } {
   if (access.hasAccess) {
     if (hasLeft) return { title: 'Hat noch Zugang', text: 'Die Person ist ausgetreten. Entziehe ihr die Aufgaben, wenn sie nicht mehr mitarbeitet.' }
-    return { title: 'Hat Zugang', text: access.roles.length ? '' : 'Die Aufgaben liegen in Gruppen, die du nicht verwaltest.' }
+    return { title: 'Hat Zugang', text: access.roles.length ? '' : 'Aufgaben gibt es nur in anderen Gruppen.' }
   }
   if (access.invitations.length) return { title: 'Eingeladen', text: 'Der Zugang beginnt, sobald die Person die Einladung annimmt.' }
   if (hasLeft) return { title: 'Kein Zugang', text: '' }
@@ -68,6 +68,8 @@ const ERRORS: Readonly<Record<string, string>> = {
   editorial_responsible_cannot_be_removed: 'Diese Person ist für einen Kanal verantwortlich. Trage dort zuerst jemand anderen ein.',
   account_has_person: 'Dieses Konto gehört schon zu einer anderen Person.',
   person_has_account: 'Diese Person hat schon ein Konto.',
+  account_not_found: 'Zu dieser Adresse gibt es in deinen Gruppen kein Konto.',
+  user_not_a_member: 'Regeln für Beiträge brauchen eine Aufgabe, die noch gilt.',
   not_found: 'Das gibt es nicht mehr. Bitte lade die Seite neu.',
 }
 export const accessErrorMessage = (code: string | undefined, fallback: string) => (code !== undefined && ERRORS[code]) || fallback

@@ -17,7 +17,7 @@ describe('accessSummary', () => {
     ['nobody', access(), false, false, 'Kein Zugang', 'Die Person kann sich nicht anmelden. Für Fotos ist das nicht nötig.'],
     ['an open invitation', access({ invitations: [invitation] }), false, false, 'Eingeladen', 'Der Zugang beginnt, sobald die Person die Einladung annimmt.'],
     ['a role', access({ hasAccess: true, roles: [role] }), true, false, 'Hat Zugang', ''],
-    ['a role in a group that is not visible', access({ hasAccess: true }), true, false, 'Hat Zugang', 'Die Aufgaben liegen in Gruppen, die du nicht verwaltest.'],
+    ['a role in a group that is not visible', access({ hasAccess: true }), true, false, 'Hat Zugang', 'Aufgaben gibt es nur in anderen Gruppen.'],
     ['an account without a role', access(), true, false, 'Kein Zugang', 'Das Konto ist verbunden, hat aber keine Aufgabe.'],
     ['an account whose role ended', access({ roles: [{ ...role, expiresAt: '2020-01-01T00:00:00Z' }] }), true, false, 'Kein Zugang', 'Die Frist ist abgelaufen.'],
     ['someone who left and still has a role', access({ hasAccess: true, roles: [role] }), true, true, 'Hat noch Zugang', 'Die Person ist ausgetreten. Entziehe ihr die Aufgaben, wenn sie nicht mehr mitarbeitet.'],

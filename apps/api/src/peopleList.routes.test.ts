@@ -104,7 +104,7 @@ describe('GET /v1/organizations/:id/people', () => {
     })
 
     expect(body.items).toEqual([{
-      personId: id(1), accountId: account, name: 'Sam Köhler', departmentId: DEPARTMENT_ID, teamId: TEAM_ID, hasAccess: true, hasLeft: false, invited: false,
+      personId: id(1), accountId: account, name: 'Sam Köhler', departmentId: DEPARTMENT_ID, teamId: TEAM_ID, hasAccess: true, hasLeft: false, invited: false, accessExpired: false,
       roles: [{ scope: 'team', scopeId: TEAM_ID, role: 'team_manager' }], consent: 'missing',
     }])
   })
@@ -254,6 +254,17 @@ describe('GET /v1/organizations/:id/people', () => {
     expect((await list('', { people: [person(1, 'Juna Becker')], failing: 'consent_records' })).response.statusCode).toBe(500)
   })
 
+  it('keeps an account whose roles have all expired in the list, but not as access', async () => {
+    const account = id(900)
+    const expired = { ...teamRole(1, account, 'contributor'), expires_at: '2026-01-01T00:00:00Z' }
+    const service = { team_memberships: [expired], profiles: [{ id: account, display_name: 'Pat Helfer' }] }
+
+    const { body } = await list('', { service })
+    expect(body.items).toMatchObject([{ accountId: account, name: 'Pat Helfer', hasAccess: false, accessExpired: true, roles: [] }])
+    expect(body.counts.withAccess).toBe(0)
+    expect((await list('', { service: { ...service, team_memberships: [expired, teamRole(2, account, 'player')] } })).body.items).toMatchObject([{ hasAccess: true, accessExpired: false, roles: [{ role: 'player' }] }])
+  })
+
   describe('open invitations', () => {
     const invitation = (n: number, over: Row = {}): Row => ({
       id: id(n + 800), organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, email: `gast${n}@example.org`, role: 'player', invited_by: USER_ID, expires_at: '2099-01-01T00:00:00+00:00', accepted_at: null, revoked_at: null,
@@ -269,6 +280,11 @@ describe('GET /v1/organizations/:id/people', () => {
 
       expect(invited(body)).toEqual(['Juna Becker'])
       expect(loose(body)).toEqual(['gast3@example.org'])
+    })
+
+    it('still lists the invitation of someone who left in the meantime', async () => {
+      const { body } = await list('', { people: [person(1, 'Mia Weg', { status: 'left' })], service: { invitations: [invitation(1, { directory_person_id: id(1) })] } })
+      expect(loose(body)).toEqual(['gast1@example.org'])
     })
 
     it('shows them only where the person asking can invite, and only for the chosen group', async () => {
