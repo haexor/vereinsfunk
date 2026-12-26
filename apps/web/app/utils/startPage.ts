@@ -41,7 +41,7 @@ export function approvalTask(organization: SessionScope, stage: AssignedApproval
     scope: group.scope,
     area: 'Social Media',
     action: 'Ansehen',
-    to: stage.post ? `/beitraege/${stage.post.id}` : '/freigaben',
+    to: stage.post ? `/beitraege/${stage.post.id}` : '/beitraege',
     isOverdue: stage.isOverdue,
   }
 }

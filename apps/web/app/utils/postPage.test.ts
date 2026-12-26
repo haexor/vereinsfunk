@@ -1,9 +1,9 @@
-import { PostStatusSchema, type PostDetail } from '@vereinsfunk/contracts'
+import { PostStatusSchema, type PostDetail, type PostListItem } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { historyLabel, postStep, postSummary } from './postPage'
+import { groupPosts, historyLabel, postAction, postLine, postStep, postSummary } from './postPage'
 
 const post = (values: Partial<PostDetail>) => ({
-  status: 'awaiting_approval', scheduledFor: null, decision: null, waitingFor: [], approvalInvalidated: false, canEdit: false, publications: [], history: [],
+  status: 'awaiting_approval', scheduledFor: null, decision: null, waitingFor: [], approvalInvalidated: false, restartableApprovalId: null, returned: null, isOwn: false, canEdit: false, publications: [], history: [],
   version: { id: 'v', title: 'Heimsieg', caption: 'Spiel gedreht!', authorName: 'Mika' }, ...values,
 }) as PostDetail
 const summary = (values: Partial<PostDetail>) => postSummary(post(values), 'Europe/Berlin')
@@ -35,15 +35,17 @@ describe('postSummary', () => {
     expect(summary({ approvalInvalidated: true, waitingFor: ['Alex'] }).title).toBe('Die Freigabe muss neu starten')
   })
 
-  it('shows the reason of the latest change request', () => {
-    const entry = (reason: string, kind = 'changes_requested') => ({ id: reason, kind, actorName: 'Alex', reason, createdAt: '' }) as PostDetail['history'][number]
-    expect(summary({ status: 'changes_requested', history: [entry('Neu'), entry('Alt')] })).toEqual({ title: 'Alex wünscht eine Änderung', text: 'Neu' })
-    expect(summary({ status: 'cancelled', history: [entry('Passt nicht', 'rejected')] })).toEqual({ title: 'Abgelehnt', text: 'Passt nicht' })
+  it('says who can restart an approval that is stuck', () => {
+    expect(summary({ approvalInvalidated: true }).text).toContain('Leitung')
+    expect(summary({ approvalInvalidated: true, restartableApprovalId: 'r' }).text).toContain('Starte die Freigabe neu')
+    expect(summary({ waitingFor: ['Alex'], restartableApprovalId: 'r' })).toEqual({ title: 'Liegt bei Alex', text: 'Die Freigabe ist überfällig. Starte sie neu, wenn andere Personen prüfen sollen.' })
+    expect(postLine(post({ waitingFor: ['Alex'], restartableApprovalId: 'r' }), 'Europe/Berlin')).toBe('Liegt bei Alex, überfällig')
   })
 
-  it('ignores requests that belong to an earlier version or submission', () => {
-    const history = ['approval_requested', 'version_created', 'changes_requested'].map((kind) => ({ id: kind, kind, actorName: 'Alex', reason: 'Alt', createdAt: '' })) as PostDetail['history']
-    const result = summary({ status: 'changes_requested', approvalInvalidated: true, history })
+  it('shows who returned or rejected the post and why', () => {
+    expect(summary({ status: 'changes_requested', returned: { actorName: 'Alex', reason: 'Neu' } })).toEqual({ title: 'Alex wünscht eine Änderung', text: 'Neu' })
+    expect(summary({ status: 'cancelled', returned: { actorName: 'Alex', reason: 'Passt nicht' } })).toEqual({ title: 'Abgelehnt', text: 'Passt nicht' })
+    const result = summary({ status: 'changes_requested', approvalInvalidated: true })
     expect(result.title).toBe('Der Beitrag braucht eine neue Freigabe')
     expect(result.text).toContain('Einwilligung')
   })
@@ -94,5 +96,49 @@ describe('historyLabel', () => {
   it('names the person when known', () => {
     expect(historyLabel({ kind: 'approved', actorName: 'Alex' })).toBe('Freigegeben von Alex')
     expect(historyLabel({ kind: 'approval_requested', actorName: null })).toBe('Zur Freigabe geschickt')
+  })
+})
+
+describe('postLine', () => {
+  const line = (values: Partial<PostDetail>) => postLine(post(values), 'Europe/Berlin')
+
+  it('has a sentence for every status', () => {
+    for (const status of PostStatusSchema.options) expect(line({ status, version: null }), status).not.toBe('')
+  })
+
+  it('says what a post needs', () => {
+    const decision = { stageId: 's', label: 'Abteilung', isMinorStage: false, isOverdue: false, blockers: [] }
+    expect(line({ decision })).toBe('Mika wartet auf deine Freigabe')
+    expect(line({ decision, version: null })).toBe('Wartet auf deine Freigabe')
+    expect(line({ waitingFor: ['Alex'] })).toBe('Liegt bei Alex')
+    expect(line({ status: 'draft_ready', isOwn: true })).toBe('Dein Entwurf')
+    expect(line({ status: 'draft_ready' })).toBe('Entwurf von Mika')
+    expect(line({ status: 'approved' })).toBe('Freigegeben, aber noch nicht eingeplant')
+    expect(line({ status: 'approved', approvalInvalidated: true })).toBe('Die Freigabe gilt nicht mehr')
+  })
+
+  it('names time and channels of planned and published posts', () => {
+    const values = { scheduledFor: '2027-03-13T09:00:00+00:00', publications: [publication('instagram', 'queued'), publication('facebook', 'queued')] }
+    expect(line({ ...values, status: 'scheduled', group: 'planned' })).toBe('Sa., 13. März, 10:00 Uhr, auf Instagram und Facebook')
+    expect(line({ ...values, status: 'published', group: 'done' })).toBe('Sa., 13. März, 10:00 Uhr, auf Instagram und Facebook')
+    expect(line({ status: 'published', group: 'done' })).toBe('Der Beitrag ist erschienen')
+    expect(line({ status: 'scheduled', group: 'needs_you', publications: [publication('facebook', 'failed')] })).toBe('Das Veröffentlichen hat nicht geklappt')
+  })
+
+  it('names the action as a word', () => {
+    expect(postAction(post({ decision: { stageId: 's', label: '', isMinorStage: false, isOverdue: false, blockers: [] } }))).toBe('Prüfen')
+    expect(postAction(post({ canEdit: true }))).toBe('Weiter')
+    expect(postAction(post({}))).toBe('Ansehen')
+  })
+})
+
+describe('groupPosts', () => {
+  const item = (id: string, group: string, scheduledFor: string | null = null) => ({ id, group, scheduledFor }) as PostListItem
+
+  it('shows planned posts in the order they appear, everything else as delivered', () => {
+    const groups = groupPosts([item('a', 'planned', '2027-03-14T09:00:00Z'), item('b', 'needs_you'), item('c', 'planned', '2027-03-13T09:00:00Z'), item('d', 'needs_you'), item('e', 'planned')])
+    expect(groups.needs_you.map(({ id }) => id)).toEqual(['b', 'd'])
+    expect(groups.planned.map(({ id }) => id)).toEqual(['c', 'a', 'e'])
+    expect(groups.in_progress).toEqual([])
   })
 })

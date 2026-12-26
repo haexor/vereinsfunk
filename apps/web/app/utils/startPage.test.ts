@@ -40,7 +40,7 @@ describe('approvalTask', () => {
 
   it('works without a title and without a post', () => {
     expect(approvalTask(CLUB, stage({ id: 'p', title: '', departmentId: null, teamId: null })).title).toBe('Beitrag freigeben')
-    expect(approvalTask(CLUB, stage(null))).toMatchObject({ groupName: 'SV Nordstadt', to: '/freigaben' })
+    expect(approvalTask(CLUB, stage(null))).toMatchObject({ groupName: 'SV Nordstadt', to: '/beitraege' })
   })
 })
 

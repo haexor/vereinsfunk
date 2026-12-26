@@ -1,4 +1,4 @@
-import type { PostDetail, PostHistoryEntry, PostStatusValue, SocialPlatform } from '@vereinsfunk/contracts'
+import type { PostGroup, PostHistoryEntry, PostListItem, PostState, PostStatusValue, SocialPlatform } from '@vereinsfunk/contracts'
 import { platformLabels } from '../composables/platformLabels'
 import { formatDay } from './startPage'
 
@@ -16,20 +16,20 @@ const STEP_BY_STATUS: Record<PostStatusValue, number | null> = {
 }
 
 /** Aktuelle Station in POST_STEPS; hinter der letzten, wenn der Beitrag erschienen ist; null, wenn er abgelehnt ist. */
-export function postStep(post: PostDetail): number | null {
+export function postStep(post: PostState): number | null {
   return approvalLapsed(post) ? 0 : STEP_BY_STATUS[post.status]
 }
 
-type PublicationStatus = PostDetail['publications'][number]['status']
-const hasPublication = (post: PostDetail, ...statuses: PublicationStatus[]) => post.publications.some((item) => statuses.includes(item.status))
+type PublicationStatus = PostState['publications'][number]['status']
+const hasPublication = (post: PostState, ...statuses: PublicationStatus[]) => post.publications.some((item) => statuses.includes(item.status))
 
 /** Freigegeben oder eingeplant, aber die Freigabe gilt nicht mehr und der Beitrag steht sicher noch nirgends. */
-function approvalLapsed(post: PostDetail): boolean {
+function approvalLapsed(post: PostState): boolean {
   return post.approvalInvalidated && (post.status === 'approved' || post.status === 'scheduled')
     && !hasPublication(post, 'uploading', 'processing', 'published', 'unknown', 'action_required')
 }
 
-const PUBLICATION_RESULTS: Record<PostDetail['publications'][number]['status'], string> = {
+const PUBLICATION_RESULTS: Record<PostState['publications'][number]['status'], string> = {
   queued: 'noch nicht veröffentlicht',
   uploading: 'wird gerade veröffentlicht',
   processing: 'wird gerade veröffentlicht',
@@ -45,7 +45,7 @@ function platformName(platform: string): string {
   return platformLabels[platform as SocialPlatform] ?? platform
 }
 
-function publicationResults(post: PostDetail): string {
+function publicationResults(post: PostState): string {
   return post.publications.map((item) => `${platformName(item.platform)}: ${PUBLICATION_RESULTS[item.status]}.`).join(' ')
 }
 
@@ -55,15 +55,15 @@ function reviewerNames(names: readonly string[]): string {
   return `${names.slice(0, 2).join(', ')} oder ${others === 1 ? 'einer weiteren Person' : `${others} weiteren`}`
 }
 
-/** Entscheidung seit dem letzten Einreichen; aeltere sind schon erledigt. Fehlt auch, wenn die Person sie nicht lesen darf. */
-function currentDecision(post: PostDetail, kind: 'changes_requested' | 'rejected'): PostHistoryEntry | undefined {
-  const submitted = post.history.findIndex((entry) => entry.kind === 'approval_requested' || entry.kind === 'version_created')
-  return post.history.slice(0, submitted === -1 ? undefined : submitted).find((entry) => entry.kind === kind)
+function returnReason(returned: PostState['returned']): string {
+  if (!returned) return 'Den Grund kannst du hier nicht sehen. Frag bitte bei der Person nach, die geprüft hat.'
+  return returned.reason ?? 'Eine Begründung wurde nicht angegeben.'
 }
 
-function decisionReason(entry: PostHistoryEntry | undefined): string {
-  if (!entry) return 'Den Grund kannst du hier nicht sehen. Frag bitte bei der Person nach, die geprüft hat.'
-  return entry.reason ?? 'Eine Begründung wurde nicht angegeben.'
+function scheduledTime(post: PostState, timeZone: string): string | null {
+  if (!post.scheduledFor) return null
+  const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(post.scheduledFor))
+  return `${formatDay(post.scheduledFor, timeZone)}, ${time} Uhr`
 }
 
 const SOMETHING_CHANGED = 'hat sich etwas geändert, zum Beispiel ein Bild, der Spielplan oder eine Einwilligung.'
@@ -79,7 +79,7 @@ const APPROVAL_LAPSED: PostSummary = {
 }
 
 /** Was gerade ist und was als Naechstes passiert. */
-export function postSummary(post: PostDetail, timeZone: string): PostSummary {
+export function postSummary(post: PostState, timeZone: string): PostSummary {
   switch (post.status) {
     case 'draft':
     case 'facts_required':
@@ -91,20 +91,19 @@ export function postSummary(post: PostDetail, timeZone: string): PostSummary {
     case 'draft_ready':
       return { title: 'Noch nicht zur Freigabe geschickt', text: 'Erst mit einer Freigabe kann der Beitrag erscheinen.' }
     case 'changes_requested': {
-      const request = currentDecision(post, 'changes_requested')
-      if (!request && post.approvalInvalidated) {
+      if (!post.returned && post.approvalInvalidated) {
         return { title: 'Der Beitrag braucht eine neue Freigabe', text: `Seit dem Einreichen ${SOMETHING_CHANGED} Prüfe den Beitrag und schick ihn noch einmal zur Freigabe.` }
       }
       return {
-        title: request?.actorName ? `${request.actorName} wünscht eine Änderung` : 'Eine Änderung ist gewünscht',
-        text: decisionReason(request),
+        title: post.returned?.actorName ? `${post.returned.actorName} wünscht eine Änderung` : 'Eine Änderung ist gewünscht',
+        text: returnReason(post.returned),
       }
     }
     case 'awaiting_approval':
       if (post.approvalInvalidated) {
         return {
           title: 'Die Freigabe muss neu starten',
-          text: `Seit dem Einreichen ${SOMETHING_CHANGED} Die Leitung kann die Freigabe unter „Freigaben“ neu auflösen.`,
+          text: `Seit dem Einreichen ${SOMETHING_CHANGED} ${post.restartableApprovalId ? 'Starte die Freigabe neu, damit jemand den Beitrag prüfen kann.' : 'Die Leitung kann die Freigabe neu starten.'}`,
         }
       }
       if (post.decision) {
@@ -113,7 +112,7 @@ export function postSummary(post: PostDetail, timeZone: string): PostSummary {
       }
       return {
         title: post.waitingFor.length > 0 ? `Liegt bei ${reviewerNames(post.waitingFor)}` : 'Wartet auf Freigabe',
-        text: 'Du musst gerade nichts tun.',
+        text: post.restartableApprovalId ? 'Die Freigabe ist überfällig. Starte sie neu, wenn andere Personen prüfen sollen.' : 'Du musst gerade nichts tun.',
       }
     case 'approved':
       if (approvalLapsed(post)) return APPROVAL_LAPSED
@@ -127,9 +126,7 @@ export function postSummary(post: PostDetail, timeZone: string): PostSummary {
       if (hasPublication(post, 'failed')) return { title: 'Das Veröffentlichen hat nicht geklappt', text: publicationResults(post) }
       if (hasPublication(post, 'uploading', 'processing')) return { title: 'Wird gerade veröffentlicht', text: publicationResults(post) }
       if (hasPublication(post, 'cancelled') && !hasPublication(post, 'queued')) return { title: 'Nicht mehr eingeplant', text: publicationResults(post) }
-      const time = post.scheduledFor
-        ? `${formatDay(post.scheduledFor, timeZone)}, ${new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(post.scheduledFor))} Uhr`
-        : null
+      const time = scheduledTime(post, timeZone)
       return { title: time ? `Eingeplant für ${time}` : 'Eingeplant', text: 'Zur geplanten Zeit muss ihn im Moment noch jemand von Hand über den Assistenten veröffentlichen.' }
     }
     case 'publishing':
@@ -141,8 +138,36 @@ export function postSummary(post: PostDetail, timeZone: string): PostSummary {
     case 'published':
       return { title: 'Der Beitrag ist erschienen', text: publicationResults(post) }
     case 'cancelled':
-      return { title: 'Abgelehnt', text: decisionReason(currentDecision(post, 'rejected')) }
+      return { title: 'Abgelehnt', text: returnReason(post.returned) }
   }
+}
+
+/** Stand eines Beitrags in einem Satz, fuer die Liste. */
+export function postLine(post: PostState, timeZone: string): string {
+  const author = post.version?.authorName
+  if (post.decision) return author ? `${author} wartet auf deine Freigabe` : 'Wartet auf deine Freigabe'
+  if (post.status === 'draft_ready') return post.isOwn ? 'Dein Entwurf' : author ? `Entwurf von ${author}` : 'Entwurf'
+  if (post.status === 'approved' && !approvalLapsed(post)) return 'Freigegeben, aber noch nicht eingeplant'
+  const { title } = postSummary(post, timeZone)
+  if (post.restartableApprovalId && !post.approvalInvalidated) return `${title}, überfällig`
+  const time = scheduledTime(post, timeZone)
+  if (!time || (post.status !== 'published' && title !== `Eingeplant für ${time}`)) return title
+  const platforms = [...new Set(post.publications.filter((item) => item.status !== 'cancelled').map((item) => platformName(item.platform)))]
+  return platforms.length ? `${time}, auf ${new Intl.ListFormat('de').format(platforms)}` : time
+}
+
+/** Was die Person mit dem Beitrag tun kann, als Wort am Ende der Zeile. */
+export function postAction(post: PostState): string {
+  return post.decision ? 'Prüfen' : post.canEdit ? 'Weiter' : 'Ansehen'
+}
+
+/** Beitraege je Gruppe. Geplante in der Reihenfolge, in der sie erscheinen, alle anderen wie geliefert. */
+export function groupPosts(posts: readonly PostListItem[]): Record<PostGroup, PostListItem[]> {
+  const groups: Record<PostGroup, PostListItem[]> = { needs_you: [], in_progress: [], planned: [], done: [] }
+  for (const post of posts) groups[post.group].push(post)
+  const time = (post: PostListItem) => (post.scheduledFor ? Date.parse(post.scheduledFor) : Infinity)
+  groups.planned.sort((a, b) => (time(a) < time(b) ? -1 : time(a) > time(b) ? 1 : 0))
+  return groups
 }
 
 const HISTORY_LABELS: Record<PostHistoryEntry['kind'], string> = {
@@ -151,7 +176,7 @@ const HISTORY_LABELS: Record<PostHistoryEntry['kind'], string> = {
   approved: 'Freigegeben',
   changes_requested: 'Änderung gewünscht',
   rejected: 'Abgelehnt',
-  route_changed: 'Freigabe neu aufgelöst',
+  route_changed: 'Freigabe neu gestartet',
 }
 
 export function historyLabel(entry: Pick<PostHistoryEntry, 'kind' | 'actorName'>): string {

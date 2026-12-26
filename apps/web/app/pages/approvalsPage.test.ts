@@ -6,11 +6,15 @@ const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path
 
 // Ohne Seiten-Mount nur im Quelltext festzuhalten, dieselbe Bauart wie consentPage.test.ts.
 describe('Freigeben', () => {
-  it('fuehrt aus der Liste zum Beitrag, statt ohne Text und Bild entscheiden zu lassen', () => {
-    const page = read('pages/freigaben.vue')
+  it('startet eine haengende Freigabe auf der Seite des Beitrags neu, mit Begruendung', () => {
+    const page = read('pages/beitraege/[id].vue')
 
-    expect(page).not.toContain('/decide')
-    expect(page).toContain('withScope(task.to, task.scope)')
+    expect(page).toContain('/reresolve`')
+    expect(page).toContain('restartReason.value.trim().length < 10')
+    // Ohne verbleibende Pruefung gibt der Neustart den Beitrag frei; dann laeuft nichts neu.
+    expect(page).toContain('RESTART_MESSAGES[restarted.status]')
+    // Auch neben der eigenen Entscheidung.
+    expect(page).toContain('v-if="post.restartableApprovalId && !returning"')
   })
 
   it('erklaert eine inzwischen invalidierte Freigabe und laedt den Beitrag neu', () => {

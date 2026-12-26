@@ -34,29 +34,29 @@ const visible: Rows = {
     { id: OLD_REQUEST_ID, post_version_id: OLD_VERSION_ID, invalidated_at: at(10), self_approval_allowed: false, allow_same_reviewer_across_stages: false, created_at: at(8) },
   ],
   approval_stages: [stage, { ...stage, id: LATER_STAGE_ID, position: 2, label: 'Verein', status: 'pending', reviewer_snapshot: [{ userId: LATER_REVIEWER_ID }] }],
-  approval_decisions: [{ id: '60000000-0000-4000-8000-00000000000c', approval_stage_id: '60000000-0000-4000-8000-00000000000d', decided_by: USER_ID, decision: 'changes_requested', reason: 'Bitte das Ergebnis nennen.', created_at: at(9) }],
+  approval_decisions: [{ id: '60000000-0000-4000-8000-00000000000c', approval_request_id: OLD_REQUEST_ID, approval_stage_id: '60000000-0000-4000-8000-00000000000d', decided_by: USER_ID, decision: 'changes_requested', reason: 'Bitte das Ergebnis nennen.', created_at: at(9) }],
   approval_route_changes: [],
   publications: [],
-  composition_sessions: { id: '60000000-0000-4000-8000-000000000012' },
+  composition_sessions: [{ post_id: POST_ID }],
   profiles: [{ id: AUTHOR_ID, display_name: 'Mika' }, { id: USER_ID, display_name: 'Alex' }, { id: LATER_REVIEWER_ID, display_name: 'Sam' }],
   policy_settings: [],
 }
 const media: Rows = {
   post_media: [
-    { id: '60000000-0000-4000-8000-000000000011', position: 1, alt_text: '', media_derivative_id: PENDING_DERIVATIVE_ID },
-    { id: '60000000-0000-4000-8000-000000000010', position: 0, alt_text: 'Jubel', media_derivative_id: DERIVATIVE_ID },
+    { id: '60000000-0000-4000-8000-000000000011', post_version_id: VERSION_ID, position: 1, alt_text: '', media_derivative_id: PENDING_DERIVATIVE_ID },
+    { id: '60000000-0000-4000-8000-000000000010', post_version_id: VERSION_ID, position: 0, alt_text: 'Jubel', media_derivative_id: DERIVATIVE_ID },
   ].sort((a, b) => a.position - b.position),
   media_derivatives: [
     { id: DERIVATIVE_ID, media_asset_id: DERIVATIVE_ID, bucket_id: 'rendered-media', object_path: 'fertig.jpg', mime_type: 'image/jpeg', status: 'ready' },
     { id: PENDING_DERIVATIVE_ID, media_asset_id: DERIVATIVE_ID, bucket_id: 'rendered-media', object_path: 'unfertig.jpg', mime_type: 'image/jpeg', status: 'processing' },
   ],
   media_assets: [{ id: DERIVATIVE_ID, mime_type: 'image/jpeg', scan_status: 'clean', people_reviewed_at: at(6) }],
-  face_regions: [], approval_decisions: [], approval_stages: [], policy_settings: [], organization_subscriptions: null,
+  face_regions: [], approval_decisions: [], approval_stages: [], policy_settings: [], organization_subscriptions: null, publications: [],
 }
 
-async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[]; latestRequest?: Rows | null } = {}) {
+async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[]; latestRequests?: Rows[]; publications?: Rows[] } = {}) {
   const rows: Rows = { ...visible, ...options.visibleRows }
-  const latestRequest = options.latestRequest ?? (rows.approval_requests as Rows[])[0] ?? null
+  const latestRequests = options.latestRequests ?? rows.approval_requests
   const signedPaths: string[] = []
   const serviceTables: string[] = []
   const read = (source: Rows, log?: string[]) => (table: string) => {
@@ -69,7 +69,7 @@ async function load(options: { visibleRows?: Rows; roles?: readonly string[]; st
       forUser: () => ({ from: read(rows) }) as unknown as SupabaseClient,
       forService: () => ({
         from: (table: string) => {
-          const data = table === 'post_versions' ? { title: 'Heimsieg', caption: 'Spiel gedreht!' } : table === 'approval_requests' ? latestRequest : media[table]
+          const data = table === 'post_versions' ? { title: 'Heimsieg', caption: 'Spiel gedreht!' } : table === 'approval_requests' ? latestRequests : table === 'publications' && options.publications ? options.publications : media[table]
           serviceTables.push(table)
           if (data === undefined) throw new Error(`unexpected service table: ${table}`)
           return chain({ data, error: null })
@@ -148,7 +148,7 @@ describe('GET /v1/posts/:id', () => {
   it('lets contributors continue their own post, but nobody without its text session', async () => {
     const returned = { posts: { ...post, status: 'changes_requested' } }
     const own = await load({ roles: ['contributor'], visibleRows: returned })
-    const foreign = await load({ roles: ['contributor'], visibleRows: { ...returned, composition_sessions: null } })
+    const foreign = await load({ roles: ['contributor'], visibleRows: { ...returned, composition_sessions: [] } })
     const viewer = await load({ roles: ['viewer'], visibleRows: returned })
 
     expect(own.response.json().canEdit).toBe(true)
@@ -157,7 +157,7 @@ describe('GET /v1/posts/:id', () => {
   })
 
   it('offers a new version when an approval no longer counts, unless publishing has started', async () => {
-    const publication = { id: '60000000-0000-4000-8000-000000000013', platform: 'facebook', scheduled_for: null }
+    const publication = { id: '60000000-0000-4000-8000-000000000013', post_version_id: VERSION_ID, platform: 'facebook', scheduled_for: null }
     const invalidated = { posts: { ...post, status: 'scheduled' }, approval_requests: [{ ...(visible.approval_requests as Rows[])[0], invalidated_at: at(12) }] }
     const planned = await load({ roles: ['editor'], visibleRows: { ...invalidated, publications: [{ ...publication, status: 'queued' }] } })
     const unclear = await load({ roles: ['editor'], visibleRows: { ...invalidated, publications: [{ ...publication, status: 'action_required' }] } })
@@ -168,9 +168,19 @@ describe('GET /v1/posts/:id', () => {
     expect(valid.response.json().canEdit).toBe(false)
   })
 
+  it('offers to delete a draft only to those who may, and never once it was submitted', async () => {
+    const draft = { visibleRows: { posts: { ...post, status: 'draft_ready' } }, latestRequests: [] }
+
+    expect((await load({ roles: ['editor'], ...draft })).response.json().canDelete).toBe(true)
+    expect((await load({ roles: ['contributor'], ...draft })).response.json().canDelete).toBe(false)
+    expect((await load({ roles: ['editor'], ...draft, publications: [{ id: POST_ID }] })).response.json().canDelete).toBe(false)
+    expect((await load({ roles: ['editor'], visibleRows: { posts: { ...post, status: 'changes_requested' } } })).response.json().canDelete).toBe(false)
+    expect((await load({ roles: ['editor'] })).response.json().canDelete).toBe(false)
+  })
+
   it('says so to an editor, too, who may not read the approval itself', async () => {
     const { response } = await load({
-      roles: ['editor'], latestRequest: { invalidated_at: at(12) },
+      roles: ['editor'], latestRequests: [{ post_version_id: VERSION_ID, invalidated_at: at(12), created_at: at(10) }],
       visibleRows: { posts: { ...post, status: 'approved' }, approval_requests: [], approval_stages: [], approval_decisions: [] },
     })
 
@@ -181,7 +191,7 @@ describe('GET /v1/posts/:id', () => {
     const reviewers = [{ userId: AUTHOR_ID }, { userId: USER_ID }, { userId: LATER_REVIEWER_ID }]
     const second = {
       approval_stages: [{ ...stage, status: 'approved' }, { ...stage, id: LATER_STAGE_ID, position: 2, reviewer_snapshot: reviewers }],
-      approval_decisions: [{ id: '60000000-0000-4000-8000-00000000000c', approval_stage_id: STAGE_ID, decided_by: USER_ID, decision: 'approved', reason: null, created_at: at(11) }],
+      approval_decisions: [{ id: '60000000-0000-4000-8000-00000000000c', approval_request_id: REQUEST_ID, approval_stage_id: STAGE_ID, decided_by: USER_ID, decision: 'approved', reason: null, created_at: at(11) }],
     }
     const strict = await load({ visibleRows: second })
     const open = await load({ visibleRows: { ...second, approval_requests: [{ ...(visible.approval_requests as Rows[])[0], self_approval_allowed: true, allow_same_reviewer_across_stages: true }] } })

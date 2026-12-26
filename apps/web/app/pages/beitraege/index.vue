@@ -1,193 +1,159 @@
 <script setup lang="ts">
-import { CheckCircle2, Clock3, FileText } from '@lucide/vue'
-import { MediaAssetSummarySchema, TextWorkshopDraftRowSchema, type MediaAssetSummary } from '@vereinsfunk/contracts'
+import { FileText, Plus, Trash2 } from '@lucide/vue'
+import { PostListResponseSchema, TextWorkshopDraftRowSchema, type PostGroup, type PostListItem } from '@vereinsfunk/contracts'
 import { z } from 'zod'
-import { ApiRequestError } from '../../utils/apiClient'
-const api = useApiClient()
-const activeScope = await useActiveScope()
-const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organizationTimezone: timezone } = activeScope
-const { stats, weekDays, failed: overviewFailed, ready: overviewReady } = usePostsOverview(activeScope)
-const posts = ref<{ id: string; status: string; created_at: string; current_version_id: string | null }[]>([])
-const workshopDrafts = ref<z.infer<typeof TextWorkshopDraftRowSchema>[]>([])
-const postsLoading = ref(true)
-const workshopDraftsLoading = ref(false)
-const postsError = ref<string | null>(null)
-const workshopDraftsError = ref<string | null>(null)
-const mediaAssets = ref<MediaAssetSummary[]>([])
-const mediaLoading = ref(false)
-const mediaError = ref<string | null>(null)
-const onlyMyMedia = ref(false)
-// Die Sidebar wechselt Verein/Abteilung ohne Remount dieser Seite. Nur der zuletzt gestartete Lauf
-// darf schreiben -- sonst standen Beitraege des vorigen Bereichs neben Medien des neuen.
-const mediaRuns = useLatestRequest()
-async function loadMedia() {
-  const organizationId = activeOrganizationId.value
-  if (!organizationId) return
-  const isLatest = mediaRuns.begin()
-  mediaLoading.value = true
-  mediaError.value = null
-  try {
-    const assets = await api.request('/v1/media-assets', {
-      query: { organizationId, departmentId: activeDepartmentId.value ?? undefined, teamId: activeTeamId.value ?? undefined, createdBy: onlyMyMedia.value ? 'me' : undefined },
-    }, z.array(MediaAssetSummarySchema))
-    if (isLatest()) mediaAssets.value = assets
-  } catch {
-    if (isLatest()) mediaError.value = 'Medien konnten nicht geladen werden. Bitte versuche es erneut.'
-  } finally {
-    if (isLatest()) mediaLoading.value = false
-  }
-}
-watch(onlyMyMedia, () => void loadMedia())
-// Deckungsgleich mit delete_post_if_deletable (Migration 2026082408): loeschbar ist nur, was noch
-// keine Freigabeanfrage durchlaufen hat.
-const DELETABLE_POST_STATUSES = new Set(['draft', 'facts_required', 'generating', 'draft_ready', 'changes_requested'])
-function draftLabel(draft: z.infer<typeof TextWorkshopDraftRowSchema>) {
-  const firstFact = draft.payload.factsText.split('\n').find((line) => line.trim())
-  return firstFact?.split(':').slice(1).join(':').trim() || draft.payload.observation.trim() || 'Textwerkstatt-Entwurf'
-}
-const { ready } = useScopedLoad(() => `${activeOrganizationId.value}:${activeDepartmentId.value}:${activeTeamId.value}`, async (_key, isLatest) => {
-  const organizationId = activeOrganizationId.value
-  const departmentId = activeDepartmentId.value
-  const teamId = activeTeamId.value
-  // Auch laufende Medien-Anfragen des vorigen Bereichs verwerfen, bevor loadMedia() unten startet.
-  mediaRuns.begin()
-  posts.value = []; workshopDrafts.value = []; mediaAssets.value = []
-  postsError.value = null; workshopDraftsError.value = null; mediaError.value = null
-  workshopDraftsLoading.value = false; mediaLoading.value = false
-  if (!organizationId) { postsLoading.value = false; return }
-  postsLoading.value = true
-  const query = useSupabaseClient().from('posts').select('id, status, created_at, current_version_id').eq('organization_id', organizationId).order('created_at', { ascending: false })
-  if (departmentId) query.eq('department_id', departmentId)
-  if (teamId) query.eq('team_id', teamId)
-  const result = await query
-  if (!isLatest()) return
-  if (result.error) postsError.value = 'Beiträge konnten nicht geladen werden. Bitte versuche es erneut.'
-  else posts.value = result.data
-  postsLoading.value = false
-  workshopDraftsLoading.value = true
-  try {
-    const result = await api.request('/v1/text-workshop/drafts', { query: { organizationId, departmentId: departmentId ?? undefined, teamId: teamId ?? undefined } }, z.object({ drafts: z.array(TextWorkshopDraftRowSchema) }))
-    if (!isLatest()) return
-    workshopDrafts.value = result.drafts
-  } catch { if (isLatest()) workshopDraftsError.value = 'Entwürfe konnten nicht geladen werden. Bitte versuche es erneut.' }
-  finally { if (isLatest()) workshopDraftsLoading.value = false }
-  if (!isLatest()) return
-  await loadMedia()
-})
-await Promise.all([ready, overviewReady])
+import { groupPosts, postAction, postLine } from '../../utils/postPage'
+import { nearestGroup } from '../../utils/startPage'
 
-const deletingId = ref<string | null>(null)
-const deleteError = ref('')
-async function deletePost(post: { id: string }) {
-  if (!(await confirmAction({ title: 'Entwurf löschen?', action: 'Löschen' }))) return
-  deletingId.value = post.id
-  deleteError.value = ''
+// Plan 060: alle Beitraege der gewaehlten Gruppe, geordnet danach, wer als Naechstes dran ist. Was die
+// Person selbst tun kann, bestimmt die API (group, decision, canEdit).
+type WorkshopDraft = z.infer<typeof TextWorkshopDraftRowSchema>
+
+const api = useApiClient()
+const { organizationId, departmentId, teamId, organization, organizationTimezone } = await useActiveScope()
+const groupLogo = useGroupLogo()
+const canCreate = computed(() => organizationId.value !== null && useCan('post.create', { organizationId: organizationId.value, departmentId: departmentId.value ?? undefined, teamId: teamId.value ?? undefined }))
+
+const openPosts = ref<PostListItem[]>([])
+const donePosts = ref<PostListItem[]>([])
+const drafts = ref<WorkshopDraft[]>([])
+const hasMore = ref(false)
+const loading = ref(true)
+const openFailed = ref(false)
+const doneFailed = ref(false)
+const draftsFailed = ref(false)
+
+const scopeQuery = () => ({ organizationId: organizationId.value!, departmentId: departmentId.value ?? undefined, teamId: teamId.value ?? undefined })
+const loadPosts = (view: 'open' | 'done', offset = 0) => api.request('/v1/posts', { query: { ...scopeQuery(), view, offset } }, PostListResponseSchema)
+const loadDrafts = () => api.request('/v1/text-workshop/drafts', { query: scopeQuery() }, z.object({ drafts: z.array(TextWorkshopDraftRowSchema) }))
+
+// Die Gruppe wechselt ohne Remount: Nur der zuletzt gestartete Lauf schreibt.
+const moreRuns = useLatestRequest()
+const loadingMore = ref(false)
+const moreFailed = ref(false)
+const actionError = ref('')
+const { ready } = useScopedLoad(() => `${organizationId.value}:${departmentId.value}:${teamId.value}`, async (_key, isLatest) => {
+  // Verwirft auch ein laufendes "Mehr anzeigen" der vorigen Gruppe.
+  moreRuns.begin()
+  openPosts.value = []; donePosts.value = []; drafts.value = []
+  hasMore.value = false; loadingMore.value = false; moreFailed.value = false; actionError.value = ''
+  openFailed.value = false; doneFailed.value = false; draftsFailed.value = false
+  if (!organizationId.value) { loading.value = false; return }
+  loading.value = true
+  const [open, done, workshop] = await Promise.all([
+    loadPosts('open').catch(() => null),
+    loadPosts('done').catch(() => null),
+    // Wer nur freigibt, hat keine eigenen Entwuerfe und darf sie nicht abfragen.
+    canCreate.value ? loadDrafts().catch(() => null) : { drafts: [] },
+  ])
+  if (!isLatest()) return
+  openPosts.value = open?.items ?? []
+  donePosts.value = done?.items ?? []
+  drafts.value = workshop?.drafts ?? []
+  hasMore.value = done?.hasMore ?? false
+  openFailed.value = open === null
+  doneFailed.value = done === null
+  draftsFailed.value = workshop === null
+  loading.value = false
+})
+await ready
+
+async function showMore() {
+  const isLatest = moreRuns.begin()
+  loadingMore.value = true
+  moreFailed.value = false
   try {
-    await api.request(`/v1/posts/${post.id}`, { method: 'DELETE' })
-    posts.value = posts.value.filter((p) => p.id !== post.id)
-  } catch (error) {
-    deleteError.value = error instanceof ApiRequestError && error.code === 'post_not_deletable'
-      ? 'Der Beitrag war bereits in der Freigabe oder eingeplant und bleibt als Nachweis erhalten.'
-      : 'Der Entwurf konnte nicht gelöscht werden.'
+    const page = await loadPosts('done', donePosts.value.length)
+    if (!isLatest()) return
+    // Kommt inzwischen ein Beitrag dazu, verschiebt sich die Seite und ein schon gezeigter steht noch einmal darin.
+    const shown = new Set(donePosts.value.map((post) => post.id))
+    donePosts.value = [...donePosts.value, ...page.items.filter((post) => !shown.has(post.id))]
+    hasMore.value = page.hasMore
+  } catch {
+    if (isLatest()) moreFailed.value = true
   } finally {
-    deletingId.value = null
+    if (isLatest()) loadingMore.value = false
   }
 }
-async function deleteWorkshopDraft(draft: z.infer<typeof TextWorkshopDraftRowSchema>) {
-  if (!(await confirmAction({ title: `„${draftLabel(draft)}“ löschen?`, action: 'Löschen' }))) return
+
+const GROUP_TITLES: Record<PostGroup, string> = { needs_you: 'Braucht dich', in_progress: 'In Arbeit', planned: 'Geplant', done: 'Abgeschlossen' }
+const sections = computed(() => {
+  const groups = groupPosts([...openPosts.value, ...donePosts.value])
+  return (Object.keys(GROUP_TITLES) as PostGroup[])
+    .map((key) => ({ key, title: GROUP_TITLES[key], posts: groups[key], drafts: key === 'in_progress' ? drafts.value : [] }))
+    .filter((section) => section.posts.length + section.drafts.length > 0)
+})
+
+function groupOf(target: { departmentId: string | null; teamId: string | null }) {
+  return organization.value ? nearestGroup(organization.value, target) : null
+}
+// Die gewaehlte Gruppe steht schon oben auf der Seite; genannt wird nur eine andere.
+function withGroup(line: string, target: { departmentId: string | null; teamId: string | null }): string {
+  const group = groupOf(target)
+  return !group || group.name === groupOf({ departmentId: departmentId.value, teamId: teamId.value })?.name ? line : `${group.name}: ${line}`
+}
+
+function draftTitle(draft: WorkshopDraft): string {
+  const firstFact = draft.payload.factsText.split('\n').find((line) => line.trim())
+  return firstFact?.split(':').slice(1).join(':').trim() || draft.payload.observation.trim().split('\n')[0] || 'Angefangener Beitrag'
+}
+const deletingId = ref<string | null>(null)
+async function deleteDraft(draft: WorkshopDraft) {
+  if (!(await confirmAction({ title: 'Entwurf löschen?', description: draftTitle(draft), action: 'Löschen' }))) return
   deletingId.value = draft.id
-  deleteError.value = ''
+  actionError.value = ''
   try {
     await api.request(`/v1/text-workshop/drafts/${draft.id}`, { method: 'DELETE' })
-    workshopDrafts.value = workshopDrafts.value.filter((d) => d.id !== draft.id)
+    drafts.value = drafts.value.filter((item) => item.id !== draft.id)
   } catch {
-    deleteError.value = 'Der Entwurf konnte nicht gelöscht werden.'
+    actionError.value = 'Der Entwurf konnte nicht gelöscht werden. Bitte versuche es erneut.'
   } finally {
     deletingId.value = null
   }
 }
 </script>
+
 <template>
   <div>
-    <header class="mb-8 flex items-end justify-between">
-      <div>
-        <div class="eyebrow mb-3">Content</div>
-        <h1 class="font-display text-3xl font-extrabold">Beiträge</h1>
-        <p class="mt-2 text-sm text-[#727a75]">Entwürfe und ihre aktuellen Versionen.</p>
-      </div>
-      <NuxtLink to="/erstellen" class="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white">Beitrag erstellen</NuxtLink>
-    </header>
-    <p v-if="overviewFailed" role="alert" class="card mb-7 p-5 text-sm text-destructive">Die Kennzahlen konnten nicht geladen werden. Bitte lade die Seite neu.</p>
-    <section v-else-if="stats" class="mb-7 grid grid-cols-3 gap-2 sm:gap-3" aria-label="Kennzahlen">
-      <KpiCard :value="stats.published" label="Veröffentlicht" :icon="CheckCircle2" icon-class="bg-emerald-100 text-emerald-700" />
-      <KpiCard :value="stats.openApprovals" label="Offene Freigaben" :icon="Clock3" icon-class="bg-amber-100 text-amber-700" />
-      <KpiCard :value="stats.scheduledNext7Days" label="Geplant, nächste 7 Tage" :icon="FileText" icon-class="bg-sky-100 text-sky-700" />
-    </section>
-    <p v-if="deleteError" class="mb-4 text-sm text-amber-800">{{ deleteError }}</p>
-    <div class="card divide-y">
-      <p v-if="postsLoading" class="p-8 text-sm text-[#727a75]">Lade Beiträge …</p>
-      <p v-else-if="postsError" class="p-5 text-sm text-red-700">{{ postsError }}</p>
-      <div v-for="post in posts" :key="post.id" class="flex items-center justify-between gap-3 p-5 hover:bg-[#fafaf7]">
-        <NuxtLink :to="`/beitraege/${post.id}`" class="min-w-0 flex-1">
-          <strong class="text-sm">Entwurf</strong>
-          <span class="ml-3 text-xs text-[#737a75]">{{ post.status }}</span>
-          <time class="ml-3 text-xs text-[#737a75]">{{ new Date(post.created_at).toLocaleDateString('de-DE') }}</time>
-        </NuxtLink>
-        <button
-          v-if="DELETABLE_POST_STATUSES.has(post.status)" type="button" :disabled="deletingId === post.id"
-          class="focus-ring shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-60"
-          @click="deletePost(post)"
-        >
-          {{ deletingId === post.id ? 'Wird gelöscht …' : 'Löschen' }}
-        </button>
-      </div>
-      <p v-if="workshopDraftsLoading" class="p-5 text-sm text-[#727a75]">Lade Entwürfe …</p>
-      <p v-else-if="workshopDraftsError" class="p-5 text-sm text-red-700">{{ workshopDraftsError }}</p>
-      <div v-for="draft in workshopDrafts" :key="`workshop-${draft.id}`" class="flex items-center justify-between gap-3 p-5 hover:bg-[#fafaf7]">
-        <NuxtLink :to="`/erstellen?draftId=${draft.id}`" class="min-w-0 flex-1">
-          <strong class="text-sm">{{ draftLabel(draft) }}</strong>
-          <span class="ml-3 text-xs text-[#737a75]">Entwurf</span>
-          <time class="ml-3 text-xs text-[#737a75]">{{ new Date(draft.updated_at).toLocaleDateString('de-DE') }}</time>
-        </NuxtLink>
-        <button
-          type="button" :disabled="deletingId === draft.id"
-          class="focus-ring shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-60"
-          @click="deleteWorkshopDraft(draft)"
-        >
-          {{ deletingId === draft.id ? 'Wird gelöscht …' : 'Löschen' }}
-        </button>
-      </div>
-      <EmptyState v-if="!postsLoading && !workshopDraftsLoading && !postsError && !workshopDraftsError && !posts.length && !workshopDrafts.length">Noch keine Beiträge. Starte in der Textwerkstatt.</EmptyState>
+    <div class="flex flex-wrap items-start justify-between gap-x-4">
+      <PageHeader title="Beiträge" />
+      <NuxtLink v-if="canCreate" to="/erstellen" class="focus-ring mb-8 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
+        <Plus :size="17" /> Neuer Beitrag
+      </NuxtLink>
     </div>
 
-    <div class="mt-8 space-y-7">
-      <ContentSuggestionList :organization-id="activeOrganizationId" :department-id="activeDepartmentId" :team-id="activeTeamId" :timezone="timezone" />
-      <DashboardWeekPlan :days="weekDays" :timezone="timezone" :error="overviewFailed" />
-    </div>
+    <p v-if="openFailed" role="alert" class="card mb-6 p-5 text-sm text-destructive">Die offenen Beiträge konnten nicht geladen werden. Bitte lade die Seite neu.</p>
+    <p v-if="draftsFailed" role="alert" class="card mb-6 p-5 text-sm text-destructive">Deine angefangenen Beiträge konnten nicht geladen werden. Bitte lade die Seite neu.</p>
+    <p v-if="actionError" role="alert" class="mb-6 text-sm text-destructive">{{ actionError }}</p>
 
-    <div class="mt-8 flex items-center justify-between">
-      <h2 class="font-display text-xl font-extrabold">Medien</h2>
-      <label class="flex items-center gap-2 text-xs font-semibold text-[#435047]">
-        <input v-model="onlyMyMedia" type="checkbox" class="rounded border-[#dfe2da]" /> Nur meine
-      </label>
-    </div>
-    <p class="mt-1 text-sm text-[#727a75]">Bereits erzeugte Fotos und Videos. Bilder lassen sich in einem neuen Beitrag wiederverwenden.</p>
-    <div class="card mt-4 p-5">
-      <p v-if="mediaLoading" class="text-sm text-[#727a75]">Lade Medien …</p>
-      <p v-else-if="mediaError" class="text-sm text-red-700">{{ mediaError }}</p>
-      <p v-else-if="!mediaAssets.length" class="text-sm text-[#7b827d]">Noch keine Medien vorhanden.</p>
-      <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-        <div v-for="asset in mediaAssets" :key="asset.id" class="group relative aspect-square overflow-hidden rounded-xl border border-[#e1e2db]">
-          <img v-if="asset.signedUrl" :src="asset.signedUrl" class="h-full w-full object-cover" alt="" />
-          <span v-else class="grid h-full w-full place-items-center bg-[#f2f4ee] text-[#727a75]"><component :is="iconForMimeType(asset.mimeType)" :size="24" /></span>
-          <NuxtLink
-            v-if="asset.mimeType.startsWith('image/') && asset.peopleReviewedAt" :to="`/erstellen?mediaAssetId=${asset.id}`"
-            class="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1.5 text-center text-[11px] font-semibold text-white opacity-0 transition group-hover:opacity-100"
-          >
-            In neuem Beitrag verwenden
-          </NuxtLink>
+    <p v-if="loading" class="card p-8 text-center text-sm text-muted-foreground">Beiträge werden geladen …</p>
+    <div v-else-if="sections.length" class="space-y-8">
+      <section v-for="section in sections" :key="section.key" :aria-labelledby="`posts-${section.key}`">
+        <h2 :id="`posts-${section.key}`" class="mb-3 font-display text-lg font-bold">{{ section.title }}</h2>
+        <ul class="card divide-y divide-border overflow-hidden">
+          <li v-for="post in section.posts" :key="post.id">
+            <ListRow :title="post.version?.title || 'Beitrag ohne Titel'" :detail="withGroup(postLine(post, organizationTimezone), post)" :action="postAction(post)" :to="`/beitraege/${post.id}`">
+              <img v-if="post.thumbnailUrl" :src="post.thumbnailUrl" alt="" class="h-12 w-12 shrink-0 rounded-xl object-cover" />
+              <span v-else class="grid h-12 w-12 shrink-0 place-items-center"><GroupLogo :name="groupOf(post)?.name ?? ''" :logo-url="groupLogo(groupOf(post)?.scope ?? { organizationId: post.organizationId, departmentId: null, teamId: null })" /></span>
+              <template v-if="post.decision?.isOverdue" #note>, <span class="font-semibold text-warning">überfällig</span></template>
+            </ListRow>
+          </li>
+          <li v-for="draft in section.drafts" :key="draft.id" class="flex items-center">
+            <ListRow class="min-w-0 flex-1" :title="draftTitle(draft)" detail="Noch ohne fertigen Text" action="Weiter" :to="`/erstellen?draftId=${draft.id}`">
+              <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><FileText :size="18" /></span>
+            </ListRow>
+            <button type="button" :disabled="deletingId === draft.id" class="focus-ring mr-3 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:text-destructive disabled:opacity-60" :aria-label="`Entwurf löschen: ${draftTitle(draft)}`" @click="deleteDraft(draft)">
+              <Trash2 :size="17" />
+            </button>
+          </li>
+        </ul>
+        <div v-if="section.key === 'done' && hasMore" class="mt-3 text-center">
+          <p v-if="moreFailed" role="alert" class="mb-2 text-sm text-destructive">Weitere Beiträge konnten nicht geladen werden.</p>
+          <ShadcnButton class="min-h-11" variant="outline" :disabled="loadingMore" @click="showMore">Mehr anzeigen</ShadcnButton>
         </div>
-      </div>
+      </section>
     </div>
+    <EmptyState v-else-if="!openFailed && !draftsFailed && !doneFailed" class="card">Noch keine Beiträge. Hier siehst du später, was angefangen, geplant und erschienen ist.</EmptyState>
+    <p v-if="doneFailed" role="alert" class="card mt-6 p-5 text-sm text-destructive">Die abgeschlossenen Beiträge konnten nicht geladen werden. Bitte lade die Seite neu.</p>
   </div>
 </template>
