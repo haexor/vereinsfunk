@@ -116,7 +116,9 @@ export async function loadPeopleList(
     return person.status !== 'left' || rolesOf(person, memberships.filter((role) => role.userId === person.profile_id)).length > 0
   }
 
-  const shownPeople = people.filter((person) => isChosen({ departmentId: person.department_id, teamId: person.team_id }) || rolesOfPerson(person).some(isChosen))
+  const invitedHere = new Set(visibleInvitations.filter((row) => isChosen(row.group)).map((row) => row.personId))
+  const shownPeople = people.filter((person) =>
+    isChosen({ departmentId: person.department_id, teamId: person.team_id }) || invitedHere.has(person.id) || rolesOfPerson(person).some(isChosen))
   const accountIds = [...everVisible.entries()].filter(([userId, roles]) => !linked.has(userId) && roles.some(isChosen)).map(([userId]) => userId)
   const current = shownPeople.filter((person) => person.status !== 'left')
   const consentVisible = await Promise.all(current.map((person) => canSeeConsent({ departmentId: person.department_id, teamId: person.team_id })))

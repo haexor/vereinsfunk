@@ -287,6 +287,12 @@ describe('GET /v1/organizations/:id/people', () => {
       expect(loose(body)).toEqual(['gast1@example.org'])
     })
 
+    it('shows a person invited into the chosen group although they belong to another one', async () => {
+      const elsewhere = [person(1, 'Juna Becker', { department_id: OTHER_DEPARTMENT, team_id: OTHER_TEAM }), person(2, 'Alex Zimmer', { department_id: OTHER_DEPARTMENT, team_id: OTHER_TEAM })]
+      const { body, names } = await list(`departmentId=${DEPARTMENT_ID}&teamId=${TEAM_ID}`, { people: elsewhere, service: { invitations: [invitation(1, { directory_person_id: id(1) })] } })
+      expect([names, invited(body), loose(body)]).toEqual([['Juna Becker'], ['Juna Becker'], []])
+    })
+
     it('shows them only where the person asking can invite, and only for the chosen group', async () => {
       const invitations = [invitation(1), invitation(2, { department_id: OTHER_DEPARTMENT, team_id: OTHER_TEAM }), invitation(3, { directory_person_id: id(1), department_id: null, team_id: null })]
 

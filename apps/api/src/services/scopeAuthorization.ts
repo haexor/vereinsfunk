@@ -78,12 +78,15 @@ export async function areMediaAssetsVisible(userClient: SupabaseClient, mediaAss
 // nur eine Organisationsrolle wie roleProvider.rolesForScope(..., { organizationId }) allein
 // prueft. Von Richtlinien/Freigaben und mehreren noch nicht extrahierten Domaenen (Kanaele,
 // Integration, Datenschutz) gebraucht -- deshalb hier statt je Modul dupliziert.
-export async function isAnyMemberOfOrganization(client: SupabaseClient, userId: string, organizationId: string): Promise<boolean> {
-  const notExpired = notExpiredFilter()
+export async function isAnyMemberOfOrganization(client: SupabaseClient, userId: string, organizationId: string, options: { includesExpired?: boolean } = {}): Promise<boolean> {
+  const memberships = (table: string) => {
+    const rows = client.from(table).select('id').eq('organization_id', organizationId).eq('user_id', userId)
+    return (options.includesExpired ? rows : rows.or(notExpiredFilter())).limit(1)
+  }
   const [org, department, team] = await Promise.all([
-    client.from('organization_memberships').select('id').eq('organization_id', organizationId).eq('user_id', userId).or(notExpired).limit(1),
-    client.from('department_memberships').select('id').eq('organization_id', organizationId).eq('user_id', userId).or(notExpired).limit(1),
-    client.from('team_memberships').select('id').eq('organization_id', organizationId).eq('user_id', userId).or(notExpired).limit(1),
+    memberships('organization_memberships'),
+    memberships('department_memberships'),
+    memberships('team_memberships'),
   ])
   if (org.error) throw org.error
   if (department.error) throw department.error

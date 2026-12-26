@@ -113,7 +113,8 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
       if (resolved === null) return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
       if (!(await requirePermission(request, reply, 'directory.read', resolved))) return
     }
-    if (input.profileId && !(await isAnyMemberOfOrganization(client, input.profileId, existing.data.organization_id as string))) {
+    // Abgelaufene Aufgaben zaehlen mit: Das Konto steht weiter in der Mitgliederliste, und Verbinden gibt keinen Zugang.
+    if (input.profileId && !(await isAnyMemberOfOrganization(client, input.profileId, existing.data.organization_id as string, { includesExpired: true }))) {
       return reply.code(400).send({ error: 'profile_not_a_member', correlationId: request.id })
     }
     // Von Hand verbindet man ein Konto mit genau einer Person: Ein falsch verbundenes entscheidet mit, ob
