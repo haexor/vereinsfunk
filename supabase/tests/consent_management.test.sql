@@ -51,20 +51,17 @@ select throws_ok(
   '23514', null, 'a consent record cannot supersede itself'
 );
 
--- 4-5: Ablosungskette -- zwei Nachfolger derselben Zeile sind unentscheidbar, welche Version gilt.
+-- 4-5: Eine Einwilligung hat hoechstens einen Nachfolger, ein neues Formular darf aber mehrere fruehere abloesen.
 insert into public.consent_records (id, organization_id, directory_person_id, pseudonymous_subject_ref, scope, scope_structured, signer_role, guardian_confirmed, signed_at, evidence_path, created_by) values
   ('70000000-1400-4000-8000-000000000002', '70000000-1000-4000-8000-000000000001', '70000000-1300-4000-8000-000000000001', '70000000-1300-4000-8000-000000000001', 'engerer Umfang',
    jsonb_build_object('purposes', array['social_media'], 'platforms', array['instagram'], 'mediaKinds', array['photo'], 'contexts', null, 'namingAllowed', false, 'departmentIds', null),
    'guardian', true, current_date, 'organizations/70000000-1000-4000-8000-000000000001/consents/70000000-1400-4000-8000-000000000001/nachweis', '70000000-0000-4000-8000-000000000002');
 update public.consent_records set superseded_by = '70000000-1400-4000-8000-000000000002' where id = '70000000-1400-4000-8000-000000000001';
 select ok(true, 'a consent record can be superseded by exactly one successor');
--- Nicht "zeigt auf denselben Vorgaenger" (das waere unmoeglich, superseded_by ist eine Spalte pro
--- Zeile) -- sondern zwei VERSCHIEDENE Vorgaenger, die beide behaupten, vom selben Nachfolger
--- abgeloest worden zu sein. Das ist die eigentliche Mehrdeutigkeit, die der Index verhindert.
-select throws_ok(
+select lives_ok(
   $$insert into public.consent_records (id, organization_id, directory_person_id, pseudonymous_subject_ref, scope, signer_role, guardian_confirmed, signed_at, evidence_path, superseded_by, created_by)
     values ('70000000-1400-4000-8000-000000000009', '70000000-1000-4000-8000-000000000001', '70000000-1300-4000-8000-000000000001', '70000000-1300-4000-8000-000000000001', 'zweiter Vorgaenger desselben Nachfolgers', 'guardian', true, current_date, 'x', '70000000-1400-4000-8000-000000000002', '70000000-0000-4000-8000-000000000002')$$,
-  '23505', null, 'a second, different row claiming to be superseded by the same successor violates the unique index'
+  'one new form can replace several earlier consents'
 );
 
 -- 6: ein gesetztes source_id erzwingt origin='imported'. Nur diese Richtung -- origin='imported'

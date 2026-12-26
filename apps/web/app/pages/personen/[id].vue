@@ -1,22 +1,40 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue'
-import { PersonProfileSchema, type PersonProfile, type PersonProfilePeriod } from '@vereinsfunk/contracts'
+import { PersonProfileSchema, PersonRecordSchema, type PersonProfile, type PersonProfilePeriod, type PersonRecord } from '@vereinsfunk/contracts'
 import { ApiRequestError } from '../../utils/apiClient'
 import { playerboardErrorMessage } from '../../utils/playerboardErrors'
 
-// Profil einer Person auf Vereinsebene: Name, Mannschaften mit Trikot und Position, Punkte. Das
-// Profil gehoert der Verzeichnisperson, nicht einer Mannschaft -- wer in mehreren Mannschaften
-// spielt, hat genau diese eine Seite. Was jemand sieht, entscheidet die API (Sicht auf die
-// Kennzahlen der Mannschaft oder Verzeichnisrecht); eine unbekannte und eine nicht sichtbare
-// Person sehen hier gleich aus.
+// Eine Person, eine Seite: Einwilligung und Angaben fuer die Leitung (Plan 061), darunter Mannschaften
+// und Punkte. Beide Teile haben ihr eigenes Recht, und was jemand sieht, entscheidet die API; eine
+// unbekannte und eine nicht sichtbare Person sehen hier gleich aus.
 const route = useRoute()
 const router = useRouter()
 const api = useApiClient()
-const { organizationTimezone } = await useActiveScope()
+const { scope, organization, organizationTimezone } = await useActiveScope()
+const { isEnabled } = await useScopeModules()
 const personId = computed(() => String(route.params.id))
 
+const record = ref<PersonRecord | null>(null)
+const recordMissing = ref(false)
+const recordError = ref('')
+const { ready: recordReady, reload: reloadRecord } = useScopedLoad(() => personId.value, async (id, isLatest) => {
+  recordError.value = ''
+  try {
+    const result = await api.request(`/v1/people/${id}/record`, {}, PersonRecordSchema)
+    if (!isLatest()) return
+    record.value = result
+    recordMissing.value = false
+  } catch (error) {
+    if (!isLatest()) return
+    record.value = null
+    recordMissing.value = error instanceof ApiRequestError && error.code === 'not_found'
+    if (!recordMissing.value) recordError.value = 'Die Person konnte nicht geladen werden. Bitte lade die Seite neu.'
+  }
+})
+
 const profile = ref<PersonProfile | null>(null)
-const notFound = ref(false)
+const profileMissing = ref(false)
+const notFound = computed(() => recordMissing.value && profileMissing.value)
 const loadError = ref('')
 // Laufende Saison (Saisonbeginn je Mannschaft) oder gesamte Zeit, wie in der Rangliste.
 const period = ref<PersonProfilePeriod>('season')
@@ -27,25 +45,30 @@ const periods: readonly { value: PersonProfilePeriod; label: string }[] = [
 const expandedTeamId = ref<string | null>(null)
 
 const { ready } = useScopedLoad(() => `${personId.value}:${period.value}`, async (_key, isLatest) => {
-  notFound.value = false
+  profileMissing.value = false
   loadError.value = ''
   try {
     const result = await api.request(`/v1/people/${personId.value}/profile`, { query: { period: period.value } }, PersonProfileSchema)
     if (isLatest()) profile.value = result
   } catch (error) {
     if (!isLatest()) return
-    if (error instanceof ApiRequestError && error.code === 'not_found') notFound.value = true
+    if (error instanceof ApiRequestError && error.code === 'not_found') profileMissing.value = true
     else loadError.value = playerboardErrorMessage(error, 'Das Profil konnte nicht geladen werden.')
   }
 })
-await ready
+await Promise.all([recordReady, ready])
 // Beim Zeitraumwechsel bleibt das alte Profil stehen, bis das neue da ist; bei einer anderen Person
 // verschwindet es sofort, damit nie Name und Punkte verschiedener Personen zusammen erscheinen.
-watch(personId, () => { profile.value = null; expandedTeamId.value = null })
+watch(personId, () => { record.value = null; profile.value = null; expandedTeamId.value = null })
+
+const person = computed(() => record.value?.person ?? profile.value)
+// Wer ausgetreten ist, braucht keine neue Einwilligung; eine geltende laesst sich weiter widerrufen.
+const showConsent = computed(() => record.value?.consent && (record.value.person.status !== 'left' || record.value.consent.liveRecordIds.length > 0))
+const showProfile = computed(() => profile.value !== null && (!record.value || (isEnabled('playerboard') && profile.value.teams.length > 0)))
 
 const statusLabel = computed(() => {
-  if (profile.value?.status === 'inactive') return 'Inaktiv'
-  if (profile.value?.status === 'left') return 'Ausgetreten'
+  if (person.value?.status === 'inactive') return 'Inaktiv'
+  if (person.value?.status === 'left') return 'Ausgetreten'
   return null
 })
 
@@ -66,13 +89,19 @@ function toggleTeam(teamId: string) {
 
 <template>
   <div>
-    <PageHeader :title="profile ? `${profile.firstName} ${profile.lastName}` : 'Profil'" back-label="Zurück" @back="back">
+    <PageHeader :title="person ? `${person.firstName} ${person.lastName}` : 'Person'" back-label="Zurück" @back="back">
+      <template v-if="record?.person.isMinor" #default>Minderjährig</template>
       <template v-if="statusLabel" #actions><span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{{ statusLabel }}</span></template>
     </PageHeader>
 
     <p v-if="notFound" class="card p-6 text-sm text-[#435047]">Diese Person gibt es nicht, oder du darfst sie nicht sehen.</p>
-    <p v-else-if="loadError" class="card p-6 text-sm text-amber-800">{{ loadError }}</p>
-    <template v-else-if="profile">
+    <p v-if="recordError" role="alert" class="card mb-6 p-6 text-sm text-destructive">{{ recordError }}</p>
+    <div v-if="record" class="mb-8 grid items-start gap-5" :class="showConsent ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'max-w-2xl'">
+      <PersonConsentCard v-if="showConsent" :key="`consent-${record.person.id}`" :person="record.person" :consent="record.consent!" :scope="scope" @changed="reloadRecord" />
+      <PersonDetailsCard :key="`details-${record.person.id}`" :person="record.person" :organization="organization?.organizationId === record.person.organizationId ? organization : null" @changed="reloadRecord" />
+    </div>
+    <p v-if="loadError && !recordError" role="alert" class="card p-6 text-sm text-destructive">{{ loadError }}</p>
+    <template v-else-if="profile && showProfile">
       <section aria-labelledby="teams-heading">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="teams-heading" class="font-display text-lg font-bold text-ink">Mannschaften</h2>
@@ -126,7 +155,7 @@ function toggleTeam(teamId: string) {
       </section>
 
       <!-- Nur Trainer der Mannschaft bekommen diese Felder von der API; bei allen anderen fehlen sie. -->
-      <section v-if="profile.email !== undefined" class="mt-8" aria-labelledby="management-heading">
+      <section v-if="!record && profile.email !== undefined" class="mt-8" aria-labelledby="management-heading">
         <h2 id="management-heading" class="mb-3 font-display text-lg font-bold text-ink">Verwaltung</h2>
         <dl class="card grid gap-2 p-4 text-sm sm:grid-cols-2">
           <div>

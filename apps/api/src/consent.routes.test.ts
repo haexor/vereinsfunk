@@ -275,7 +275,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
         ({
           storage: { from: () => ({ upload: async () => ({ error: null }) }) },
           from: (table: string) => {
-            if (table === 'consent_records') return { insert: (row: Record<string, unknown>) => { insertedRow = row; return chain({ data: consentRecordRow({ id: row.id, signed_at: row.signed_at, valid_from: row.valid_from, valid_until: row.valid_until }), error: null }) } }
+            if (table === 'consent_records') return { update: () => chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { insertedRow = row; return chain({ data: consentRecordRow({ id: row.id, signed_at: row.signed_at, valid_from: row.valid_from, valid_until: row.valid_until }), error: null }) } }
             if (table === 'audit_events') return { insert: async () => ({ error: null }) }
             throw new Error(`unexpected table in service fake: ${table}`)
           },
@@ -311,7 +311,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
         ({
           storage: { from: () => ({ upload: async () => ({ error: null }) }) },
           from: (table: string) => {
-            if (table === 'consent_records') return { insert: (row: Record<string, unknown>) => { insertedRow = row; return chain({ data: consentRecordRow({ id: row.id, scope: row.scope, signer_name: row.signer_name }), error: null }) } }
+            if (table === 'consent_records') return { update: () => chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { insertedRow = row; return chain({ data: consentRecordRow({ id: row.id, scope: row.scope, signer_name: row.signer_name }), error: null }) } }
             if (table === 'audit_events') return { insert: async () => ({ error: null }) }
             throw new Error(`unexpected table in service fake: ${table}`)
           },
@@ -349,7 +349,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
         ({
           storage: { from: () => ({ upload: async () => { throw new Error('nothing to upload without an evidence file') } }) },
           from: (table: string) => {
-            if (table === 'consent_records') return { insert: (row: Record<string, unknown>) => { insertedRow = row; return chain({ data: consentRecordRow({ id: row.id }), error: null }) } }
+            if (table === 'consent_records') return { update: () => chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { insertedRow = row; return chain({ data: consentRecordRow({ id: row.id }), error: null }) } }
             if (table === 'audit_events') return { insert: async () => ({ error: null }) }
             throw new Error(`unexpected table in service fake: ${table}`)
           },

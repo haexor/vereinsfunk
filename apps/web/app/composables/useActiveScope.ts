@@ -18,7 +18,7 @@ export interface ActiveScopeContext {
   organizationTimezone: ComputedRef<string>
 }
 
-const DEFAULT_ORGANIZATION_TIMEZONE = 'Europe/Berlin'
+export const DEFAULT_ORGANIZATION_TIMEZONE = 'Europe/Berlin'
 
 // Lesemodell des persistierten Arbeitsbereichs. `useScope()` bleibt der einzige schreibbare
 // Store; diese Ableitung gibt Seiten und Komponenten eine einheitliche, reaktive API.

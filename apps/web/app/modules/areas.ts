@@ -57,8 +57,7 @@ export const areaDefinitions: readonly AreaDefinition[] = [
     icon: Shield,
     menu: [
       { label: 'Kalender', pages: ['/kalender'] },
-      { label: 'Mitglieder', pages: ['/mitglieder', '/verzeichnis', '/mitglieder/zugang', '/struktur'], detailRoutes: ['/personen'] },
-      { label: 'Einwilligungen', pages: ['/einwilligungen'] },
+      { label: 'Mitglieder', pages: ['/mitglieder', '/mitglieder/zugang', '/struktur'], detailRoutes: ['/personen'] },
       { label: 'Marke', pages: ['/marke'] },
       {
         label: 'Einstellungen',

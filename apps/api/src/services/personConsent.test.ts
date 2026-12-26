@@ -1,6 +1,6 @@
 import type { ConsentScope } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { personConsentState, type PersonConsentRow } from './personConsent.js'
+import { personConsent, type PersonConsentRow } from './personConsent.js'
 
 const now = new Date('2026-12-26T12:00:00Z')
 const photos: ConsentScope = { purposes: ['social_media'], platforms: null, mediaKinds: ['photo'], contexts: null, namingAllowed: false, departmentIds: null }
@@ -9,9 +9,9 @@ const consent = (over: Partial<PersonConsentRow> = {}): PersonConsentRow => ({
   revoked_at: null, superseded_by: null, created_at: '2026-01-01T00:00:00Z', ...over,
 })
 const state = (records: PersonConsentRow[], options: { isMinor?: boolean; hasOpenRequest?: boolean; declinedAt?: string } = {}) =>
-  personConsentState(records, { isMinor: false, hasOpenRequest: false, declinedAt: null, ...options }, now)
+  personConsent(records, { isMinor: false, hasOpenRequest: false, declinedAt: null, ...options }, now).state
 
-describe('personConsentState', () => {
+describe('personConsent', () => {
   it.each<[string, PersonConsentRow[], string]>([
     ['nothing stored', [], 'missing'],
     ['valid for social media', [consent()], 'allowed'],
@@ -90,5 +90,15 @@ describe('personConsentState', () => {
   it('does not accept the own signature of a minor', () => {
     expect(state([consent()], { isMinor: true })).toBe('missing')
     expect(state([consent({ signer_role: 'guardian', guardian_confirmed: true })], { isMinor: true })).toBe('allowed')
+  })
+
+  it('names the record behind the state', () => {
+    const decide = (records: PersonConsentRow[]) => personConsent(records, { isMinor: false, hasOpenRequest: false, declinedAt: null }, now).record
+    const valid = consent(), ended = consent({ valid_until: '2026-12-01T00:00:00Z', created_at: '2026-06-01T00:00:00Z' }), revoked = consent({ revoked_at: '2026-12-02T00:00:00Z' })
+
+    expect(decide([ended, valid])).toBe(valid)
+    expect(decide([ended])).toBe(ended)
+    expect(decide([ended, revoked])).toBe(revoked)
+    expect(decide([])).toBeNull()
   })
 })

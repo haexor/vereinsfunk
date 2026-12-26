@@ -6,17 +6,7 @@ const page = (path: string) => readFileSync(join(import.meta.dirname, path), 'ut
 
 // Ablaeufe ohne Seiten-Mount nur im Quelltext festzuhalten, dieselbe Bauart wie organizationSwitch.test.ts.
 describe('Formularzustand beim Bereichswechsel', () => {
-  it('verwirft Abteilungen des vorigen Vereins auch bei vereinsweitem Recht', () => {
-    const directory = page('verzeichnis.vue')
-    expect(directory).toContain("else if (!list.some((department) => department.id === filterDepartmentId.value)) filterDepartmentId.value = ''")
-    expect(directory).toContain("if (!list.some((department) => department.id === createForm.departmentId)) createForm.departmentId = canReadOrgWide.value ? '' : list[0]?.id ?? ''")
-    const consents = page('einwilligungen.vue')
-    expect(consents).not.toContain('if (canManageOrgWide.value) return\n')
-    expect(consents).toContain("filterDepartmentId.value = canManageOrgWide.value ? '' : list[0]?.id ?? ''")
-  })
-
   it('leert die gewaehlte Person beim Vereinswechsel', () => {
-    expect(page('einwilligungen.vue')).toContain("watch(organizationId, () => { registerForm.directoryPersonId = ''; requestForm.directoryPersonId = '' })")
     expect(page('datenschutz/anfragen.vue')).toContain("watch(organizationId, () => { createForm.directoryPersonId = '' })")
   })
 

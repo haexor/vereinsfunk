@@ -1,4 +1,5 @@
 import {
+  ConsentListItemSchema,
   CreateConsentRecordFieldsSchema,
   OrganizationConsentTextSchema,
   RevokeConsentRequestSchema,
@@ -12,12 +13,14 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
   ALLOWED_EVIDENCE_MIME,
+  computeConsentRecordStatus,
   computeConsentValidity,
   currentOrganizationConsentText,
   DEFAULT_CONSENT_TEXT_VERSION,
   describeConsentScope,
   loadConsentRecordForScope,
   mapConsentRecordRow,
+  replacePaperConsents,
 } from '../services/consent.js'
 import type { ApiRouteContext } from './context.js'
 import {
@@ -181,7 +184,18 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       throw insert.error
     }
 
-    await recordAuditEvent(request, { organizationId: fields.organizationId, action: 'consent.registered', entityType: 'consent_records', entityId: consentId })
+    // Das neuere Formular gilt: ein frueheres liefe sonst mit seinem womoeglich weiteren Umfang daneben weiter.
+    // Ein noch nicht oder nicht mehr gueltiges Formular loest nichts ab.
+    const status = computeConsentRecordStatus({
+      superseded_by: null, revoked_at: null, signer_role: fields.signerRole, guardian_confirmed: fields.guardianConfirmed, valid_from: validity.validFrom, valid_until: validity.validUntil,
+    }, new Date())
+    const supersedes = fields.directoryPersonId && (status === 'valid' || status === 'expiring_soon')
+      ? await replacePaperConsents(service, {
+        organizationId: fields.organizationId, personId: fields.directoryPersonId, successorId: consentId, signedAt: fields.signedAt, createdAt: (insert.data as ConsentRecordRow).created_at,
+      })
+      : []
+
+    await recordAuditEvent(request, { organizationId: fields.organizationId, action: 'consent.registered', entityType: 'consent_records', entityId: consentId, metadata: { supersedes } })
     return reply.code(201).send(mapConsentRecordRow(insert.data as ConsentRecordRow, new Date()))
   })
 
@@ -236,8 +250,13 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
         )
     // Stabile Seitengrenzen brauchen die eindeutige id als Ordnung; die Antwort bleibt neueste zuerst.
     rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    const personIds = [...new Set(rows.flatMap((row) => row.directory_person_id ?? []))]
+    const people = await fetchAllRowsForIds<{ id: string; first_name: string; last_name: string }>(personIds, (batch, from, to) =>
+      service.from('directory_people').select('id, first_name, last_name').eq('organization_id', query.organizationId).in('id', batch).order('id', { ascending: true }).range(from, to),
+    )
+    const names = new Map(people.map((person) => [person.id, `${person.first_name} ${person.last_name}`]))
     const now = new Date()
-    return reply.code(200).send(rows.map((row) => mapConsentRecordRow(row, now)))
+    return reply.code(200).send(rows.map((row) => ConsentListItemSchema.parse({ ...mapConsentRecordRow(row, now), personName: names.get(row.directory_person_id ?? '') ?? null })))
   })
 
   app.get('/v1/consents/:id', async (request, reply) => {

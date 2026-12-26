@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(9);
 
 set local role postgres;
 
@@ -37,6 +37,24 @@ select is(pg_temp.expired_ids(3), 2, 'once the end of the chain is past the cuto
 
 select pg_temp.evidence_chain(4, null, null, now() - interval '6 years');
 select is(pg_temp.expired_ids(4), 2, 'an unlimited superseded record does not keep the file of a successor revoked before the cutoff');
+
+-- Ein neues Formular bringt seine eigene Datei mit: Die alte endet mit der Abloesung, auch wenn sie unbefristet war.
+create function pg_temp.replaced_form(chain integer, original_until timestamptz, replaced_at timestamptz) returns void language sql as $$
+  select pg_temp.evidence_chain(chain, original_until, null, null);
+  update public.consent_records set evidence_path = 'organizations/72000000-1000-4000-8000-000000000001/consents/' || chain || '-neu/nachweis', created_at = replaced_at
+    where id = ('72000000-1400-4000-8000-0000000000' || chain || '2')::uuid;
+$$;
+select pg_temp.replaced_form(5, null, now() - interval '6 years');
+select is(pg_temp.expired_ids(5), 1, 'an unlimited form replaced by one with its own file is returned after the retention period');
+select pg_temp.replaced_form(6, null, now() - interval '1 year');
+select is(pg_temp.expired_ids(6), 0, 'a replaced form stays until its own retention period is over');
+
+-- 71 -> 72 teilen eine Datei, 72 wird vor einem Jahr durch ein neues Formular abgeloest.
+select pg_temp.evidence_chain(7, now() - interval '8 years', null, null);
+insert into public.consent_records (id, organization_id, pseudonymous_subject_ref, scope, valid_from, created_at, created_by)
+values ('72000000-1400-4000-8000-000000000073', '72000000-1000-4000-8000-000000000001', 'externe-person', 'Fotos', now() - interval '1 year', now() - interval '1 year', '72000000-0000-4000-8000-000000000001');
+update public.consent_records set superseded_by = '72000000-1400-4000-8000-000000000073' where id = '72000000-1400-4000-8000-000000000072';
+select is(pg_temp.expired_ids(7), 0, 'a shared file is kept while the last record using it was replaced only recently');
 
 select is((select count(*)::integer from public.select_expired_consent_evidence('72000000-1000-4000-8000-000000000002', now())), 0,
   'another organization never receives these files');

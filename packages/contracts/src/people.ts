@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { ConsentRecordSchema, ConsentRequestSchema, ConsentScopeSchema } from './consent.js'
+import { DirectoryPersonSchema } from './integrations.js'
 import { UuidSchema } from './primitives.js'
 import { RoleSchema, ScopeLevelSchema } from './structure.js'
 
@@ -41,8 +43,26 @@ export const PeopleListResponseSchema = z.object({
   counts: z.object({ all: z.int().min(0), consentOpen: z.int().min(0).nullable(), withAccess: z.int().min(0) }),
 })
 
+/** Eine Person mit dem Stand ihrer Einwilligung. Wer sie nicht sehen darf, bekommt dieselbe Antwort wie bei einer unbekannten. */
+export const PersonRecordSchema = z.object({
+  person: DirectoryPersonSchema,
+  // null: kein Recht, den Stand zu sehen.
+  consent: z.object({
+    state: PersonConsentStateSchema,
+    // Die Einwilligung, aus der sich der Stand ergibt. Alte Zeilen haben einen leeren Umfang.
+    record: ConsentRecordSchema.pick({ id: true, origin: true, signedAt: true, signerName: true, signerRole: true, guardianConfirmed: true, validFrom: true, validUntil: true, revokedAt: true })
+      .extend({ scopeStructured: ConsentScopeSchema.partial() }).nullable(),
+    // Alle, die ein Widerruf beenden muss: Neben einer Papiererklaerung kann eine digitale gelten.
+    liveRecordIds: z.array(UuidSchema),
+    // Nur mit canManage, denn sie nennt die Adresse der Eltern.
+    openRequest: ConsentRequestSchema.nullable(),
+    canManage: z.boolean(),
+  }).nullable(),
+})
+
 export type PeopleFilter = z.infer<typeof PeopleFilterSchema>
 export type PersonConsentState = z.infer<typeof PersonConsentStateSchema>
 export type PeopleListQuery = z.infer<typeof PeopleListQuerySchema>
 export type PersonListItem = z.infer<typeof PersonListItemSchema>
 export type PeopleListResponse = z.infer<typeof PeopleListResponseSchema>
+export type PersonRecord = z.infer<typeof PersonRecordSchema>

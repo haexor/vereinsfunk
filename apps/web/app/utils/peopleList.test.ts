@@ -1,7 +1,7 @@
 import type { PersonListItem } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
 import type { SessionScope } from '../composables/useSession'
-import { groupsForNewPerson, personLine } from './peopleList'
+import { filterFromQuery, filterToQuery, groupsForNewPerson, personLine } from './peopleList'
 
 const club = {
   organizationId: 'verein', organizationName: 'SV Nordstadt', organizationRoles: [],
@@ -48,5 +48,14 @@ describe('groupsForNewPerson', () => {
 
   it('offers a coach the own team only', () => {
     expect(labels((scope) => scope.teamId === 'u13')).toEqual([['team:u13', 'Fußball · U13']])
+  })
+})
+
+describe('filter in the address', () => {
+  it('reads and writes the word from the address', () => {
+    expect(filterFromQuery('einwilligung')).toBe('consent_open')
+    expect(filterFromQuery('zugang')).toBe('with_access')
+    expect([filterFromQuery(undefined), filterFromQuery('anderes'), filterFromQuery(['zugang'])]).toEqual(['all', 'all', 'all'])
+    expect([filterToQuery('consent_open'), filterToQuery('with_access'), filterToQuery('all')]).toEqual(['einwilligung', 'zugang', undefined])
   })
 })

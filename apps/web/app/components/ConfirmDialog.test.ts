@@ -28,9 +28,9 @@ describe('ConfirmDialog', () => {
   })
 
   it('asks before a consent is revoked and sends the reason', () => {
-    const page = read('pages/einwilligungen.vue')
+    const page = read('components/PersonConsentCard.vue')
     expect(page).toContain('const confirmed = await confirmWithReason({')
-    expect(page).toContain('if (!confirmed) return\n  revokingId.value = consent.id')
+    expect(page).toContain('if (!confirmed) return\n')
     expect(page).toContain("body: { revokedBy: 'organization', reason: confirmed.reason }")
     // Grenze von consent_records.revocation_reason in der API.
     expect(page).toContain("reason: { label: 'Grund (optional)', maxLength: 500 }")

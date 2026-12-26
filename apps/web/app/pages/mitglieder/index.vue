@@ -3,9 +3,11 @@ import { PeopleListResponseSchema, type PeopleFilter, type PeopleListResponse, t
 import { refDebounced } from '@vueuse/core'
 import { ApiRequestError } from '../../utils/apiClient'
 import { initialsOf } from '../../utils/initials'
-import { CONSENT_STATES, personLine } from '../../utils/peopleList'
+import { CONSENT_STATES, filterFromQuery, filterToQuery, personLine } from '../../utils/peopleList'
 
 // Plan 061: alle, die zur gewaehlten Gruppe gehoeren, mit und ohne Konto. Wer was sieht, bestimmt die API.
+const route = useRoute()
+const router = useRouter()
 const api = useApiClient()
 const { organizationId, departmentId, teamId, organization } = await useActiveScope()
 
@@ -17,7 +19,11 @@ const offset = ref(0)
 const loading = ref(true)
 const loadError = ref('')
 const isForbidden = ref(false)
-const filter = ref<PeopleFilter>('all')
+// Allein die Adresse traegt den Filter, damit auch ein Klick im Menue ihn zuruecksetzt.
+const filter = computed<PeopleFilter>({
+  get: () => filterFromQuery(route.query.filter),
+  set: (value) => { void router.replace({ query: { ...route.query, filter: filterToQuery(value) } }) },
+})
 const query = ref('')
 const search = refDebounced(query, 250)
 const includeLeft = ref(false)

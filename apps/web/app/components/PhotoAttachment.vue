@@ -192,8 +192,8 @@ function reopenImageEditor() {
 
 async function loadConsents() {
   try {
-    const rows = await api.request('/v1/consents', { query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined, teamId: props.teamId ?? undefined } }, z.array(z.object({ id: z.string(), signerName: z.string().nullable(), scope: z.string(), status: z.string() })))
-    consents.value = rows.map((row) => ({ id: row.id, label: `${row.signerName ?? 'Unbenannt'} — ${row.scope} (${row.status})` }))
+    const rows = await api.request('/v1/consents', { query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined, teamId: props.teamId ?? undefined } }, z.array(z.object({ id: z.string(), personName: z.string().nullable(), signerName: z.string().nullable(), scope: z.string(), status: z.string() })))
+    consents.value = rows.map((row) => ({ id: row.id, label: `${row.personName ?? row.signerName ?? 'Unbenannt'} — ${row.scope} (${row.status})` }))
   } catch {
     consents.value = []
     errorMessage.value = 'Einwilligungen konnten nicht geladen werden. Bitte die Seite neu laden.'
@@ -335,7 +335,7 @@ function editAgain() { mediaAssetId.value = null; phase.value = 'marking' }
                 <SelectItem v-for="consent in consents" :key="consent.id" :value="consent.id">{{ consent.label }}</SelectItem>
               </SelectContent>
             </Select>
-            <NuxtLink to="/einwilligungen" target="_blank" class="focus-ring text-forest underline">Neu anlegen →</NuxtLink>
+            <NuxtLink to="/mitglieder?filter=einwilligung" target="_blank" class="focus-ring text-forest underline">Neu anlegen →</NuxtLink>
           </template>
           <button type="button" class="ml-auto text-red-700" title="Markierung entfernen" @click="removeBox(box)"><Trash2 :size="14" /></button>
         </li>

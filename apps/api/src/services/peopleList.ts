@@ -4,14 +4,15 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { findDisabledModule, permissionScopeKey, type RoleProvider } from '../auth.js'
 import type { ModuleStatusProvider } from '../moduleStatus.js'
 import { fetchAllRows, fetchAllRowsForIds, notExpiredFilter } from '../supabase.js'
-import { OPEN_CONSENT_STATES, PERSON_CONSENT_COLUMNS, personConsentState, type PersonConsentRow } from './personConsent.js'
+import { OPEN_CONSENT_STATES, PERSON_CONSENT_COLUMNS, personConsent, type PersonConsentRow } from './personConsent.js'
 import { resolveRolesForScopes, toPermissionScope } from './scopeAuthorization.js'
 
 const PAGE_SIZE = 50
 const ACCESS_PERMISSIONS: readonly Permission[] = ['member.invite', 'member.remove']
-const CONSENT_PERMISSIONS: readonly Permission[] = ['consent.manage', 'post.edit']
+/** Wer den Stand einer Einwilligung sehen darf. */
+export const CONSENT_PERMISSIONS: readonly Permission[] = ['consent.manage', 'post.edit']
 
-interface PeopleListContext { client: SupabaseClient; service: SupabaseClient; roleProvider: RoleProvider; moduleStatusProvider: ModuleStatusProvider }
+export interface PeopleListContext { client: SupabaseClient; service: SupabaseClient; roleProvider: RoleProvider; moduleStatusProvider: ModuleStatusProvider }
 interface Group { departmentId: string | null; teamId: string | null }
 type PersonRow = { id: string; department_id: string | null; team_id: string | null; first_name: string; last_name: string; is_minor: boolean; status: string; profile_id: string | null }
 type MembershipRow = { user_id: string; role: Role; department_id?: string; team_id?: string }
@@ -59,7 +60,7 @@ async function loadConsentStates(service: SupabaseClient, organizationId: string
   for (const { directory_person_id: id, status, responded_at: at } of requests) {
     if (status === 'declined' && at && Date.parse(at) > Date.parse(declined.get(id) ?? '1970-01-01')) declined.set(id, at)
   }
-  return new Map(people.map((person) => [person.id, personConsentState(recordsByPerson.get(person.id) ?? [], { isMinor: person.is_minor, hasOpenRequest: requested.has(person.id), declinedAt: declined.get(person.id) ?? null }, now)]))
+  return new Map(people.map((person) => [person.id, personConsent(recordsByPerson.get(person.id) ?? [], { isMinor: person.is_minor, hasOpenRequest: requested.has(person.id), declinedAt: declined.get(person.id) ?? null }, now).state]))
 }
 
 /**
@@ -118,6 +119,14 @@ export async function loadPeopleList(
   const rolesOfPerson = (person: PersonRow) => rolesOfAccount(person.profile_id).filter((role) =>
     isOwnGroup(person, role) || !linked.get(person.profile_id)!.some((other) => isOwnGroup(other, role)))
 
+  // Wer ausgetreten ist, hat nur Zugang, wenn das Konto nicht das eines gebliebenen Geschwisterkindes ist.
+  const hasAccess = (person: PersonRow) => {
+    if (person.profile_id === null || !accounts.has(person.profile_id)) return false
+    const siblings = linked.get(person.profile_id)!.filter((other) => other.status !== 'left')
+    if (person.status !== 'left' || siblings.length === 0) return true
+    return memberships.some((role) => role.userId === person.profile_id && isOwnGroup(person, role) && !siblings.some((other) => isOwnGroup(other, role)))
+  }
+
   const shownPeople = people.filter((person) => isChosen({ departmentId: person.department_id, teamId: person.team_id }) || rolesOfPerson(person).some(isChosen))
   const accountIds = [...visible.keys()].filter((userId) => !linked.has(userId) && rolesOfAccount(userId).some(isChosen))
   const current = shownPeople.filter((person) => person.status !== 'left')
@@ -135,7 +144,7 @@ export async function loadPeopleList(
   const entries: Entry[] = [
     ...shownPeople.map((person) => ({
       personId: person.id, accountId: person.profile_id, name: `${person.first_name} ${person.last_name}`, departmentId: person.department_id, teamId: person.team_id,
-      hasAccess: person.profile_id !== null && accounts.has(person.profile_id), hasLeft: person.status === 'left',
+      hasAccess: hasAccess(person), hasLeft: person.status === 'left',
       roles: toRoles(rolesOfPerson(person)), consent: consents.get(person.id) ?? null, sortKey: `${person.last_name} ${person.first_name} ${person.id}`,
     })),
     ...accountIds.map((userId) => {
@@ -147,7 +156,8 @@ export async function loadPeopleList(
   const isOpen = (entry: Entry) => entry.consent !== null && OPEN_CONSENT_STATES.has(entry.consent)
   const members = entries.filter((entry) => !entry.hasLeft)
   const words = searchable(query.q).split(/\s+/).filter(Boolean)
-  const matches = (query.includeLeft && words.length > 0 ? entries : members)
+  // Wer ausgetreten ist und noch Zugang hat, soll unter "Mit Zugang" auffallen.
+  const matches = (query.filter === 'with_access' || (query.includeLeft && words.length > 0) ? entries : members)
     .filter((entry) => query.filter === 'all' || (query.filter === 'consent_open' ? isOpen(entry) : entry.hasAccess))
     .filter((entry) => { const name = searchable(entry.name); return words.every((word) => name.includes(word)) })
     .sort((a, b) => byName.compare(a.sortKey, b.sortKey))
@@ -158,7 +168,7 @@ export async function loadPeopleList(
     counts: {
       all: members.length,
       consentOpen: consentVisible.includes(true) || (await canSeeConsent(chosen)) ? members.filter(isOpen).length : null,
-      withAccess: members.filter((entry) => entry.hasAccess).length,
+      withAccess: entries.filter((entry) => entry.hasAccess).length,
     },
   })
 }

@@ -196,6 +196,17 @@ describe('GET /v1/organizations/:id/people', () => {
     expect((await list('', setup)).body.items.map((item) => (item.roles as Row[]).map((role) => role.scopeId))).toEqual([[TEAM_ID], [OTHER_TEAM]])
   })
 
+  // Der Zugang gehoert hier dem Geschwisterkind, das geblieben ist.
+  it('does not blame a sibling who left for the access of the one who stayed', async () => {
+    const account = id(900)
+    const stayed = person(1, 'Ida Lang', { profile_id: account })
+    const left = person(2, 'Ole Lang', { profile_id: account, status: 'left', department_id: OTHER_DEPARTMENT, team_id: OTHER_TEAM })
+    const here = teamRole(1, account, 'player')
+
+    expect((await list('filter=with_access', { people: [stayed, left], service: { team_memberships: [here] } })).names).toEqual(['Ida Lang'])
+    expect((await list('filter=with_access', { people: [stayed, left], service: { team_memberships: [here, teamRole(2, account, 'player', OTHER_TEAM, OTHER_DEPARTMENT)] } })).names).toEqual(['Ida Lang', 'Ole Lang'])
+  })
+
   it('hides consents where Social Media is off for a coach', async () => {
     const setup = { rolesAt: coach, people: [person(1, 'Juna Becker')], service: { consent_records: [consent(1)] } }
     const query = `departmentId=${DEPARTMENT_ID}&teamId=${TEAM_ID}`
@@ -214,13 +225,20 @@ describe('GET /v1/organizations/:id/people', () => {
     expect(none.body.counts).toMatchObject({ all: 2 })
   })
 
-  it('leaves out people who left, also their account, unless the search asks for them', async () => {
-    const account = id(900)
-    const setup = { people: [person(1, 'Sam Köhler', { status: 'left', profile_id: account })], service: { team_memberships: [teamRole(1, account, 'player')], profiles: [{ id: account, display_name: 'Sam K.' }] } }
+  it('leaves out people who left unless the search asks for them', async () => {
+    const setup = { people: [person(1, 'Sam Köhler', { status: 'left' })] }
 
     expect((await list('', setup)).body).toMatchObject({ items: [], counts: { all: 0, consentOpen: 0, withAccess: 0 } })
     expect((await list('includeLeft=true', setup)).names).toEqual([])
     expect((await list('q=sam&includeLeft=true', setup)).body).toMatchObject({ items: [{ name: 'Sam Köhler', hasLeft: true, consent: null }], counts: { all: 0 } })
+  })
+
+  it('shows who left but still has access, so nobody forgets to take it away', async () => {
+    const account = id(900)
+    const setup = { people: [person(1, 'Sam Köhler', { status: 'left', profile_id: account })], service: { team_memberships: [teamRole(1, account, 'player')], profiles: [{ id: account, display_name: 'Sam K.' }] } }
+
+    expect((await list('', setup)).body).toMatchObject({ items: [], counts: { all: 0, consentOpen: 0, withAccess: 1 } })
+    expect((await list('filter=with_access', setup)).body.items).toMatchObject([{ name: 'Sam Köhler', hasLeft: true, hasAccess: true, consent: null }])
   })
 
   it('pages through more than 1000 people', async () => {

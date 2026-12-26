@@ -316,7 +316,7 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
           <h3 class="flex items-center gap-2 text-sm font-semibold text-ink"><CameraOff :size="15" class="text-amber-700" /> Ohne Einwilligung für öffentliche Fotos</h3>
           <p v-if="playersWithoutConsent.length === 0" class="mt-1 text-xs text-[#6c756f]">Für alle aktiven Spieler liegt eine gültige Einwilligung vor.</p>
           <template v-else>
-            <p class="mt-1 text-xs text-[#6c756f]">Fotos, auf denen sie erkennbar sind, bleiben intern. Einwilligungen holst du unter <NuxtLink to="/einwilligungen" class="font-semibold text-forest underline">Einwilligungen</NuxtLink> ein.</p>
+            <p class="mt-1 text-xs text-[#6c756f]">Fotos, auf denen sie erkennbar sind, bleiben intern. Einwilligungen holst du unter <NuxtLink to="/mitglieder?filter=einwilligung" class="font-semibold text-forest underline">Mitglieder</NuxtLink> ein.</p>
             <ul class="mt-2 flex flex-wrap gap-2">
               <li v-for="player in playersWithoutConsent" :key="player.id" class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
                 <PersonLink :person-id="player.directoryPersonId">{{ playerLabel(player) }}</PersonLink>
