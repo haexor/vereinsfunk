@@ -23,7 +23,7 @@ function onOpenChange(open: boolean) {
       <UiTextarea v-if="pendingConfirm.reason" v-model="reason" :label="pendingConfirm.reason.label" :maxlength="pendingConfirm.reason.maxLength" rows="3" />
       <ShadcnAlertDialogFooter>
         <ShadcnAlertDialogCancel class="border-input">Abbrechen</ShadcnAlertDialogCancel>
-        <ShadcnButton variant="destructive" @click="pendingConfirm.settle(true, reason)">{{ pendingConfirm.action }}</ShadcnButton>
+        <ShadcnButton :variant="pendingConfirm.isHarmless ? 'default' : 'destructive'" @click="pendingConfirm.settle(true, reason)">{{ pendingConfirm.action }}</ShadcnButton>
       </ShadcnAlertDialogFooter>
     </ShadcnAlertDialogContent>
   </ShadcnAlertDialog>

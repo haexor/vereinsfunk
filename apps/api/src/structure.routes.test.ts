@@ -621,7 +621,7 @@ describe('structure, memberships and invitations', () => {
     expect(response.json()).toMatchObject({ error: 'not_found' })
   })
 
-  // Regression: pages/mitglieder/zugang.vue sendete fuer eine Team-Einladung nur teamId, nie die
+  // Regression: die Einladungsseite sendete fuer eine Team-Einladung nur teamId, nie die
   // Eltern-Abteilung -- CreateInvitationRequestSchema verlangt beides, jede Team-Einladung aus
   // der Oberflaeche schlug deshalb mit 400 fehl (im Nachfolge-Review dieses PRs gefunden).
   it('rejects a team-scoped invitation that omits the parent department', async () => {

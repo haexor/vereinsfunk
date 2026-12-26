@@ -25,6 +25,15 @@ describe('structure and invitation contracts', () => {
     ).toBe(true)
   })
 
+  it.each([
+    ['the club', {}, 'organization_viewer'],
+    ['a department', { departmentId: '10000000-0000-4000-8000-000000000002' }, 'editor'],
+  ])('accepts a person from the directory for %s', (_name, scope, role) => {
+    expect(CreateInvitationRequestSchema.safeParse({
+      organizationId: '10000000-0000-4000-8000-000000000001', email: 'mia@example.org', role, directoryPersonId: '10000000-0000-4000-8000-000000000003', ...scope,
+    }).success).toBe(true)
+  })
+
   it('rejects a team-scoped invitation without a departmentId', () => {
     expect(
       CreateInvitationRequestSchema.safeParse({

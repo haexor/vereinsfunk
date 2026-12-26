@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PeopleListResponseSchema, type PeopleFilter, type PeopleListResponse, type PersonListItem } from '@vereinsfunk/contracts'
+import { PeopleListResponseSchema, type PeopleFilter, type Invitation, type PeopleListResponse, type PersonListItem } from '@vereinsfunk/contracts'
 import { refDebounced } from '@vueuse/core'
 import { ApiRequestError } from '../../utils/apiClient'
 import { initialsOf } from '../../utils/initials'
@@ -9,11 +9,12 @@ import { CONSENT_STATES, filterFromQuery, filterToQuery, personLine } from '../.
 const route = useRoute()
 const router = useRouter()
 const api = useApiClient()
-const { organizationId, departmentId, teamId, organization } = await useActiveScope()
+const { organizationId, departmentId, teamId, organization, organizationTimezone } = await useActiveScope()
 
 const people = ref<PersonListItem[]>([])
 const counts = ref<PeopleListResponse['counts'] | null>(null)
 const hasMore = ref(false)
+const looseInvitations = ref<Invitation[]>([])
 // Zaehlt, was der Server geliefert hat, nicht die sichtbaren Zeilen: Doppelte fallen beim Nachladen heraus.
 const offset = ref(0)
 const loading = ref(true)
@@ -35,8 +36,8 @@ const loadPage = (offset = 0) => api.request(`/v1/organizations/${organizationId
 const moreRuns = useLatestRequest()
 const loadingMore = ref(false)
 const moreFailed = ref(false)
-watch([organizationId, departmentId, teamId], () => { people.value = []; counts.value = null })
-const { ready } = useScopedLoad(() => [organizationId.value, departmentId.value, teamId.value, filter.value, search.value, includeLeft.value].join('|'), async (_key, isLatest) => {
+watch([organizationId, departmentId, teamId], () => { people.value = []; counts.value = null; looseInvitations.value = [] })
+const { ready, reload } = useScopedLoad(() => [organizationId.value, departmentId.value, teamId.value, filter.value, search.value, includeLeft.value].join('|'), async (_key, isLatest) => {
   // Eine laufende Nachladung gehoert zur Liste davor.
   moreRuns.begin()
   loadingMore.value = false
@@ -52,12 +53,14 @@ const { ready } = useScopedLoad(() => [organizationId.value, departmentId.value,
     offset.value = page.items.length
     counts.value = page.counts
     hasMore.value = page.hasMore
+    looseInvitations.value = page.looseInvitations
     // Der Knopf fuer offene Einwilligungen fehlt ohne das Recht darauf; der Filter darf dann nicht stehen bleiben.
     if (page.counts.consentOpen === null && filter.value === 'consent_open') filter.value = 'all'
   } catch (error) {
     if (!isLatest()) return
     people.value = []
     hasMore.value = false
+    looseInvitations.value = []
     isForbidden.value = error instanceof ApiRequestError && error.code === 'forbidden'
     loadError.value = isForbidden.value
       ? 'Du darfst die Mitglieder dieser Gruppe nicht sehen.'
@@ -121,7 +124,7 @@ const emptyText = computed(() => {
     <template v-else>
       <ul class="card divide-y divide-border overflow-hidden" :aria-busy="loading">
         <li v-for="person in people" :key="keyOf(person)">
-          <ListRow :title="person.name" :detail="lineOf(person)" :to="person.personId ? `/personen/${person.personId}` : undefined">
+          <ListRow :title="person.name" :detail="lineOf(person)" :to="person.personId ? `/personen/${person.personId}` : `/mitglieder/konto/${person.accountId}`">
             <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-ink">{{ initialsOf(person.name) }}</span>
             <template v-if="person.consent" #action><span :class="CONSENT_STATES[person.consent].tone">{{ CONSENT_STATES[person.consent].label }}</span></template>
           </ListRow>
@@ -132,5 +135,13 @@ const emptyText = computed(() => {
         <ShadcnButton class="min-h-11" variant="outline" :disabled="loadingMore || loading" @click="showMore">Mehr anzeigen</ShadcnButton>
       </div>
     </template>
+
+    <!-- Etwa vom Assistenten verschickt oder von jemandem, der inzwischen ausgetreten ist: Oben gibt es dazu keine Zeile. -->
+    <section v-if="looseInvitations.length && !search.trim() && filter !== 'consent_open'" class="card mt-6 px-6 pb-2 pt-6" aria-labelledby="invitations-heading">
+      <h2 id="invitations-heading" class="font-display text-lg font-bold">Weitere offene Einladungen</h2>
+      <ul class="divide-y divide-border">
+        <OpenInvitation v-for="invitation in looseInvitations" :key="invitation.id" :invitation="invitation" :organization="organization" :timezone="organizationTimezone" @changed="reload" />
+      </ul>
+    </section>
   </div>
 </template>

@@ -256,6 +256,9 @@ export function oauthRedirectUri(redirectBaseUrl: string, platform: OAuthPlatfor
   return new URL(`/v1/channels/connect/${platform}/callback`, redirectBaseUrl).toString()
 }
 
+export const INVITATION_COLUMNS =
+  'id, organization_id, department_id, team_id, email, role, invited_by, expires_at, accepted_at, revoked_at, last_sent_at, send_count, created_at'
+
 export function mapInvitationRow(row: Record<string, unknown>) {
   return {
     id: row.id,

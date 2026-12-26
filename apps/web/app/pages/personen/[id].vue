@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue'
 import { PersonProfileSchema, PersonRecordSchema, type PersonProfile, type PersonProfilePeriod, type PersonRecord } from '@vereinsfunk/contracts'
+import { DEFAULT_ORGANIZATION_TIMEZONE } from '../../composables/useActiveScope'
 import { ApiRequestError } from '../../utils/apiClient'
 import { playerboardErrorMessage } from '../../utils/playerboardErrors'
 
-// Eine Person, eine Seite: Einwilligung und Angaben fuer die Leitung (Plan 061), darunter Mannschaften
-// und Punkte. Beide Teile haben ihr eigenes Recht, und was jemand sieht, entscheidet die API; eine
+// Eine Person, eine Seite: Einwilligung, Zugang und Angaben fuer die Leitung (Plan 061), darunter Mannschaften
+// und Punkte. Jeder Teil hat sein eigenes Recht, und was jemand sieht, entscheidet die API; eine
 // unbekannte und eine nicht sichtbare Person sehen hier gleich aus.
 const route = useRoute()
 const router = useRouter()
 const api = useApiClient()
+const modulesPromise = useScopeModules()
+const sessionPromise = useSession()
 const { scope, organization, organizationTimezone } = await useActiveScope()
-const { isEnabled } = await useScopeModules()
+const { isEnabled } = await modulesPromise
+const session = await sessionPromise
 const personId = computed(() => String(route.params.id))
 
 const record = ref<PersonRecord | null>(null)
@@ -64,6 +68,8 @@ watch(personId, () => { record.value = null; profile.value = null; expandedTeamI
 const person = computed(() => record.value?.person ?? profile.value)
 // Wer ausgetreten ist, braucht keine neue Einwilligung; eine geltende laesst sich weiter widerrufen.
 const showConsent = computed(() => record.value?.consent && (record.value.person.status !== 'left' || record.value.consent.liveRecordIds.length > 0))
+// Der Verein der Person, auch wenn oben ein anderer gewaehlt ist.
+const personOrganization = computed(() => session.value?.scopes.find((item) => item.organizationId === record.value?.person.organizationId) ?? null)
 const showProfile = computed(() => profile.value !== null && (!record.value || (isEnabled('playerboard') && profile.value.teams.length > 0)))
 
 const statusLabel = computed(() => {
@@ -96,8 +102,11 @@ function toggleTeam(teamId: string) {
 
     <p v-if="notFound" class="card p-6 text-sm text-[#435047]">Diese Person gibt es nicht, oder du darfst sie nicht sehen.</p>
     <p v-if="recordError" role="alert" class="card mb-6 p-6 text-sm text-destructive">{{ recordError }}</p>
-    <div v-if="record" class="mb-8 grid items-start gap-5" :class="showConsent ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'max-w-2xl'">
-      <PersonConsentCard v-if="showConsent" :key="`consent-${record.person.id}`" :person="record.person" :consent="record.consent!" :scope="scope" @changed="reloadRecord" />
+    <div v-if="record" class="mb-8 grid items-start gap-5" :class="showConsent || record.access ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'max-w-2xl'">
+      <div v-if="showConsent || record.access" class="grid gap-5">
+        <PersonConsentCard v-if="showConsent" :key="`consent-${record.person.id}`" :person="record.person" :consent="record.consent!" :scope="scope" @changed="reloadRecord" />
+        <PersonAccessCard v-if="record.access" :key="`access-${record.person.id}`" :access="record.access" :account-id="record.person.profileId" :person="record.person" :organization-id="record.person.organizationId" :organization="personOrganization" :timezone="personOrganization?.organizationTimezone ?? DEFAULT_ORGANIZATION_TIMEZONE" @changed="reloadRecord" />
+      </div>
       <PersonDetailsCard :key="`details-${record.person.id}`" :person="record.person" :organization="organization?.organizationId === record.person.organizationId ? organization : null" @changed="reloadRecord" />
     </div>
     <p v-if="loadError && !recordError" role="alert" class="card p-6 text-sm text-destructive">{{ loadError }}</p>

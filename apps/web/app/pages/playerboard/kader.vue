@@ -195,9 +195,9 @@ async function sendInvite(player: PlayerboardPlayer) {
     const response = await api.request(`/v1/playerboard/players/${player.id}/invite`, {
       method: 'POST', body: email && email !== player.email ? { email } : {},
     }, PlayerboardInviteResponseSchema)
-    // Die API meldet einen gescheiterten Mailversand mit 201 und emailDelivered: false (wie /mitglieder/zugang).
+    // Die API meldet einen gescheiterten Mailversand mit 201 und emailDelivered: false.
     notice.value = response?.emailDelivered === false
-      ? `Die Einladung für ${player.firstName} ist angelegt, die E-Mail konnte aber nicht zugestellt werden. Du kannst sie unter „Mitglieder“ im Reiter „Zugang“ erneut senden.`
+      ? `Die Einladung für ${player.firstName} ist angelegt, die E-Mail konnte aber nicht zugestellt werden. Du kannst sie auf der Seite der Person noch einmal senden.`
       : `Einladung an ${email || player.email} verschickt.`
     if (email && email !== player.email) replacePlayer({ ...player, email })
     invitingId.value = null

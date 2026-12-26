@@ -19,9 +19,9 @@ const values = (over: Partial<ConsentFormValues> = {}): ConsentFormValues => ({
 describe('consentSummary', () => {
   it.each([
     ['allowed', stored(), 'Darf gezeigt werden', 'Gilt für Social Media: Fotos und Videos, mit Namen. Unterschrieben am 1.9.2026.'],
-    ['limited', stored({ scopeStructured: { purposes: ['print', 'internal'], mediaKinds: ['photo'], namingAllowed: false } }), 'Nur eingeschränkt', 'Gilt für Printmaterial und Intern: Fotos, ohne Namen. Unterschrieben am 1.9.2026.'],
-    ['expiring', stored({ validUntil: '2027-01-10T12:00:00Z' }), 'Läuft am 10.1.2027 ab', 'Gilt für Social Media: Fotos und Videos, mit Namen. Unterschrieben am 1.9.2026.'],
-    ['not_yet_valid', stored({ validFrom: '2027-02-01T12:00:00Z' }), 'Gilt ab 1.2.2027', 'Gilt für Social Media: Fotos und Videos, mit Namen. Unterschrieben am 1.9.2026.'],
+    ['limited', stored({ scopeStructured: { purposes: ['print', 'internal'], mediaKinds: ['photo'], namingAllowed: false } }), 'Darf nur eingeschränkt gezeigt werden', 'Gilt für Printmaterial und Intern: Fotos, ohne Namen. Unterschrieben am 1.9.2026.'],
+    ['expiring', stored({ validUntil: '2027-01-10T12:00:00Z' }), 'Einwilligung läuft am 10.1.2027 ab', 'Gilt für Social Media: Fotos und Videos, mit Namen. Unterschrieben am 1.9.2026.'],
+    ['not_yet_valid', stored({ validFrom: '2027-02-01T12:00:00Z' }), 'Einwilligung gilt ab 1.2.2027', 'Gilt für Social Media: Fotos und Videos, mit Namen. Unterschrieben am 1.9.2026.'],
     ['missing', null, 'Einwilligung fehlt', 'Fotos bleiben intern, bis die Eltern zugestimmt haben.'],
     ['missing', stored({ validUntil: '2026-10-01T12:00:00Z' }), 'Einwilligung fehlt', 'Die letzte ist am 1.10.2026 abgelaufen.'],
     ['missing', stored({ signerRole: 'self' }), 'Einwilligung fehlt', 'Bei Minderjährigen zählt nur die Unterschrift der Eltern.'],

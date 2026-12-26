@@ -5,6 +5,8 @@ export interface ConfirmRequest {
   description?: string
   // Beschriftung der Aktion, z. B. "Löschen" -- nie nur "OK".
   action: string
+  // Nichts geht verloren: der Knopf ist dann nicht rot.
+  isHarmless?: boolean
 }
 
 interface PendingConfirm extends ConfirmRequest {

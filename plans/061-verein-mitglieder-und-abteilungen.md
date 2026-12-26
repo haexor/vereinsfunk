@@ -34,7 +34,7 @@ Geplant auf `9b2fbe3` am 2026-12-26.
 - **Person** ist eine Zeile in `directory_people`. Sie braucht kein Konto.
 - **Zugang** ist ein Konto mit Rollen in Verein, Abteilung oder Mannschaft. Die Oberfläche nennt Rollen **Aufgaben** und beschreibt jede in einem Satz.
 - Beide bleiben getrennte Daten (ADR-008). Die Liste zeigt sie als eine Zeile, wenn `profile_id` sie verbindet.
-- Ein Konto ohne Person bleibt eine eigene Zeile. Die Leitung kann es von Hand mit einer Person verbinden. Die Seite schlägt nur bei gleicher E-Mail-Adresse eine Person vor und verbindet nie von selbst.
+- Ein Konto ohne Person bleibt eine eigene Zeile mit eigener Seite (`/mitglieder/konto/[id]`). Dort kann die Leitung es von Hand mit einer Person verbinden. Die Seite schlägt nur bei gleicher E-Mail-Adresse eine Person vor und verbindet nie von selbst.
 - Wer eine Person einlädt, verbindet Konto und Person beim Annehmen.
 - Der Name eines Kontos gehört der Person selbst. Sind beide verbunden, zeigt die Liste den Namen aus dem Verzeichnis.
 
@@ -86,7 +86,7 @@ Schreiben   ──> vorhandene Routen für Verzeichnis, Einwilligungen, Anfragen
 2. **Suche und Zähler** rechnet der Server; der Browser hat nie alle Personen.
 3. **Erlaubte Schritte** berechnet der Server je Person, wie bei `GET /v1/posts/:id`.
 4. **Einladen einer Person.** `create_invitation` nimmt eine Verzeichnisperson an, wenn sie im Kader der Mannschaft steht oder die einladende Person sie mit `directory.read` lesen darf. `accept_invitation` verbindet sie bereits.
-5. **Konto verbinden** über `PATCH /v1/directory-people/:id` mit `profileId`. Ein Konto gehört je Verein zu höchstens einer Person; das sichert ein eindeutiger Index. Vor der Migration prüfen, ob es Doppelte gibt; gibt es welche, bricht sie mit deren Anzahl ab, statt eine Verbindung zu löschen.
+5. **Konto verbinden** über `PATCH /v1/directory-people/:id` mit `profileId`. Von Hand lässt sich ein Konto nur mit einer Person verbinden; das prüft die API. Einen eindeutigen Index gibt es nicht: Geschwister nutzen oft das Konto eines Elternteils, und Einladungen verbinden dann beide Kinder damit. Hat die Adresse in der Gruppe schon ein Konto, bietet die Seite nach Rückfrage das Verbinden an (`POST /v1/people/:id/account`).
 6. **Zwischenspeicher.** Beide Antworten sind personenbezogen: `Cache-Control: private, no-store`. Suchbegriffe stehen nicht in Logs.
 
 ## Verbleib der heutigen Seiten
@@ -139,7 +139,9 @@ Prüfung: Spielerin sieht auf derselben Adresse weiter nur Punkte und Spiele; oh
 ### PR 3 – Zugang
 
 - Karte „Zugang“: einladen, Aufgaben vergeben, befristen und entziehen, Vertrauen bei Beiträgen, Konto verbinden.
-- Migration für `create_invitation` und den eindeutigen Index.
+- Migration für `create_invitation`.
+- Offene Einladungen ohne Person, etwa vom Assistenten, stehen unter der Mitgliederliste.
+- Der Reiter „Zugang“ entfällt; `/mitglieder/zugang` führt zur Liste mit dem Filter „Mit Zugang“.
 - Trainer und Abteilungsleitungen erreichen das Einladen.
 
 Prüfung: pgTAP für fremde Person, fremde Mannschaft, gesperrtes Einladungsrecht und doppeltes Konto; niemand vergibt eine Aufgabe über der eigenen; die letzte Vereinsinhaberin lässt sich nicht entfernen.

@@ -75,7 +75,7 @@ onBeforeUnmount(() => window.removeEventListener('mousedown', handleClickOutside
 
 <template>
   <div ref="rootRef" class="relative">
-    <button type="button" class="focus-ring flex w-full items-center justify-between gap-2 rounded-xl border p-3 text-left text-sm" @click="open = !open">
+    <button type="button" class="focus-ring flex w-full items-center justify-between gap-2 rounded-xl border border-input p-3 text-left text-sm" @click="open = !open">
       <span class="min-w-0 flex-1">
         <template v-if="selectedItem">
           <strong class="block truncate">{{ selectedItem.label }}</strong>
@@ -85,10 +85,10 @@ onBeforeUnmount(() => window.removeEventListener('mousedown', handleClickOutside
       </span>
       <ChevronDown :size="16" class="shrink-0 text-[#9aa096] transition-transform" :class="open ? 'rotate-180' : ''" />
     </button>
-    <div v-if="open" class="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border bg-[#fcfcf8] shadow-lg">
+    <div v-if="open" class="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-input bg-[#fcfcf8] shadow-lg">
       <input
         ref="searchRef" v-model="query" type="text" placeholder="Suchen…"
-        class="focus-ring w-full border-b p-3 text-sm"
+        class="focus-ring w-full border-b border-input p-3 text-sm"
         @keydown.down.prevent="moveHighlight(1)"
         @keydown.up.prevent="moveHighlight(-1)"
         @keydown.enter.prevent="selectHighlighted"

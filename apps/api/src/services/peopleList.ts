@@ -1,21 +1,21 @@
-import { hasPermission, type Permission, type Role } from '@vereinsfunk/authorization'
+import type { Permission, Role } from '@vereinsfunk/authorization'
 import { PeopleListResponseSchema, type PeopleListQuery, type PeopleListResponse, type PersonConsentState, type PersonListItem, type ScopeLevel } from '@vereinsfunk/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { findDisabledModule, permissionScopeKey, type RoleProvider } from '../auth.js'
 import type { ModuleStatusProvider } from '../moduleStatus.js'
-import { fetchAllRows, fetchAllRowsForIds, notExpiredFilter } from '../supabase.js'
+import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
+import { ACCESS_PERMISSIONS, loadGroupRights, type Group } from './groupRights.js'
+import { loadOpenInvitations } from './personAccess.js'
+import { rolesOfLinkedPerson, type LinkedPerson } from './sharedAccount.js'
 import { OPEN_CONSENT_STATES, PERSON_CONSENT_COLUMNS, personConsent, type PersonConsentRow } from './personConsent.js'
-import { resolveRolesForScopes, toPermissionScope } from './scopeAuthorization.js'
 
 const PAGE_SIZE = 50
-const ACCESS_PERMISSIONS: readonly Permission[] = ['member.invite', 'member.remove']
 /** Wer den Stand einer Einwilligung sehen darf. */
 export const CONSENT_PERMISSIONS: readonly Permission[] = ['consent.manage', 'post.edit']
 
 export interface PeopleListContext { client: SupabaseClient; service: SupabaseClient; roleProvider: RoleProvider; moduleStatusProvider: ModuleStatusProvider }
-interface Group { departmentId: string | null; teamId: string | null }
 type PersonRow = { id: string; department_id: string | null; team_id: string | null; first_name: string; last_name: string; is_minor: boolean; status: string; profile_id: string | null }
-type MembershipRow = { user_id: string; role: Role; department_id?: string; team_id?: string }
+type MembershipRow = { user_id: string; role: Role; expires_at: string | null; department_id?: string; team_id?: string }
 type Entry = PersonListItem & { sortKey: string }
 
 function groupBy<T, K>(rows: readonly T[], keyOf: (row: T) => K): Map<K, T[]> {
@@ -32,16 +32,16 @@ function groupBy<T, K>(rows: readonly T[], keyOf: (row: T) => K): Map<K, T[]> {
 const byName = new Intl.Collator('de')
 const searchable = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
-/** Aufgaben des ganzen Vereins, ohne abgelaufene. Was davon sichtbar ist, entscheidet der Aufrufer. */
-async function loadMemberships(service: SupabaseClient, organizationId: string): Promise<(Group & { userId: string; role: Role })[]> {
+/** Aufgaben des ganzen Vereins, auch abgelaufene. Was davon sichtbar ist, entscheidet der Aufrufer. */
+async function loadMemberships(service: SupabaseClient, organizationId: string): Promise<(Group & { userId: string; role: Role; isValid: boolean })[]> {
   const load = (table: string, columns: string) => fetchAllRows<MembershipRow>((from, to) =>
-    service.from(table).select(columns).eq('organization_id', organizationId).or(notExpiredFilter()).order('id').range(from, to) as never)
+    service.from(table).select(columns).eq('organization_id', organizationId).order('id').range(from, to) as never)
   const rows = await Promise.all([
-    load('organization_memberships', 'user_id, role'),
-    load('department_memberships', 'user_id, role, department_id'),
-    load('team_memberships', 'user_id, role, department_id, team_id'),
+    load('organization_memberships', 'user_id, role, expires_at'),
+    load('department_memberships', 'user_id, role, expires_at, department_id'),
+    load('team_memberships', 'user_id, role, expires_at, department_id, team_id'),
   ])
-  return rows.flat().map((row) => ({ userId: row.user_id, role: row.role, departmentId: row.department_id ?? null, teamId: row.team_id ?? null }))
+  return rows.flat().map((row) => ({ userId: row.user_id, role: row.role, isValid: row.expires_at === null || Date.parse(row.expires_at) > Date.now(), departmentId: row.department_id ?? null, teamId: row.team_id ?? null }))
 }
 
 /** Stand der Einwilligung je Person. Der ganze Verein auf einmal, damit die Zaehler nicht je hundert Personen eine Abfrage brauchen. */
@@ -74,24 +74,10 @@ export async function loadPeopleList(
   organizationId: string,
   query: PeopleListQuery,
 ): Promise<PeopleListResponse | 'not_found' | 'forbidden'> {
-  const [departments, teams] = await Promise.all([
-    fetchAllRows<{ id: string }>((from, to) => service.from('departments').select('id').eq('organization_id', organizationId).order('id').range(from, to)),
-    fetchAllRows<{ id: string; department_id: string }>((from, to) => service.from('teams').select('id, department_id').eq('organization_id', organizationId).order('id').range(from, to)),
-  ])
-  const groups: Group[] = [
-    { departmentId: null, teamId: null },
-    ...departments.map(({ id }) => ({ departmentId: id, teamId: null })),
-    ...teams.map((team) => ({ departmentId: team.department_id, teamId: team.id })),
-  ]
+  const { groups, scopeOf, permitted } = await loadGroupRights(service, roleProvider, auth, organizationId)
   const chosen: Group = { departmentId: query.departmentId ?? null, teamId: query.teamId ?? null }
   if (!groups.some((group) => group.departmentId === chosen.departmentId && group.teamId === chosen.teamId)) return 'not_found'
 
-  const scopeOf = (group: Group) => toPermissionScope(organizationId, group.departmentId, group.teamId)
-  const rolesByScope = await resolveRolesForScopes(roleProvider, auth, groups.map(scopeOf))
-  const permitted = (group: Group, permissions: readonly Permission[]) => {
-    const roles = rolesByScope.get(permissionScopeKey(scopeOf(group))) ?? []
-    return permissions.filter((permission) => hasPermission(roles, permission))
-  }
   const isChosen = (group: Group) => (!chosen.departmentId || group.departmentId === chosen.departmentId) && (!chosen.teamId || group.teamId === chosen.teamId)
   if (!groups.some((group) => isChosen(group) && permitted(group, ['directory.read', ...ACCESS_PERMISSIONS]).length > 0)) return 'forbidden'
 
@@ -104,31 +90,36 @@ export async function loadPeopleList(
     return consentAccess.get(key)!
   }
 
-  const [people, memberships] = await Promise.all([
+  const [people, allMemberships, invitations] = await Promise.all([
     // Auch ausserhalb der Gruppe: Wer hier nur eine Aufgabe hat, soll mit dem Namen aus dem Verzeichnis erscheinen.
     fetchAllRows<PersonRow>((from, to) =>
       client.from('directory_people').select('id, department_id, team_id, first_name, last_name, is_minor, status, profile_id').eq('organization_id', organizationId).order('id').range(from, to)),
     loadMemberships(service, organizationId),
+    loadOpenInvitations(service, organizationId),
   ])
+  const visibleInvitations = invitations.filter((row) => permitted(row.group, ['member.invite']).length > 0)
+  const invited = new Set(visibleInvitations.map((row) => row.personId))
+  // Wer ausgetreten ist, steht nicht in der Liste; die Einladung gilt trotzdem noch und muss auffindbar bleiben.
+  const personIds = new Set<string | null>(people.filter((person) => person.status !== 'left').map((person) => person.id))
+  const memberships = allMemberships.filter((membership) => membership.isValid)
   const accounts = new Set(memberships.map((membership) => membership.userId))
   const visible = groupBy(memberships.filter((membership) => permitted(membership, ACCESS_PERMISSIONS).length > 0), (membership) => membership.userId)
   const rolesOfAccount = (userId: string | null) => (userId ? visible.get(userId) ?? [] : [])
-  // Geschwister teilen sich oft das Konto der Eltern: Eine Aufgabe gehoert dann zu der Person ihrer Gruppe.
+  const everVisible = groupBy(allMemberships.filter((membership) => permitted(membership, ACCESS_PERMISSIONS).length > 0), (membership) => membership.userId)
+  const isAccessExpired = (userId: string | null) => userId !== null && !accounts.has(userId) && everVisible.has(userId)
+  const toLinked = (person: PersonRow): LinkedPerson => ({ id: person.id, departmentId: person.department_id, teamId: person.team_id, hasLeft: person.status === 'left' })
   const linked = groupBy(people, (person) => person.profile_id)
-  const isOwnGroup = (person: PersonRow, group: Group) => person.department_id === group.departmentId && person.team_id === group.teamId
-  const rolesOfPerson = (person: PersonRow) => rolesOfAccount(person.profile_id).filter((role) =>
-    isOwnGroup(person, role) || !linked.get(person.profile_id)!.some((other) => isOwnGroup(other, role)))
-
-  // Wer ausgetreten ist, hat nur Zugang, wenn das Konto nicht das eines gebliebenen Geschwisterkindes ist.
+  const rolesOf = <T extends Group>(person: PersonRow, roles: readonly T[]) => rolesOfLinkedPerson(toLinked(person), linked.get(person.profile_id)!.map(toLinked), roles, (role) => role)
+  const rolesOfPerson = (person: PersonRow) => rolesOf(person, rolesOfAccount(person.profile_id))
   const hasAccess = (person: PersonRow) => {
     if (person.profile_id === null || !accounts.has(person.profile_id)) return false
-    const siblings = linked.get(person.profile_id)!.filter((other) => other.status !== 'left')
-    if (person.status !== 'left' || siblings.length === 0) return true
-    return memberships.some((role) => role.userId === person.profile_id && isOwnGroup(person, role) && !siblings.some((other) => isOwnGroup(other, role)))
+    return person.status !== 'left' || rolesOf(person, memberships.filter((role) => role.userId === person.profile_id)).length > 0
   }
 
-  const shownPeople = people.filter((person) => isChosen({ departmentId: person.department_id, teamId: person.team_id }) || rolesOfPerson(person).some(isChosen))
-  const accountIds = [...visible.keys()].filter((userId) => !linked.has(userId) && rolesOfAccount(userId).some(isChosen))
+  const invitedHere = new Set(visibleInvitations.filter((row) => isChosen(row.group)).map((row) => row.personId))
+  const shownPeople = people.filter((person) =>
+    isChosen({ departmentId: person.department_id, teamId: person.team_id }) || invitedHere.has(person.id) || rolesOfPerson(person).some(isChosen))
+  const accountIds = [...everVisible.entries()].filter(([userId, roles]) => !linked.has(userId) && roles.some(isChosen)).map(([userId]) => userId)
   const current = shownPeople.filter((person) => person.status !== 'left')
   const consentVisible = await Promise.all(current.map((person) => canSeeConsent({ departmentId: person.department_id, teamId: person.team_id })))
   const [consents, profiles] = await Promise.all([
@@ -144,12 +135,12 @@ export async function loadPeopleList(
   const entries: Entry[] = [
     ...shownPeople.map((person) => ({
       personId: person.id, accountId: person.profile_id, name: `${person.first_name} ${person.last_name}`, departmentId: person.department_id, teamId: person.team_id,
-      hasAccess: hasAccess(person), hasLeft: person.status === 'left',
+      hasAccess: hasAccess(person), hasLeft: person.status === 'left', invited: invited.has(person.id), accessExpired: isAccessExpired(person.profile_id),
       roles: toRoles(rolesOfPerson(person)), consent: consents.get(person.id) ?? null, sortKey: `${person.last_name} ${person.first_name} ${person.id}`,
     })),
     ...accountIds.map((userId) => {
       const name = accountNames.get(userId) ?? 'Unbekannt'
-      return { personId: null, accountId: userId, name, departmentId: null, teamId: null, hasAccess: true, hasLeft: false, roles: toRoles(rolesOfAccount(userId)), consent: null, sortKey: `${name.split(' ').at(-1)} ${name} ${userId}` }
+      return { personId: null, accountId: userId, name, departmentId: null, teamId: null, hasAccess: accounts.has(userId), hasLeft: false, invited: false, accessExpired: isAccessExpired(userId), roles: toRoles(rolesOfAccount(userId)), consent: null, sortKey: `${name.split(' ').at(-1)} ${name} ${userId}` }
     }),
   ]
 
@@ -165,6 +156,7 @@ export async function loadPeopleList(
   return PeopleListResponseSchema.parse({
     items: matches.slice(query.offset, query.offset + PAGE_SIZE),
     hasMore: matches.length > query.offset + PAGE_SIZE,
+    looseInvitations: visibleInvitations.filter((row) => isChosen(row.group) && !personIds.has(row.personId)).map((row) => row.invitation),
     counts: {
       all: members.length,
       consentOpen: consentVisible.includes(true) || (await canSeeConsent(chosen)) ? members.filter(isOpen).length : null,

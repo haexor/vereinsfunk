@@ -100,7 +100,7 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const input = UpdateDirectoryPersonRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const existing = await client.from('directory_people').select('organization_id, department_id, team_id, birth_year, is_minor').eq('id', params.id).maybeSingle()
+    const existing = await client.from('directory_people').select('organization_id, department_id, team_id, birth_year, is_minor, profile_id').eq('id', params.id).maybeSingle()
     if (existing.error) throw existing.error
     if (!existing.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const currentScope = toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string | null, existing.data.team_id as string | null)
@@ -113,8 +113,18 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
       if (resolved === null) return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
       if (!(await requirePermission(request, reply, 'directory.read', resolved))) return
     }
-    if (input.profileId && !(await isAnyMemberOfOrganization(client, input.profileId, existing.data.organization_id as string))) {
+    // Abgelaufene Aufgaben zaehlen mit: Das Konto steht weiter in der Mitgliederliste, und Verbinden gibt keinen Zugang.
+    if (input.profileId && !(await isAnyMemberOfOrganization(client, input.profileId, existing.data.organization_id as string, { includesExpired: true }))) {
       return reply.code(400).send({ error: 'profile_not_a_member', correlationId: request.id })
+    }
+    // Von Hand verbindet man ein Konto mit genau einer Person: Ein falsch verbundenes entscheidet mit, ob
+    // Beitraege als von Minderjaehrigen verfasst gelten. Geschwister teilen ein Konto ueber Einladungen oder POST /v1/people/:id/account.
+    if (input.profileId && input.profileId !== existing.data.profile_id) {
+      if (existing.data.profile_id) return reply.code(409).send({ error: 'person_has_account', correlationId: request.id })
+      // Mit der Service Role: Die andere Person kann in einer Gruppe stehen, die der Anfragende nicht sieht.
+      const taken = await supabaseClients.forService().from('directory_people').select('id').eq('organization_id', existing.data.organization_id as string).eq('profile_id', input.profileId).limit(1)
+      if (taken.error) throw taken.error
+      if (taken.data.length > 0) return reply.code(409).send({ error: 'account_has_person', correlationId: request.id })
     }
 
     const referenceYear = new Date().getFullYear()

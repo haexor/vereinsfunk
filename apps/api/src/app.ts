@@ -383,7 +383,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     // jede PATCH/PUT/DELETE-Anfrage aus dem echten Browser scheiterte dadurch am Preflight
     // (Access-Control-Allow-Methods liess die angefragte Methode nie zu), obwohl die Route selbst
     // existierte. Betraf u. a. das Umbenennen/Archivieren/Loeschen auf /struktur, Rollenwechsel und
-    // Entfernen auf /mitglieder/zugang sowie die neuen Richtlinien-/Befristungsrouten aus Paket 023 (beim
+    // Entfernen beim Zugang sowie die neuen Richtlinien-/Befristungsrouten aus Paket 023 (beim
     // manuellen Browser-Test dieses Pakets gefunden). vitest/app.inject() umgeht CORS vollstaendig
     // und deckte das nie auf.
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
