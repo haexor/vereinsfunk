@@ -98,7 +98,7 @@ async function changePlan() {
 
 <template>
   <div>
-    <PageHeader eyebrow="Einstellungen" title="Tarif">
+    <PageHeader title="Tarif">
       Speicher und Beitragskontingente eures Vereins, und was der jeweilige Tarif davon erlaubt.
     </PageHeader>
 

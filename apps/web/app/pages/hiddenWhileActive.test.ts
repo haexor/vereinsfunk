@@ -10,7 +10,7 @@ describe('Sichtbarkeit je Zustand', () => {
   it('blendet die Einzelfotos aus, solange ein zusammengefuegtes Foto angehaengt ist', () => {
     // Die Liste schreibt mediaAssetIds bei jeder Aenderung aus ihren eigenen Slots neu und verwarf
     // damit das zusammengefuegte Foto, waehrend dessen Vorschau stehen blieb.
-    expect(page('erstellen.vue')).toContain('<PhotoAttachmentList v-if="!composedPhotoPreview && additionalMediaAssetIds.length < 10"')
+    expect(page('../components/PostComposer.vue')).toContain('<PhotoAttachmentList v-if="!composedPhotoPreview && additionalMediaAssetIds.length < 10"')
   })
 
   it('zeigt den Hinweis auf das bereinigte Logo im Schritt nach dem Speichern', () => {

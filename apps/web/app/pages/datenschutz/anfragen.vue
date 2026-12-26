@@ -230,7 +230,7 @@ async function erasePerson(request: DataSubjectRequest) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Verein" title="Betroffenenanfragen">
+    <PageHeader title="Betroffenenanfragen">
       Auskunft, Löschung, Berichtigung, Widerspruch und Datenübertragbarkeit — mit Frist, damit keine Anfrage im Postfach übersehen wird.
       <template #note>Ein Widerspruch gegen eine erteilte Einwilligung läuft über den Widerrufslink aus <NuxtLink to="/einwilligungen" class="focus-ring font-semibold text-forest">Einwilligungen</NuxtLink>.</template>
     </PageHeader>

@@ -93,7 +93,7 @@ async function openExistingPicker() {
   loadExistingError.value = ''
   try {
     // reviewedOnly nur dort erzwingen, wo Anhaenge tatsaechlich veroeffentlicht werden koennen
-    // (reviewVideos=true, siehe erstellen.vue) -- Chat-Anhaenge (assistent.vue) werden nie
+    // (reviewVideos=true, siehe PostComposer.vue) -- Chat-Anhaenge (assistent.vue) werden nie
     // veroeffentlicht, siehe agent.ts "never multimodal context for the model".
     const fetched = await api.request('/v1/media-assets', {
       query: { organizationId: props.organizationId, departmentId: props.departmentId ?? undefined, teamId: props.teamId ?? undefined, reviewedOnly: props.reviewVideos || undefined },

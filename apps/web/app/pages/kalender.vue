@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/vue'
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import { idsWithPost } from '../utils/occasionPosts'
 import { localDateKey } from '../utils/memberDates'
 
 const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organizationTimezone: timezone } = await useActiveScope()
@@ -147,20 +148,9 @@ async function loadMonth(isLatest: () => boolean) {
 
   const fixtures = (fixturesResult.data ?? []) as CalendarFixture[]
   const events = (eventsResult.data ?? []) as CalendarClubEvent[]
-  // Ein Termin hat einen Beitrag, sobald einer daran haengt: aus /v1/submissions oder aus der
-  // Textwerkstatt (eine Sitzung mit uebernommenem Kandidaten, also mit post_id).
-  async function idsWithSubmission(column: 'fixture_id' | 'club_event_id', ids: string[]): Promise<Set<string> | null> {
-    if (!ids.length) return new Set()
-    const [submissions, sessions] = await Promise.all([
-      supabase.from('submissions').select(column).eq('organization_id', organizationId).in(column, ids),
-      supabase.from('composition_sessions').select(column).eq('organization_id', organizationId).not('post_id', 'is', null).in(column, ids),
-    ])
-    if (submissions.error || sessions.error) return null
-    return new Set([...(submissions.data ?? []), ...(sessions.data ?? [])].map((row) => (row as Record<string, string>)[column]!))
-  }
   const [fixtureIdsWithSubmission, eventIdsWithSubmission] = await Promise.all([
-    idsWithSubmission('fixture_id', fixtures.map((fixture) => fixture.id)),
-    idsWithSubmission('club_event_id', events.map((event) => event.id)),
+    idsWithPost(supabase, organizationId, 'fixture_id', fixtures.map((fixture) => fixture.id)),
+    idsWithPost(supabase, organizationId, 'club_event_id', events.map((event) => event.id)),
   ])
   if (!isLatest()) return
   if (!fixtureIdsWithSubmission || !eventIdsWithSubmission) {
@@ -239,30 +229,18 @@ const hasAnyItem = computed(
 
 <template>
   <div>
-    <header class="mb-8 flex items-end justify-between">
-      <div>
-        <div class="eyebrow mb-3">Planung</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">{{ monthLabel }}</h1>
-        <p class="mt-2 text-sm text-[#727a75]">Euer gemeinsamer Redaktionskalender.</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button
-          class="focus-ring rounded-lg border border-[#dfe0d9] p-2"
-          aria-label="Vorheriger Monat"
-          @click="monthOffset--"
-        >
+    <PageHeader title="Kalender">
+      <template #actions>
+        <button type="button" class="focus-ring grid h-11 w-11 place-items-center rounded-xl border border-border bg-card" aria-label="Vorheriger Monat" @click="monthOffset--">
           <ChevronLeft :size="16" />
         </button>
-        <CalendarDays class="text-forest" />
-        <button
-          class="focus-ring rounded-lg border border-[#dfe0d9] p-2"
-          aria-label="Nächster Monat"
-          @click="monthOffset++"
-        >
+        <!-- Feste Breite, damit die Pfeile beim Blaettern stehen bleiben. -->
+        <span class="min-w-36 text-center font-semibold" aria-live="polite">{{ monthLabel }}</span>
+        <button type="button" class="focus-ring grid h-11 w-11 place-items-center rounded-xl border border-border bg-card" aria-label="Nächster Monat" @click="monthOffset++">
           <ChevronRight :size="16" />
         </button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
     <div class="card overflow-hidden">
       <div
         class="grid grid-cols-7 border-b border-[#e5e6df] bg-[#f5f5ef] text-center text-[10px] font-bold uppercase tracking-wider text-[#818782]"

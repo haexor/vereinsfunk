@@ -423,7 +423,7 @@ const canInviteHere = computed(() => availableInviteScopes.value.length > 0)
 
 <template>
   <div>
-    <PageHeader eyebrow="Zugänge" title="Mitglieder">
+    <PageHeader title="Mitglieder">
       Rollen gelten immer für Verein, Abteilung oder Team.
     </PageHeader>
 

@@ -103,7 +103,7 @@ async function removeAdmin(userId: string) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Plattform-Administration" title="Plattform-Admins">
+    <PageHeader title="Plattform-Admins">
       Nur der Default-Admin darf andere Admins entfernen.
     </PageHeader>
 

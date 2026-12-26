@@ -214,14 +214,10 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
 
 <template>
   <div>
-    <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div class="eyebrow mb-3">PlayerBoard</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">Kader</h1>
-        <p class="mt-2 max-w-2xl text-sm text-[#6c756f]">Spieler der Mannschaft. Eine E-Mail-Adresse brauchst du nur für eine Einladung – die Mannschaft sieht Namen und Rückennummern, keine Adressen.</p>
-      </div>
-      <PlayerboardTeamPicker />
-    </header>
+    <PageHeader title="Kader">
+      Spieler der Mannschaft. Eine E-Mail-Adresse brauchst du nur für eine Einladung – die Mannschaft sieht Namen und Rückennummern, keine Adressen.
+      <template #actions><PlayerboardTeamPicker /></template>
+    </PageHeader>
 
     <PlayerboardTeamEmpty v-if="!team" />
     <template v-else>

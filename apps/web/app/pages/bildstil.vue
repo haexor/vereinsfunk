@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <PageHeader eyebrow="Vereinsprofil" title="Bildstil">
+    <PageHeader title="Bildstil" class="mx-auto max-w-[1200px]">
       Bearbeite Testfotos direkt mit Zuschnitt, Bildstil, Rahmen und Vereinslogo.
     </PageHeader>
 
@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
       @cancel="closePhotoWorkshop"
     />
 
-    <section v-else class="card overflow-hidden">
+    <section v-else class="card mx-auto max-w-[1200px] overflow-hidden">
       <div class="border-b border-[#e9ebe4] p-6">
         <h2 class="font-display text-base font-bold">Bildwerkstatt</h2>
         <p class="mt-1 text-xs text-[#7a817c]">

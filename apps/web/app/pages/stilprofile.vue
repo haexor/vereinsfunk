@@ -212,7 +212,7 @@ async function deleteProfile(profile: CustomStyleProfile) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Verein" title="Stilprofile">
+    <PageHeader title="Stilprofile">
       Eigene Stilprofile für die Textwerkstatt — Tonalität, Catchphrases, Do's und Don'ts, mit denen ihr eure Beiträge formulieren lasst.
     </PageHeader>
 

@@ -108,6 +108,8 @@ export function registerMediaRoutes(app: FastifyInstance, context: ApiRouteConte
     organizationId: UuidSchema,
     departmentId: UuidSchema.optional(),
     teamId: UuidSchema.optional(),
+    // Nur Medien des ganzen Vereins; ohne departmentId kommen sonst die aller Abteilungen mit.
+    clubWideOnly: z.stringbool().optional(),
     mimeTypePrefix: z.enum(['image/', 'video/', 'audio/']).optional(),
     createdBy: z.literal('me').optional(),
     // reviewedOnly=true grenzt auf Assets ein, deren Personen-/Einwilligungspruefung bereits
@@ -132,6 +134,7 @@ export function registerMediaRoutes(app: FastifyInstance, context: ApiRouteConte
       .eq('organization_id', query.organizationId)
       .eq('upload_status', 'ready')
     if (query.departmentId !== undefined) builder = builder.eq('department_id', query.departmentId)
+    if (query.clubWideOnly) builder = builder.is('department_id', null)
     if (query.teamId !== undefined) builder = builder.eq('team_id', query.teamId)
     if (query.mimeTypePrefix) builder = builder.like('mime_type', `${query.mimeTypePrefix}%`)
     if (query.createdBy === 'me') builder = builder.eq('created_by', request.auth!.userId)

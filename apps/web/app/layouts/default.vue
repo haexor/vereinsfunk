@@ -25,18 +25,17 @@ const topRoleLabel = computed(() => {
   return role ? (roleLabels[role] ?? role) : ''
 })
 
-const { areas, activeArea, activeItem, tabs } = useShellNavigation(scope, scopeModules)
+const { areas, activeArea, activeItem } = useShellNavigation(scope, scopeModules)
 </script>
 
 <template>
   <AppShell
     surface-class="lg:bg-brand lg:text-on-brand"
     :surface-known="brandRemembered"
-    :content-class="route.path === '/bildstil' ? 'max-w-[1800px] lg:px-6' : 'max-w-[1280px]'"
+    :content-class="route.path === '/bildstil' ? 'max-w-[1800px]' : 'max-w-[1280px]'"
     :areas="areas"
     :active-area="activeArea"
     :active-item="activeItem?.label ?? null"
-    :tabs="tabs"
   >
     <template #logo><GroupLogo :name="activeGroupName" :logo-url="logoUrl" /></template>
     <template #topbar>

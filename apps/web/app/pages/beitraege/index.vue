@@ -115,12 +115,13 @@ async function deleteDraft(draft: WorkshopDraft) {
 
 <template>
   <div>
-    <div class="flex flex-wrap items-start justify-between gap-x-4">
-      <PageHeader title="Beiträge" />
-      <NuxtLink v-if="canCreate" to="/erstellen" class="focus-ring mb-8 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
-        <Plus :size="17" /> Neuer Beitrag
-      </NuxtLink>
-    </div>
+    <PageHeader title="Beiträge">
+      <template v-if="canCreate" #actions>
+        <NuxtLink to="/erstellen" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
+          <Plus :size="17" /> Neuer Beitrag
+        </NuxtLink>
+      </template>
+    </PageHeader>
 
     <p v-if="openFailed" role="alert" class="card mb-6 p-5 text-sm text-destructive">Die offenen Beiträge konnten nicht geladen werden. Bitte lade die Seite neu.</p>
     <p v-if="draftsFailed" role="alert" class="card mb-6 p-5 text-sm text-destructive">Deine angefangenen Beiträge konnten nicht geladen werden. Bitte lade die Seite neu.</p>

@@ -33,7 +33,7 @@ export function occasionFactRows(facts: ScheduleOccasion['facts']): { label: str
 
 export function occasionSourceLabel(occasion: ScheduleOccasion, timeZone: string): string {
   const capturedAt = new Intl.DateTimeFormat('de-DE', { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(occasion.capturedAt))
-  return `aus dem ${occasion.kind === 'fixture' ? 'Spielplan' : 'Kalender'} · Stand ${capturedAt}`
+  return `Aus dem ${occasion.kind === 'fixture' ? 'Spielplan' : 'Kalender'} · Stand ${capturedAt}`
 }
 
 export function occasionLoadErrorMessage(code: string): string {

@@ -1,6 +1,7 @@
 import type { AppModule } from '@vereinsfunk/contracts'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tabsForPath } from '../modules/areas'
 import type { ActiveScope } from './useScope'
 import { useShellNavigation } from './useShellNavigation'
 
@@ -46,10 +47,10 @@ describe('useShellNavigation', () => {
   })
 
   it('knows the active area, menu entry and tabs of a page', () => {
-    const { activeArea, activeItem, tabs } = shell(ORGANIZATION, '/verzeichnis')
+    const { areas, activeArea, activeItem } = shell(ORGANIZATION, '/verzeichnis')
     expect(activeArea.value?.key).toBe('verein')
     expect(activeItem.value?.label).toBe('Mitglieder')
-    expect(tabs.value.map((tab) => tab.label)).toEqual(['Mitglieder', 'Verzeichnis', 'Struktur'])
+    expect(tabsForPath(areas.value, '/verzeichnis')?.pages.map((tab) => tab.label)).toEqual(['Mitglieder', 'Verzeichnis', 'Struktur'])
   })
 
   it.each([
@@ -58,7 +59,7 @@ describe('useShellNavigation', () => {
     ['a menu entry with a single page', '/kalender'],
     ['a page outside every area', '/profil'],
   ])('shows no tabs on %s', (_, path) => {
-    expect(shell(ORGANIZATION, path).tabs.value).toEqual([])
+    expect(tabsForPath(shell(ORGANIZATION, path).areas.value, path)).toBeNull()
   })
 
   it.each(['/marke', '/bildstil', '/textbausteine'])('leaves %s when a team becomes the working area', async (path) => {

@@ -9,6 +9,8 @@ import { uploadMediaAsset } from '~/utils/mediaUpload'
 // endgültigen Ausschnitt. Rahmen, Logo und Filter bleiben serverseitige, reproduzierbare Presets.
 const props = defineProps<{ organizationId: string; departmentId: string | null; teamId?: string | null; initialMediaAssetId?: string | null }>()
 const mediaAssetId = defineModel<string | null>({ required: true })
+// false, solange hier noch nichts begonnen ist: PhotoAttachmentList darf einen solchen Platz ersetzen.
+const emit = defineEmits<{ started: [isStarted: boolean] }>()
 
 type Phase = 'idle' | 'uploading' | 'processing' | 'failed' | 'marking' | 'reviewed' | 'hydrating'
 type FaceBox = { id: string; x: number; y: number; width: number; height: number; subjectKind: 'adult' | 'minor' | 'unknown'; decision: 'pending' | 'consented'; consentRecordId: string | null }
@@ -35,6 +37,7 @@ const previewUrl = ref('')
 // Die Bearbeitung geschieht vor dem Upload und damit vor der Personenprüfung. So beziehen sich
 // Einwilligungs-Markierungen immer auf genau die Pixel, die später veröffentlicht werden.
 const pendingEditorFile = ref<File | null>(null)
+watch([phase, pendingEditorFile], () => { emit('started', pendingEditorFile.value !== null || (phase.value !== 'idle' && phase.value !== 'failed')) })
 // Die zuletzt übernommene lokale Datei bleibt nur während dieser Bearbeitungssitzung im Browser.
 // So ist der Bildeditor nicht nur beim ersten Dateiauswahldialog erreichbar: vor der
 // Personenprüfung kann der Ausschnitt jederzeit erneut geändert werden. Das Ergebnis wird als
@@ -283,8 +286,7 @@ function editAgain() { mediaAssetId.value = null; phase.value = 'marking' }
       @save="acceptEditedFile"
       @cancel="pendingEditorFile = null"
     />
-    <label class="mb-1 block text-xs font-semibold">Foto (optional)</label>
-    <input v-if="phase === 'idle' || phase === 'failed'" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm" @change="onFileSelected" />
+    <input v-if="phase === 'idle' || phase === 'failed'" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Foto hochladen" class="focus-ring block w-full rounded-lg text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-xl file:border file:border-solid file:border-border file:bg-card file:px-4 file:text-sm file:font-semibold" @change="onFileSelected" />
     <p v-if="phase === 'uploading' || phase === 'processing'" class="mt-2 inline-flex items-center gap-2 text-sm text-[#727a75]"><LoaderCircle class="animate-spin" :size="16" /> {{ phase === 'uploading' ? 'Foto wird hochgeladen …' : 'Foto wird geprüft …' }}</p>
     <p v-if="phase === 'hydrating'" class="mt-2 inline-flex items-center gap-2 text-sm text-[#727a75]"><LoaderCircle class="animate-spin" :size="16" /> Vorhandenes Foto wird geladen …</p>
     <p v-if="phase === 'failed'" class="mt-2 inline-flex items-center gap-2 text-sm text-red-700"><AlertTriangle :size="16" /> {{ errorMessage }}</p>

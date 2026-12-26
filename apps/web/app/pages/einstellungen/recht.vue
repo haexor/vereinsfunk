@@ -340,7 +340,7 @@ async function confirmRecord(record: ProcessingRecord) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Verein" title="Recht & Datenschutz">
+    <PageHeader title="Recht & Datenschutz">
       Aufbewahrungsfristen, Löschläufe, Verarbeitungsdokumentation, Auftragsverarbeiter und der manipulationssichere Audit-Trail.
       <template #note>Betroffenenanfragen (Auskunft, Löschung, Berichtigung) werden auf einer eigenen Seite bearbeitet: <NuxtLink to="/datenschutz/anfragen" class="focus-ring font-semibold text-forest">Betroffenenanfragen</NuxtLink>.</template>
     </PageHeader>

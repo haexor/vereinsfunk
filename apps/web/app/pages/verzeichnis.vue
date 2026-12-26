@@ -230,7 +230,7 @@ async function saveEdit(person: DirectoryPerson) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Verein" title="Verzeichnis">
+    <PageHeader title="Verzeichnis">
       Personen, die auf Fotos vorkommen können — mit dem Wenigsten, das dafür nötig ist.
     </PageHeader>
 

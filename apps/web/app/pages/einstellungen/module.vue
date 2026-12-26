@@ -81,7 +81,7 @@ function resetToInherited(entry: ScopeModules) {
 
 <template>
   <div>
-    <PageHeader eyebrow="Verein verwalten" title="Module">
+    <PageHeader title="Module">
       Welche Anwendungen in Verein, Abteilungen und Mannschaften zur Verfügung stehen. Eine Ebene übernimmt die Auswahl von oben und kann Module nur abwählen, nie hinzunehmen. Abschalten blendet ein Modul aus, gelöscht wird nichts.
     </PageHeader>
 

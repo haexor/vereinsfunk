@@ -51,11 +51,6 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
   const activeArea = computed(() => areas.value.find((area) =>
     route.path === '/modul-inaktiv' ? area.locked && area.key === route.query.modul : area.key === location.value?.area) ?? null)
   const activeItem = computed(() => activeArea.value?.menu.find((item) => item.label === location.value?.item) ?? null)
-  // Reiter stehen auf den Unterseiten selbst, nicht auf Detailseiten: die haben ihren eigenen Rueckweg.
-  const tabs = computed(() => {
-    const pages = activeItem.value?.pages ?? []
-    return pages.length > 1 && pages.some((page) => page.to === route.path) ? pages : []
-  })
 
   // Wechsel des Vereins laedt dessen Modulauswahl neu. Wird ein Bereich gewaehlt, in dem das Modul
   // der offenen Seite aus ist, fuehrt das auf die Erklaerseite -- wie ein Direktaufruf
@@ -86,5 +81,5 @@ export function useShellNavigation(scope: Ref<ActiveScope | null>, modules: Scop
     { immediate: true },
   )
 
-  return { areas, activeArea, activeItem, tabs }
+  return { areas, activeArea, activeItem }
 }

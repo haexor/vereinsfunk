@@ -7,7 +7,7 @@ const list = useActiveLinkInView()
 </script>
 
 <template>
-  <nav :aria-label="`${label}: Unterseiten`" class="-mt-4 mb-8 border-b border-border">
+  <nav :aria-label="`${label}: Unterseiten`" class="border-b border-border">
     <div ref="list" class="-mb-px flex gap-5 overflow-x-auto [scrollbar-width:none]">
       <NuxtLink
         v-for="page in pages"

@@ -1,7 +1,7 @@
 import { hasExclusivePlatformConflict, type SocialPlatform } from '@vereinsfunk/contracts'
 
 // Paket 045: vorher vier identische Kopien (PlatformIcon.vue, DefaultTargetPlatformsPicker.vue,
-// erstellen.vue, plattform-admin/llm.vue) -- eine Quelle, damit eine neue Plattform nicht an vier
+// PostComposer.vue, plattform-admin/llm.vue) -- eine Quelle, damit eine neue Plattform nicht an vier
 // Stellen nachgezogen werden muss.
 export const platformLabels: Record<SocialPlatform, string> = {
   instagram: 'Instagram',

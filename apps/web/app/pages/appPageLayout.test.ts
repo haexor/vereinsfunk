@@ -9,14 +9,14 @@ describe('standard app page layout', () => {
     const layout = readFileSync(join(appDirectory, 'layouts/default.vue'), 'utf8')
 
     expect(layout).toContain(
-      "route.path === '/bildstil' ? 'max-w-[1800px] lg:px-6' : 'max-w-[1280px]'",
+      "route.path === '/bildstil' ? 'max-w-[1800px]' : 'max-w-[1280px]'",
     )
   })
 
   it('keeps the image-style workshop shrinkable', () => {
     const imageStylePage = readFileSync(join(appDirectory, 'pages/bildstil.vue'), 'utf8')
 
-    expect(imageStylePage).toContain('<section v-else class="card overflow-hidden">')
+    expect(imageStylePage).toContain('<section v-else class="card mx-auto max-w-[1200px] overflow-hidden">')
     expect(imageStylePage).toContain('<PhotoImageWorkshop')
   })
 

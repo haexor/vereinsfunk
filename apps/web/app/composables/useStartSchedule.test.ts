@@ -17,6 +17,7 @@ describe('useStartSchedule', () => {
     calls = []
     recordings = []
     vi.stubGlobal('ref', ref)
+    vi.stubGlobal('computed', computed)
     vi.stubGlobal('watch', watch)
     vi.stubGlobal('useScopedLoad', useScopedLoad)
     vi.stubGlobal('useSupabaseClient', () => ({
@@ -26,7 +27,7 @@ describe('useStartSchedule', () => {
         for (const method of ['select', 'in', 'gte', 'lte', 'order']) query[method] = () => query
         query.eq = (column: string, value: string) => {
           calls.push(`${table}.${column}=${value}`)
-          if (value === 'played') rows = [PLAYED]
+          if (value === 'played') rows = [PLAYED, { ...PLAYED, id: '10000000-1000-4000-8000-000000000002' }]
           return query
         }
         query.not = (column: string, operator: string, value: unknown) => { calls.push(`${table}:${column} not ${operator} ${value}`); return query }
@@ -52,6 +53,12 @@ describe('useStartSchedule', () => {
     const { lastMatch } = await load({ departmentId: 'fussball', teamId: 'u13' })
     expect(calls).toEqual(expect.arrayContaining(['fixtures.team_id=u13', 'club_events:team_id.eq.u13,team_id.is.null', 'club_events:department_id.eq.fussball,department_id.is.null']))
     expect(lastMatch.value?.home_score).toBe(3)
+  })
+
+  it('knows a few recent matches, the latest first', async () => {
+    const { lastMatch, recentMatches } = await load({ departmentId: null, teamId: null })
+    expect(recentMatches.value).toHaveLength(2)
+    expect(lastMatch.value?.id).toBe(ID)
   })
 
   it('shows the last match only when it is known which score is the own one', async () => {

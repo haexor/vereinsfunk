@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { LockKeyhole } from '@lucide/vue'
-import type { ShellArea, ShellPage } from '../modules/areas'
+import { shellAreasKey, type ShellArea } from '../modules/areas'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     // Flaeche der Hauptleiste ab lg (Klassen mit lg:): Vereinsmarke oder Produktfarbe. Auf dem
     // Telefon bleibt sie neutral, weil Safari ihre Farbe hinter seiner Adressleiste fortsetzt.
@@ -15,11 +15,10 @@ withDefaults(
     activeArea: ShellArea | null
     // Beschriftung des aktiven Menuepunkts im Bereich.
     activeItem: string | null
-    // Reiter der Unterseiten; leer, wenn es keine gibt.
-    tabs?: readonly ShellPage[]
   }>(),
-  { surfaceKnown: true, contentClass: 'max-w-[1280px]', tabs: () => [] },
+  { surfaceKnown: true, contentClass: 'max-w-[1280px]' },
 )
+provide(shellAreasKey, computed(() => props.areas))
 </script>
 
 <template>
@@ -68,9 +67,8 @@ withDefaults(
           />
           <!-- relative: absolut positionierte Inhalte (sr-only, versteckte Datei-Inputs) muessen in
                main bleiben; sonst verlaengern sie das Dokument und die Shell scrollt als Ganzes. -->
-          <main class="relative min-w-0 flex-1 lg:overflow-y-auto">
+          <main class="relative min-w-0 flex-1 [scrollbar-gutter:stable] lg:overflow-y-auto">
             <div class="mx-auto w-full px-5 py-8 sm:px-10" :class="contentClass">
-              <PageTabs v-if="tabs.length && activeItem" :label="activeItem" :pages="tabs" />
               <slot />
             </div>
           </main>

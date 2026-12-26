@@ -274,16 +274,14 @@ function reviewerLabel(reviewer: { kind: string; userId: string | null; role: st
 
 <template>
   <div>
-    <div class="eyebrow mb-3">Regelwerk</div>
-    <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">Richtlinien</h1>
-    <p class="mt-2 text-sm text-[#727a75]">Wer einreichen darf, ob geprüft wird und von wem — je Verein, Abteilung und Team.</p>
+    <PageHeader title="Richtlinien">Wer einreichen darf, ob geprüft wird und von wem — je Verein, Abteilung und Team.</PageHeader>
 
-    <div v-if="loading" class="mt-8 p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
-    <p v-else-if="errorMessage" class="mt-8 text-sm text-amber-800">{{ errorMessage }}</p>
+    <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
+    <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
     <template v-else>
-      <p v-if="actionError" class="mt-6 text-sm text-amber-800">{{ actionError }}</p>
+      <p v-if="actionError" class="mb-6 text-sm text-amber-800">{{ actionError }}</p>
 
-      <label class="mt-8 block"><span class="mb-1 block text-xs font-semibold">Ebene</span>
+      <label class="block"><span class="mb-1 block text-xs font-semibold">Ebene</span>
         <Select v-model="selectedKey">
           <SelectTrigger class="max-w-sm rounded-xl p-2.5 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>

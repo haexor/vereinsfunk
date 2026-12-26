@@ -22,12 +22,7 @@ import { localDateKey } from '../utils/memberDates'
 // Verein-/Abteilungsauswahl kommt wie auf jeder anderen Seite aus der Sidebar (layouts/default.vue),
 // nicht aus einem zweiten, redundanten Auswahlfeld.
 const api = useApiClient()
-const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organization: activeOrganization, organizationTimezone: timezone } = await useActiveScope()
-
-const scopeName = computed(() => {
-  const department = activeOrganization.value?.departments.find((item) => item.id === activeDepartmentId.value)
-  return department?.teams.find((item) => item.id === activeTeamId.value)?.name ?? department?.name ?? 'Verein'
-})
+const { organizationId: activeOrganizationId, departmentId: activeDepartmentId, teamId: activeTeamId, organizationTimezone: timezone } = await useActiveScope()
 
 const rangePreset = ref<AnalyticsRangePreset>('30d')
 const customFrom = ref('')
@@ -224,24 +219,17 @@ const maxFunnelCount = computed(() => Math.max(1, ...funnelStages.value.map((sta
 
 <template>
   <div>
-    <header class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
-        <div class="eyebrow mb-3">Auswertung</div>
-        <h1 class="font-display text-3xl font-extrabold tracking-[-.04em]">{{ scopeName }}</h1>
-        <p class="mt-2 text-sm text-[#727a75]">
-          {{ formatDate(range.from) }} – {{ formatDate(range.to) }}
-          <span v-if="summary?.coverage.measurementStartsAt"> · Messung seit {{ formatDate(summary.coverage.measurementStartsAt) }}</span>
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-1.5">
+    <PageHeader title="Auswertung">
+      {{ formatDate(range.from) }} – {{ formatDate(range.to) }}<template v-if="summary?.coverage.measurementStartsAt"> · Messung seit {{ formatDate(summary.coverage.measurementStartsAt) }}</template>
+      <template #actions>
         <button
           v-for="preset in RANGE_PRESETS" :key="preset.value" type="button"
           class="focus-ring rounded-lg px-3 py-1.5 text-xs font-semibold transition"
           :class="rangePreset === preset.value ? 'bg-primary text-white' : 'bg-white text-[#5c6359] hover:bg-stone-100'"
           @click="rangePreset = preset.value"
         >{{ preset.label }}</button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <div v-if="rangePreset === 'custom'" class="mb-6 flex flex-wrap items-center gap-2 text-xs">
       <label class="flex items-center gap-1.5">von <input v-model="customFrom" type="date" class="focus-ring rounded-lg border border-[#dfe0d9] px-2 py-1" /></label>

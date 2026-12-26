@@ -365,7 +365,7 @@ async function resolveConflict(conflict: IntegrationSyncConflict, resolution: 'k
 
 <template>
   <div>
-    <PageHeader eyebrow="Verein" title="Integrationen">
+    <PageHeader title="Integrationen">
       Was im Vereinsverwaltungssystem oder Mannschaftskalender schon steht, hier einlesen statt doppelt pflegen.
     </PageHeader>
 

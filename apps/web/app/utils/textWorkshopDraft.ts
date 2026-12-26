@@ -6,6 +6,15 @@ import { ApiRequestError } from './apiClient'
 // dieselbe Kandidaten-Antwortform, einmal benannt statt zweimal inline dupliziert.
 export const CandidateSchema = z.object({ id: z.string(), status: z.string(), generated_content: z.object({ headline: z.string(), caption: z.string(), hashtags: z.array(z.string()), verifiedFacts: z.array(z.string()), missingFacts: z.array(z.string()) }).nullable(), failure_code: z.string().nullable(), triggered_by: z.enum(['member', 'automatic_recovery']) })
 export type Candidate = z.infer<typeof CandidateSchema>
+/**
+ * Oeffnet sich der Vorschlag ohne Klick? Nur ein hier angeforderter. Dieselben Angaben fuehren zur selben
+ * Sitzung: Gibt es den Beitrag schon ('accepted'), geht er auf; eine nie uebernommene Ueberarbeitung wartet
+ * auf einen Klick, denn sie ersetzte den Text des Beitrags.
+ */
+export function opensItself(candidate: Pick<Candidate, 'id' | 'status'> | null, requestedIds: readonly string[]): boolean {
+  if (!candidate || !requestedIds.length) return false
+  return candidate.status === 'accepted' || (candidate.status === 'ready' && requestedIds.includes(candidate.id))
+}
 // Fuer den Wiedereinstieg per postId (GET /v1/text-workshop/sessions?postId=): style_profile_snapshot
 // traegt bei Personas/Systemprofilen zusaetzlich zu StyleProfileSnapshotSchema ein "slug"-Feld
 // (services/textGenerationSessions.ts), das der exportierte Vertrag nicht kennt -- deshalb hier lose statt importiert.
@@ -24,6 +33,25 @@ const StoredDraftSchema = z.object({
 })
 type StoredDraft = z.infer<typeof StoredDraftSchema>
 export type RestorableTextWorkshopDraft = Pick<StoredDraft, 'serverDraftId' | 'synced'> & { payload: Omit<StoredDraft, 'serverDraftId' | 'synced' | 'contentText'> }
+
+type DraftScope = { departmentId: string | null; teamId: string | null }
+export function draftScopeKey(scope: DraftScope | null): string {
+  return scope?.teamId ? `${scope.departmentId}:${scope.teamId}` : scope?.departmentId ?? 'org'
+}
+/** Ablage des angefangenen Beitrags im Browser, je Person und Gruppe. */
+export function textDraftKey(userId: string, scope: DraftScope & { organizationId: string }): string {
+  return `vf:text-draft:${userId}:${scope.organizationId}:${draftScopeKey(scope)}`
+}
+
+/** Der angefangene Text im Browser; leer, wenn es nichts weiterzuschreiben gibt. */
+export function storedDraftText(raw: string | null): string {
+  try {
+    const { contentText, observation } = StoredDraftSchema.parse(JSON.parse(raw ?? ''))
+    return (contentText ?? observation).trim()
+  } catch {
+    return ''
+  }
+}
 
 /**
  * Waehlt, womit die Textwerkstatt weitermacht. Ist der lokale Stand vollstaendig gesichert, zaehlt

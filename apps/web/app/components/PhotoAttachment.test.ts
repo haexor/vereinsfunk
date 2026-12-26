@@ -13,4 +13,9 @@ describe('PhotoAttachment', () => {
     expect(component).toContain('uploadMediaAsset(api')
     expect(component).not.toContain(".from('media_assets')")
   })
+
+  // Sonst ersetzt ein vorhandenes Bild den Platz, waehrend dort gerade ein neues Foto zugeschnitten wird.
+  it('counts as started while a new photo is open in the editor', () => {
+    expect(component).toContain("watch([phase, pendingEditorFile], () => { emit('started', pendingEditorFile.value !== null || (phase.value !== 'idle' && phase.value !== 'failed')) })")
+  })
 })

@@ -158,20 +158,16 @@ const READ_ME = {
 
 <template>
   <div>
-    <header class="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div class="min-w-0">
-        <NuxtLink to="/playerboard/spiele" class="focus-ring inline-flex min-h-11 items-center text-sm font-semibold text-forest">← Spiele</NuxtLink>
-        <div class="eyebrow">PlayerBoard · Spielauswertung</div>
-      </div>
-      <PlayerboardTeamPicker />
-    </header>
+    <PageHeader title="Spiele" back-to="/playerboard/spiele" back-label="Alle Spiele">
+      <template #actions><PlayerboardTeamPicker /></template>
+    </PageHeader>
     <div class="mb-5 flex flex-wrap items-stretch gap-3">
       <div class="flex w-full min-w-0 items-stretch gap-3 lg:w-auto lg:max-w-3xl lg:flex-1">
-        <h1 v-if="matches.length" class="flex min-w-0 flex-1">
+        <h2 v-if="matches.length" class="flex min-w-0 flex-1">
           <PlayerboardMatchPicker v-model="selectedFixtureId" :matches="matches" :timezone="organizationTimezone" large />
-        </h1>
+        </h2>
         <div v-else class="min-w-0 flex-1 self-center">
-          <h1 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">{{ shownMatch ? `gegen ${shownMatch.opponentName ?? 'unbekannt'}` : 'Spielauswertung' }}</h1>
+          <h2 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">{{ shownMatch ? `gegen ${shownMatch.opponentName ?? 'unbekannt'}` : 'Spielauswertung' }}</h2>
           <p v-if="shownMatch" class="mt-1 text-sm text-muted-foreground">{{ matchDayLabel(shownMatch, organizationTimezone) }}</p>
         </div>
         <p

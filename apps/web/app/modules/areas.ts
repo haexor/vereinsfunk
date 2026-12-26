@@ -1,6 +1,6 @@
 import { House, Shield } from '@lucide/vue'
 import type { AppModule } from '@vereinsfunk/contracts'
-import type { Component } from 'vue'
+import type { Component, ComputedRef, InjectionKey } from 'vue'
 import { appModuleRegistry } from './registry'
 
 // Plan 059: gliedert die Seiten in Bereiche (Hauptleiste), Menuepunkte und Reiter. Rechte und Module
@@ -100,6 +100,18 @@ const menuRoutes = areaDefinitions
 export function menuForPath(path: string): { area: AreaKey; item: string } | null {
   const match = menuRoutes.find(({ route }) => path === route || path.startsWith(`${route}/`))
   return match ? { area: match.area, item: match.item } : null
+}
+
+// AppShell stellt die Bereiche bereit, PageHeader leitet daraus die Reiter ab.
+export const shellAreasKey: InjectionKey<ComputedRef<readonly ShellArea[]>> = Symbol('shell-areas')
+
+/**
+ * Reiter einer Seite samt Name ihres Menuepunkts. Sie stehen auf den Unterseiten selbst, nicht auf
+ * Detailseiten: die haben ihren eigenen Rueckweg.
+ */
+export function tabsForPath(areas: readonly ShellArea[], path: string): { label: string; pages: ShellPage[] } | null {
+  const item = areas.flatMap((area) => area.menu).find(({ pages }) => pages.length > 1 && pages.some((page) => page.to === path))
+  return item ? { label: item.label, pages: item.pages } : null
 }
 
 /** Bereiche und Menuepunkte mit mindestens einer erlaubten Seite. */

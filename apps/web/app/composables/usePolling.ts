@@ -1,4 +1,4 @@
-// Zweiter und dritter Verwendungsort desselben simplen 4s-Polls (erstellen.vue, dann
+// Zweiter und dritter Verwendungsort desselben simplen 4s-Polls (PostComposer.vue, dann
 // vision-vergleich.vue), beide identisch: unfertig anhand des zuletzt geladenen Zustands
 // erkennen, seriell pollen, bis ein Endzustand erreicht ist. useBrandWebsiteAnalysis.ts bleibt
 // bewusst eigenstaendig -- dort kommen Generation-Fencing, eine Deadline und ein
@@ -14,7 +14,7 @@ export function usePolling(load: () => Promise<void>, hasUnfinishedWork: () => b
     // "Aktualisieren"-Button) waehrend eines laufenden Poll-Requests einen zweiten parallelen
     // Request ausloesen -- eine langsamere, aeltere Antwort ueberschriebe dann neueren Zustand.
     // Den laufenden Request einfach zurueckzugeben reicht aber nicht: er kann vor einer Mutation
-    // des Aufrufers gestartet sein (erstellen.vue legt per POST einen neuen Kandidaten an) und
+    // des Aufrufers gestartet sein (PostComposer.vue legt per POST einen neuen Kandidaten an) und
     // liefert dann den alten Zustand, womoeglich einen Endzustand, der das Polling beendet.
     // Deshalb laedt er danach genau einmal neu; alle Aufrufer bis dahin teilen sich diesen Lauf.
     if (inFlight) {

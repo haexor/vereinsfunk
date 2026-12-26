@@ -85,8 +85,8 @@ describe('fixtureScore', () => {
 })
 
 describe('upcomingDates', () => {
-  const fixture = { id: 'f', opponent_name: 'TuS', own_team_label: null, kickoff_at: '2026-03-14T14:00:00Z', kickoff_time_confirmed: true, venue_name: null, is_home: false }
-  const event = { id: 'e', title: 'Sommerfest', starts_at: '2026-03-13T23:30:00Z', all_day: false, location_name: 'Vereinsheim' }
+  const fixture = { id: 'f', department_id: null, team_id: null, opponent_name: 'TuS', own_team_label: null, kickoff_at: '2026-03-14T14:00:00Z', kickoff_time_confirmed: true, venue_name: null, is_home: false }
+  const event = { id: 'e', department_id: null, team_id: null, title: 'Sommerfest', starts_at: '2026-03-13T23:30:00Z', all_day: false, location_name: 'Vereinsheim' }
 
   it('merges matches and events by date in the time zone of the club', () => {
     const dates = upcomingDates({ fixtures: [fixture], events: [event] }, 'Europe/Berlin')
