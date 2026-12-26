@@ -1,5 +1,6 @@
 import { hasPermission } from '@vereinsfunk/authorization'
 import type { PostDetail, PostState, PostStatusValue } from '@vereinsfunk/contracts'
+import { missedPublicationTime } from '@vereinsfunk/domain'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { permissionScopeKey, type RoleProvider } from '../auth.js'
 import { fetchAllRowsForIds } from '../supabase.js'
@@ -121,13 +122,15 @@ export async function loadPostStates(
     const isOverdue = Boolean(openStage?.deadline_at && new Date(openStage.deadline_at).getTime() < Date.now())
     const approvalInvalidated = Boolean(version && validityByVersion.get(version.id)?.invalidated_at)
     const approvalLapsed = approvalInvalidated && (status === 'approved' || status === 'scheduled') && !ownPublications.some((row) => POSSIBLY_PUBLISHED.includes(row.status))
+    const needsTime = status === 'scheduled' && ownPublications.some((row) => row.status === 'queued' && missedPublicationTime(row.scheduled_for))
     const canEdit = (status === 'draft_ready' || status === 'changes_requested' || approvalLapsed) && editablePostIds.has(post.id) && hasPermission(roles, 'post.create')
     // Wie reresolve_approval_route: verwalten duerfen, aber nicht den eigenen Beitrag.
     const canRestart = status === 'awaiting_approval' && request !== undefined && (approvalInvalidated || isOverdue) && !isOwn && hasPermission(roles, 'department.manage')
     return [post.id, {
       id: post.id, organizationId, departmentId: post.department_id, teamId: post.team_id, status,
-      group: postGroup({ status, isOwn, canDecide, canEdit, canPublish: hasPermission(roles, 'post.publish'), canRestart, approvalLapsed, publicationStatuses: ownPublications.map((row) => row.status) }),
+      group: postGroup({ status, isOwn, canDecide, canEdit, canPublish: hasPermission(roles, 'post.publish'), canRestart, approvalLapsed, needsTime, publicationStatuses: ownPublications.map((row) => row.status) }),
       scheduledFor: post.scheduled_for,
+      needsTime,
       version: version ? { id: version.id, title: version.title, caption: version.caption, authorName: nameOf(version.created_by_user_id) } : null,
       isOwn,
       decision: openStage && canDecide ? { stageId: openStage.id, label: openStage.label, isMinorStage: openStage.is_minor_stage, isOverdue } : null,

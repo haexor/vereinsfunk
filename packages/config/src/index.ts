@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 const emptyStringToUndefined = (value: unknown) => (value === '' ? undefined : value)
 const optionalSecret = z.preprocess(emptyStringToUndefined, z.string().min(1).optional())
+const internalToken = z.preprocess(emptyStringToUndefined, z.string().min(32).optional())
 const optionalUrl = z.preprocess(emptyStringToUndefined, z.url().optional())
 const postgresUrl = z
   .string()
@@ -100,6 +101,9 @@ const ApiEnvironmentBaseSchema = z.object({
   // kurzlebige Medien-Grant-URL (GET /v1/media-grants/:token). WEB_BASE_URL zeigt auf das
   // Nuxt-Frontend und ist dafuer die falsche Adresse.
   API_PUBLIC_BASE_URL: optionalUrl,
+  // Plan 060: Mit diesem Schluessel stoesst der Worker faellige Veroeffentlichungen an. Ohne ihn
+  // lehnt die API den internen Aufruf ab, und nichts erscheint von selbst.
+  INTERNAL_API_TOKEN: internalToken,
   // Paket 015: Pfeffer fuer den Hash von IP-Adresse/User-Agent bei einer digitalen
   // Einwilligungsantwort -- ohne Pfeffer ist eine IPv4-Adresse trivial rueckrechenbar (2^32
   // moegliche Werte). Eigenes Feld statt SECRET_BOX_KEYS zweckzuentfremden: das ist eine
@@ -263,7 +267,15 @@ export const WorkerEnvironmentSchema = z.object({
   SMTP_FROM: optionalSecret,
   // Basis-URL des Nuxt-Frontends fuer Links in diesen Mails.
   WEB_BASE_URL: optionalUrl,
+  // Plan 060: Adresse der API und derselbe Schluessel wie dort. Fehlen beide, laeuft der Worker
+  // weiter, stoesst aber keine Veroeffentlichungen an.
+  API_INTERNAL_BASE_URL: optionalUrl,
+  INTERNAL_API_TOKEN: internalToken,
 }).superRefine((environment, context) => {
+  if (Boolean(environment.API_INTERNAL_BASE_URL) !== Boolean(environment.INTERNAL_API_TOKEN)) {
+    const missing = environment.INTERNAL_API_TOKEN ? 'API_INTERNAL_BASE_URL' : 'INTERNAL_API_TOKEN'
+    context.addIssue({ code: 'custom', path: [missing], message: 'API_INTERNAL_BASE_URL and INTERNAL_API_TOKEN must be set together' })
+  }
   if (environment.EMAIL_PROVIDER !== 'smtp') return
   for (const key of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_FROM'] as const) {
     if (!environment[key]) context.addIssue({ code: 'custom', path: [key], message: `${key} is required when EMAIL_PROVIDER=smtp` })

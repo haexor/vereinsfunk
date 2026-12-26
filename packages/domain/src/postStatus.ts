@@ -38,3 +38,12 @@ export const editablePostStatuses: readonly PostStatus[] = [
 export function isPostEditable(status: PostStatus): boolean {
   return editablePostStatuses.includes(status)
 }
+
+// So lange nach der geplanten Zeit erscheint ein Beitrag noch von selbst. Danach fragt die
+// Beitragsseite nach einer neuen Zeit, statt Stunden spaeter ungefragt zu veroeffentlichen (Plan 060).
+export const PUBLICATION_GRACE_MS = 60 * 60_000
+
+/** Liegt die geplante Zeit zu weit zurueck, oder gibt es keine? Dann erscheint nichts von selbst. */
+export function missedPublicationTime(scheduledFor: string | null, now = Date.now()): boolean {
+  return scheduledFor === null || Date.parse(scheduledFor) < now - PUBLICATION_GRACE_MS
+}
