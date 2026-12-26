@@ -13,24 +13,24 @@ function personRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
-async function send(input: { method: 'POST' | 'PATCH'; payload: Record<string, unknown>; stored?: Record<string, unknown>; roleProvider?: RoleProvider; team?: Record<string, unknown> | null }) {
+async function send(input: { method: 'POST' | 'PATCH'; payload: Record<string, unknown>; stored?: Record<string, unknown>; roleProvider?: RoleProvider; team?: Record<string, unknown> | null; taken?: boolean; membership?: { id: string }[] }) {
   let written: Record<string, unknown> | undefined
   const write = (row: Record<string, unknown>) => { written = row; return chain({ data: personRow(row), error: null }) }
   const service = {
     from: (table: string) => {
-      if (table === 'directory_people') return { insert: write, update: write }
+      if (table === 'directory_people') return { insert: write, update: write, select: () => chain({ data: input.taken ? [{ id: 'other' }] : [], error: null }) }
       if (table === 'teams') return chain({ data: input.team === undefined ? { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, name: 'U13' } : input.team, error: null })
       return { insert: async () => ({ error: null }) }
     },
   } as unknown as SupabaseClient
   // teams/departments liefern einer reinen Mannschaftsrolle unter RLS keine Zeile.
-  const user = { from: (table: string) => chain({ data: table === 'directory_people' ? personRow(input.stored) : null, error: null }) } as unknown as SupabaseClient
+  const user = { from: (table: string) => chain({ data: table === 'directory_people' ? personRow(input.stored) : table.endsWith('_memberships') ? input.membership ?? [] : null, error: null }) } as unknown as SupabaseClient
   const app = await startApp({ roleProvider: input.roleProvider ?? organizationManagerRoleProvider, supabaseClients: { forUser: () => user, forService: () => service } })
   const response = await app.inject({
     method: input.method, url: input.method === 'POST' ? `/v1/organizations/${ORGANIZATION_ID}/directory-people` : `/v1/directory-people/${PERSON_ID}`,
     headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` }, payload: input.payload,
   })
-  return { statusCode: response.statusCode, written }
+  return { statusCode: response.statusCode, error: (response.json() as { error?: string }).error, written }
 }
 
 describe('PATCH /v1/directory-people/:id -- Minderjaehrigkeit', () => {
@@ -67,5 +67,30 @@ describe('Verzeichnis mit reiner Mannschaftsrolle', () => {
     })
     expect(foreign.statusCode).toBe(400)
     expect([denied.written, foreign.written]).toEqual([undefined, undefined])
+  })
+})
+
+describe('PATCH /v1/directory-people/:id -- Konto verbinden', () => {
+  const ACCOUNT = '14000000-3000-4000-8000-000000000031'
+  const connect = (stored: Record<string, unknown>, taken: boolean) =>
+    send({ method: 'PATCH', payload: { profileId: ACCOUNT }, stored, taken, membership: [{ id: ACCOUNT }] })
+
+  it('connects a member with a person who has no account', async () => {
+    const result = await connect({}, false)
+    expect(result.statusCode).toBe(200)
+    expect(result.written).toMatchObject({ profile_id: ACCOUNT })
+  })
+
+  it('refuses an account that belongs to someone else, and a person who has another account', async () => {
+    const taken = await connect({}, true)
+    const replaced = await connect({ profile_id: '14000000-3000-4000-8000-000000000032' }, false)
+    expect([taken.statusCode, taken.error, replaced.statusCode, replaced.error]).toEqual([409, 'account_has_person', 409, 'person_has_account'])
+    expect([taken.written, replaced.written]).toEqual([undefined, undefined])
+  })
+
+  it('separates the account again', async () => {
+    const result = await send({ method: 'PATCH', payload: { profileId: null }, stored: { profile_id: ACCOUNT } })
+    expect(result.statusCode).toBe(200)
+    expect(result.written).toMatchObject({ profile_id: null })
   })
 })

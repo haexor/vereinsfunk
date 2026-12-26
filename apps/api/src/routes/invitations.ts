@@ -3,7 +3,7 @@ import { canAssignRole } from '@vereinsfunk/authorization'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { mapInvitationRow } from '../apiMappers.js'
+import { INVITATION_COLUMNS, mapInvitationRow } from '../apiMappers.js'
 import { generateInvitationToken, invitationCallbackUrls, sendInvitationThroughSupabaseAuth } from '../invitations.js'
 import { createInvitation, InvitationCreationError } from '../services/invitations.js'
 import type { ApiRouteContext } from './context.js'
@@ -73,7 +73,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
     if (!(await requirePermission(request, reply, 'member.invite', resolved.scope))) return
     let invitationsQuery = client
       .from('invitations')
-      .select('id, organization_id, department_id, team_id, email, role, invited_by, expires_at, accepted_at, revoked_at, last_sent_at, send_count, created_at')
+      .select(INVITATION_COLUMNS)
       .eq('organization_id', params.id)
       .is('accepted_at', null)
       .is('revoked_at', null)
@@ -102,7 +102,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
         action: 'invitation.created',
         entityType: 'invitations',
         entityId: created.invitation.id,
-        metadata: { email: input.email, role: input.role, departmentId: scope.departmentId ?? null, teamId: scope.teamId ?? null, emailDelivered: created.emailDelivered },
+        metadata: { email: input.email, role: input.role, departmentId: scope.departmentId ?? null, teamId: scope.teamId ?? null, directoryPersonId: input.directoryPersonId ?? null, emailDelivered: created.emailDelivered },
       })
       return reply.code(201).send({ ...created.invitation, emailDelivered: created.emailDelivered })
     } catch (error) {
@@ -164,7 +164,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
       // Zwischen dem Lesen oben und diesem Schreiben kann die Einladung angenommen worden sein.
       .is('accepted_at', null)
       .is('revoked_at', null)
-      .select('id, organization_id, department_id, team_id, email, role, invited_by, expires_at, accepted_at, revoked_at, last_sent_at, send_count, created_at')
+      .select(INVITATION_COLUMNS)
       .maybeSingle()
     if (update.error) throw update.error
     if (!update.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })

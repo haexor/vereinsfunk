@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import { ConsentRecordSchema, ConsentRequestSchema, ConsentScopeSchema } from './consent.js'
 import { DirectoryPersonSchema } from './integrations.js'
+import { InvitationSchema, MemberRoleEntrySchema } from './memberships.js'
+import { MemberReviewTrustSchema } from './policy.js'
 import { UuidSchema } from './primitives.js'
-import { RoleSchema, ScopeLevelSchema } from './structure.js'
+import { AssignableRoleSchema, RoleSchema, ScopeLevelSchema } from './structure.js'
 
 // Plan 061: alle, die zu einer Gruppe gehoeren, mit und ohne Konto.
 
@@ -30,6 +32,8 @@ export const PersonListItemSchema = z.object({
   teamId: UuidSchema.nullable(),
   hasAccess: z.boolean(),
   hasLeft: z.boolean(),
+  // Offene Einladung, die die anfragende Person sehen darf.
+  invited: z.boolean(),
   // Nur Aufgaben auf Ebenen, auf denen die anfragende Person sie auch vergeben oder entziehen darf.
   roles: z.array(z.object({ scope: ScopeLevelSchema, scopeId: UuidSchema, role: RoleSchema })),
   // null: kein Recht darauf, keine Verzeichnisperson oder ausgetreten.
@@ -39,11 +43,37 @@ export const PersonListItemSchema = z.object({
 export const PeopleListResponseSchema = z.object({
   items: z.array(PersonListItemSchema),
   hasMore: z.boolean(),
+  // Offene Einladungen der gewaehlten Gruppe, die zu keiner sichtbaren Person gehoeren; unabhaengig von Suche und Filter.
+  looseInvitations: z.array(InvitationSchema),
   // Zaehlen die gewaehlte Gruppe, unabhaengig von Suche und Filter. consentOpen null: Einwilligungen nicht sichtbar.
   counts: z.object({ all: z.int().min(0), consentOpen: z.int().min(0).nullable(), withAccess: z.int().min(0) }),
 })
 
-/** Eine Person mit dem Stand ihrer Einwilligung. Wer sie nicht sehen darf, bekommt dieselbe Antwort wie bei einer unbekannten. */
+const GroupRefSchema = z.object({ scope: ScopeLevelSchema, scopeId: UuidSchema })
+
+/** Zugang einer Person oder eines Kontos, mit den Schritten, die die anfragende Person gehen darf. */
+export const PersonAccessSchema = z.object({
+  // Mindestens eine geltende Aufgabe im Verein, auch wenn sie unten fehlt, weil sie in einer fremden Gruppe liegt.
+  hasAccess: z.boolean(),
+  // Auch abgelaufene, damit sich ihre Frist verlaengern laesst.
+  roles: z.array(MemberRoleEntrySchema.safeExtend({ changeableTo: z.array(AssignableRoleSchema) })),
+  invitations: z.array(InvitationSchema),
+  // Wo welche weitere Aufgabe zu vergeben ist. Leer: nirgends.
+  grantable: z.array(GroupRefSchema.extend({ roles: z.array(AssignableRoleSchema).min(1) })),
+  // Je Gruppe mit einer Aufgabe, nur mit Social Media und wer sie verwaltet. record null: nichts Eigenes geregelt.
+  trust: z.array(GroupRefSchema.extend({ record: MemberReviewTrustSchema.pick({ submitAllowed: true, reviewRequirement: true, reason: true, expiresAt: true }).nullable() })),
+})
+
+/** Ein Konto mit Zugang, das zu keiner Person im Verzeichnis gehoert. */
+export const AccountRecordSchema = z.object({
+  accountId: UuidSchema,
+  name: z.string().min(1),
+  access: PersonAccessSchema,
+  // Einzige Person ohne Konto mit derselben E-Mail-Adresse.
+  suggestedPerson: z.object({ id: UuidSchema, name: z.string().min(1) }).nullable(),
+})
+
+/** Eine Person mit Zugang und dem Stand ihrer Einwilligung. Wer sie nicht sehen darf, bekommt dieselbe Antwort wie bei einer unbekannten. */
 export const PersonRecordSchema = z.object({
   person: DirectoryPersonSchema,
   // null: kein Recht, den Stand zu sehen.
@@ -58,6 +88,8 @@ export const PersonRecordSchema = z.object({
     openRequest: ConsentRequestSchema.nullable(),
     canManage: z.boolean(),
   }).nullable(),
+  // null: Die anfragende Person darf nirgends im Verein Zugang geben oder entziehen.
+  access: PersonAccessSchema.nullable(),
 })
 
 export type PeopleFilter = z.infer<typeof PeopleFilterSchema>
@@ -65,4 +97,6 @@ export type PersonConsentState = z.infer<typeof PersonConsentStateSchema>
 export type PeopleListQuery = z.infer<typeof PeopleListQuerySchema>
 export type PersonListItem = z.infer<typeof PersonListItemSchema>
 export type PeopleListResponse = z.infer<typeof PeopleListResponseSchema>
+export type PersonAccess = z.infer<typeof PersonAccessSchema>
+export type AccountRecord = z.infer<typeof AccountRecordSchema>
 export type PersonRecord = z.infer<typeof PersonRecordSchema>

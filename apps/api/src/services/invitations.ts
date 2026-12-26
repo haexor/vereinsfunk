@@ -65,8 +65,7 @@ export async function createInvitation(
     target_email: invitation.email,
     target_role: invitation.role,
     target_token_hash: tokenHash,
-    // Paket 052: Einladung einer Person aus dem PlayerBoard-Kader; die RPC prueft, dass sie im
-    // Kader genau dieser Mannschaft steht.
+    // Die RPC prueft, ob der Einladende diese Person einladen darf.
     target_directory_person_id: invitation.directoryPersonId ?? null,
   })
   if (created.error) mapCreateInvitationError(created.error)

@@ -6,27 +6,30 @@ import { CONSENT_RECORD_SELECT, type ConsentRecordRow } from '../routes/shared.j
 import { fetchAllRows } from '../supabase.js'
 import { CONSENT_REQUEST_SELECT, mapConsentRequestRow, type ConsentRequestRow } from './consent.js'
 import { CONSENT_PERMISSIONS, type PeopleListContext } from './peopleList.js'
+import { loadPersonAccess } from './personAccess.js'
 import { isLive, personConsent } from './personConsent.js'
 import { resolveRolesForScopes, toPermissionScope } from './scopeAuthorization.js'
 
 /**
- * Angaben und Einwilligung einer Person. Ob sie sichtbar ist, entscheidet allein RLS mit dem Nutzer-Client;
+ * Angaben, Zugang und Einwilligung einer Person. Ob sie sichtbar ist, entscheidet allein RLS mit dem Nutzer-Client;
  * null heisst deshalb "unbekannt" und "nicht sichtbar" zugleich.
  */
 export async function loadPersonRecord(
-  { client, service, roleProvider, moduleStatusProvider }: PeopleListContext,
+  context: PeopleListContext,
   auth: { userId: string; accessToken: string },
   personId: string,
 ): Promise<PersonRecord | null> {
+  const { client, service, roleProvider, moduleStatusProvider } = context
   const found = await client.from('directory_people').select(DIRECTORY_PERSON_COLUMNS).eq('id', personId).maybeSingle()
   if (found.error) throw found.error
   if (!found.data) return null
   const person = mapDirectoryPersonRow(found.data)
 
+  const access = await loadPersonAccess(context, auth, person.organizationId, { personId: person.id, accountId: person.profileId })
   const scope = toPermissionScope(person.organizationId, person.departmentId, person.teamId)
   const roles = (await resolveRolesForScopes(roleProvider, auth, [scope])).get(permissionScopeKey(scope)) ?? []
   const granted = CONSENT_PERMISSIONS.filter((permission) => hasPermission(roles, permission))
-  if (granted.length === 0 || (await findDisabledModule(moduleStatusProvider, granted, scope)) !== null) return PersonRecordSchema.parse({ person, consent: null })
+  if (granted.length === 0 || (await findDisabledModule(moduleStatusProvider, granted, scope)) !== null) return PersonRecordSchema.parse({ person, access, consent: null })
   const canManage = granted.includes('consent.manage')
 
   const [records, requests] = await Promise.all([
@@ -44,6 +47,7 @@ export async function loadPersonRecord(
 
   return PersonRecordSchema.parse({
     person,
+    access,
     consent: {
       state,
       record: record && {

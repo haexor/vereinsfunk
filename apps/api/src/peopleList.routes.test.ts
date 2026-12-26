@@ -46,7 +46,7 @@ async function list(query: string, setup: Setup = {}) {
   const service: Record<string, Row[]> = {
     departments: [{ id: DEPARTMENT_ID, organization_id: ORGANIZATION_ID }, { id: OTHER_DEPARTMENT, organization_id: ORGANIZATION_ID }, { id: id(703), organization_id: OTHER_ORGANIZATION }],
     teams: [{ id: TEAM_ID, organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }, { id: OTHER_TEAM, organization_id: ORGANIZATION_ID, department_id: OTHER_DEPARTMENT }],
-    organization_memberships: [], department_memberships: [], team_memberships: [], profiles: [], consent_records: [], consent_requests: [], ...setup.service,
+    organization_memberships: [], department_memberships: [], team_memberships: [], profiles: [], consent_records: [], consent_requests: [], invitations: [], ...setup.service,
   }
   const read = (source: Record<string, Row[]>) => (name: string) => {
     if (!source[name]) throw new Error(`unexpected table: ${name}`)
@@ -104,7 +104,7 @@ describe('GET /v1/organizations/:id/people', () => {
     })
 
     expect(body.items).toEqual([{
-      personId: id(1), accountId: account, name: 'Sam Köhler', departmentId: DEPARTMENT_ID, teamId: TEAM_ID, hasAccess: true, hasLeft: false,
+      personId: id(1), accountId: account, name: 'Sam Köhler', departmentId: DEPARTMENT_ID, teamId: TEAM_ID, hasAccess: true, hasLeft: false, invited: false,
       roles: [{ scope: 'team', scopeId: TEAM_ID, role: 'team_manager' }], consent: 'missing',
     }])
   })
@@ -252,5 +252,32 @@ describe('GET /v1/organizations/:id/people', () => {
 
   it('answers a failed consent lookup with an error instead of wrong states', async () => {
     expect((await list('', { people: [person(1, 'Juna Becker')], failing: 'consent_records' })).response.statusCode).toBe(500)
+  })
+
+  describe('open invitations', () => {
+    const invitation = (n: number, over: Row = {}): Row => ({
+      id: id(n + 800), organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, email: `gast${n}@example.org`, role: 'player', invited_by: USER_ID, expires_at: '2099-01-01T00:00:00+00:00', accepted_at: null, revoked_at: null,
+      last_sent_at: '2026-01-01T00:00:00+00:00', send_count: 1, created_at: '2026-01-01T00:00:00+00:00', directory_person_id: null, ...over,
+    })
+    const invited = (body: { items: Row[] }) => body.items.filter((item) => item.invited).map((item) => item.name)
+    const loose = (body: unknown) => (body as { looseInvitations: Row[] }).looseInvitations.map((row) => row.email)
+    const people = [person(1, 'Juna Becker'), person(2, 'Alex Zimmer')]
+
+    it('marks invited people and lists invitations that belong to nobody', async () => {
+      const invitations = [invitation(1, { directory_person_id: id(1) }), invitation(2, { directory_person_id: id(2), expires_at: '2026-01-02T00:00:00+00:00' }), invitation(3), invitation(4, { accepted_at: '2026-01-02T00:00:00+00:00' })]
+      const { body } = await list('', { people, service: { invitations } })
+
+      expect(invited(body)).toEqual(['Juna Becker'])
+      expect(loose(body)).toEqual(['gast3@example.org'])
+    })
+
+    it('shows them only where the person asking can invite, and only for the chosen group', async () => {
+      const invitations = [invitation(1), invitation(2, { department_id: OTHER_DEPARTMENT, team_id: OTHER_TEAM }), invitation(3, { directory_person_id: id(1), department_id: null, team_id: null })]
+
+      expect(loose((await list(`departmentId=${DEPARTMENT_ID}`, { people, service: { invitations } })).body)).toEqual(['gast1@example.org'])
+      const { body, response } = await list(`departmentId=${DEPARTMENT_ID}&teamId=${TEAM_ID}`, { people, service: { invitations }, rolesAt: coach })
+      expect([loose(body), invited(body)]).toEqual([['gast1@example.org'], []])
+      expect(response.body).not.toContain('gast2')
+    })
   })
 })

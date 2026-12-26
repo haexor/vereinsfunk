@@ -21,10 +21,13 @@ const request = (n: number, over: Row = {}): Row => ({
   status: 'sent', expires_at: '2099-01-01T00:00:00+00:00', responded_at: null, consent_record_id: null, send_count: 1, last_sent_at: at, created_by: USER_ID, created_at: at, ...over,
 })
 
+// Der Zugang hat seine eigenen Tests (personAccess.routes.test.ts).
+const EMPTY_ACCESS_TABLES = Object.fromEntries(['departments', 'teams', 'organization_memberships', 'department_memberships', 'team_memberships', 'invitations', 'policy_settings', 'member_review_trust'].map((name) => [name, []]))
+
 function table(rows: Row[]) {
   let data = rows
   const builder: Record<string, unknown> = {
-    select: () => builder, order: () => builder, range: () => builder,
+    select: () => builder, order: () => builder, range: () => builder, is: () => builder, gt: () => builder,
     eq: (column: string, value: unknown) => { data = data.filter((row) => row[column] === value); return builder },
     maybeSingle: async () => ({ data: data[0] ?? null, error: null }),
     then: (resolve: (value: unknown) => unknown) => resolve({ data, error: null }),
@@ -40,7 +43,7 @@ async function record(setup: { people?: Row[]; consents?: Row[]; requests?: Row[
   const app = await startApp({
     supabaseClients: {
       forUser: () => tables({ directory_people: setup.people ?? [person()] }),
-      forService: () => tables({ consent_records: setup.consents ?? [], consent_requests: setup.requests ?? [] }),
+      forService: () => tables({ consent_records: setup.consents ?? [], consent_requests: setup.requests ?? [], ...EMPTY_ACCESS_TABLES }),
     },
     roleProvider: { rolesForScope: async () => setup.roles ?? ['department_admin'] },
     ...(setup.modules ? { moduleStatusProvider: { modulesForScope: async () => ({ enabled: setup.modules, locked: [] }) } as never } : {}),
