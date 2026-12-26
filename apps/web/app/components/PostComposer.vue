@@ -83,6 +83,8 @@ let isAccepted = false
 // beim Oeffnen schon fertig war, wartet auf einen Klick: Ein Link allein legt keinen Beitrag an.
 let requestedCandidateIds: string[] = []
 const isOpening = ref(false)
+// Beim Neuschreiben eines Beitrags bestimmt dessen Sitzung Anlass, Stil und Kanaele: Hier zaehlt nur der Wunsch.
+const isRewriting = ref(false)
 // Die Plattformen stehen nur dann offen im Formular, wenn die Gruppe keine Vorgabe hat; sonst unter
 // "Mehr einstellen". Einmal je Laden entschieden, damit die Auswahl beim Antippen nicht wegspringt.
 const asksForPlatforms = ref(false)
@@ -183,7 +185,7 @@ function finishRestoring(hasUnsavedInput: boolean) {
   asksForPlatforms.value = !selectedPlatforms.value.length
 }
 watch([communicationGoal, contentText, selectedProfile, selectedPlatforms, maxCharactersOverride, occasion], () => { rememberInAddress(); persistDraft(); queueServerDraftSave() }, { flush: 'sync', deep: true })
-watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; isAccepted = false; sessionId.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; requestedCandidateIds = []; submitting.value = false; isOpening.value = false; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
+watch(() => `${session.value?.userId ?? ''}:${scope.value?.organizationId ?? ''}:${scopeKey.value}`, async () => { restoringDraft = true; isCurrentScope = scopeRuns.begin(); const isLatest = isCurrentScope; isAccepted = false; sessionId.value = null; candidate.value = null; serverDraftId.value = null; profiles.value = []; communicationGoal.value = 'inform'; selectedProfile.value = DEFAULT_TEXT_WORKSHOP_PROFILE; contentText.value = ''; additionalMediaAssetIds.value = []; requestedCandidateIds = []; submitting.value = false; isOpening.value = false; isRewriting.value = false; platforms.value = []; selectedPlatforms.value = []; maxCharactersOverride.value = ''; mediaAssetIds.value = []; composedPhotoPreview.value = null; photoMode.value = 'carousel'; clearOccasion(); await Promise.all([loadProfiles(), loadPlatformAvailability()]); if (!isLatest()) return; const hasUnsavedInput = await restoreDraft(); if (isLatest()) finishRestoring(hasUnsavedInput) })
 
 async function loadProfiles() {
   if (!scope.value?.organizationId) return
@@ -272,6 +274,7 @@ async function loadDraftFromPost(postId: string) {
     // Obergrenze, die die Person tatsaechlich eingetragen hatte -- eine Vorbefuellung wuerde hier
     // faelschlich eine eigene Grenze vortaeuschen, die nie gesetzt wurde.
     sessionId.value = draftSession.id
+    isRewriting.value = true
     candidate.value = candidates[0] ?? null
     ensurePolling()
   } catch {
@@ -423,12 +426,13 @@ else if (linkedOccasion && linkedOccasion !== 'invalid') {
   if (route.query.weiter !== undefined && !contentText.value && !occasion.value) notice.value = 'Der angefangene Beitrag ist nicht mehr da. Du kannst hier neu beginnen.'
 } else startsEmpty = true
 if (isInitialScope()) finishRestoring(hasUnsavedInput)
-// Beim Neuschreiben eines Beitrags bestimmt dessen Sitzung Anlass, Stil und Kanaele: Hier zaehlt nur der Wunsch.
-const isRewriting = computed(() => resumePostId.success && sessionId.value !== null)
 const isWriting = computed(() => isOpening.value || (sessionId.value !== null && hasUnfinishedCandidate()))
 const title = computed(() => isRewriting.value ? 'Beitrag überarbeiten' : candidateFinished.value && !isWriting.value ? 'Dein Vorschlag ist fertig' : occasion.value?.label ?? 'Neuer Beitrag')
 // Ab hier oeffnet sich kein Vorschlag mehr von selbst: Die Person ist schon auf dem Weg woandershin.
-onBeforeRouteLeave(async () => { requestedCandidateIds = []; isCurrentScope = scopeRuns.begin(); await saveServerDraft() })
+function stopOpening() { requestedCandidateIds = []; isCurrentScope = scopeRuns.begin() }
+onBeforeRouteLeave(async () => { stopOpening(); await saveServerDraft() })
+// Zurueck zur Wahl des Anlasses bleibt auf derselben Seite, nur die Adresse wechselt.
+onBeforeRouteUpdate(stopOpening)
 onBeforeUnmount(() => { if (hasDraftContent()) void saveServerDraft() })
 </script>
 

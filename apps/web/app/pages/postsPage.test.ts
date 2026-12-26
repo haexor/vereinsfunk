@@ -59,6 +59,24 @@ describe('Beitrag erstellen', () => {
     expect(read('components/ReviewedImagePicker.vue')).toContain('clubWideOnly: props.departmentId ? undefined : true')
   })
 
+  it('gilt nur als Ueberarbeitung, solange die Sitzung des Beitrags geladen ist', () => {
+    const composer = read('components/PostComposer.vue')
+    expect(composer).toMatch(/sessionId\.value = draftSession\.id\n\s+isRewriting\.value = true/)
+    expect(composer).toMatch(/isAccepted = false;[^\n]*isRewriting\.value = false/)
+  })
+
+  it('oeffnet auch dann nichts mehr von selbst, wenn die Person zur Wahl des Anlasses zurueckgeht', () => {
+    expect(read('components/PostComposer.vue')).toContain('onBeforeRouteUpdate(stopOpening)')
+  })
+
+  // Eine veraltete Personen-Pruefung leert die Fotoliste; der Hinweis dazu steht in der Galerie.
+  it('erklaert, warum Fotos verschwinden, wenn sie sich nicht zusammenfuegen lassen', () => {
+    const arrangement = read('components/PhotoArrangement.vue')
+    const choice = arrangement.slice(arrangement.indexOf('<template v-if="mediaAssetIds.length >= 2">'))
+    expect(choice.indexOf('</template>')).toBeGreaterThan(0)
+    expect(choice.indexOf('<PhotoLayoutGallery v-if="mode === \'layout\'"')).toBeGreaterThan(choice.indexOf('</template>'))
+  })
+
   it('behaelt Fotos und Eingaben, wenn das Schreiben fehlschlaegt', () => {
     expect(read('components/PostComposer.vue')).toContain('<div v-show="!isWriting && !candidateFinished && !isRewriting"')
   })

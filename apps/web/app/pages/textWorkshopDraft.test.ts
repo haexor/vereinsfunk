@@ -26,7 +26,7 @@ describe('Textwerkstatt-Entwurf', () => {
     expect(page).toContain("    isAccepted = true\n    clearDraft()\n    serverDraftId.value = null\n    await navigateTo(`/beitraege/${accepted.postId}`)")
     expect(page).toContain('if (isAccepted || restoringDraft || !scope.value?.organizationId')
     expect(page).toContain('if (isAccepted || restoringDraft || !hasDraftContent()) return')
-    expect(page).toContain('scopeRuns.begin(); await saveServerDraft() })')
+    expect(page).toContain('onBeforeRouteLeave(async () => { stopOpening(); await saveServerDraft() })')
   })
 
   it('verwirft eine Sitzungsantwort, deren Sitzung inzwischen ersetzt wurde', () => {
@@ -77,6 +77,6 @@ describe('Textwerkstatt-Entwurf', () => {
     expect(accept).toContain('const isLatest = isCurrentScope')
     expect(accept).toContain('if (!isLatest()) return\n    const draft = { key: draftKey.value, id: serverDraftId.value }')
     expect(accept).toMatch(/\/accept`[\s\S]*if \(!isLatest\(\)\) \{ if \(draft\.key .*removeItem\(draft\.key\); return \}[\s\S]*isAccepted = true/)
-    expect(page).toContain('onBeforeRouteLeave(async () => { requestedCandidateIds = []; isCurrentScope = scopeRuns.begin(); await saveServerDraft() })')
+    expect(page).toContain('function stopOpening() { requestedCandidateIds = []; isCurrentScope = scopeRuns.begin() }')
   })
 })
