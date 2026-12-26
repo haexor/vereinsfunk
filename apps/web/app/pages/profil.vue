@@ -51,7 +51,7 @@ usePageSaveFab({ label: 'Speichern', save, saving, disabled: saveDisabled })
 const initials = computed(() => initialsOf(profile.value?.displayName ?? ''))
 
 // Flache Liste aus Vereins-/Abteilungs-/Team-Rollen je Verein, damit das Template kein
-// verschachteltes v-for braucht (siehe scopeName()-Muster in mitglieder/zugang.vue).
+// verschachteltes v-for braucht.
 const membershipGroups = computed(() =>
   (session.value?.scopes ?? []).map((scopeEntry) => ({
     organizationId: scopeEntry.organizationId,

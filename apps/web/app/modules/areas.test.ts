@@ -90,12 +90,11 @@ describe('areas', () => {
     })
   })
 
-  it('leads a coach to the list of members, but not to accounts', () => {
+  it('leads a coach to the list of members', () => {
     const pages = visibleFrameworkNavigation(frameworkNavigation, {
       inDepartment: true, inTeam: true, canUse: (permission) => rolePermissions.team_manager.has(permission), canUseAtActiveScope: () => false, isModuleVisible: () => true,
     }).map((page) => page.to)
     expect(pages).toContain('/mitglieder')
-    expect(pages).not.toContain('/mitglieder/zugang')
   })
 
   it('shows a coach no club settings', () => {

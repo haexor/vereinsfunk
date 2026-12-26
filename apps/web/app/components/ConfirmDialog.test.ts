@@ -10,6 +10,11 @@ const read = (path: string) => readFileSync(join(APP_DIR, path), 'utf8')
 describe('ConfirmDialog', () => {
   const dialog = read('components/ConfirmDialog.vue')
 
+  it('ist rot, ausser wenn nichts verloren geht', () => {
+    expect(dialog).toContain(`:variant="pendingConfirm.isHarmless ? 'default' : 'destructive'"`)
+    expect(read('pages/mitglieder/konto/[id].vue')).toContain('isHarmless: true')
+  })
+
   it('shows the reason field only on request and hands the typed reason over', () => {
     expect(dialog).toMatch(/<UiTextarea v-if="pendingConfirm\.reason" v-model="reason" [^>]*:maxlength="pendingConfirm\.reason\.maxLength"/)
     expect(dialog).toContain('@click="pendingConfirm.settle(true, reason)"')

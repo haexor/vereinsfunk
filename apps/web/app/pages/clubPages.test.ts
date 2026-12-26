@@ -20,22 +20,9 @@ function before(source: string, first: string, second: string): boolean {
 // Lade-, Reihenfolge- und Formularfragen der Vereinsseiten, die sich nur im Quelltext festhalten
 // lassen -- dieselbe Bauart wie targetPlatformDefaults.test.ts.
 describe('Vereinsseiten', () => {
-  it('verwirft nach einem Vereinswechsel spaete Antworten auf /mitglieder/zugang und /struktur', () => {
-    const membersPage = read('mitglieder/zugang.vue')
-    const members = membersPage.slice(membersPage.indexOf('useScopedLoad(() => organizationId.value'))
-    expect(before(members, 'if (!isLatest()) return', 'members.value = membersResponse')).toBe(true)
-    expect(members).toContain('/v1/organizations/${requestedOrganizationId}/policy-settings')
-    expect(before(members.slice(members.indexOf('loadedPolicySettings')), 'if (!isLatest()) return', 'policySettings.value = loadedPolicySettings')).toBe(true)
-
+  it('verwirft nach einem Vereinswechsel spaete Antworten auf /struktur', () => {
     const structure = functionBody(read('struktur.vue'), 'load')
     expect(before(structure, 'if (!isLatest()) return', 'departments.value = parsedDepartments.data')).toBe(true)
-  })
-
-  it('prueft die Antwort einer Einladung mit dem Vertragsschema', () => {
-    const page = read('mitglieder/zugang.vue')
-
-    expect(page).not.toContain('api.request<{ emailDelivered')
-    expect(page.match(/PlayerboardInviteResponseSchema\)/g)).toHaveLength(2)
   })
 
   it('sperrt auf /marke die Schriftwahl wie Logo und Farben', () => {

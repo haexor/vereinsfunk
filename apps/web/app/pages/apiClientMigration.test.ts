@@ -6,7 +6,7 @@ const PAGES_DIR = join(import.meta.dirname, '.')
 
 describe('API-client migration', () => {
   for (const page of [
-    'marke.vue', 'mitglieder/index.vue', 'mitglieder/neu.vue', 'mitglieder/zugang.vue', 'integrationen.vue',
+    'marke.vue', 'mitglieder/index.vue', 'mitglieder/neu.vue', 'mitglieder/konto/[id].vue', '../components/PersonAccessCard.vue', '../components/AccessRoleRow.vue', '../components/AccessGrantForm.vue', '../components/OpenInvitation.vue', 'integrationen.vue',
     'einladung.vue', 'einwilligung/[token].vue', 'einwilligung/widerruf/[token].vue', 'impressum/[organizationId].vue',
     'datenschutz/anfragen.vue', 'personen/[id].vue', '../components/PersonConsentCard.vue', '../components/PersonDetailsCard.vue', 'einstellungen/index.vue',
     'beitraege/index.vue', 'auswertung.vue',
@@ -21,7 +21,7 @@ describe('API-client migration', () => {
     })
   }
 
-  for (const page of ['einladung.vue', '../components/PersonConsentCard.vue', 'einstellungen/recht.vue', 'integrationen.vue', '../components/PostComposer.vue']) {
+  for (const page of ['einladung.vue', '../components/PersonConsentCard.vue', '../components/AccessGrantForm.vue', 'einstellungen/recht.vue', 'integrationen.vue', '../components/PostComposer.vue']) {
     it(`${page} reads API error codes from ApiRequestError`, () => {
       const source = readFileSync(join(PAGES_DIR, page), 'utf8')
 

@@ -76,7 +76,7 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | ---------- | ---------- | --------- | ---- |
 | `ShadcnButton` | Jede Aktion | `default` für die Hauptaktion, `outline` und `ghost` für ruhige, `destructive` für Löschen | `@haex-space/ui` |
 | `UiInput`, `UiTextarea` | Eingaben in neuer Oberfläche | Beschriftung und Fehlertext gehören zum Feld | `@haex-space/ui` |
-| `ConfirmDialog` | Bestätigung vor Löschen, Widerrufen und Verwerfen | über `confirmAction()` öffnen, mit freiwilligem Grund über `confirmWithReason()`; nie selbst einsetzen | `components/ConfirmDialog.vue` |
+| `ConfirmDialog` | Bestätigung vor Löschen, Widerrufen und Verwerfen | über `confirmAction()` öffnen, mit freiwilligem Grund über `confirmWithReason()`; der Knopf ist rot, mit `isHarmless` in der Hauptfarbe; nie selbst einsetzen | `components/ConfirmDialog.vue` |
 | `Select*` | Auswahl aus einer festen Liste | Tastatur und Fokus über reka-ui | `components/ui/select/` |
 | `SearchableSelect` | Auswahl aus einer langen oder gruppierten Liste | Suchfeld, Gruppen | `components/SearchableSelect.vue` |
 | `PageSaveFab` | Speichern einer ganzen Seite | über `usePageSaveFab` anmelden, nie selbst einsetzen | `components/PageSaveFab.vue` |
@@ -88,6 +88,8 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `ListRow` | Zeile einer Liste, die zu etwas führt | Zeichen links, Titel, zweite Zeile, rechts die Aktion als Wort oder ein Zustand (Slot `action`); die ganze Zeile ist der Link, ohne `to` ist sie keiner | `components/ListRow.vue` |
 | `ListFilterBar` | Suche und Filter über einer langen Liste | Filter sind Knöpfe mit Anzahl; der Standard-Slot erscheint nur bei laufender Suche; die Gruppe wählt man oben, nie hier; der gewählte Filter steht in der Adresse | `components/ListFilterBar.vue` |
 | `PersonConsentCard` | Einwilligung einer Person | die Überschrift ist der Stand, darunter ein Satz und nur die Schritte, die dazu passen; ohne `consent.manage` keine Knöpfe; nach dem Speichern führt „Weiter mit …“ zur nächsten offenen Person | `components/PersonConsentCard.vue` |
+| `PersonAccessCard` | Zugang einer Person oder eines Kontos | die Überschrift ist der Stand, darunter jede Aufgabe mit Ort, Frist und einem Satz; angeboten wird nur, was die API erlaubt; Entziehen, Zurückziehen und Trennen fragen vorher | `components/PersonAccessCard.vue` |
+| `OpenInvitation` | Offene Einladung in einer Liste | Adresse, Aufgabe, Frist; „Noch einmal senden“ und „Zurückziehen“ | `components/OpenInvitation.vue` |
 | `PersonDetailsCard` | Angaben zu einer Person | erst lesen, dann „Bearbeiten“ in derselben Karte | `components/PersonDetailsCard.vue` |
 | `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |
 | `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Datum, Gegner, Ergebnis; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört; `large` als Überschrift der Spielauswertung, das Ergebnis steht groß daneben | `components/PlayerboardMatchPicker.vue` |

@@ -49,9 +49,9 @@ export function consentSummary({ state, record, openRequest }: PersonConsent, pe
   const details = [record && scopeText(record), asked && `Neue Anfrage g${asked}`].filter(Boolean).join(' ')
   switch (state) {
     case 'allowed': return { title: 'Darf gezeigt werden', text: details }
-    case 'limited': return { title: 'Nur eingeschränkt', text: details }
-    case 'expiring': return { title: record?.validUntil ? `Läuft am ${day(record.validUntil)} ab` : 'Läuft bald ab', text: details }
-    case 'not_yet_valid': return { title: record ? `Gilt ab ${day(record.validFrom)}` : 'Gilt noch nicht', text: details }
+    case 'limited': return { title: 'Darf nur eingeschränkt gezeigt werden', text: details }
+    case 'expiring': return { title: record?.validUntil ? `Einwilligung läuft am ${day(record.validUntil)} ab` : 'Läuft bald ab', text: details }
+    case 'not_yet_valid': return { title: record ? `Einwilligung gilt ab ${day(record.validFrom)}` : 'Gilt noch nicht', text: details }
     case 'requested': return {
       title: 'Angefragt, noch keine Antwort',
       text: asked ? `G${asked}` : missingText(null, person, now),

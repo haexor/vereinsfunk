@@ -27,8 +27,6 @@ export const frameworkNavigation: readonly FrameworkNavItem[] = [
   { label: 'Marke', to: '/marke', permissions: ['brand.manage'], activeScopeOnly: true, notForTeams: true },
   { label: 'Struktur', to: '/struktur', permissions: STRUCTURE_MANAGE },
   { label: 'Personen', to: '/mitglieder', permissions: ['directory.read', 'member.invite'] },
-  // Plan 061: Rollen und Einladungen, bis sie auf die Seite der Person umziehen.
-  { label: 'Zugang', to: '/mitglieder/zugang', permissions: ['organization.manage'] },
   { label: 'Integrationen', to: '/integrationen', permissions: ['integration.manage'] },
   // Module abwaehlen darf, wer die Ebene verwaltet (POLICY_MANAGE_PERMISSION in der API).
   { label: 'Module', to: '/einstellungen/module', permissions: STRUCTURE_MANAGE },

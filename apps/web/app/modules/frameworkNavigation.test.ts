@@ -38,7 +38,7 @@ describe('framework navigation', () => {
     expect(labelsFor({ team: ['team_manager'] })).toEqual(['Personen'])
   })
 
-  it('hides the organization-wide access page from a department admin', () => {
+  it('shows a department admin the pages of the department', () => {
     expect(labelsFor({ department: ['department_admin'] })).toEqual([
       'Struktur', 'Personen', 'Integrationen', 'Module', 'Richtlinien',
     ])
@@ -47,14 +47,6 @@ describe('framework navigation', () => {
   it('shows active-scope pages only when the role has permission at the selected scope', () => {
     expect(labelsFor({ department: ['department_admin'] }, { inDepartment: true })).toContain('Marke')
     expect(labelsFor({ department: ['department_admin'] })).not.toContain('Marke')
-  })
-
-  it('hides the organization-wide access page from a department and team lead without an organization role', () => {
-    expect(labelsFor({ department: ['department_admin'], team: ['team_manager'] })).not.toContain('Zugang')
-  })
-
-  it('keeps the organization-wide access page visible to an organization admin', () => {
-    expect(labelsFor({ organization: ['organization_admin'] })).toContain('Zugang')
   })
 
   it('shows the owner everything in the organization working area and hides organization-only pages in a department', () => {

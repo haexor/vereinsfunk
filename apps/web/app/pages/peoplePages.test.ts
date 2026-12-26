@@ -13,7 +13,7 @@ describe('Mitglieder', () => {
   })
 
   it('zeigt nach einem Gruppenwechsel keine Personen der Gruppe davor', () => {
-    expect(page).toContain('watch([organizationId, departmentId, teamId], () => { people.value = []; counts.value = null })')
+    expect(page).toContain('watch([organizationId, departmentId, teamId], () => { people.value = []; counts.value = null; looseInvitations.value = [] })')
   })
 
   it('zeigt einen Ladefehler nie als leere Liste', () => {
@@ -30,11 +30,6 @@ describe('Mitglieder', () => {
 
   it('bietet keinen zweiten Abteilungsfilter an', () => {
     expect(page).not.toContain('<Select')
-  })
-
-  it('laesst Rollen, Einladungen und Vertrauen erreichbar, bis sie umgezogen sind', () => {
-    const access = read('./mitglieder/zugang.vue')
-    for (const part of ['sendInvitation', 'changeRole', 'removeMembership', 'saveTrust', 'revokeInvitation']) expect(access).toContain(`async function ${part}`)
   })
 })
 
