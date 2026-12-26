@@ -45,12 +45,16 @@ async function loadConsentStates(service: SupabaseClient, organizationId: string
   const [records, requests] = await Promise.all([
     fetchAllRows<PersonConsentRow>((from, to) =>
       service.from('consent_records').select(PERSON_CONSENT_COLUMNS).eq('organization_id', organizationId).is('superseded_by', null).order('id').range(from, to) as never),
-    fetchAllRows<{ directory_person_id: string }>((from, to) =>
-      service.from('consent_requests').select('directory_person_id').eq('organization_id', organizationId).eq('status', 'sent').gt('expires_at', now.toISOString()).order('id').range(from, to)),
+    fetchAllRows<{ directory_person_id: string; status: string; expires_at: string; responded_at: string | null }>((from, to) =>
+      service.from('consent_requests').select('directory_person_id, status, expires_at, responded_at').eq('organization_id', organizationId).in('status', ['sent', 'declined']).order('id').range(from, to)),
   ])
   const recordsByPerson = groupBy(records, (row) => row.directory_person_id)
-  const requested = new Set(requests.map((row) => row.directory_person_id))
-  return new Map(people.map((person) => [person.id, personConsentState(recordsByPerson.get(person.id) ?? [], { isMinor: person.is_minor, hasOpenRequest: requested.has(person.id) }, now)]))
+  const requested = new Set(requests.filter((row) => row.status === 'sent' && Date.parse(row.expires_at) > now.getTime()).map((row) => row.directory_person_id))
+  const declined = new Map<string, string>()
+  for (const { directory_person_id: id, status, responded_at: at } of requests) {
+    if (status === 'declined' && at && Date.parse(at) > Date.parse(declined.get(id) ?? '1970-01-01')) declined.set(id, at)
+  }
+  return new Map(people.map((person) => [person.id, personConsentState(recordsByPerson.get(person.id) ?? [], { isMinor: person.is_minor, hasOpenRequest: requested.has(person.id), declinedAt: declined.get(person.id) ?? null }, now)]))
 }
 
 /**
@@ -102,11 +106,15 @@ export async function loadPeopleList(
   ])
   const accounts = new Set(memberships.map((membership) => membership.userId))
   const visible = groupBy(memberships.filter((membership) => permitted(membership, ACCESS_PERMISSIONS).length > 0), (membership) => membership.userId)
-  const hasChosenRole = (userId: string | null) => userId !== null && (visible.get(userId) ?? []).some(isChosen)
+  const rolesOfAccount = (userId: string | null) => (userId ? visible.get(userId) ?? [] : [])
+  // Geschwister teilen sich oft das Konto der Eltern: Eine Aufgabe gehoert dann zu der Person ihrer Gruppe.
+  const linked = groupBy(people, (person) => person.profile_id)
+  const isOwnGroup = (person: PersonRow, group: Group) => person.department_id === group.departmentId && person.team_id === group.teamId
+  const rolesOfPerson = (person: PersonRow) => rolesOfAccount(person.profile_id).filter((role) =>
+    isOwnGroup(person, role) || !linked.get(person.profile_id)!.some((other) => isOwnGroup(other, role)))
 
-  const shownPeople = people.filter((person) => isChosen({ departmentId: person.department_id, teamId: person.team_id }) || hasChosenRole(person.profile_id))
-  const linked = new Set(people.map((person) => person.profile_id))
-  const accountIds = [...visible.keys()].filter((userId) => !linked.has(userId) && hasChosenRole(userId))
+  const shownPeople = people.filter((person) => isChosen({ departmentId: person.department_id, teamId: person.team_id }) || rolesOfPerson(person).some(isChosen))
+  const accountIds = [...visible.keys()].filter((userId) => !linked.has(userId) && rolesOfAccount(userId).some(isChosen))
   const current = shownPeople.filter((person) => person.status !== 'left')
   const consentVisible = await Promise.all(current.map((person) => canSeeConsent({ departmentId: person.department_id, teamId: person.team_id })))
   const [consents, profiles] = await Promise.all([
@@ -115,7 +123,7 @@ export async function loadPeopleList(
   ])
   const accountNames = new Map(profiles.map((profile) => [profile.id, profile.display_name]))
 
-  const rolesOf = (userId: string | null) => (userId ? visible.get(userId) ?? [] : []).map(({ departmentId, teamId, role }) => {
+  const toRoles = (roles: ReturnType<typeof rolesOfAccount>) => roles.map(({ departmentId, teamId, role }) => {
     const scope: ScopeLevel = teamId ? 'team' : departmentId ? 'department' : 'organization'
     return { scope, scopeId: teamId ?? departmentId ?? organizationId, role }
   })
@@ -123,11 +131,11 @@ export async function loadPeopleList(
     ...shownPeople.map((person) => ({
       personId: person.id, accountId: person.profile_id, name: `${person.first_name} ${person.last_name}`, departmentId: person.department_id, teamId: person.team_id,
       hasAccess: person.profile_id !== null && accounts.has(person.profile_id), hasLeft: person.status === 'left',
-      roles: rolesOf(person.profile_id), consent: consents.get(person.id) ?? null, sortKey: `${person.last_name} ${person.first_name} ${person.id}`,
+      roles: toRoles(rolesOfPerson(person)), consent: consents.get(person.id) ?? null, sortKey: `${person.last_name} ${person.first_name} ${person.id}`,
     })),
     ...accountIds.map((userId) => {
       const name = accountNames.get(userId) ?? 'Unbekannt'
-      return { personId: null, accountId: userId, name, departmentId: null, teamId: null, hasAccess: true, hasLeft: false, roles: rolesOf(userId), consent: null, sortKey: `${name.split(' ').at(-1)} ${name} ${userId}` }
+      return { personId: null, accountId: userId, name, departmentId: null, teamId: null, hasAccess: true, hasLeft: false, roles: toRoles(rolesOfAccount(userId)), consent: null, sortKey: `${name.split(' ').at(-1)} ${name} ${userId}` }
     }),
   ]
 

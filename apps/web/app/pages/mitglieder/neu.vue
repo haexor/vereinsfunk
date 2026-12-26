@@ -3,13 +3,14 @@ import { DirectoryPersonSchema } from '@vereinsfunk/contracts'
 import { fromScopeSelection, toScopeSelection } from '../../composables/useScope'
 import { groupsForNewPerson } from '../../utils/peopleList'
 
-// Plan 061: Der Name genuegt. Die Gruppe bleibt fuer die naechste Person stehen, damit sich eine Mannschaft am Stueck eintragen laesst.
+// Plan 061: Der Name genuegt. Gruppe und Haken bleiben fuer die naechste Person stehen, damit sich eine Mannschaft am Stueck eintragen laesst.
 const api = useApiClient()
 const { organizationId, organization, scope } = await useActiveScope()
 
 const firstName = ref('')
 const lastName = ref('')
 const birthYear = ref('')
+const isMinor = ref(false)
 const email = ref('')
 const saving = ref(false)
 const saveError = ref('')
@@ -36,7 +37,7 @@ async function addPerson() {
       method: 'POST',
       body: {
         firstName: firstName.value.trim(), lastName: lastName.value.trim(), departmentId: target.departmentId, teamId: target.teamId,
-        ...(birthYear.value ? { birthYear: Number(birthYear.value) } : {}), ...(email.value.trim() ? { email: email.value.trim() } : {}),
+        ...(birthYear.value ? { birthYear: Number(birthYear.value) } : { isMinor: isMinor.value }), ...(email.value.trim() ? { email: email.value.trim() } : {}),
       },
     }, DirectoryPersonSchema)
     added.value = `${name} ist hinzugefügt.`
@@ -62,7 +63,8 @@ async function addPerson() {
         <UiInput v-model="lastName" label="Nachname" required maxlength="80" autocomplete="off" />
         <div>
           <UiInput v-model="birthYear" label="Geburtsjahr (freiwillig)" type="number" min="1900" max="2100" inputmode="numeric" />
-          <p class="mt-1 text-xs text-muted-foreground">Bei Minderjährigen unterschreiben die Eltern.</p>
+          <label v-if="!birthYear" class="flex min-h-11 items-center gap-2 text-sm"><input v-model="isMinor" type="checkbox" class="focus-ring h-4 w-4 accent-primary" /> Unter 18 Jahre</label>
+          <p class="text-xs text-muted-foreground" :class="birthYear ? 'mt-1' : ''">Bei Minderjährigen unterschreiben die Eltern.</p>
         </div>
         <UiInput v-model="email" label="E-Mail (freiwillig)" type="email" maxlength="254" autocomplete="off" />
         <label class="sm:col-span-2"><span class="mb-1 block text-sm font-semibold">Gruppe</span>

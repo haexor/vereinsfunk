@@ -172,6 +172,30 @@ describe('GET /v1/organizations/:id/people', () => {
     expect((await list('filter=with_access', { people, service })).names).toEqual(['Levi Hoffmann'])
   })
 
+  it('takes the latest declined request as a decision', async () => {
+    const declined = (n: number, at: string): Row => ({ id: id(n), organization_id: ORGANIZATION_ID, directory_person_id: id(1), status: 'declined', expires_at: '2026-02-01T00:00:00Z', responded_at: at })
+    const { body } = await list('', {
+      people: [person(1, 'Juna Becker')],
+      service: {
+        consent_requests: [declined(10, '2026-11-01T00:00:00Z'), declined(11, '2026-01-10T00:00:00Z')],
+        consent_records: [consent(1, { valid_until: '2026-06-01T00:00:00Z', created_at: '2026-03-01T00:00:00Z' })],
+      },
+    })
+
+    expect(body).toMatchObject({ items: [{ consent: 'refused' }], counts: { consentOpen: 0 } })
+  })
+
+  it('keeps siblings with one account apart', async () => {
+    const account = id(900)
+    const setup = {
+      people: [person(1, 'Ida Lang', { profile_id: account }), person(2, 'Ole Lang', { profile_id: account, department_id: OTHER_DEPARTMENT, team_id: OTHER_TEAM })],
+      service: { team_memberships: [teamRole(1, account, 'player'), teamRole(2, account, 'player', OTHER_TEAM, OTHER_DEPARTMENT)] },
+    }
+
+    expect((await list(`departmentId=${DEPARTMENT_ID}&teamId=${TEAM_ID}`, setup)).body).toMatchObject({ items: [{ name: 'Ida Lang', roles: [{ scopeId: TEAM_ID }] }], counts: { all: 1, consentOpen: 1, withAccess: 1 } })
+    expect((await list('', setup)).body.items.map((item) => (item.roles as Row[]).map((role) => role.scopeId))).toEqual([[TEAM_ID], [OTHER_TEAM]])
+  })
+
   it('hides consents where Social Media is off for a coach', async () => {
     const setup = { rolesAt: coach, people: [person(1, 'Juna Becker')], service: { consent_records: [consent(1)] } }
     const query = `departmentId=${DEPARTMENT_ID}&teamId=${TEAM_ID}`

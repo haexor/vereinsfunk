@@ -8,8 +8,8 @@ const consent = (over: Partial<PersonConsentRow> = {}): PersonConsentRow => ({
   directory_person_id: 'p', scope_structured: photos, signer_role: 'self', guardian_confirmed: false, valid_from: '2026-01-01T00:00:00Z', valid_until: null,
   revoked_at: null, superseded_by: null, created_at: '2026-01-01T00:00:00Z', ...over,
 })
-const state = (records: PersonConsentRow[], options: { isMinor?: boolean; hasOpenRequest?: boolean } = {}) =>
-  personConsentState(records, { isMinor: false, hasOpenRequest: false, ...options }, now)
+const state = (records: PersonConsentRow[], options: { isMinor?: boolean; hasOpenRequest?: boolean; declinedAt?: string } = {}) =>
+  personConsentState(records, { isMinor: false, hasOpenRequest: false, declinedAt: null, ...options }, now)
 
 describe('personConsentState', () => {
   it.each<[string, PersonConsentRow[], string]>([
@@ -38,6 +38,33 @@ describe('personConsentState', () => {
     expect(state([older, newer])).toBe('allowed')
     expect(state([newer, older])).toBe('allowed')
     expect(state([older, revoked])).toBe('limited')
+  })
+
+  // Das Medien-Gate nimmt jede gueltige Einwilligung an, nicht nur die juengste.
+  it('does not let a newer record hide a consent that is valid today', () => {
+    const valid = consent({ signer_role: 'guardian', guardian_confirmed: true })
+    const newer = (over: Partial<PersonConsentRow>) => consent({ created_at: '2026-12-01T00:00:00Z', signer_role: 'guardian', guardian_confirmed: true, ...over })
+
+    expect(state([valid, newer({ valid_from: '2027-02-01T00:00:00Z' })])).toBe('allowed')
+    expect(state([valid, newer({ valid_until: '2026-12-10T00:00:00Z' })])).toBe('allowed')
+    expect(state([valid, newer({ scope_structured: { ...photos, purposes: ['print'] } })])).toBe('allowed')
+    expect(state([valid, newer({ signer_role: 'self' })], { isMinor: true })).toBe('allowed')
+  })
+
+  it('does not ask for a renewal that is already there', () => {
+    const ending = consent({ valid_until: '2027-01-10T00:00:00Z' })
+
+    expect(state([ending, consent({ created_at: '2026-12-01T00:00:00Z', valid_from: '2027-01-09T00:00:00Z' })])).toBe('allowed')
+    expect(state([ending, consent({ created_at: '2026-12-01T00:00:00Z', valid_from: '2027-03-01T00:00:00Z' })])).toBe('expiring')
+  })
+
+  it('takes a declined request as a decision until something newer arrives', () => {
+    const declinedAt = '2026-09-01T00:00:00Z'
+
+    expect(state([], { declinedAt })).toBe('refused')
+    expect(state([], { declinedAt, hasOpenRequest: true })).toBe('requested')
+    expect(state([consent()], { declinedAt })).toBe('allowed')
+    expect(state([consent({ created_at: '2026-10-01T00:00:00Z', valid_until: '2026-12-01T00:00:00Z' })], { declinedAt })).toBe('missing')
   })
 
   it('keeps a refusal after an ended consent, but not before a newer one', () => {

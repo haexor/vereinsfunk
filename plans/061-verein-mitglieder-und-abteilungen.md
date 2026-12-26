@@ -40,7 +40,7 @@ Geplant auf `9b2fbe3` am 2026-12-26.
 
 ### Einwilligung
 
-Die Liste zeigt genau einen Stand je Person. Maßgeblich ist die jüngste Einwilligung, die weder abgelöst noch widerrufen ist, wie heute in `einwilligungen.vue`.
+Die Liste zeigt genau einen Stand je Person. Wie im Medien-Gate zählt jede Einwilligung, die heute gilt und weder abgelöst noch widerrufen ist. Erst wenn keine gilt, entscheiden Anfrage, Ablehnung oder Widerruf.
 
 | Stand | Bedingung | Filter „Einwilligung offen“ |
 |---|---|---|
@@ -50,7 +50,7 @@ Die Liste zeigt genau einen Stand je Person. Maßgeblich ist die jüngste Einwil
 | Angefragt | keine gültige Einwilligung, offene Anfrage | ja |
 | Einwilligung fehlt | nichts gespeichert, `expired`, `guardian_missing`, `imported_unverified` | ja |
 | Gilt noch nicht | `not_yet_valid` | nein |
-| Keine Fotos | widerrufen und keine neuere Einwilligung | nein, die Person hat entschieden |
+| Keine Fotos | widerrufen oder eine Anfrage abgelehnt, und keine neuere Einwilligung | nein, die Person hat entschieden |
 
 - Der Stand ist eine Orientierung. Ob ein Bild erscheinen darf, prüft weiter das Medien-Gate für Kanal, Zweck und Anlass.
 - „Per E-Mail anfragen“ und „Formular hinterlegen“ teilen sich die Angaben zum Umfang.

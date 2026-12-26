@@ -39,6 +39,12 @@ describe('Person hinzufuegen', () => {
     expect(page).toContain('v-model="firstName"')
   })
 
+  // Ohne Geburtsjahr haelt die API eine Person sonst fuer erwachsen, und die Unterschrift der Eltern entfiele.
+  it('fragt ohne Geburtsjahr, ob die Person minderjaehrig ist', () => {
+    expect(page).toMatch(/<label v-if="!birthYear"[^>]*><input v-model="isMinor" type="checkbox"/)
+    expect(page).toContain(': { isMinor: isMinor.value }')
+  })
+
   it('behaelt die Gruppe fuer die naechste Person und leert nur, was zur Person gehoert', () => {
     expect(page).toContain("firstName.value = ''; lastName.value = ''; birthYear.value = ''; email.value = ''")
   })

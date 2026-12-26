@@ -1,4 +1,4 @@
-import type { ConsentScope, PersonConsentState } from '@vereinsfunk/contracts'
+import type { ConsentScope, ConsentStatus, PersonConsentState } from '@vereinsfunk/contracts'
 import type { ConsentRecordRow } from '../routes/shared.js'
 import { computeConsentRecordStatus } from './consent.js'
 
@@ -8,23 +8,34 @@ export type PersonConsentRow = Pick<ConsentRecordRow, 'directory_person_id' | 's
 /** Diese Staende brauchen noch jemanden; "refused" nicht, denn die Person hat entschieden. */
 export const OPEN_CONSENT_STATES: ReadonlySet<PersonConsentState> = new Set(['expiring', 'requested', 'missing'])
 
-/** Der eine Stand einer Person. Massgeblich ist die juengste Einwilligung, die weder abgeloest noch widerrufen ist. */
-export function personConsentState(records: readonly PersonConsentRow[], person: { isMinor: boolean; hasOpenRequest: boolean }, now: Date): PersonConsentState {
-  const newest = (rows: PersonConsentRow[]) => rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
-  const current = newest(records.filter((row) => row.superseded_by === null && row.revoked_at === null))
-  const revoked = newest(records.filter((row) => row.superseded_by === null && row.revoked_at !== null))
-
+/**
+ * Der eine Stand einer Person. Wie im Medien-Gate zaehlt jede Einwilligung, die heute gilt; eine neuere, die
+ * noch nicht, nicht mehr oder nur fuer anderes gilt, verdeckt sie nicht.
+ */
+export function personConsentState(records: readonly PersonConsentRow[], person: { isMinor: boolean; hasOpenRequest: boolean; declinedAt: string | null }, now: Date): PersonConsentState {
+  const live = records.filter((row) => row.superseded_by === null && row.revoked_at === null)
   // Wie evaluateConsent(): fuer Minderjaehrige zaehlt nur die Unterschrift von Erziehungsberechtigten.
-  if (current && !(person.isMinor && current.signer_role !== 'guardian')) {
-    const status = computeConsentRecordStatus(current, now)
-    if (status === 'expiring_soon') return 'expiring'
-    if (status === 'not_yet_valid') return 'not_yet_valid'
-    if (status === 'valid') {
-      // Alte Zeilen tragen einen leeren Umfang ('{}' ist der Vorgabewert der Spalte).
-      const { purposes = [], mediaKinds = [] }: Partial<ConsentScope> = current.scope_structured
-      return mediaKinds.includes('photo') && (purposes.includes('social_media') || purposes.includes('website')) ? 'allowed' : 'limited'
-    }
-  }
+  const signed = live.filter((row) => !person.isMinor || row.signer_role === 'guardian')
+  const withStatus = (status: ConsentStatus) => signed.filter((row) => computeConsentRecordStatus(row, now) === status)
+
+  const valid = withStatus('valid')
+  if (valid.some(coversPhotos)) return 'allowed'
+  const ending = withStatus('expiring_soon')
+  const upcoming = withStatus('not_yet_valid')
+  // Schliesst eine Verlaengerung nahtlos an, ist nichts mehr zu tun.
+  if (ending.some((row) => coversPhotos(row) && upcoming.some((next) => coversPhotos(next) && Date.parse(next.valid_from) <= Date.parse(row.valid_until!)))) return 'allowed'
+  if (ending.length > 0) return 'expiring'
+  if (valid.length > 0) return 'limited'
+  if (upcoming.length > 0) return 'not_yet_valid'
+
   if (person.hasOpenRequest) return 'requested'
-  return revoked && (!current || Date.parse(revoked.created_at) > Date.parse(current.created_at)) ? 'refused' : 'missing'
+  const latest = (dates: string[]) => Math.max(-Infinity, ...dates.map((date) => Date.parse(date)))
+  const refusedAt = latest([...records.filter((row) => row.superseded_by === null && row.revoked_at !== null).map((row) => row.created_at), ...(person.declinedAt ? [person.declinedAt] : [])])
+  return refusedAt > latest(live.map((row) => row.created_at)) ? 'refused' : 'missing'
+}
+
+function coversPhotos(row: PersonConsentRow): boolean {
+  // Alte Zeilen tragen einen leeren Umfang ('{}' ist der Vorgabewert der Spalte).
+  const { purposes = [], mediaKinds = [] }: Partial<ConsentScope> = row.scope_structured
+  return mediaKinds.includes('photo') && (purposes.includes('social_media') || purposes.includes('website'))
 }
