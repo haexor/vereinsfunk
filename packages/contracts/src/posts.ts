@@ -21,40 +21,35 @@ export const PostHistoryEntrySchema = z.object({
   createdAt: TimestampSchema,
 })
 
-export const PostDetailSchema = z.object({
+// needs_you haengt an den Rechten der Person, nicht nur am Status (apps/api/src/services/postGroup.ts).
+export const PostGroupSchema = z.enum(['needs_you', 'in_progress', 'planned', 'done'])
+
+const PostVersionSummarySchema = z.object({ id: UuidSchema, title: z.string(), authorName: z.string().nullable() })
+const PostDecisionSchema = z.object({ stageId: UuidSchema, label: z.string(), isMinorStage: z.boolean(), isOverdue: z.boolean() })
+
+// Stand eines Beitrags aus Sicht der aufrufenden Person; gleich in Liste und Beitragsseite.
+export const PostStateSchema = z.object({
   id: UuidSchema,
   organizationId: UuidSchema,
   departmentId: UuidSchema.nullable(),
   teamId: UuidSchema.nullable(),
   status: PostStatusSchema,
+  group: PostGroupSchema,
   scheduledFor: TimestampSchema.nullable(),
   // Aktuelle Fassung; null, solange noch kein Text uebernommen wurde.
-  version: z.object({
-    id: UuidSchema,
-    title: z.string(),
-    caption: z.string(),
-    authorName: z.string().nullable(),
-  }).nullable(),
-  // signedUrl ist null, solange die Datei nicht fertig ist (isReady) oder wenn sie nicht abrufbar ist.
-  media: z.array(z.object({
-    id: UuidSchema,
-    mimeType: z.string().nullable(),
-    altText: z.string(),
-    isReady: z.boolean(),
-    signedUrl: z.url().nullable(),
-  })),
+  version: PostVersionSummarySchema.nullable(),
+  // Die aufrufende Person hat die aktuelle Fassung geschrieben.
+  isOwn: z.boolean(),
   // Die Stufe, die die aufrufende Person jetzt entscheiden kann.
-  decision: z.object({
-    stageId: UuidSchema,
-    label: z.string(),
-    isMinorStage: z.boolean(),
-    isOverdue: z.boolean(),
-    blockers: z.array(MediaGateBlockerSchema),
-  }).nullable(),
+  decision: PostDecisionSchema.nullable(),
   // Offene Freigabe der aktuellen Fassung: wer noch entscheiden kann.
   waitingFor: z.array(z.string()),
+  // Zurueckgegeben oder abgelehnt; null auch dann, wenn die Person die Entscheidung nicht lesen darf.
+  returned: z.object({ actorName: z.string().nullable(), reason: z.string().nullable() }).nullable(),
   // Die Freigabe gilt nicht mehr, weil sich etwas geaendert hat; der Beitrag muss neu eingereicht werden.
   approvalInvalidated: z.boolean(),
+  // Haengende Freigabe, die die Person neu starten kann (reresolve_approval_route).
+  restartableApprovalId: UuidSchema.nullable(),
   // Die Person kann in der Textwerkstatt an diesem Beitrag weiterarbeiten.
   canEdit: z.boolean(),
   publications: z.array(z.object({
@@ -63,10 +58,44 @@ export const PostDetailSchema = z.object({
     status: PostPublicationStatusSchema,
     scheduledFor: TimestampSchema.nullable(),
   })),
+})
+
+export const PostDetailSchema = PostStateSchema.extend({
+  version: PostVersionSummarySchema.extend({ caption: z.string() }).nullable(),
+  // signedUrl ist null, solange die Datei nicht fertig ist (isReady) oder wenn sie nicht abrufbar ist.
+  media: z.array(z.object({
+    id: UuidSchema,
+    mimeType: z.string().nullable(),
+    altText: z.string(),
+    isReady: z.boolean(),
+    signedUrl: z.url().nullable(),
+  })),
+  decision: PostDecisionSchema.extend({ blockers: z.array(MediaGateBlockerSchema) }).nullable(),
+  canDelete: z.boolean(),
   // Neueste zuerst.
   history: z.array(PostHistoryEntrySchema),
 })
 
+export const PostListItemSchema = PostStateSchema.extend({
+  // Erstes Bild, falls es eines gibt und es abrufbar ist.
+  thumbnailUrl: z.url().nullable(),
+})
+
+export const PostListQuerySchema = z.object({
+  organizationId: UuidSchema,
+  departmentId: UuidSchema.optional(),
+  teamId: UuidSchema.optional(),
+  // open: alles, was noch nicht erschienen oder abgelehnt ist, vollstaendig. done: der Rest, seitenweise.
+  view: z.enum(['open', 'done']),
+  offset: z.coerce.number().int().min(0).default(0),
+})
+export const PostListResponseSchema = z.object({ items: z.array(PostListItemSchema), hasMore: z.boolean() })
+
 export type PostStatusValue = z.infer<typeof PostStatusSchema>
+export type PostGroup = z.infer<typeof PostGroupSchema>
 export type PostHistoryEntry = z.infer<typeof PostHistoryEntrySchema>
+export type PostState = z.infer<typeof PostStateSchema>
 export type PostDetail = z.infer<typeof PostDetailSchema>
+export type PostListItem = z.infer<typeof PostListItemSchema>
+export type PostListQuery = z.infer<typeof PostListQuerySchema>
+export type PostListResponse = z.infer<typeof PostListResponseSchema>

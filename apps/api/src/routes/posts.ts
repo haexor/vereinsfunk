@@ -1,12 +1,21 @@
-import { UuidSchema } from '@vereinsfunk/contracts'
+import { PostListQuerySchema, UuidSchema } from '@vereinsfunk/contracts'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { loadPostDetail } from '../services/postDetail.js'
+import { loadPostList } from '../services/postList.js'
 import type { ApiRouteContext } from './context.js'
 
-/** Registriert das Lesen von Beitraegen fuer die Beitragsseite. */
+/** Registriert das Lesen von Beitraegen fuer Beitragsliste und Beitragsseite. */
 export function registerPostRoutes(app: FastifyInstance, context: ApiRouteContext): void {
   const { requireAuth, roleProvider, supabaseClients } = context
+
+  app.get('/v1/posts', async (request, reply) => {
+    if (!(await requireAuth(request, reply))) return
+    const query = PostListQuerySchema.parse(request.query)
+    const auth = request.auth!
+    const clients = { client: supabaseClients.forUser(auth.accessToken), service: supabaseClients.forService(), roleProvider }
+    return reply.code(200).send(await loadPostList(clients, auth, query, request.log))
+  })
 
   app.get('/v1/posts/:id', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
