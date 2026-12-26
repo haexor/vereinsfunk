@@ -1,4 +1,4 @@
-import type { PersonConsentState, PersonListItem } from '@vereinsfunk/contracts'
+import type { PeopleFilter, PersonConsentState, PersonListItem } from '@vereinsfunk/contracts'
 import { roleLabels } from '../composables/roleLabels'
 import { toScopeSelection, type ActiveScope } from '../composables/useScope'
 import type { SessionScope } from '../composables/useSession'
@@ -14,6 +14,13 @@ export const CONSENT_STATES: Readonly<Record<PersonConsentState, { label: string
   not_yet_valid: { label: 'Gilt noch nicht', tone: 'text-muted-foreground' },
   // Kein Fehler, sondern die Entscheidung der Person: deshalb nicht rot.
   refused: { label: 'Keine Fotos', tone: 'text-ink' },
+}
+
+const FILTER_WORDS: Readonly<Partial<Record<PeopleFilter, string>>> = { consent_open: 'einwilligung', with_access: 'zugang' }
+/** Der Filter steht in der Adresse, damit "Zurueck" und Links die gefilterte Liste wieder zeigen. */
+export const filterToQuery = (filter: PeopleFilter): string | undefined => FILTER_WORDS[filter]
+export function filterFromQuery(word: unknown): PeopleFilter {
+  return (Object.keys(FILTER_WORDS) as PeopleFilter[]).find((filter) => FILTER_WORDS[filter] === word) ?? 'all'
 }
 
 function groupName(organization: SessionScope, id: string | null): string | null {

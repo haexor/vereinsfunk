@@ -86,7 +86,9 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `PageTabs` | Unterseiten eines Menüpunkts | `PageHeader` setzt sie unter den Titel, nie selbst einsetzen; der Titel ist dann der Menüpunkt; auf Detailseiten fehlen sie | `components/PageTabs.vue` |
 | `AreaMenu` | Menü des aktiven Bereichs | Spalte, auf dem Telefon eine Zeile zum Wischen | `components/AreaMenu.vue` |
 | `ListRow` | Zeile einer Liste, die zu etwas führt | Zeichen links, Titel, zweite Zeile, rechts die Aktion als Wort oder ein Zustand (Slot `action`); die ganze Zeile ist der Link, ohne `to` ist sie keiner | `components/ListRow.vue` |
-| `ListFilterBar` | Suche und Filter über einer langen Liste | Filter sind Knöpfe mit Anzahl; der Standard-Slot erscheint nur bei laufender Suche; die Gruppe wählt man oben, nie hier | `components/ListFilterBar.vue` |
+| `ListFilterBar` | Suche und Filter über einer langen Liste | Filter sind Knöpfe mit Anzahl; der Standard-Slot erscheint nur bei laufender Suche; die Gruppe wählt man oben, nie hier; der gewählte Filter steht in der Adresse | `components/ListFilterBar.vue` |
+| `PersonConsentCard` | Einwilligung einer Person | die Überschrift ist der Stand, darunter ein Satz und nur die Schritte, die dazu passen; ohne `consent.manage` keine Knöpfe; nach dem Speichern führt „Weiter mit …“ zur nächsten offenen Person | `components/PersonConsentCard.vue` |
+| `PersonDetailsCard` | Angaben zu einer Person | erst lesen, dann „Bearbeiten“ in derselben Karte | `components/PersonDetailsCard.vue` |
 | `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |
 | `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Datum, Gegner, Ergebnis; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört; `large` als Überschrift der Spielauswertung, das Ergebnis steht groß daneben | `components/PlayerboardMatchPicker.vue` |
 | `PostPreview` | Beitrag, wie er erscheint | Gruppe, Bilder und genau der Text, der veröffentlicht wird | `components/PostPreview.vue` |

@@ -335,7 +335,7 @@ function editAgain() { mediaAssetId.value = null; phase.value = 'marking' }
                 <SelectItem v-for="consent in consents" :key="consent.id" :value="consent.id">{{ consent.label }}</SelectItem>
               </SelectContent>
             </Select>
-            <NuxtLink to="/einwilligungen" target="_blank" class="focus-ring text-forest underline">Neu anlegen →</NuxtLink>
+            <NuxtLink to="/mitglieder?filter=einwilligung" target="_blank" class="focus-ring text-forest underline">Neu anlegen →</NuxtLink>
           </template>
           <button type="button" class="ml-auto text-red-700" title="Markierung entfernen" @click="removeBox(box)"><Trash2 :size="14" /></button>
         </li>

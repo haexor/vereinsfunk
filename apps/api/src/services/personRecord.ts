@@ -1,0 +1,58 @@
+import { hasPermission } from '@vereinsfunk/authorization'
+import { PersonRecordSchema, type PersonRecord } from '@vereinsfunk/contracts'
+import { DIRECTORY_PERSON_COLUMNS, mapDirectoryPersonRow } from '../apiMappers.js'
+import { findDisabledModule, permissionScopeKey } from '../auth.js'
+import { CONSENT_RECORD_SELECT, type ConsentRecordRow } from '../routes/shared.js'
+import { fetchAllRows } from '../supabase.js'
+import { CONSENT_REQUEST_SELECT, mapConsentRequestRow, type ConsentRequestRow } from './consent.js'
+import { CONSENT_PERMISSIONS, type PeopleListContext } from './peopleList.js'
+import { isLive, personConsent } from './personConsent.js'
+import { resolveRolesForScopes, toPermissionScope } from './scopeAuthorization.js'
+
+/**
+ * Angaben und Einwilligung einer Person. Ob sie sichtbar ist, entscheidet allein RLS mit dem Nutzer-Client;
+ * null heisst deshalb "unbekannt" und "nicht sichtbar" zugleich.
+ */
+export async function loadPersonRecord(
+  { client, service, roleProvider, moduleStatusProvider }: PeopleListContext,
+  auth: { userId: string; accessToken: string },
+  personId: string,
+): Promise<PersonRecord | null> {
+  const found = await client.from('directory_people').select(DIRECTORY_PERSON_COLUMNS).eq('id', personId).maybeSingle()
+  if (found.error) throw found.error
+  if (!found.data) return null
+  const person = mapDirectoryPersonRow(found.data)
+
+  const scope = toPermissionScope(person.organizationId, person.departmentId, person.teamId)
+  const roles = (await resolveRolesForScopes(roleProvider, auth, [scope])).get(permissionScopeKey(scope)) ?? []
+  const granted = CONSENT_PERMISSIONS.filter((permission) => hasPermission(roles, permission))
+  if (granted.length === 0 || (await findDisabledModule(moduleStatusProvider, granted, scope)) !== null) return PersonRecordSchema.parse({ person, consent: null })
+  const canManage = granted.includes('consent.manage')
+
+  const [records, requests] = await Promise.all([
+    fetchAllRows<ConsentRecordRow>((from, to) =>
+      service.from('consent_records').select(CONSENT_RECORD_SELECT).eq('organization_id', person.organizationId).eq('directory_person_id', person.id).order('id').range(from, to) as never),
+    fetchAllRows<ConsentRequestRow>((from, to) =>
+      service.from('consent_requests').select(CONSENT_REQUEST_SELECT).eq('organization_id', person.organizationId).eq('directory_person_id', person.id).order('id').range(from, to) as never),
+  ])
+  const now = new Date()
+  const openRequest = requests.filter((row) => row.status === 'sent' && Date.parse(row.expires_at) > now.getTime())
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
+  const declinedAt = requests.flatMap((row) => (row.status === 'declined' && row.responded_at ? [row.responded_at] : []))
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null
+  const { state, record } = personConsent(records, { isMinor: person.isMinor, hasOpenRequest: openRequest !== undefined, declinedAt }, now)
+
+  return PersonRecordSchema.parse({
+    person,
+    consent: {
+      state,
+      record: record && {
+        id: record.id, origin: record.origin, scopeStructured: record.scope_structured, signedAt: record.signed_at, signerName: canManage ? record.signer_name : null,
+        signerRole: record.signer_role, guardianConfirmed: record.guardian_confirmed, validFrom: record.valid_from, validUntil: record.valid_until, revokedAt: record.revoked_at,
+      },
+      liveRecordIds: records.filter(isLive).map((row) => row.id),
+      openRequest: canManage && openRequest ? mapConsentRequestRow(openRequest) : null,
+      canManage,
+    },
+  })
+}

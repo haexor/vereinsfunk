@@ -77,7 +77,7 @@ Eine Ausnahme vom Satz oben: Trainer dürfen Aufgaben ihrer Mannschaft vergeben 
 ```text
 /mitglieder ──> GET /v1/organizations/:id/people?departmentId&teamId&filter&q&includeLeft&offset
                 Person, Stand der Einwilligung, Aufgaben, Zähler je Filter
-Seite       ──> GET /v1/people/:id/record          Angaben, Einwilligung, offene Anfrage, Aufgaben, erlaubte Schritte
+Seite       ──> GET /v1/people/:id/record          Angaben, Einwilligung, offene Anfrage, Recht zum Pflegen; Aufgaben ab PR 3
             ──> GET /v1/people/:id/profile         vorhanden, Punkte und Spiele
 Schreiben   ──> vorhandene Routen für Verzeichnis, Einwilligungen, Anfragen, Mitgliedschaften, Einladungen
 ```
@@ -131,6 +131,8 @@ Prüfung: Isolationstest zwischen zwei Vereinen und zwei Mannschaften; Trainer s
 
 - `GET /v1/people/:id/record`, Karten „Einwilligung“ und „Angaben“, Weiter zur nächsten Person.
 - `/verzeichnis` und `/einwilligungen` leiten um, der Menüpunkt „Einwilligungen“ entfällt.
+- „Mit Zugang“ zeigt auch Ausgetretene, die noch Zugang haben, mit dem Hinweis „Ausgetreten“.
+- Bei Minderjährigen unterschreiben die Eltern, sonst die Person selbst; die Seite fragt nicht mehr danach. „Ändern“ gibt es nur für ein Formular auf Papier. Ein Widerruf beendet alle geltenden Einwilligungen der Person.
 
 Prüfung: Spielerin sieht auf derselben Adresse weiter nur Punkte und Spiele; ohne `consent.manage` gibt es keine Knöpfe und die API lehnt ab; unbekannte und nicht sichtbare Person antworten gleich; Widerruf hält geplante Beiträge an. Playwright: drei Formulare nacheinander eintragen, Desktop und 390 px.
 

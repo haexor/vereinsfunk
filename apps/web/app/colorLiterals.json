@@ -97,7 +97,6 @@
   "pages/einstellungen/tarif.vue": 11,
   "pages/einwilligung/[token].vue": 12,
   "pages/einwilligung/widerruf/[token].vue": 3,
-  "pages/einwilligungen.vue": 21,
   "pages/impressum/[organizationId].vue": 6,
   "pages/impressum/index.vue": 8,
   "pages/integrationen.vue": 18,
@@ -133,6 +132,5 @@
   "pages/registrieren.vue": 5,
   "pages/stilprofile.vue": 11,
   "pages/struktur.vue": 17,
-  "pages/textbausteine.vue": 9,
-  "pages/verzeichnis.vue": 25
+  "pages/textbausteine.vue": 9
 }
