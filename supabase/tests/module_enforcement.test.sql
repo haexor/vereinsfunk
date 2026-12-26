@@ -38,6 +38,8 @@ insert into public.post_versions (id, organization_id, post_id, version_number, 
 update public.posts set current_version_id = '51010000-3000-4000-8000-000000000001' where id = '51010000-2000-4000-8000-000000000001';
 insert into public.social_connections (id, organization_id, platform, external_account_id, display_name) values
   ('51010000-8000-4000-8000-000000000001', '51010000-1000-4000-8000-000000000001', 'instagram', 'ext-module', 'SV Modul');
+insert into public.channel_scopes (organization_id, social_connection_id, scope, created_by) values
+  ('51010000-1000-4000-8000-000000000001', '51010000-8000-4000-8000-000000000001', 'organization', '51010000-0000-4000-8000-000000000001');
 insert into public.publications (id, organization_id, post_version_id, social_connection_id, platform, status, idempotency_key) values
   ('51010000-9000-4000-8000-000000000001', '51010000-1000-4000-8000-000000000001', '51010000-3000-4000-8000-000000000001', '51010000-8000-4000-8000-000000000001', 'instagram', 'queued', 'pub:module:1'),
   ('51010000-9000-4000-8000-000000000002', '51010000-1000-4000-8000-000000000001', '51010000-3000-4000-8000-000000000002', '51010000-8000-4000-8000-000000000001', 'instagram', 'queued', 'pub:module:2'),

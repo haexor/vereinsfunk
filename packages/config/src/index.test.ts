@@ -289,6 +289,19 @@ describe('WorkerEnvironmentSchema', () => {
     expect(WorkerEnvironmentSchema.safeParse({ ...requiredWorkerEnvironment, [key]: value }).success).toBe(false)
   })
 
+  it('needs address and key of the API together, or neither', () => {
+    const parse = (extra: object) => WorkerEnvironmentSchema.safeParse({ ...requiredWorkerEnvironment, ...extra }).success
+    const key = { INTERNAL_API_TOKEN: 'k'.repeat(32) }
+    const address = { API_INTERNAL_BASE_URL: 'http://api:4201' }
+
+    expect(parse({})).toBe(true)
+    expect(parse({ API_INTERNAL_BASE_URL: '', INTERNAL_API_TOKEN: '' })).toBe(true)
+    expect(parse({ ...key, ...address })).toBe(true)
+    expect(parse(key)).toBe(false)
+    expect(parse(address)).toBe(false)
+    expect(parse({ ...address, INTERNAL_API_TOKEN: 'short' })).toBe(false)
+  })
+
   it('defaults to the logging mail provider and requires the SMTP fields for smtp', () => {
     expect(WorkerEnvironmentSchema.parse(requiredWorkerEnvironment).EMAIL_PROVIDER).toBe('fake')
     const missing = WorkerEnvironmentSchema.safeParse({ ...requiredWorkerEnvironment, EMAIL_PROVIDER: 'smtp', SMTP_HOST: 'smtp.example.org' })

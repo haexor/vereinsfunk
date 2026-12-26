@@ -90,6 +90,7 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Datum, Gegner, Ergebnis; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört; `large` als Überschrift der Spielauswertung, das Ergebnis steht groß daneben | `components/PlayerboardMatchPicker.vue` |
 | `PostPreview` | Beitrag, wie er erscheint | Gruppe, Bilder und genau der Text, der veröffentlicht wird | `components/PostPreview.vue` |
 | `PostProgress` | Stand eines Beitrags | vier Stationen; bei einem abgelehnten Beitrag weglassen | `components/PostProgress.vue` |
+| `PostSchedule` | Beitrag einplanen oder verschieben | Kanäle und Zeit zum Antippen, eigene Zeit nur auf Wunsch; Zeiten in der Zeitzone des Vereins | `components/PostSchedule.vue` |
 | `PostStarters` | Anfang eines neuen Beitrags | Anlässe und vorhandene Bilder; nur zeigen, solange nichts begonnen ist | `components/PostStarters.vue` |
 | `KpiCard` | Eine Kennzahl | optional Symbol (nicht auf dem Telefon) und Trend | `components/KpiCard.vue` |
 | `UsageBar` | Verbrauch gegen eine Grenze | ohne Grenze nur der Wert | `components/UsageBar.vue` |

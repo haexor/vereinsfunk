@@ -1,7 +1,8 @@
 import { PostDetailSchema, type PostDetail, type PostHistoryEntry } from '@vereinsfunk/contracts'
 import { hasPermission } from '@vereinsfunk/authorization'
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
-import { computeMediaGateBlockersForPostVersion } from './mediaGate.js'
+import { resolveAvailableChannelIdsForPostVersion } from './channelAvailability.js'
+import { computeMediaGateBlockersForPostVersion, HARD_PUBLISH_BLOCKERS } from './mediaGate.js'
 import { resolveScopedEffectiveConfig } from './policyRules.js'
 import { signedPostMedia } from './postMedia.js'
 import { POST_COLUMNS, loadPostStates, type PostClients, type PostRow } from './postStates.js'
@@ -51,12 +52,24 @@ async function hasApprovalHistory(service: PostClients['service'], organizationI
   return requests.data.length > 0 || publications.data.length > 0
 }
 
+/** Kanaele, auf denen die aktuelle Fassung erscheinen darf, mit Namen. */
+async function loadChannels({ client }: PostClients, post: PostRow): Promise<Omit<NonNullable<PostDetail['publishing']>['channels'][number], 'needsPicture'>[]> {
+  const version = await client.from('post_versions').select('effective_config_snapshot').eq('id', post.current_version_id!).limit(1)
+  if (version.error) throw version.error
+  const available = await resolveAvailableChannelIdsForPostVersion(client, {
+    organizationId: post.organization_id, departmentId: post.department_id, teamId: post.team_id, effectiveConfigSnapshot: version.data[0]?.effective_config_snapshot,
+  })
+  const channels = await fetchAllRowsForIds<{ id: string; platform: string; display_name: string }>(available, (batch, from, to) =>
+    client.from('social_connections').select('id, platform, display_name').in('id', batch).order('platform').order('id').range(from, to))
+  return channels.filter((row) => available.includes(row.id)).map((row) => ({ id: row.id, platform: row.platform, name: row.display_name }))
+}
+
 /**
  * Alles fuer die Seite eines Beitrags; null, wenn die Person ihn nicht sehen darf. Was sie sieht,
  * entscheidet RLS ueber den Nutzer-Client. Der Service-Client kommt erst danach dazu (postStates.ts,
  * postMedia.ts).
  */
-export async function loadPostDetail(clients: PostClients, auth: { userId: string; accessToken: string }, postId: string): Promise<PostDetail | null> {
+export async function loadPostDetail(clients: PostClients, auth: { userId: string; accessToken: string }, postId: string, isPublishingEnabled: () => Promise<boolean>): Promise<PostDetail | null> {
   const { client, service, roleProvider } = clients
   const found = await client.from('posts').select(POST_COLUMNS).eq('id', postId).maybeSingle()
   if (found.error) throw found.error
@@ -72,19 +85,34 @@ export async function loadPostDetail(clients: PostClients, auth: { userId: strin
   const state = states.get(post.id)!
   const versionId = state.version?.id
   const mayDelete = DELETABLE_STATUSES.includes(post.status) && hasPermission(roles, 'post.edit')
-  const [media, blockers, hasHistory] = await Promise.all([
+  // Wie in den Einplanungs-RPCs: Veroeffentlichen darf, wer es in der Abteilung oder im Verein darf.
+  const mayPublish = versionId !== undefined && hasPermission(roles, 'post.publish')
+  const canSchedule = mayPublish && !state.approvalInvalidated && state.status === 'approved'
+  const canCancel = mayPublish && (state.status === 'scheduled' || state.status === 'partially_published')
+    && state.publications.some((item) => item.status === 'queued' || item.status === 'failed')
+  // Ohne gueltige Freigabe gibt es keine neue Zeit, aufgeben laesst sich ein Kanal trotzdem.
+  const canChange = canCancel && !state.approvalInvalidated
+  const [media, blockers, hasHistory, isEnabled, channels] = await Promise.all([
     versionId ? signedPostMedia(service, organizationId, [versionId]) : null,
-    versionId && state.decision
+    versionId && (state.decision || canSchedule || canChange)
       ? resolveScopedEffectiveConfig(service, organizationId, departmentId, teamId).then((config) =>
           computeMediaGateBlockersForPostVersion(service, versionId, departmentId, { consentExpiresOnLeave: config.policies.consentExpiresOnLeave }))
       : [],
     mayDelete ? hasApprovalHistory(service, organizationId, post.id) : false,
+    canSchedule || canCancel ? isPublishingEnabled() : false,
+    canSchedule ? loadChannels(clients, post) : [],
   ])
+  const postMedia = (versionId && media?.get(versionId)) || []
   return PostDetailSchema.parse({
     ...state,
-    media: (versionId && media?.get(versionId)) || [],
+    media: postMedia,
     decision: state.decision && { ...state.decision, blockers },
     canDelete: mayDelete && !hasHistory,
+    publishing: canSchedule || canCancel
+      ? { isEnabled, canSchedule, canChange, canCancel, blockers: blockers.filter((blocker) => HARD_PUBLISH_BLOCKERS.includes(blocker)),
+          // Wie MetaPublisher.validate() (packages/publishing).
+          channels: channels.map((channel) => ({ ...channel, needsPicture: channel.platform === 'instagram' && postMedia.length === 0 })) }
+      : null,
     history,
   })
 }

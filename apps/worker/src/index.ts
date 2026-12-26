@@ -5,6 +5,7 @@ import { WorkflowOutboxDispatcher } from '@vereinsfunk/orchestration'
 import { createEmailSender } from '@vereinsfunk/mailer'
 import { createSecretBox, parseSecretBoxKeys } from '@vereinsfunk/secrets'
 import { createBrandWebsiteAnalysisRepository, createGenerationRecoveryRepository, createTextGenerationRepository, createVeoSyncRepository, createVisionProviderComparisonRepository, createWorkflowExecutionRepository, createWorkflowOutboxRepository } from './context.js'
+import { createDuePublicationRunner } from './duePublications.js'
 import { createHatchetClient, HatchetOrchestrator } from './hatchet.js'
 import { concurrency, createHatchetWorker, WorkflowExecutionError, type ProductWorkflowExecutor } from './workflows.js'
 import { TextGenerationExecutor } from './textGeneration.js'
@@ -94,8 +95,10 @@ async function main(): Promise<void> {
       throw new WorkflowExecutionError('product_executor_unavailable', false, `no product executor is configured for ${workflow}`)
     },
   }
+  const duePublications = createDuePublicationRunner(config, (fields, message) => logger.info(fields, message))
+  if (!duePublications) logger.warn('API_INTERNAL_BASE_URL is not set, scheduled posts will not be published')
   const hatchet = createHatchetClient(config)
-  const createdWorker = await createHatchetWorker(hatchet, config, runs, executor, createGenerationRecoveryRepository(config), visionProviderComparison, veoSyncRepository)
+  const createdWorker = await createHatchetWorker(hatchet, config, runs, executor, createGenerationRecoveryRepository(config), visionProviderComparison, veoSyncRepository, duePublications)
   worker = createdWorker
   if (stopping) return stopWorker()
 

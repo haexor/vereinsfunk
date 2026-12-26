@@ -115,10 +115,10 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
     return rows.map((row) => ({ id: row.id, createdAt: row.created_at, departmentId: row.department_id }))
   }
 
-  // to_status IN (...) filtert serverseitig auf die fuenf fuer Kennzahlen relevanten Uebergaenge --
+  // to_status IN (...) filtert serverseitig auf die fuer Kennzahlen relevanten Uebergaenge --
   // post_status_events ist laut Plan die am schnellsten wachsende Tabelle, ein unnoetig
   // uebertragener Uebergang (z. B. draft_ready -> render_queued) kostet ohne Nutzen.
-  const RELEVANT_TRANSITION_STATUSES = ['awaiting_approval', 'approved', 'changes_requested', 'scheduled', 'published']
+  const RELEVANT_TRANSITION_STATUSES = ['awaiting_approval', 'approved', 'changes_requested', 'scheduled', 'partially_published', 'published']
   async function loadStatusTransitionsInScope(service: SupabaseClient, scope: AnalyticsScope): Promise<{ postId: string; toStatus: string; occurredAt: string }[]> {
     const rows = await fetchAllRows<{ post_id: string; to_status: string; occurred_at: string }>((from, to) =>
       filterToScope(
@@ -126,7 +126,8 @@ export function registerAnalyticsRoutes(app: FastifyInstance, context: ApiRouteC
         scope,
       ).order('id', { ascending: true }).range(from, to),
     )
-    return rows.map((row) => ({ postId: row.post_id, toStatus: row.to_status, occurredAt: row.occurred_at }))
+    // Auf einem von mehreren Kanaelen erschienen heisst erschienen; gezaehlt wird je Beitrag nur das erste Mal.
+    return rows.map((row) => ({ postId: row.post_id, toStatus: row.to_status === 'partially_published' ? 'published' : row.to_status, occurredAt: row.occurred_at }))
   }
 
   async function loadApprovalDecisionsInScope(service: SupabaseClient, postIds: readonly string[]): Promise<{ decision: 'approved' | 'changes_requested' | 'rejected'; createdAt: string }[]> {

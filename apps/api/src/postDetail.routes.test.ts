@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { postStatuses } from '@vereinsfunk/domain'
 import { PostStatusSchema } from '@vereinsfunk/contracts'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEPARTMENT_ID, ORGANIZATION_ID, USER_ID, chain, signAccessToken, startApp } from './testSupport.js'
 
 const POST_ID = '60000000-0000-4000-8000-000000000001'
@@ -54,7 +54,7 @@ const media: Rows = {
   face_regions: [], approval_decisions: [], approval_stages: [], policy_settings: [], organization_subscriptions: null, publications: [],
 }
 
-async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[]; latestRequests?: Rows[]; publications?: Rows[] } = {}) {
+async function load(options: { visibleRows?: Rows; roles?: readonly string[]; storageError?: Error; missingPaths?: readonly string[]; latestRequests?: Rows[]; publications?: Rows[]; mediaRows?: Rows } = {}) {
   const rows: Rows = { ...visible, ...options.visibleRows }
   const latestRequests = options.latestRequests ?? rows.approval_requests
   const signedPaths: string[] = []
@@ -69,7 +69,7 @@ async function load(options: { visibleRows?: Rows; roles?: readonly string[]; st
       forUser: () => ({ from: read(rows) }) as unknown as SupabaseClient,
       forService: () => ({
         from: (table: string) => {
-          const data = table === 'post_versions' ? { title: 'Heimsieg', caption: 'Spiel gedreht!' } : table === 'approval_requests' ? latestRequests : table === 'publications' && options.publications ? options.publications : media[table]
+          const data = table === 'post_versions' ? { title: 'Heimsieg', caption: 'Spiel gedreht!' } : table === 'approval_requests' ? latestRequests : table === 'publications' && options.publications ? options.publications : { ...media, ...options.mediaRows }[table]
           serviceTables.push(table)
           if (data === undefined) throw new Error(`unexpected service table: ${table}`)
           return chain({ data, error: null })
@@ -88,6 +88,9 @@ async function load(options: { visibleRows?: Rows; roles?: readonly string[]; st
 }
 
 describe('GET /v1/posts/:id', () => {
+  beforeEach(() => { vi.stubEnv('INTERNAL_API_TOKEN', 'internal-token-with-at-least-32-characters') })
+  afterEach(() => { vi.unstubAllEnvs() })
+
   it('shows a reviewer the text, the finished picture and the stage to decide', async () => {
     const { response, signedPaths } = await load()
 
@@ -216,6 +219,82 @@ describe('GET /v1/posts/:id', () => {
     const { response } = await load({ visibleRows: { posts: { ...post, status: 'generating', current_version_id: null }, post_versions: [], approval_requests: [], approval_stages: [] } })
 
     expect(response.json()).toMatchObject({ version: null, media: [], decision: null, history: [] })
+  })
+
+  const channel = (id: string, platform: string, displayName: string) => ({ id, platform, display_name: displayName, status: 'active', archived_at: null, responsible_profile_id: null })
+  const INSTAGRAM_ID = '60000000-0000-4000-8000-000000000021'
+  const channels = {
+    social_connections: [channel(INSTAGRAM_ID, 'instagram', '@sv_nordstadt'), channel('60000000-0000-4000-8000-000000000022', 'facebook', 'Ohne Freigabe')],
+    channel_scopes: [{ social_connection_id: INSTAGRAM_ID, scope: 'organization', department_id: null, team_id: null, can_schedule: true }],
+    policy_settings: null,
+    post_versions: [{ ...(visible.post_versions as Rows[])[0], effective_config_snapshot: {} }],
+  }
+  const publication = (status: string, scheduledFor: string | null) => ({ id: '60000000-0000-4000-8000-000000000023', post_version_id: VERSION_ID, platform: 'instagram', status, scheduled_for: scheduledFor })
+  const oneReadyPicture = { post_media: [(media.post_media as Rows[])[0]], media_derivatives: [(media.media_derivatives as Rows[])[0]] }
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+
+  it('offers the channels of an approved post only to those who may publish', async () => {
+    const approved = { ...channels, posts: { ...post, status: 'approved' } }
+    const publisher = await load({ roles: ['department_admin'], visibleRows: approved, mediaRows: oneReadyPicture })
+    const editor = await load({ roles: ['editor'], visibleRows: approved })
+
+    expect(publisher.response.json().publishing).toEqual({ isEnabled: true, canSchedule: true, canChange: false, canCancel: false, blockers: [], channels: [{ id: INSTAGRAM_ID, platform: 'instagram', name: '@sv_nordstadt', needsPicture: false }] })
+    expect(editor.response.json().publishing).toBeNull()
+  })
+
+  it('says beforehand that Instagram takes no post without a picture', async () => {
+    const { response } = await load({ roles: ['department_admin'], visibleRows: { ...channels, posts: { ...post, status: 'approved' } }, mediaRows: { post_media: [] } })
+
+    expect(response.json().publishing.channels).toMatchObject([{ platform: 'instagram', needsPicture: true }])
+  })
+
+  it('names what stands in the way before anyone picks a time', async () => {
+    const { response } = await load({
+      roles: ['department_admin'], visibleRows: { ...channels, posts: { ...post, status: 'approved' } },
+      mediaRows: { media_assets: [{ id: DERIVATIVE_ID, mime_type: 'image/jpeg', scan_status: 'pending', people_reviewed_at: at(6) }] },
+    })
+
+    expect(response.json().publishing.blockers).toContain('scan_pending')
+  })
+
+  it('says beforehand that publishing is switched off', async () => {
+    vi.stubEnv('PUBLISHING_MODE', 'disabled')
+    const { response } = await load({ roles: ['department_admin'], visibleRows: { ...channels, posts: { ...post, status: 'approved' } } })
+
+    expect(response.json().publishing.isEnabled).toBe(false)
+  })
+
+  it('lets the time change until a channel has started, and after it failed', async () => {
+    const change = async (status: string) =>
+      (await load({ roles: ['department_admin'], visibleRows: { posts: { ...post, status: 'scheduled' }, publications: [publication(status, minutesAgo(5))] } })).response.json().publishing?.canChange ?? false
+
+    expect(await change('queued')).toBe(true)
+    expect(await change('failed')).toBe(true)
+    expect(await change('uploading')).toBe(false)
+    expect(await change('action_required')).toBe(false)
+  })
+
+  it('lets a failed channel be given up although the approval no longer holds', async () => {
+    const { response } = await load({
+      roles: ['department_admin'],
+      visibleRows: {
+        posts: { ...post, status: 'partially_published' }, publications: [publication('failed', minutesAgo(5))],
+        approval_requests: [{ ...(visible.approval_requests as Rows[])[0], invalidated_at: at(9) }],
+      },
+    })
+
+    expect(response.json().publishing).toMatchObject({ canChange: false, canCancel: true })
+  })
+
+  it('asks for a new time once a post is more than an hour late, or has none', async () => {
+    const state = async (scheduledFor: string | null) => {
+      const { response } = await load({ roles: ['department_admin'], visibleRows: { approval_stages: [], posts: { ...post, status: 'scheduled' }, publications: [publication('queued', scheduledFor)] } })
+      return [response.json().needsTime, response.json().group]
+    }
+
+    expect(await state(minutesAgo(61))).toEqual([true, 'needs_you'])
+    expect(await state(minutesAgo(59))).toEqual([false, 'planned'])
+    expect(await state(null)).toEqual([true, 'needs_you'])
   })
 
   it('knows every status of the database', () => {

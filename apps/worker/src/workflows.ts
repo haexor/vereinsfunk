@@ -5,6 +5,7 @@ import { ConcurrencyLimitStrategy, NonRetryableError } from '@hatchet-dev/typesc
 import type { WorkerEnvironment } from '@vereinsfunk/config'
 import { WorkflowNameSchema, WorkflowPayloadSchema, type WorkflowName, type WorkflowPayload } from '@vereinsfunk/contracts'
 import type { OutboundFetchError } from '@vereinsfunk/outbound-fetch'
+import type { DuePublicationRunner } from './duePublications.js'
 import { scanAndRecoverStaleCandidates, type GenerationRecoveryRepository } from './generationRecovery.js'
 import { drainPendingVisionProviderComparisons, type VisionProviderComparisonExecutor } from './visionProviderComparison.js'
 
@@ -203,6 +204,21 @@ export function createVeoSyncScheduleWorkflow(client: HatchetClient<WorkflowPayl
   })
 }
 
+/**
+ * Plan 060: jede Minute faellige Veroeffentlichungen anstossen. Hoechstens ein Lauf zugleich; gegen
+ * doppeltes Senden schuetzt unabhaengig davon claim_publication_for_execution.
+ */
+export function createDuePublicationWorkflow(client: HatchetClient<WorkflowPayload>, publications: DuePublicationRunner) {
+  return client.task({
+    name: 'publish-due-posts',
+    onCrons: ['*/1 * * * *'],
+    inputValidator: z.object({}),
+    executionTimeout: '30m',
+    concurrency: { expression: "'global'", maxRuns: 1, limitStrategy: ConcurrencyLimitStrategy.CANCEL_NEWEST },
+    fn: async () => { await publications.run() },
+  })
+}
+
 /** Creates a real SDK worker and registers all bounded technical workflow envelopes. */
 export async function createHatchetWorker(
   client: HatchetClient<WorkflowPayload>,
@@ -212,6 +228,8 @@ export async function createHatchetWorker(
   recovery: GenerationRecoveryRepository,
   visionComparisons: VisionProviderComparisonExecutor,
   veoSchedule: { enqueueScheduled(): Promise<number> },
+  // null, solange die API-Adresse fehlt: dann erscheint nichts von selbst.
+  duePublications: DuePublicationRunner | null,
 ): Promise<Worker> {
   // handleKill: false -- sonst registriert das SDK eigene SIGTERM/SIGINT-Handler, die nach seinem
   // Stopp process.exit(0) aufrufen und damit index.ts' shutdown() (laufender Outbox-Versand,
@@ -222,6 +240,7 @@ export async function createHatchetWorker(
     createGenerationRecoveryScanWorkflow(client, recovery),
     createVisionProviderComparisonScanWorkflow(client, visionComparisons),
     createVeoSyncScheduleWorkflow(client, veoSchedule),
+    ...(duePublications ? [createDuePublicationWorkflow(client, duePublications)] : []),
   ])
   return worker
 }

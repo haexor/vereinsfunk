@@ -3,7 +3,8 @@ import { AlertTriangle, ArrowLeft, ShieldCheck } from '@lucide/vue'
 import { PostDetailSchema, ReresolveApprovalRouteResponseSchema, type PostDetail } from '@vereinsfunk/contracts'
 import { mediaGateLabels } from '../../composables/mediaGateLabels'
 import { ApiRequestError } from '../../utils/apiClient'
-import { historyLabel, postStep, postSummary } from '../../utils/postPage'
+import { historyLabel, isPublishing, postStep, postSummary } from '../../utils/postPage'
+import { scheduleErrorMessage } from '../../utils/postSchedule'
 import { nearestGroup } from '../../utils/startPage'
 
 // Plan 060: Wie sieht der Beitrag aus, wo steht er, was ist als Naechstes zu tun? Was jemand sieht und
@@ -30,7 +31,15 @@ const { reload, ready } = useScopedLoad(() => postId.value, async (id, isLatest)
     else loadError.value = 'Der Beitrag konnte nicht geladen werden. Bitte lade die Seite neu.'
   }
 })
+// Waehrend der Beitrag gerade erscheint, holt die Seite das Ergebnis selbst.
+const { refresh, ensurePolling } = usePolling(async () => {
+  const before = post.value?.status
+  await reload()
+  // Die Meldung der letzten Aktion gilt nicht mehr, sobald sich der Beitrag von selbst weiterbewegt.
+  if (!deciding.value && post.value?.status !== before) done.value = ''
+}, () => post.value !== null && isPublishing(post.value), 10_000)
 await ready
+ensurePolling()
 // Ein Beitrag gehoert zu einem Verein; nach dem Wechsel geht es mit dessen Liste weiter.
 watch(organizationId, () => { void navigateTo('/beitraege') })
 
@@ -120,6 +129,35 @@ async function restartApproval() {
   }
 }
 
+// Einplanen, Zeit aendern und Aufheben gelten immer fuer alle Kanaele, die noch nicht begonnen haben.
+const changingTime = ref(false)
+// Geht das Aendern inzwischen nicht mehr, treten die Knoepfe wieder an die Stelle der Zeitwahl.
+const showsTimeForm = computed(() => changingTime.value && Boolean(post.value?.publishing?.isEnabled && post.value.publishing.canChange))
+const hasFailed = computed(() => post.value?.publications.some((item) => item.status === 'failed') ?? false)
+// Aufheben trifft auch wartende Kanaele; von Aufgeben ist nur die Rede, wenn keiner mehr wartet.
+const givesUp = computed(() => hasFailed.value && !post.value?.publications.some((item) => item.status === 'queued'))
+async function updateSchedule(path: string, body: Record<string, unknown> | null, message: string) {
+  decisionError.value = ''
+  done.value = ''
+  deciding.value = true
+  try {
+    await api.request(path, { method: 'POST', ...(body ? { body } : {}) })
+    changingTime.value = false
+    await refresh()
+    done.value = message
+  } catch (error) {
+    decisionError.value = scheduleErrorMessage(error)
+    // Eine falsche Zeit bleibt zum Verbessern stehen; sonst zeigt die Seite den neuen Stand.
+    if (error instanceof ApiRequestError && error.code !== 'time_in_past') await refresh()
+  } finally {
+    deciding.value = false
+  }
+}
+const schedule = (input: { socialConnectionIds: string[]; scheduledFor: string | null }) =>
+  updateSchedule(`/v1/post-versions/${post.value!.version!.id}/schedule-channels`, input, 'Eingeplant. Du musst nichts weiter tun.')
+const changeTime = ({ scheduledFor }: { scheduledFor: string | null }) => updateSchedule(`/v1/posts/${post.value!.id}/reschedule`, { scheduledFor }, 'Die neue Zeit ist gespeichert.')
+const cancelSchedule = () => updateSchedule(`/v1/posts/${post.value!.id}/unschedule`, null, givesUp.value ? 'Es bleibt dabei.' : 'Die Planung ist aufgehoben.')
+
 async function deletePost() {
   if (!post.value || !(await confirmAction({ title: 'Entwurf löschen?', action: 'Löschen' }))) return
   decisionError.value = ''
@@ -203,13 +241,28 @@ function formatTime(value: string): string {
             >
               Weiter bearbeiten
             </NuxtLink>
-            <NuxtLink
-              v-else-if="!post.approvalInvalidated && (post.status === 'approved' || post.status === 'scheduled')"
-              to="/assistent"
-              class="focus-ring mt-5 inline-flex min-h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold"
-            >
-              Zum Assistenten
-            </NuxtLink>
+            <div v-else-if="post.publishing" class="mt-5 space-y-5">
+              <ul v-if="post.publishing.blockers.length" class="space-y-1.5">
+                <li v-for="blocker in post.publishing.blockers" :key="blocker" class="flex items-center gap-2 text-sm text-warning">
+                  <AlertTriangle :size="16" class="shrink-0" /> {{ mediaGateLabels[blocker] }}
+                </li>
+              </ul>
+              <p v-if="!post.publishing.isEnabled" class="text-sm text-warning">Das Veröffentlichen ist gerade für alle Vereine abgeschaltet. Bis es wieder läuft, erscheint nichts.</p>
+              <template v-else-if="post.publishing.canSchedule">
+                <PostSchedule v-if="post.publishing.channels.length" :key="post.id" :channels="post.publishing.channels" :time-zone="organizationTimezone" :disabled="deciding || post.publishing.blockers.length > 0" @submit="schedule" />
+                <p v-else class="text-sm">
+                  Es gibt noch keinen Kanal, auf dem der Beitrag erscheinen darf.
+                  <NuxtLink to="/kanaele" class="focus-ring rounded font-semibold underline underline-offset-4">Kanäle ansehen</NuxtLink>
+                </p>
+              </template>
+              <PostSchedule v-else-if="showsTimeForm" :time-zone="organizationTimezone" :disabled="deciding" @submit="changeTime">
+                <ShadcnButton type="button" class="min-h-11" variant="ghost" :disabled="deciding" @click="changingTime = false">Abbrechen</ShadcnButton>
+              </PostSchedule>
+              <div v-if="post.publishing.canCancel && !showsTimeForm" class="flex flex-wrap gap-2">
+                <ShadcnButton v-if="post.publishing.canChange && post.publishing.isEnabled" class="min-h-11" :variant="post.group === 'needs_you' ? 'default' : 'outline'" :disabled="deciding" @click="changingTime = true">{{ hasFailed ? 'Noch einmal versuchen' : post.needsTime ? 'Neue Zeit wählen' : 'Zeit ändern' }}</ShadcnButton>
+                <ShadcnButton class="min-h-11" variant="outline" :disabled="deciding" @click="cancelSchedule">{{ givesUp ? 'Nicht mehr versuchen' : 'Planung aufheben' }}</ShadcnButton>
+              </div>
+            </div>
             <!-- Auch wer selbst entscheiden kann, darf den Kreis der Pruefenden neu bestimmen lassen. -->
             <template v-if="post.restartableApprovalId && !returning">
               <div v-if="restarting" class="mt-5">

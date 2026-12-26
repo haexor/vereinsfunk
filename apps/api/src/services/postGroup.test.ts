@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { postGroup, type PostGroupInput } from './postGroup.js'
 
 const group = (values: Partial<PostGroupInput>) => postGroup({
-  status: 'awaiting_approval', isOwn: false, canDecide: false, canEdit: false, canPublish: false, canRestart: false, approvalLapsed: false, publicationStatuses: [], ...values,
+  status: 'awaiting_approval', isOwn: false, canDecide: false, canEdit: false, canPublish: false, canRestart: false, approvalLapsed: false, needsTime: false, publicationStatuses: [], ...values,
 })
 const everyRight = { isOwn: true, canDecide: false, canEdit: true, canPublish: true, canRestart: false }
 
@@ -51,5 +51,11 @@ describe('postGroup', () => {
     expect(group({ status: 'scheduled', publicationStatuses: ['queued'], canPublish: true })).toBe('planned')
     expect(group({ status: 'scheduled', publicationStatuses: ['queued', 'cancelled'], canPublish: true })).toBe('planned')
     expect(group({ status: 'failed', canPublish: true })).toBe('needs_you')
+  })
+
+  it('asks for a new time when the planned one has passed', () => {
+    const missed = { status: 'scheduled', needsTime: true, publicationStatuses: ['queued'] } as const
+    expect(group({ ...missed, canPublish: true })).toBe('needs_you')
+    expect(group(missed)).toBe('in_progress')
   })
 })

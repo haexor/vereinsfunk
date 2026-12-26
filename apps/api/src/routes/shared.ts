@@ -61,7 +61,7 @@ export function createRateLimiter(): RateLimiter {
   }
 }
 
-type AuditEvent = { organizationId: string; action: string; entityType: string; entityId: string | null; metadata?: Record<string, unknown> }
+export type AuditEvent = { organizationId: string; action: string; entityType: string; entityId: string | null; metadata?: Record<string, unknown> }
 
 // Service-Client, weil audit_events fuer authenticated keine INSERT-Policy hat. Fehler werden
 // geloggt, nicht geworfen -- ein fehlgeschlagener Audit-Eintrag darf die bereits durchgefuehrte

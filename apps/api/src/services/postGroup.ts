@@ -8,12 +8,13 @@ export interface PostGroupInput {
   canPublish: boolean
   canRestart: boolean
   approvalLapsed: boolean
+  needsTime: boolean
   publicationStatuses: readonly PostDetail['publications'][number]['status'][]
 }
 
-/** Ist beim Veroeffentlichen etwas schiefgegangen? Der Beitrag selbst bleibt dann auf "scheduled" stehen. */
-function publishingStuck({ status, publicationStatuses }: PostGroupInput): boolean {
-  if (status === 'failed' || status === 'partially_published') return true
+/** Ist beim Veroeffentlichen etwas schiefgegangen, oder fehlt eine neue Zeit? Der Beitrag selbst bleibt dann auf "scheduled" stehen. */
+function publishingStuck({ status, needsTime, publicationStatuses }: PostGroupInput): boolean {
+  if (status === 'failed' || status === 'partially_published' || needsTime) return true
   return status === 'scheduled' && (
     publicationStatuses.some((item) => item === 'failed' || item === 'unknown' || item === 'action_required')
     || (publicationStatuses.length > 0 && publicationStatuses.every((item) => item === 'cancelled'))

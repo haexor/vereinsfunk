@@ -36,6 +36,8 @@ export const PostStateSchema = z.object({
   status: PostStatusSchema,
   group: PostGroupSchema,
   scheduledFor: TimestampSchema.nullable(),
+  // Eingeplant, aber ohne Zeit oder zu lange ueberfaellig: erscheint nicht mehr von selbst.
+  needsTime: z.boolean(),
   // Aktuelle Fassung; null, solange noch kein Text uebernommen wurde.
   version: PostVersionSummarySchema.nullable(),
   // Die aufrufende Person hat die aktuelle Fassung geschrieben.
@@ -72,9 +74,28 @@ export const PostDetailSchema = PostStateSchema.extend({
   })),
   decision: PostDecisionSchema.extend({ blockers: z.array(MediaGateBlockerSchema) }).nullable(),
   canDelete: z.boolean(),
+  // Einplanen und Aendern; null, wenn es nichts zu planen gibt oder die Person nicht
+  // veroeffentlichen darf.
+  publishing: z.object({
+    // false, solange das Veroeffentlichen abgeschaltet ist. Aufheben geht trotzdem.
+    isEnabled: z.boolean(),
+    canSchedule: z.boolean(),
+    // Neue Zeit: solange ein Kanal wartet oder gescheitert ist und die Freigabe gilt. Aufheben geht auch ohne.
+    canChange: z.boolean(),
+    canCancel: z.boolean(),
+    // Was dem Erscheinen im Weg steht.
+    blockers: z.array(MediaGateBlockerSchema),
+    // Leer, solange nichts einzuplanen ist.
+    // needsPicture: Die Plattform nimmt keinen Beitrag ohne Bild an, und dieser hat keines.
+    channels: z.array(z.object({ id: UuidSchema, platform: z.string(), name: z.string(), needsPicture: z.boolean() })),
+  }).nullable(),
   // Neueste zuerst.
   history: z.array(PostHistoryEntrySchema),
 })
+
+// Ohne Zeit heisst: sofort.
+export const ReschedulePostRequestSchema = z.object({ scheduledFor: TimestampSchema.nullable() })
+export const SchedulePostRequestSchema = ReschedulePostRequestSchema.extend({ socialConnectionIds: z.array(UuidSchema).min(1).max(20) })
 
 export const PostListItemSchema = PostStateSchema.extend({
   // Erstes Bild, falls es eines gibt und es abrufbar ist.
