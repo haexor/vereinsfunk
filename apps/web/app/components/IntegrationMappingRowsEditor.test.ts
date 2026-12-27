@@ -11,10 +11,10 @@ describe('IntegrationMappingRowsEditor', () => {
     expect(editor).not.toContain(':key="index"')
   })
 
-  it('is the only mapping row markup of the create and edit forms', () => {
-    for (const form of ['IntegrationSourceCreateForm.vue', 'IntegrationSourceEditForm.vue']) {
-      const source = read(form)
-      expect(source).toContain('<IntegrationMappingRowsEditor v-model="mappingRows"')
+  it('is the only mapping row markup of the pages of a source', () => {
+    for (const page of ['neu.vue', '[id].vue']) {
+      const source = read(`../pages/einstellungen/datenquellen/${page}`)
+      expect(source).toContain('<IntegrationMappingRowsEditor v-model="mapping"')
       expect(source).not.toContain('setRowField')
     }
   })

@@ -51,7 +51,7 @@ describe('useShellNavigation', () => {
     expect(activeArea.value?.key).toBe('verein')
     expect(activeItem.value?.label).toBe('Abteilungen')
     expect(tabsForPath(areas.value, '/struktur')).toBeNull()
-    expect(tabsForPath(areas.value, '/integrationen')?.pages.map((tab) => tab.label)).toContain('Integrationen')
+    expect(tabsForPath(areas.value, '/einstellungen/datenquellen')?.pages.map((tab) => tab.label)).toContain('Datenquellen')
   })
 
   it.each([

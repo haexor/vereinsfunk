@@ -94,7 +94,11 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `BrandGroupRules` | Was Gruppen darunter an der Marke ändern dürfen | ein Schalter; beim Verein darunter drei Knöpfe für Logo, Farben, Schrift | `components/BrandGroupRules.vue` |
 | `PersonConsentCard` | Einwilligung einer Person | die Überschrift ist der Stand, darunter ein Satz und nur die Schritte, die dazu passen; ohne `consent.manage` keine Knöpfe; nach dem Speichern führt „Weiter mit …“ zur nächsten offenen Person | `components/PersonConsentCard.vue` |
 | `PersonAccessCard` | Zugang einer Person oder eines Kontos | die Überschrift ist der Stand, darunter jede Aufgabe mit Ort, Frist und einem Satz; angeboten wird nur, was die API erlaubt; Entziehen, Zurückziehen und Trennen fragen vorher | `components/PersonAccessCard.vue` |
+| `GroupModules` | Module von Verein, Abteilung oder Mannschaft | ein Schalter je Modul; ist es weiter oben oder im Tarif aus, steht der Grund da statt eines Schalters; eine eigene Auswahl lässt sich zurücknehmen | `components/GroupModules.vue` |
 | `GroupRules` | Regeln von Verein, Abteilung oder Mannschaft | ein Schalter je Regel (`ShadcnSwitch`) mit einem Satz, was ausgeschaltet gilt; hat eine Ebene darüber sie ausgeschaltet, steht deren Name da statt eines Schalters | `components/GroupRules.vue` |
+| `IntegrationConflictList` | Offene Fragen einer Datenquelle | die Frage in Alltagssprache, beide Werte, „So lassen“ und „Nicht mehr fragen“; kein „Übernehmen“, weil die Antwort keine Daten ändert | `components/IntegrationConflictList.vue` |
+| `IntegrationRunHistory` | Verlauf einer Datenquelle | Zeitpunkt, ob nur nachgesehen oder übernommen, Ergebnis in Worten | `components/IntegrationRunHistory.vue` |
+| `IntegrationMappingRowsEditor` | Spalten einer Datei zuordnen | je Zeile Spaltenname und Feld | `components/IntegrationMappingRowsEditor.vue` |
 | `GroupNameForm` | Abteilung oder Mannschaft anlegen und umbenennen | ein Feld, Fehler darunter | `components/GroupNameForm.vue` |
 | `OpenInvitation` | Offene Einladung in einer Liste | Adresse, Aufgabe, Frist; „Noch einmal senden“ und „Zurückziehen“ | `components/OpenInvitation.vue` |
 | `PersonDetailsCard` | Angaben zu einer Person | erst lesen, dann „Bearbeiten“ in derselben Karte | `components/PersonDetailsCard.vue` |

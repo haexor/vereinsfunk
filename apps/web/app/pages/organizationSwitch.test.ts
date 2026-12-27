@@ -15,11 +15,9 @@ describe('Vereinswechsel', () => {
     expect(page).toContain('orgColors.accentColor = orgBrandResult.data?.accent_color ?? DEFAULT_ORG_COLORS.accentColor')
   })
 
-  it('verwirft im Integrationsformular eine Abteilung des vorigen Vereins auch bei vereinsweitem Recht', () => {
-    const page = readFileSync(join(PAGES_DIR, 'integrationen.vue'), 'utf8')
+  it('verwirft beim Anlegen einer Quelle eine Abteilung des vorigen Vereins', () => {
+    const page = readFileSync(join(PAGES_DIR, 'einstellungen/datenquellen/neu.vue'), 'utf8')
 
-    expect(page).not.toContain('if (canManageOrgWide.value) return\n')
-    expect(page).toContain('const stillValid = current ? list.some((department) => department.id === current) : canManageOrgWide.value')
-    expect(page).toContain("if (!stillValid) createForm.value.departmentId = canManageOrgWide.value ? '' : list[0]?.id ?? ''")
+    expect(page).toContain("if (!list.some((owner) => owner.value === departmentId.value)) departmentId.value = list[0]?.value ?? ''")
   })
 })

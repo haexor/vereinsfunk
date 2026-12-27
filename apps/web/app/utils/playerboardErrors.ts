@@ -38,7 +38,7 @@ const messages: Readonly<Record<string, string>> = {
   veo_link_changed: 'Die Verbindung wurde gerade anderweitig geändert. Bitte lade die Seite neu.',
   veo_not_linked: 'Diese Mannschaft ist noch nicht mit Veo verbunden.',
   sync_already_running: 'Es läuft bereits ein Abgleich.',
-  source_disabled: 'Die Veo-Quelle ist unter Integrationen deaktiviert.',
+  source_disabled: 'Die Veo-Quelle ist unter Einstellungen bei den Datenquellen deaktiviert.',
   player_already_assigned: 'Dieser Spieler hat in diesem Spiel schon eine andere Rückennummer.',
   player_not_in_team: 'Dieser Spieler gehört nicht zur Mannschaft.',
   assignment_not_found: 'Diese Rückennummer gibt es in dem Spiel nicht mehr.',

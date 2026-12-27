@@ -82,7 +82,7 @@ watch(
       <template v-else>
         <h2 class="font-display text-xl font-extrabold tracking-[-.03em]">{{ label }} ist {{ offer?.name ? `für ${offer.name}` : 'hier' }} abgeschaltet</h2>
         <p class="mt-2 text-sm text-muted-foreground">
-          <template v-if="offer?.canEnable">Du kannst es unter „Module“ wieder einschalten.</template>
+          <template v-if="offer?.canEnable">Du kannst es auf der Seite der Gruppe wieder einschalten.</template>
           <template v-else>Einschalten kann es {{ responsibleForBlock(offer?.level ?? null) }}.</template>
         </p>
       </template>
@@ -91,8 +91,8 @@ watch(
         <NuxtLink v-if="offer?.kind === 'plan' && offer.canChangePlan" :to="planTo" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
           <CreditCard :size="16" /> Zum Tarif
         </NuxtLink>
-        <NuxtLink v-else-if="offer?.kind === 'deselected' && offer.canEnable" to="/einstellungen/module" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
-          <Blocks :size="16" /> Module verwalten
+        <NuxtLink v-else-if="offer?.kind === 'deselected' && offer.canEnable" to="/struktur" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white">
+          <Blocks :size="16" /> Zu den Gruppen
         </NuxtLink>
         <NuxtLink to="/" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-5 text-sm font-semibold">
           <ArrowLeft :size="16" /> Zur Startseite

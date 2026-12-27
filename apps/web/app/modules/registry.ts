@@ -290,7 +290,7 @@ export function canUsePermissionAtScope(
   return module === 'core' || moduleActiveAt(entries, anchor, module)
 }
 
-// --- Einstellungsseite "Module" ---------------------------------------------------------------
+// --- Module einer Gruppe ----------------------------------------------------------------------
 
 // Die drei Zustaende aus GroupRules.vue, auf Module uebertragen:
 //   * aktiv/geerbt: wirksam, die Ebene hat keine eigene Auswahl (own = null);

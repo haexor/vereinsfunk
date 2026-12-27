@@ -4,22 +4,28 @@ import { describe, expect, it } from 'vitest'
 
 const PAGES_DIR = join(import.meta.dirname, '.')
 
-// Warteschleife und Antwortreihenfolge der Integrationsseite -- ohne Seiten-Mount nur im Quelltext
+// Warteschleife und Antwortreihenfolge der Seite einer Quelle -- ohne Seiten-Mount nur im Quelltext
 // festzuhalten, dieselbe Bauart wie targetPlatformDefaults.test.ts.
-describe('Integrationen', () => {
-  it('wartet auf einen HTTP-Abgleich nur befristet und nicht ueber das Verlassen der Seite hinaus', () => {
-    const page = readFileSync(join(PAGES_DIR, 'integrationen.vue'), 'utf8')
+describe('Datenquellen', () => {
+  const page = () => readFileSync(join(PAGES_DIR, 'einstellungen/datenquellen/[id].vue'), 'utf8')
 
-    expect(page).not.toContain('while (historySourceId.value === source.id) {')
-    expect(page).toContain('while (!unmounted && historySourceId.value === source.id && Date.now() < deadline) {')
-    expect(page).toContain('onUnmounted(() => { unmounted = true })')
-    expect(page).toContain('if (unmounted) return\n      await load()')
+  it('wartet auf einen HTTP-Abgleich nur befristet und nicht ueber das Verlassen der Seite hinaus', () => {
+    expect(page()).toContain('while (!unmounted && route.params.id === sourceId && Date.now() < deadline) {')
+    expect(page()).toContain('onUnmounted(() => { unmounted = true })')
+    expect(page()).toContain('if (unmounted) return\n    await reload()')
   })
 
-  it('zeigt Verlauf und Konflikte nur aus dem zuletzt gestarteten Abruf', () => {
-    const page = readFileSync(join(PAGES_DIR, 'integrationen.vue'), 'utf8')
+  it('zeigt Verlauf und Fragen nur aus dem zuletzt gestarteten Abruf', () => {
+    expect(page()).toContain('if (!isLatest()) return false\n    runs.value = loadedRuns')
+  })
 
-    expect(page).toContain('if (!isLatest()) return false\n    historyRuns.value = runs')
-    expect(page).toContain('if (isLatest()) conflictItems.value = conflicts')
+  // Das Dateifeld ist nach der Vorschau wieder leer; eine noch gehaltene Datei ginge unsichtbar mit.
+  it('vergisst die Datei, sobald die Vorschau zu ist', () => {
+    expect(page()).toContain('watch(preview, (run) => { if (!run) file.value = null })')
+  })
+
+  it('uebernimmt erst, nachdem die Vorschau zu sehen war', () => {
+    expect(page()).toContain("v-if=\"hasChanges(preview)\" class=\"min-h-11\" :disabled=\"busy\" @click=\"sync('apply')\"")
+    expect(page().match(/sync\('apply'\)/g)).toHaveLength(1)
   })
 })
