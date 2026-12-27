@@ -6,6 +6,7 @@ import { useLatestRequest } from './useLatestRequest'
 
 const DEPARTMENT = '10000000-0000-4000-8000-000000000001'
 const TEAM = '20000000-0000-4000-8000-000000000001'
+const LOGO = '30000000-0000-4000-8000-000000000001'
 
 describe('useBrandPageData', () => {
   const request = vi.fn(async () => ({}))
@@ -33,7 +34,7 @@ describe('useBrandPageData', () => {
   let brandRow: unknown = null
   beforeEach(() => { rows = {}; brandRow = null })
 
-  function setup(level = 'organization') {
+  function setup(level = 'organization', current = ref(level)) {
     const organization = ref('B')
     const from = (table: string) => {
       const answer = async () => ({ ...result, data: result.error ? null : table === 'organization_brand_profiles' ? brandRow : rows[table] ?? [] })
@@ -46,9 +47,9 @@ describe('useBrandPageData', () => {
     const overrides = useBrandOverrides()
     const page = useBrandPageData({
       api: { request }, supabase: { from },
-      organizationId: computed(() => organization.value), activeLevel: computed(() => level),
-      activeDepartmentId: computed(() => level === 'organization' ? null : DEPARTMENT),
-      activeTeamId: computed(() => level === 'team' ? TEAM : null),
+      organizationId: computed(() => organization.value), activeLevel: computed(() => current.value),
+      activeDepartmentId: computed(() => current.value === 'organization' ? null : DEPARTMENT),
+      activeTeamId: computed(() => current.value === 'team' ? TEAM : null),
       overrides,
       onAssetsLoaded: () => undefined,
     } as unknown as Parameters<typeof useBrandPageData>[0])
@@ -188,4 +189,60 @@ describe('useBrandPageData', () => {
     })
     expect(page.dirty.value).toBe(true)
   })
+
+  it('merkt sich beim Speichern, was gesendet wurde, auch wenn inzwischen weitergearbeitet wird', async () => {
+    const page = setup()
+    await page.loadAll()
+    page.org.primaryColor = '#ff0000'
+    const saving = page.save()
+    page.org.primaryColor = '#00ff00'
+    await saving
+    expect(page.org.primaryColor).toBe('#00ff00')
+    expect(page.dirty.value).toBe(true)
+  })
+
+  it('speichert beim Gruppenwechsel waehrend des Speicherns nicht den Entwurf der neuen Gruppe als erledigt', async () => {
+    const level = ref('organization')
+    const page = setup('organization', level)
+    await page.loadAll()
+    const saving = page.save()
+    level.value = 'department'
+    page.overrides.overrideFor(DEPARTMENT).primaryColor = '#ff0000'
+    await saving
+    expect(page.overrides.readOverride(DEPARTMENT).primaryColor).toBe('#ff0000')
+    expect(page.dirty.value).toBe(true)
+  })
+
+  it('setzt beim Zuruecksetzen auch gesperrte Felder leer', async () => {
+    brandRow = {
+      primary_color: '#163a2c', accent_color: '#caff4a', background_color: '#f6f4ec', text_color: '#122820',
+      on_primary_color: '#ffffff', display_font_key: 'manrope', body_font_key: 'dm_sans', display_font_asset_id: null,
+      body_font_asset_id: null, logo_asset_id: null, website_url: null, allow_department_overrides: true,
+      locked_fields: ['logoAssetId'],
+    }
+    rows = { department_brand_profiles: [{ ...departmentRow, logo_asset_id: LOGO }] }
+    const page = setup('department')
+    await page.loadAll()
+    await page.reset()
+    expect(request).toHaveBeenCalledWith(`/v1/departments/${DEPARTMENT}/brand`, {
+      method: 'PUT', body: expect.objectContaining({ logoAssetId: null }),
+    })
+  })
+
+  it('vergisst im Entwurf ein Logo, das es nicht mehr gibt', async () => {
+    const page = setup()
+    await page.loadAll()
+    page.org.logoAssetId = LOGO
+    await page.loadAll()
+    expect(page.org.logoAssetId).toBeNull()
+  })
+
+  it('kennt die gespeicherte eigene Marke unabhaengig vom Entwurf', async () => {
+    rows = { department_brand_profiles: [{ ...departmentRow, primary_color: '#ff0000' }] }
+    const page = setup('department')
+    await page.loadAll()
+    page.overrides.overrideFor(DEPARTMENT).primaryColor = null
+    expect(page.hasSavedBrand.value).toBe(true)
+  })
 })
+

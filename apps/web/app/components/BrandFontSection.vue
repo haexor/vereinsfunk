@@ -11,6 +11,8 @@ interface LicenseDraft { licenseHolder: string; licenseNote: string; confirmed: 
 // Lizenzbestaetigung und die Auswahl als Ueberschriften-/Fliesstext-Schrift.
 defineProps<{
   level: ActiveScopeLevel
+  // Name der Ebene darueber; leer beim Verein.
+  parentName: string
   displayFontKey: string
   uploading: boolean
   uploadError: string
@@ -56,7 +58,7 @@ const emit = defineEmits<{
     <!-- Abteilungen/Mannschaften waehlen kein eigenes kuratiertes Paar (dafuer fehlt die
            Spalte bewusst, siehe Migration) -- nur eine eigene Schriftdatei oder Erben. -->
     <p v-else class="mt-2 text-sm text-muted-foreground">
-      Es gilt die Schrift des Vereins, sofern hier keine eigene Schrift ausgewählt ist.
+      Es gilt die Schrift von {{ parentName }}, sofern hier keine eigene Schrift ausgewählt ist.
     </p>
 
     <details class="mt-4" :open="pendingLicenseAssets.length > 0 || Boolean(activeFontAssetIds.display || activeFontAssetIds.body)">

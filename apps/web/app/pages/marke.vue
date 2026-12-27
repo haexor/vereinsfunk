@@ -6,7 +6,6 @@ import { useBrandOverrides } from '../composables/useBrandOverrides'
 import { useBrandPageData } from '../composables/useBrandPageData'
 import { useBrandWebsiteAnalysis } from '../composables/useBrandWebsiteAnalysis'
 import { brandAnalysisFailureMessage } from '../utils/brandAnalysisFailure'
-import { hasOwnBrand } from '../utils/brandPage'
 import { confirmAction } from '../utils/confirmAction'
 
 type ColorField = 'primaryColor' | 'accentColor'
@@ -19,7 +18,7 @@ const overrides = useBrandOverrides()
 const { readOverride, readTeamOverride, overrideFor, teamOverrideFor } = overrides
 const {
   org, loading, loadError, saving, errorMessage, savedBrandWebsiteUrls, lockedForActiveLevel, overridesAllowed,
-  logoLocked, dirty, hasUnsaved, discard, ensureActiveProfile, loadAll, save, saveWebsite, reset,
+  logoLocked, dirty, hasSavedBrand, hasUnsaved, discard, ensureActiveProfile, loadAll, save, saveWebsite, reset,
 } = useBrandPageData({
   api,
   supabase,
@@ -86,7 +85,7 @@ const groupKey = computed(() => `${organizationId.value}:${activeDepartmentId.va
 // Eine Gruppe ohne eigene Marke zeigt keine Formulare, bis jemand eine festlegt.
 const openedGroups = ref(new Set<string>())
 const showsEditor = computed(() => activeLevel.value === 'organization'
-  || (overridesAllowed.value && (openedGroups.value.has(groupKey.value) || hasOwnBrand(activeOverride.value))))
+  || (overridesAllowed.value && (openedGroups.value.has(groupKey.value) || hasSavedBrand.value)))
 function openEditor() {
   openedGroups.value = new Set([...openedGroups.value, groupKey.value])
 }
@@ -152,7 +151,7 @@ const {
 } = useBrandWebsiteAnalysis({ api, scope: websiteAnalysisScope })
 
 const suggestionDone = ref(false)
-watch(analysisScopeKey, () => { suggestionDone.value = false })
+watch(analysisScopeKey, () => { suggestionDone.value = false; suggestionError.value = '' })
 const found = computed(() =>
   analysisStatus.value === 'succeeded' && !suggestionDone.value ? analysisResult.value : null)
 const takingSuggestion = ref(false)
@@ -170,7 +169,10 @@ async function searchHomepage() {
   suggestionDone.value = false
   suggestionError.value = ''
   const key = activeLevel.value === 'department' ? `department:${activeDepartmentId.value}` : `organization:${organizationId.value}`
+  const searchedFor = groupKey.value
   if (websiteUrl.value.trim() !== (savedBrandWebsiteUrls.value[key] ?? '') && !(await saveWebsite())) return
+  // Die Erkennung kostet Geld und gilt der Gruppe, fuer die sie verlangt wurde.
+  if (groupKey.value !== searchedFor) return
   await startAnalysis()
 }
 
@@ -216,17 +218,19 @@ async function uploadFoundLogo(departmentId: string | null, logo: { signedUrl: s
   }
 }
 
-function applyColors(result: BrandWebsiteAnalysisResult) {
+// Das kuratierte Schriftpaar bleibt Vereinssache (packages/domain/src/brand.ts). Eine eigene
+// Schriftdatei hat Vorrang; dann gibt es nichts vorzuschlagen.
+const suggestedPairing = computed(() => {
+  if (activeLevel.value !== 'organization' || org.displayFontAssetId || org.bodyFontAssetId) return null
+  const pairing = curatedFontPairings.find((entry) => entry.key === found.value?.suggestedFontPairingKey)
+  return pairing && pairing.displayFontKey !== org.displayFontKey ? pairing : null
+})
+
+function applySuggestion(result: BrandWebsiteAnalysisResult) {
   // Gesperrte Felder bleiben: sonst lehnte das Speichern die ganze Gruppe mit field_locked ab.
   for (const field of ['primaryColor', 'accentColor'] as const)
     if (!lockedForActiveLevel.value.has(field)) changeColor(field, result[field])
-  // Das kuratierte Schriftpaar bleibt Vereinssache (packages/domain/src/brand.ts).
-  const pairing = curatedFontPairings.find((entry) => entry.key === result.suggestedFontPairingKey)
-  if (activeLevel.value !== 'organization' || !pairing) return
-  selectFontPairing(pairing)
-  // Eine eigene Schriftdatei haette Vorrang vor dem Paar und machte den Vorschlag wirkungslos.
-  org.displayFontAssetId = null
-  org.bodyFontAssetId = null
+  if (suggestedPairing.value) selectFontPairing(suggestedPairing.value)
 }
 
 async function takeFound(logoIndex: number | null) {
@@ -236,7 +240,7 @@ async function takeFound(logoIndex: number | null) {
   takingSuggestion.value = true
   suggestionError.value = ''
   try {
-    applyColors(result)
+    applySuggestion(result)
     const logo = logoIndex === null ? undefined : result.logoCandidates[logoIndex]
     if (logo && !logoLocked.value) {
       const assetId = await uploadFoundLogo(activeDepartmentId.value, logo)
@@ -301,6 +305,7 @@ usePageSaveFab({ label: 'Speichern', save: async () => { await save() }, saving,
               :error-message="homepageError"
               :found="found"
               :detected-font-notice="detectedFontNotice"
+              :suggested-font="suggestedPairing?.label ?? ''"
               @search="searchHomepage"
               @take="takeFound"
               @dismiss="suggestionDone = true"
@@ -328,6 +333,7 @@ usePageSaveFab({ label: 'Speichern', save: async () => { await save() }, saving,
             />
             <BrandFontSection
               :level="activeLevel"
+              :parent-name="parentName"
               :display-font-key="org.displayFontKey"
               :uploading="uploadingAsset"
               :upload-error="uploadError"
@@ -364,7 +370,7 @@ usePageSaveFab({ label: 'Speichern', save: async () => { await save() }, saving,
           />
 
           <button
-            v-if="activeLevel !== 'organization' && hasOwnBrand(activeOverride)"
+            v-if="activeLevel !== 'organization' && hasSavedBrand"
             type="button"
             class="focus-ring min-h-11 text-sm font-semibold text-destructive underline"
             :disabled="saving"

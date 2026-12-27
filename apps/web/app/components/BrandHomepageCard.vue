@@ -11,6 +11,8 @@ const props = defineProps<{
   errorMessage: string
   found: BrandWebsiteAnalysisResult | null
   detectedFontNotice: string
+  // Schriftpaar, das "Uebernehmen" mit einstellt; leer: die Schrift bleibt.
+  suggestedFont: string
 }>()
 const url = defineModel<string>('url', { required: true })
 const emit = defineEmits<{ search: []; take: [logoIndex: number | null]; dismiss: [] }>()
@@ -53,6 +55,7 @@ watch(() => props.found, () => { chosenLogo.value = 0 })
           <span class="h-11 w-11 rounded-xl border border-border" :style="{ backgroundColor: found.accentColor }" />
         </span>
       </div>
+      <p v-if="suggestedFont" class="mt-3 text-sm">Schrift: <strong>{{ suggestedFont }}</strong></p>
       <p v-if="detectedFontNotice" class="mt-3 text-sm text-muted-foreground">{{ detectedFontNotice }}</p>
       <div class="mt-4 flex flex-wrap gap-2">
         <button type="button" class="focus-ring min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-white disabled:opacity-50" :disabled="busy" @click="emit('take', found.logoCandidates.length ? chosenLogo : null)">Übernehmen</button>

@@ -52,6 +52,21 @@ describe('Vereinsseiten', () => {
     expect(section).toContain('props.selectableLogoAssets.filter((asset) => !props.ownLogoAssets.some((own) => own.id === asset.id))')
   })
 
+  it('ersetzt beim Uebernehmen aus der Homepage keine eigene Schriftdatei', () => {
+    expect(read('marke.vue')).not.toContain('org.displayFontAssetId = null')
+  })
+
+  it('startet auf /marke keine Erkennung fuer eine inzwischen gewechselte Gruppe und nimmt keine Meldung mit', () => {
+    const page = read('marke.vue')
+
+    expect(page).toContain('if (groupKey.value !== searchedFor) return')
+    expect(page).toContain("watch(analysisScopeKey, () => { suggestionDone.value = false; suggestionError.value = '' })")
+  })
+
+  it('nennt bei der Schrift einer Mannschaft die Ebene darueber', () => {
+    expect(readFileSync(join(PAGES_DIR, '../components/BrandFontSection.vue'), 'utf8')).toContain('Es gilt die Schrift von {{ parentName }}')
+  })
+
   it('frischt nach dem Speichern des Anzeigenamens die Sitzung auf', () => {
     const save = functionBody(read('profil.vue'), 'save')
 

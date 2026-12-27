@@ -4,7 +4,7 @@ import type { BrandAssetRow, BrandLevelOverride, BrandOrganizationState } from '
 import type { useBrandOverrides } from './useBrandOverrides'
 import { ApiRequestError } from '../utils/apiClient'
 import { BrandPageRowsSchema } from '../utils/brandPageRows'
-import { brandBody, keepEdits, lockedBelow } from '../utils/brandPage'
+import { brandBody, hasOwnBrand, keepEdits, lockedBelow } from '../utils/brandPage'
 
 const DEFAULT_BRAND: BrandOrganizationState = {
   primaryColor: '#163a2c',
@@ -133,13 +133,36 @@ export function useBrandPageData({
       teamOverrides.value[activeTeamId.value] = copy(saved.value.teams[activeTeamId.value] ?? blankTeam())
   }
 
-  // Der aktive Entwurf gilt als gespeichert, damit das Neuladen ihn nicht als Aenderung behaelt.
-  function commit() {
-    if (activeLevel.value === 'organization') saved.value.org = copy(org)
-    else if (activeLevel.value === 'department' && activeDepartmentId.value)
-      saved.value.departments[activeDepartmentId.value] = copy(readOverride(activeDepartmentId.value))
-    else if (activeTeamId.value)
-      saved.value.teams[activeTeamId.value] = copy(readTeamOverride(activeTeamId.value))
+  // Gruppe und Werte, wie sie beim Absenden waren: waehrend des Speicherns kann jemand die
+  // Gruppe wechseln oder weiterarbeiten.
+  type Target =
+    | { level: 'organization'; value: BrandOrganizationState }
+    | { level: 'department' | 'team'; id: string; value: BrandLevelOverride }
+
+  function activeTarget(): Target | null {
+    if (activeLevel.value === 'organization') return { level: 'organization', value: copy(org) }
+    const level = activeLevel.value
+    const id = level === 'team' ? activeTeamId.value : activeDepartmentId.value
+    if (!id) return null
+    return { level, id, value: copy(level === 'team' ? teamOverrideFor(id) : overrideFor(id)) }
+  }
+
+  // Das Gesendete gilt als gespeichert, damit das Neuladen nur behaelt, was danach geaendert wurde.
+  function commit(target: Target) {
+    if (target.level === 'organization') saved.value.org = target.value
+    else saved.value[target.level === 'team' ? 'teams' : 'departments'][target.id] = target.value
+  }
+
+  const hasSavedBrand = computed(() => {
+    if (activeLevel.value === 'team') return hasOwnBrand(saved.value.teams[activeTeamId.value ?? ''] ?? null)
+    return hasOwnBrand(saved.value.departments[activeDepartmentId.value ?? ''] ?? null)
+  })
+
+  // Ein geloeschtes Bild oder eine geloeschte Schrift darf nicht im Entwurf haengen bleiben.
+  function forgetMissingAssets(existing: ReadonlySet<string>) {
+    for (const profile of [org, ...Object.values(departmentOverrides.value), ...Object.values(teamOverrides.value)])
+      for (const field of ['logoAssetId', 'displayFontAssetId', 'bodyFontAssetId'] as const)
+        if (profile[field] && !existing.has(profile[field]!)) profile[field] = null
   }
 
   // Die Formularfelder schreiben direkt in den Eintrag der aktiven Gruppe, und ein computed darf
@@ -291,6 +314,7 @@ export function useBrandPageData({
       teamOverrides.value = previous
         ? keepProfileEdits(previous.saved.teams, previous.draft.teams, fresh.teams, blankTeam)
         : fresh.teams
+      forgetMissingAssets(new Set(rows.data.assets.filter((asset) => asset.status !== 'deleted').map((asset) => asset.id)))
       onAssetsLoaded(rows.data.assets.map((row) => ({
         id: row.id,
         departmentId: row.department_id,
@@ -327,8 +351,8 @@ export function useBrandPageData({
       },
     })
 
-  async function saveOrganization() {
-    await putOrganization(org)
+  async function saveOrganization(value: BrandOrganizationState) {
+    await putOrganization(value)
     await completeBrandingStep()
   }
 
@@ -342,8 +366,8 @@ export function useBrandPageData({
     }
   }
 
-  const putProfile = (level: 'department' | 'team', id: string, value: BrandLevelOverride) =>
-    api.request(`/v1/${level}s/${id}/brand`, { method: 'PUT', body: brandBody(level, value, lockedForActiveLevel.value) })
+  const putProfile = (level: 'department' | 'team', id: string, value: BrandLevelOverride, locked: ReadonlySet<string>) =>
+    api.request(`/v1/${level}s/${id}/brand`, { method: 'PUT', body: brandBody(level, value, locked) })
 
   // Fuehrt einen Speichervorgang aus und laedt danach den gueltigen Stand.
   async function write(action: () => Promise<void>) {
@@ -368,43 +392,43 @@ export function useBrandPageData({
   }
 
   const save = () => write(async () => {
-    if (activeLevel.value === 'organization') await saveOrganization()
-    else if (activeLevel.value === 'department' && activeDepartmentId.value)
-      await putProfile('department', activeDepartmentId.value, overrideFor(activeDepartmentId.value))
-    else if (activeTeamId.value)
-      await putProfile('team', activeTeamId.value, teamOverrideFor(activeTeamId.value))
-    commit()
+    const target = activeTarget()
+    if (!target) return
+    if (target.level === 'organization') await saveOrganization(target.value)
+    else await putProfile(target.level, target.id, target.value, lockedForActiveLevel.value)
+    commit(target)
   })
 
   /** Die eigene Marke der Gruppe verwerfen: sie sieht wieder aus wie die Ebene darueber. */
   const reset = () => write(async () => {
-    const level = activeLevel.value
-    const id = level === 'team' ? activeTeamId.value : activeDepartmentId.value
-    if (level === 'organization' || !id) return
+    const current = activeTarget()
+    if (!current || current.level === 'organization') return
+    const { level, id, value } = current
     const base = level === 'team' ? blankTeam() : blankDepartment()
-    const current = level === 'team' ? teamOverrideFor(id) : overrideFor(id)
-    const empty = { ...base, allowTeamOverrides: current.allowTeamOverrides, lockedFields: current.lockedFields }
-    await putProfile(level, id, empty)
-    if (level === 'team') teamOverrides.value[id] = empty
-    else departmentOverrides.value[id] = empty
-    commit()
+    const empty = { ...base, allowTeamOverrides: value.allowTeamOverrides, lockedFields: value.lockedFields }
+    // Auch gesperrte Felder ausdruecklich leeren: die API nimmt null immer an.
+    await putProfile(level, id, empty, new Set())
+    ;(level === 'team' ? teamOverrides : departmentOverrides).value[id] = copy(empty)
+    commit({ level, id, value: empty })
   })
 
   /** Nur die Homepage-Adresse speichern: die Erkennung liest sie vom Server. */
   const saveWebsite = () => write(async () => {
-    if (activeLevel.value === 'organization') {
-      await putOrganization({ ...saved.value.org, websiteUrl: org.websiteUrl })
-      saved.value.org.websiteUrl = org.websiteUrl
-    } else if (activeLevel.value === 'department' && activeDepartmentId.value) {
-      const websiteUrl = overrideFor(activeDepartmentId.value).websiteUrl ?? null
-      await api.request(`/v1/departments/${activeDepartmentId.value}/brand`, { method: 'PUT', body: { websiteUrl } })
-      const before = saved.value.departments[activeDepartmentId.value] ?? blankDepartment()
-      saved.value.departments[activeDepartmentId.value] = { ...before, websiteUrl }
+    const target = activeTarget()
+    if (!target || target.level === 'team') return
+    const websiteUrl = target.value.websiteUrl ?? null
+    if (target.level === 'organization') {
+      const value = { ...saved.value.org, websiteUrl }
+      await putOrganization(value)
+      commit({ level: 'organization', value })
+    } else {
+      await api.request(`/v1/departments/${target.id}/brand`, { method: 'PUT', body: { websiteUrl } })
+      commit({ level: 'department', id: target.id, value: { ...(saved.value.departments[target.id] ?? blankDepartment()), websiteUrl } })
     }
   })
 
   return {
     org, saved, loading, loadError, saving, errorMessage, savedBrandWebsiteUrls, lockedForActiveLevel,
-    overridesAllowed, logoLocked, dirty, hasUnsaved, discard, ensureActiveProfile, loadAll, save, saveWebsite, reset,
+    overridesAllowed, logoLocked, dirty, hasSavedBrand, hasUnsaved, discard, ensureActiveProfile, loadAll, save, saveWebsite, reset,
   }
 }
