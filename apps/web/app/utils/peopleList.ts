@@ -23,8 +23,9 @@ export function filterFromQuery(word: unknown): PeopleFilter {
   return (Object.keys(FILTER_WORDS) as PeopleFilter[]).find((filter) => FILTER_WORDS[filter] === word) ?? 'all'
 }
 
-function groupName(organization: SessionScope, id: string | null): string | null {
-  const groups = organization.departments.flatMap((department) => [department, ...department.teams])
+/** Name einer Abteilung oder Mannschaft; null fuer den Verein selbst und fuer unbekannte Gruppen. */
+export function clubGroupName(organization: SessionScope | null, id: string | null): string | null {
+  const groups = (organization?.departments ?? []).flatMap((department) => [department, ...department.teams])
   return groups.find((group) => group.id === id)?.name ?? null
 }
 
@@ -32,9 +33,9 @@ function groupName(organization: SessionScope, id: string | null): string | null
 export function personLine(person: PersonListItem, organization: SessionScope, chosen: ActiveScope): string {
   const chosenId = chosen.teamId ?? chosen.departmentId
   const ownId = person.teamId ?? person.departmentId
-  const place = ownId === chosenId ? null : groupName(organization, ownId)
+  const place = ownId === chosenId ? null : clubGroupName(organization, ownId)
   const roles = person.roles.map(({ scopeId, role }) => {
-    const name = scopeId === ownId || scopeId === chosenId ? null : groupName(organization, scopeId)
+    const name = scopeId === ownId || scopeId === chosenId ? null : clubGroupName(organization, scopeId)
     return name ? `${roleLabels[role]} (${name})` : roleLabels[role]
   })
   return [person.hasLeft ? 'Ausgetreten' : null, person.invited ? 'Eingeladen' : null, person.accessExpired ? 'Zugang abgelaufen' : null, place, roles.join(', ')].filter(Boolean).join(' · ')

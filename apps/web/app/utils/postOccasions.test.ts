@@ -36,6 +36,18 @@ describe('occasionLink', () => {
     expect(occasionLink(event!, club, scope, all)).toBe(event!.path)
   })
 
+  it('leaves a selected group the occasion does not belong to', () => {
+    const handball = { organizationId: 'verein', departmentId: 'handball', teamId: null }
+    const otherTeam = { organizationId: 'verein', departmentId: 'fussball', teamId: 'u15' }
+    expect(occasionLink(match!, club, handball, all)).toMatch(/bereich=.*u13/)
+    expect(occasionLink(match!, club, otherTeam, all)).toMatch(/bereich=.*u13/)
+    // Ein Spiel ohne Mannschaft passt nicht in eine Mannschaft, ein Termin der Abteilung schon.
+    expect(occasionLink(announcement!, club, otherTeam, all)).toMatch(/bereich=.*fussball/)
+    expect(occasionLink({ ...event!, departmentId: 'fussball' }, club, otherTeam, all)).toBe(event!.path)
+    expect(occasionLink(event!, club, handball, all)).toBe(event!.path)
+    expect(occasionLink(match!, club, handball, (target) => target.departmentId === 'handball')).toBeNull()
+  })
+
   it('offers nothing the person may not write', () => {
     const scope = { organizationId: 'verein', departmentId: null, teamId: null }
     expect(occasionLink(match!, club, scope, (target) => target.teamId === null)).toBeNull()

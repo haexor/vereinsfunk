@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { anchorScopes, canUsePermissionAtScope } from '../modules/registry'
 import { textDraftKey, storedDraftText } from '../utils/textWorkshopDraft'
-import { idsWithPost } from '../utils/occasionPosts'
+import { occasionPostIds } from '../utils/occasionPosts'
 import { occasionLink, postOccasions } from '../utils/postOccasions'
 
 // Erster Schritt eines neuen Beitrags: Anlass waehlen. Jede Wahl ist eine Adresse, der zweite Schritt
@@ -10,6 +10,7 @@ const session = await useSession()
 const activeScope = await useActiveScope()
 const { organization, scope, organizationTimezone: timezone } = activeScope
 const { entries: moduleEntries } = await useScopeModules()
+const api = useApiClient()
 const { recentMatches, dates, loading, failed, ready } = useStartSchedule(activeScope)
 
 const occasions = computed(() => {
@@ -36,12 +37,8 @@ async function markWritten() {
   written.value = new Set()
   const selected = scope.value
   if (!selected || !occasions.value.length) return
-  const idsOf = (kind: 'fixture' | 'event') => occasions.value.filter((occasion) => occasion.kind === kind).map((occasion) => occasion.id)
-  const found = await Promise.all([
-    idsWithPost(useSupabaseClient(), selected.organizationId, 'fixture_id', idsOf('fixture')),
-    idsWithPost(useSupabaseClient(), selected.organizationId, 'club_event_id', idsOf('event')),
-  ])
-  if (isLatest()) written.value = new Set(found.flatMap((ids) => [...(ids ?? [])]))
+  const found = await occasionPostIds(api, selected.organizationId, occasions.value.map((occasion) => occasion.id))
+  if (isLatest()) written.value = new Set(found.keys())
 }
 watch(occasions, () => { void markWritten().catch(() => undefined) })
 await ready
