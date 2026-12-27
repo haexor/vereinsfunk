@@ -1,4 +1,5 @@
-import { ClubEventStatusSchema, FixtureStatusSchema, PostStatusSchema } from '@vereinsfunk/contracts'
+import { ClubEventStatusSchema, FixtureStatusSchema, PostStatusSchema, PostPublicationStatusSchema } from '@vereinsfunk/contracts'
+import { missedPublicationTime } from '@vereinsfunk/domain'
 import { z } from 'zod'
 import { localDateKey, startOfDayIso } from './memberDates'
 import { fixtureScore, formatDay, matchTitle, UpcomingEventSchema, UpcomingFixtureSchema } from './startPage'
@@ -13,7 +14,7 @@ export const CalendarFixtureSchema = UpcomingFixtureSchema.extend({
   away_score: z.int().nullable(),
 })
 export const CalendarEventSchema = UpcomingEventSchema.extend({ ends_at: z.string().nullable(), status: ClubEventStatusSchema })
-export const LinkedPostSchema = z.object({ id: z.uuid(), title: z.string(), status: PostStatusSchema, scheduled_for: z.string().nullable() })
+export const LinkedPostSchema = z.object({ id: z.uuid(), title: z.string(), status: PostStatusSchema, scheduled_for: z.string().nullable(), publications: z.array(PostPublicationStatusSchema) })
 export type CalendarFixtureRow = z.infer<typeof CalendarFixtureSchema>
 export type CalendarEventRow = z.infer<typeof CalendarEventSchema>
 export type LinkedPost = z.infer<typeof LinkedPostSchema>
@@ -32,8 +33,8 @@ export interface CalendarEntry {
   detail: string
   state: string
   isResult: boolean
-  // Nur bei einem Beitrag: Tag des Spiels oder Termins, bei dem er schon als Stand steht.
-  occasionDay: string | null
+  // Nur bei einem Beitrag: wann das Spiel oder der Termin ist, bei dem er schon als Stand steht.
+  occasion: { day: string; lastDay: string } | null
 }
 
 export function monthOf(date: Date, timeZone: string): string {
@@ -63,13 +64,36 @@ const timeOf = (value: string, timeZone: string) => new Intl.DateTimeFormat('de-
 const line = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ')
 const STATUS_WORDS: Readonly<Record<string, string>> = { cancelled: 'Abgesagt', postponed: 'Verschoben' }
 
-/** Stand der Beitraege zu einem Spiel oder Termin in einem Wort; was noch bevorsteht, geht vor. */
-export function occasionState(posts: readonly Pick<LinkedPost, 'status'>[]): string {
-  const has = (...statuses: LinkedPost['status'][]) => posts.some((post) => statuses.includes(post.status))
-  if (has('scheduled', 'publishing')) return 'Beitrag geplant'
-  if (has('failed')) return 'Beitrag nicht erschienen'
-  if (has('published', 'partially_published')) return 'Beitrag veröffentlicht'
-  return posts.some((post) => post.status !== 'cancelled') ? 'Beitrag in Arbeit' : ''
+// Bei mehreren Beitraegen gilt der erste Stand dieser Liste: erst was Hilfe braucht, dann was bevorsteht.
+const POST_STATES = [
+  'Unklar, ob Beitrag erschienen', 'Beitrag nicht erschienen', 'Beitrag überfällig', 'Beitrag nicht mehr eingeplant',
+  'Beitrag geplant', 'Beitrag nicht überall erschienen', 'Beitrag veröffentlicht', 'Beitrag in Arbeit', '',
+] as const
+type StatedPost = Pick<LinkedPost, 'status' | 'scheduled_for' | 'publications'>
+
+function postState({ status, scheduled_for, publications }: StatedPost): typeof POST_STATES[number] {
+  const has = (...statuses: LinkedPost['publications']) => publications.some((item) => statuses.includes(item))
+  switch (status) {
+    case 'cancelled': return ''
+    case 'publishing': return 'Beitrag geplant'
+    case 'failed': return 'Beitrag nicht erschienen'
+    case 'published': return 'Beitrag veröffentlicht'
+    case 'partially_published': return 'Beitrag nicht überall erschienen'
+    case 'scheduled':
+      // Der Beitrag selbst bleibt eingeplant, wenn das Veroeffentlichen scheitert.
+      if (has('unknown', 'action_required')) return 'Unklar, ob Beitrag erschienen'
+      if (has('failed')) return has('published') ? 'Beitrag nicht überall erschienen' : 'Beitrag nicht erschienen'
+      if (has('uploading', 'processing')) return 'Beitrag geplant'
+      if (publications.length && publications.every((item) => item === 'cancelled')) return 'Beitrag nicht mehr eingeplant'
+      return missedPublicationTime(scheduled_for) ? 'Beitrag überfällig' : 'Beitrag geplant'
+    default: return 'Beitrag in Arbeit'
+  }
+}
+
+/** Stand der Beitraege zu einem Spiel oder Termin in einem Wort. */
+export function occasionState(posts: readonly StatedPost[]): string {
+  const states = posts.map(postState)
+  return POST_STATES.find((state) => states.includes(state)) ?? ''
 }
 
 interface EntryContext {
@@ -91,7 +115,7 @@ export function fixtureEntry(row: CalendarFixtureRow, { timeZone, posts, groupNa
     time: !row.kickoff_at ? '' : row.kickoff_time_confirmed ? timeOf(row.kickoff_at, timeZone) : 'offen',
     title: matchTitle({ ...row, own_team_label: row.own_team_label ?? groupName ?? null }),
     detail: line(STATUS_WORDS[row.status], row.is_home !== null && (row.is_home ? 'Heimspiel' : 'Auswärtsspiel'), row.venue_name),
-    state: result || occasionState(posts), isResult: Boolean(result), occasionDay: null,
+    state: result || occasionState(posts), isResult: Boolean(result), occasion: null,
   }
 }
 
@@ -104,16 +128,16 @@ export function eventEntry(row: CalendarEventRow, { timeZone, posts, groupName }
     key: `termin:${row.id}`, id: row.id, kind: 'termin', to: `/kalender/termin/${row.id}`, day, lastDay,
     time: row.all_day ? '' : timeOf(row.starts_at, timeZone), title: row.title,
     detail: line(STATUS_WORDS[row.status], lastDay !== day && `Bis ${formatDay(lastDay, timeZone)}`, groupName, row.location_name),
-    state: occasionState(posts), isResult: false, occasionDay: null,
+    state: occasionState(posts), isResult: false, occasion: null,
   }
 }
 
-export function postEntry(post: LinkedPost, { timeZone, occasionDay }: { timeZone: string; occasionDay: string | null }): CalendarEntry {
+export function postEntry(post: LinkedPost, { timeZone, occasion }: { timeZone: string; occasion: CalendarEntry['occasion'] }): CalendarEntry {
   const day = post.scheduled_for && localDateKey(new Date(post.scheduled_for), timeZone)
   return {
     key: `beitrag:${post.id}`, id: post.id, kind: 'beitrag', to: `/beitraege/${post.id}`, day, lastDay: day,
     time: post.scheduled_for ? timeOf(post.scheduled_for, timeZone) : '', title: post.title || 'Beitrag ohne Titel',
-    detail: occasionState([post]), state: '', isResult: false, occasionDay,
+    detail: occasionState([post]), state: '', isResult: false, occasion,
   }
 }
 
@@ -128,11 +152,15 @@ export function calendarDays(
   view: { filter: CalendarFilter; day: string | null; today: string; showPast: boolean; isPastMonth?: boolean },
 ): { days: { day: string; entries: CalendarEntry[] }[]; pastCount: number } {
   const { filter, day, today } = view
-  const dated = entries.filter((entry) => entry.day && matches(entry, filter)).filter((entry) => {
-    if (day) return entry.day! <= day && day <= entry.lastDay! && entry.occasionDay !== day
-    return filter === 'beitraege' || !entry.occasionDay
-  }).sort(byTime)
-  const past = day || view.showPast || view.isPastMonth ? [] : dated.filter((entry) => entry.lastDay! < today)
+  const foldsPast = !(day || view.showPast || view.isPastMonth)
+  // Ein Beitrag steht schon bei seinem Spiel oder Termin, solange man es sieht.
+  const alreadyShown = ({ occasion, day: postDay }: CalendarEntry) => {
+    if (!occasion || filter === 'beitraege') return false
+    if (day) return occasion.day <= day && day <= occasion.lastDay
+    return !(foldsPast && occasion.lastDay < today && postDay! >= today)
+  }
+  const dated = entries.filter((entry) => entry.day && matches(entry, filter) && !alreadyShown(entry) && (!day || (entry.day <= day && day <= entry.lastDay!))).sort(byTime)
+  const past = foldsPast ? dated.filter((entry) => entry.lastDay! < today) : []
   const shown = dated.filter((entry) => !past.includes(entry))
   const days = [...new Set(shown.map((entry) => entry.day!))]
   return { days: days.map((value) => ({ day: value, entries: shown.filter((entry) => entry.day === value) })), pastCount: past.length }

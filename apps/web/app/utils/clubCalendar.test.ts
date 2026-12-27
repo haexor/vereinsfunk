@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   calendarDays, calendarFromQuery, calendarToQuery, eventEntry, fixtureEntry, markedDays, monthOf, monthRange, occasionState, postEntry, shiftMonth,
   type CalendarEventRow, type CalendarFixtureRow, type LinkedPost,
@@ -14,7 +14,11 @@ const event = (over: Partial<CalendarEventRow> = {}): CalendarEventRow => ({
   id: id(2), department_id: null, team_id: null, title: 'Jahreshauptversammlung', starts_at: '2027-03-19T18:30:00+00:00', ends_at: null, all_day: false,
   location_name: 'Vereinsheim', status: 'scheduled', ...over,
 })
-const post = (over: Partial<LinkedPost> = {}): LinkedPost => ({ id: id(3), title: 'Vorschau', status: 'scheduled', scheduled_for: '2027-03-12T16:00:00+00:00', ...over })
+const post = (over: Partial<LinkedPost> = {}): LinkedPost => ({ id: id(3), title: 'Vorschau', status: 'scheduled', scheduled_for: '2027-03-12T16:00:00+00:00', publications: ['queued'], ...over })
+
+// Ob ein eingeplanter Beitrag ueberfaellig ist, haengt an der Uhr.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-10T08:00:00Z') }) })
+afterAll(() => { vi.useRealTimers() })
 
 describe('Monat', () => {
   it('folgt der Zeitzone des Vereins und zaehlt ueber den Jahreswechsel', () => {
@@ -72,12 +76,23 @@ describe('Eintraege', () => {
     expect(occasionState([post({ status: 'cancelled' })])).toBe('')
     expect(occasionState([post({ status: 'awaiting_approval' })])).toBe('Beitrag in Arbeit')
   })
+
+  it('nennt einen eingeplanten Beitrag nicht geplant, wenn das Veroeffentlichen haengt', () => {
+    expect(occasionState([post({ publications: ['failed'] })])).toBe('Beitrag nicht erschienen')
+    expect(occasionState([post({ publications: ['failed', 'unknown'] })])).toBe('Unklar, ob Beitrag erschienen')
+    expect(occasionState([post({ publications: ['cancelled'] })])).toBe('Beitrag nicht mehr eingeplant')
+    expect(occasionState([post({ scheduled_for: '2027-03-09T16:00:00Z' })])).toBe('Beitrag überfällig')
+    // Wer die Veroeffentlichungen nicht lesen darf, bekommt keine.
+    expect(occasionState([post({ publications: [] })])).toBe('Beitrag geplant')
+    expect(occasionState([post({ status: 'partially_published', publications: ['published', 'failed'] })])).toBe('Beitrag nicht überall erschienen')
+    expect(occasionState([post(), post({ publications: ['failed'] })])).toBe('Beitrag nicht erschienen')
+  })
 })
 
 describe('Tagesliste', () => {
   const match = fixtureEntry(fixture(), { timeZone: TZ, posts: [post()] })
-  const preview = postEntry(post(), { timeZone: TZ, occasionDay: match.day })
-  const news = postEntry(post({ id: id(4), title: 'Neue Trikots', scheduled_for: '2027-03-18T16:00:00Z' }), { timeZone: TZ, occasionDay: null })
+  const preview = postEntry(post(), { timeZone: TZ, occasion: { day: match.day!, lastDay: match.day! } })
+  const news = postEntry(post({ id: id(4), title: 'Neue Trikots', scheduled_for: '2027-03-18T16:00:00Z' }), { timeZone: TZ, occasion: null })
   const old = fixtureEntry(fixture({ id: id(5), kickoff_at: '2027-03-06T14:00:00Z' }), { timeZone: TZ, posts: [] })
   const late = fixtureEntry(fixture({ id: id(6), kickoff_time_confirmed: false }), { timeZone: TZ, posts: [] })
   const entries = [news, late, match, preview, old]
@@ -106,6 +121,22 @@ describe('Tagesliste', () => {
     expect(day('2027-03-12')).toEqual(['beitrag'])
     expect(day('2027-03-13')).toEqual(['spiel', 'spiel'])
     expect(keys(calendarDays(entries, { filter: 'beitraege', day: null, today: '2027-03-10', showPast: false }))).toEqual([['2027-03-12', [id(3)]], ['2027-03-18', [id(4)]]])
+  })
+
+  it('zeigt einen kommenden Beitrag, dessen Spiel schon eingeklappt ist', () => {
+    const list = (showPast: boolean) => calendarDays([match, preview], { filter: 'alle', day: null, today: '2027-03-12', showPast })
+    expect(keys(list(false))).toEqual([['2027-03-13', [id(1)]]])
+    const report = postEntry(post({ scheduled_for: '2027-03-15T16:00:00Z' }), { timeZone: TZ, occasion: { day: '2027-03-13', lastDay: '2027-03-13' } })
+    const after = calendarDays([match, report], { filter: 'alle', day: null, today: '2027-03-14', showPast: false })
+    expect([keys(after), after.pastCount]).toEqual([[['2027-03-15', [id(3)]]], 1])
+    // Vorbei sind beide: dann zaehlt nur das Spiel.
+    expect(calendarDays([match, preview], { filter: 'alle', day: null, today: '2027-03-14', showPast: false }).pastCount).toBe(1)
+  })
+
+  it('zeigt Beitraege am Spieltag, wenn nur Beitraege gewaehlt sind', () => {
+    const sameDay = postEntry(post({ scheduled_for: '2027-03-13T16:00:00Z' }), { timeZone: TZ, occasion: { day: '2027-03-13', lastDay: '2027-03-13' } })
+    const on = (filter: 'alle' | 'beitraege') => calendarDays([match, sameDay], { filter, day: '2027-03-13', today: '2027-03-10', showPast: false }).days.flatMap((item) => item.entries.map((entry) => entry.kind))
+    expect([on('alle'), on('beitraege')]).toEqual([['spiel'], ['beitrag']])
   })
 
   it('markiert jeden Tag mit einem Eintrag, auch die eines Beitrags und alle Tage eines Lagers', () => {

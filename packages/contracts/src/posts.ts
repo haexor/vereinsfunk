@@ -127,6 +127,15 @@ export const PostListQuerySchema = z.object({
 })
 export const PostListResponseSchema = z.object({ items: z.array(PostListItemSchema), hasMore: z.boolean() })
 
+// Zu welchem Spiel oder Termin welcher Beitrag gehoert.
+export const OccasionPostsQuerySchema = z.object({
+  organizationId: UuidSchema,
+  occasionIds: z.string().transform((value) => value.split(',')).pipe(z.array(UuidSchema).min(1).max(100)),
+})
+export const OccasionPostsResponseSchema = z.object({ items: z.array(z.object({ occasionId: UuidSchema, postId: UuidSchema })) })
+
+export type OccasionPostsQuery = z.infer<typeof OccasionPostsQuerySchema>
+export type OccasionPostsResponse = z.infer<typeof OccasionPostsResponseSchema>
 export type PostStatusValue = z.infer<typeof PostStatusSchema>
 export type PostGroup = z.infer<typeof PostGroupSchema>
 export type PostHistoryEntry = z.infer<typeof PostHistoryEntrySchema>

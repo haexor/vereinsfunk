@@ -1,7 +1,8 @@
-import { ChangePostTextRequestSchema, PostListQuerySchema, UuidSchema } from '@vereinsfunk/contracts'
+import { ChangePostTextRequestSchema, OccasionPostsQuerySchema, PostListQuerySchema, UuidSchema } from '@vereinsfunk/contracts'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { loadPostDetail } from '../services/postDetail.js'
+import { loadOccasionPosts } from '../services/occasionPosts.js'
 import { loadPostList } from '../services/postList.js'
 import { isScheduledPublishingAvailable } from '../services/publishingAvailability.js'
 import { toPermissionScope } from '../services/scopeAuthorization.js'
@@ -25,6 +26,12 @@ export function registerPostRoutes(app: FastifyInstance, context: ApiRouteContex
     const auth = request.auth!
     const clients = { client: supabaseClients.forUser(auth.accessToken), service: supabaseClients.forService(), roleProvider }
     return reply.code(200).send(await loadPostList(clients, auth, query, request.log))
+  })
+
+  app.get('/v1/occasion-posts', async (request, reply) => {
+    if (!(await requireAuth(request, reply))) return
+    const query = OccasionPostsQuerySchema.parse(request.query)
+    return reply.code(200).send(await loadOccasionPosts({ client: supabaseClients.forUser(request.auth!.accessToken), service: supabaseClients.forService() }, query))
   })
 
   app.get('/v1/posts/:id', async (request, reply) => {

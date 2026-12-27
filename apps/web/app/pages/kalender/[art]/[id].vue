@@ -54,7 +54,7 @@ const writeTo = computed(() => {
   if (!row || !organization.value || !scope.value) return null
   const canWrite = (target: ActiveScope) => canUsePermissionAtScope(moduleEntries.value, anchorScopes(organization.value, target), target, 'post.create')
   const path = kind === 'spiel' ? `/erstellen?fixtureId=${id}` : `/erstellen?clubEventId=${id}`
-  return occasionLink({ path, departmentId: row.department_id, teamId: row.team_id }, organization.value, scope.value, canWrite)
+  return occasionLink({ kind: kind === 'spiel' ? 'fixture' : 'event', path, departmentId: row.department_id, teamId: row.team_id }, organization.value, scope.value, canWrite)
 })
 const analysisTo = computed(() => (occasion.value?.hasAnalysis && isModuleEnabled('playerboard') ? matchAnalysisPath(occasion.value.row, teamsInScope(session.value?.scopes ?? [], scope.value)) : null))
 </script>

@@ -6,17 +6,20 @@ import { useScopedLoad } from './useLatestRequest'
 const id = (n: number) => `10000000-1000-4000-8000-${String(n).padStart(12, '0')}`
 const GAME = { id: id(1), department_id: id(90), team_id: id(91), opponent_name: 'TuS', own_team_label: 'U13', kickoff_at: '2027-03-13T14:00:00+00:00', kickoff_time_confirmed: true, venue_name: null, is_home: true, status: 'scheduled', home_score: null, away_score: null, competition: null, venue_address: null, note: 'Treffpunkt 13 Uhr' }
 const EVENT = { id: id(2), department_id: null, team_id: null, title: 'Elternabend', starts_at: '2027-03-10T18:00:00+00:00', ends_at: null, all_day: false, location_name: null, status: 'scheduled', description: null, location_address: null, registration_url: null }
-const post = (n: number, status: string) => ({ id: id(n), status, scheduled_for: null, version: { title: `Beitrag ${n}` } })
+const post = (n: number, status: string) => ({ id: id(n), status, scheduled_for: null, version: { title: `Beitrag ${n}`, publications: [] } })
 
 describe('useClubOccasion', () => {
   let tables: Record<string, unknown[]>
   let calls: string[]
   let failing: string
+  let links: { occasionId: string; postId: string }[]
 
   beforeEach(() => {
     calls = []
     failing = ''
-    tables = { fixtures: [GAME], club_events: [EVENT], playerboard_veo_matches: [{ fixture_id: id(1) }], submissions: [], composition_sessions: [] }
+    tables = { fixtures: [GAME], club_events: [EVENT], playerboard_veo_matches: [{ fixture_id: id(1) }], posts: [] }
+    links = []
+    vi.stubGlobal('useApiClient', () => ({ request: async () => { calls.push('api'); return { items: links } } }))
     for (const [name, value] of Object.entries({ ref, computed, watch, useScopedLoad })) vi.stubGlobal(name, value)
     vi.stubGlobal('useSupabaseClient', () => ({
       from: (table: string) => {
@@ -48,9 +51,9 @@ describe('useClubOccasion', () => {
     return loaded
   }
 
-  it('reads a match of the chosen club with its posts, leaving out cancelled ones', async () => {
-    tables.submissions = [{ fixture_id: id(1), posts: [post(3, 'published'), post(4, 'cancelled')] }]
-    tables.composition_sessions = [{ fixture_id: id(1), posts: post(5, 'draft') }]
+  it('reads a match of the chosen club with its posts', async () => {
+    tables.posts = [post(3, 'published'), post(5, 'draft')]
+    links = [{ occasionId: id(1), postId: id(3) }, { occasionId: id(1), postId: id(5) }]
     const { occasion, posts, loading } = await load('spiel')
     expect(calls).toContain(`fixtures: eq organization_id verein; eq id ${id(1)}`)
     expect(occasion.value).toMatchObject({ kind: 'spiel', hasAnalysis: true, row: { note: 'Treffpunkt 13 Uhr' } })

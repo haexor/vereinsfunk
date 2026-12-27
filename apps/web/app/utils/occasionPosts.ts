@@ -1,47 +1,39 @@
+import { OccasionPostsResponseSchema, PostPublicationStatusSchema } from '@vereinsfunk/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import type { createApiClient } from './apiClient'
 import { LinkedPostSchema, type LinkedPost } from './clubCalendar'
 
-/**
- * Zu welchen Terminen es schon einen Beitrag gibt: aus /v1/submissions oder aus der Textwerkstatt (eine
- * Sitzung mit uebernommenem Kandidaten, also mit post_id). null, wenn es sich nicht feststellen liess.
- */
-export async function idsWithPost(supabase: SupabaseClient, organizationId: string, column: 'fixture_id' | 'club_event_id', ids: string[]): Promise<Set<string> | null> {
-  if (!ids.length) return new Set()
-  const [submissions, sessions] = await Promise.all([
-    supabase.from('submissions').select(column).eq('organization_id', organizationId).in(column, ids),
-    supabase.from('composition_sessions').select(column).eq('organization_id', organizationId).not('post_id', 'is', null).in(column, ids),
-  ])
-  if (submissions.error || sessions.error) return null
-  return new Set([...(submissions.data ?? []), ...(sessions.data ?? [])].map((row) => (row as Record<string, string>)[column]!))
-}
+type ApiClient = ReturnType<typeof createApiClient>
 
-export type OccasionColumn = 'fixture_id' | 'club_event_id'
-export const LINKED_POST_COLUMNS = 'id, status, scheduled_for, version:post_versions!posts_current_version_fk(title)'
+export const LINKED_POST_COLUMNS = 'id, status, scheduled_for, version:post_versions!posts_current_version_fk(title, publications(status))'
 // Die Ids stehen in der Adresse der Abfrage, die nicht beliebig lang sein darf.
 const IDS_PER_QUERY = 100
+const batches = (ids: readonly string[]) => Array.from({ length: Math.ceil(ids.length / IDS_PER_QUERY) }, (_, index) => ids.slice(index * IDS_PER_QUERY, (index + 1) * IDS_PER_QUERY))
 
-const PostRowSchema = z.object({ id: z.unknown(), status: z.unknown(), scheduled_for: z.unknown(), version: z.object({ title: z.string() }).nullable() })
+const PostRowSchema = z.object({
+  id: z.unknown(), status: z.unknown(), scheduled_for: z.unknown(),
+  version: z.object({ title: z.string(), publications: z.array(z.object({ status: PostPublicationStatusSchema })) }).nullable(),
+})
 export function linkedPost(row: unknown): LinkedPost {
   const { version, ...post } = PostRowSchema.parse(row)
-  return LinkedPostSchema.parse({ ...post, title: version?.title ?? '' })
+  return LinkedPostSchema.parse({ ...post, title: version?.title ?? '', publications: version?.publications.map((item) => item.status) ?? [] })
 }
 
-/** Die lesbaren Beitraege je Spiel oder Termin, aus denselben zwei Quellen wie idsWithPost(). */
-export async function postsByOccasion(supabase: SupabaseClient, organizationId: string, column: OccasionColumn, ids: readonly string[]): Promise<Map<string, LinkedPost[]>> {
-  const found = new Map<string, Map<string, LinkedPost>>()
-  for (let start = 0; start < ids.length; start += IDS_PER_QUERY) {
-    const batch = ids.slice(start, start + IDS_PER_QUERY)
-    const [submissions, sessions] = await Promise.all([
-      supabase.from('submissions').select(`${column}, posts!posts_organization_id_submission_id_fkey(${LINKED_POST_COLUMNS})`).eq('organization_id', organizationId).in(column, batch).throwOnError(),
-      supabase.from('composition_sessions').select(`${column}, posts!composition_sessions_organization_id_post_id_fkey(${LINKED_POST_COLUMNS})`).eq('organization_id', organizationId).not('post_id', 'is', null).in(column, batch).throwOnError(),
-    ])
-    for (const row of [...submissions.data, ...sessions.data] as unknown as Record<string, unknown>[]) {
-      const id = row[column] as string
-      // Einreichungen haben eine Liste, Sitzungen hoechstens einen Beitrag. null: fuer die Person nicht lesbar.
-      const posts = [row.posts].flat().filter(Boolean).map(linkedPost)
-      found.set(id, new Map([...(found.get(id) ?? []), ...posts.map((post) => [post.id, post] as const)]))
-    }
-  }
-  return new Map([...found].map(([id, posts]) => [id, [...posts.values()]]))
+/** Zu welchen Spielen und Terminen es schon Beitraege gibt, die die Person lesen darf. */
+export async function occasionPostIds(api: ApiClient, organizationId: string, occasionIds: readonly string[]): Promise<Map<string, string[]>> {
+  const answers = await Promise.all(batches(occasionIds).map((batch) =>
+    api.request('/v1/occasion-posts', { query: { organizationId, occasionIds: batch.join(',') } }, OccasionPostsResponseSchema)))
+  const found = new Map<string, string[]>()
+  for (const { occasionId, postId } of answers.flatMap(({ items }) => items)) found.set(occasionId, [...(found.get(occasionId) ?? []), postId])
+  return found
+}
+
+/** Dieselben Beitraege mit Titel und Stand. */
+export async function postsByOccasion(api: ApiClient, supabase: SupabaseClient, organizationId: string, occasionIds: readonly string[]): Promise<Map<string, LinkedPost[]>> {
+  const idsByOccasion = await occasionPostIds(api, organizationId, occasionIds)
+  const rows = await Promise.all(batches([...new Set([...idsByOccasion.values()].flat())]).map((batch) =>
+    supabase.from('posts').select(LINKED_POST_COLUMNS).eq('organization_id', organizationId).in('id', batch).throwOnError()))
+  const posts = new Map(rows.flatMap(({ data }) => data as unknown[]).map(linkedPost).map((post) => [post.id, post]))
+  return new Map([...idsByOccasion].map(([occasionId, ids]) => [occasionId, ids.flatMap((id) => posts.get(id) ?? [])]))
 }

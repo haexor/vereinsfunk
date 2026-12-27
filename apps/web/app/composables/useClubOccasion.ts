@@ -12,6 +12,7 @@ export type ClubOccasion = { kind: 'spiel'; row: FixtureDetail; hasAnalysis: boo
 
 /** Ein Spiel oder Termin des gewaehlten Vereins samt seinen Beitraegen; null, wenn es ihn hier nicht gibt. */
 export function useClubOccasion(kind: 'spiel' | 'termin', id: string, organizationId: ComputedRef<string | null>, withPosts: ComputedRef<boolean>) {
+  const api = useApiClient()
   const occasion = ref<ClubOccasion | null>(null)
   const posts = ref<LinkedPost[]>([])
   const loading = ref(true)
@@ -42,11 +43,11 @@ export function useClubOccasion(kind: 'spiel' | 'termin', id: string, organizati
     try {
       const [found, linked] = await Promise.all([
         fetchOccasion(club),
-        withPosts.value ? postsByOccasion(useSupabaseClient(), club, kind === 'spiel' ? 'fixture_id' : 'club_event_id', [id]) : new Map<string, LinkedPost[]>(),
+        withPosts.value ? postsByOccasion(api, useSupabaseClient(), club, [id]) : new Map<string, LinkedPost[]>(),
       ])
       if (!isLatest()) return
       occasion.value = found
-      posts.value = (linked.get(id) ?? []).filter((post) => post.status !== 'cancelled')
+      posts.value = linked.get(id) ?? []
     } catch {
       if (isLatest()) failed.value = true
     } finally {

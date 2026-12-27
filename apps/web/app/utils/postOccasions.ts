@@ -30,12 +30,18 @@ export function postOccasions(recentMatches: readonly PlayedFixture[], dates: re
   ]
 }
 
+/** Wie loadScheduleOccasion() in der API: Ein Spiel braucht seine Abteilung, ein Termin passt auch darunter. */
+function belongsTo({ kind, departmentId, teamId }: Pick<PostOccasion, 'kind' | 'departmentId' | 'teamId'>, scope: ActiveScope): boolean {
+  if (kind === 'fixture') return departmentId === scope.departmentId && (!scope.teamId || teamId === scope.teamId)
+  return (!departmentId || departmentId === scope.departmentId) && (!teamId || !scope.teamId || teamId === scope.teamId)
+}
+
 /**
- * Adresse zum Schreiben; null, wenn die Person dort nicht schreiben darf. Auf Vereinsebene wechselt sie in
- * die Gruppe des Termins: Ein Spiel gehoert immer zu einer Abteilung.
+ * Adresse zum Schreiben; null, wenn die Person dort nicht schreiben darf. Passt die gewaehlte Gruppe nicht,
+ * wechselt sie in die des Termins, auf Vereinsebene also immer bei einem Spiel.
  */
-export function occasionLink(occasion: Pick<PostOccasion, 'path' | 'departmentId' | 'teamId'>, organization: SessionScope, scope: ActiveScope, canWrite: (scope: ActiveScope) => boolean): string | null {
-  if (scope.departmentId) return canWrite(scope) ? occasion.path : null
+export function occasionLink(occasion: Pick<PostOccasion, 'kind' | 'path' | 'departmentId' | 'teamId'>, organization: SessionScope, scope: ActiveScope, canWrite: (scope: ActiveScope) => boolean): string | null {
+  if (scope.departmentId && belongsTo(occasion, scope)) return canWrite(scope) ? occasion.path : null
   const target = nearestGroup(organization, occasion).scope
   if (!canWrite(target) || (occasion.departmentId && !target.departmentId)) return null
   return target.departmentId ? withScope(occasion.path, target) : occasion.path

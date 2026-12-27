@@ -18,8 +18,4 @@ describe('Kalender', () => {
     expect(page).toContain("isModuleEnabled('playerboard')")
     expect(page).toContain('?clubEventId=${id}`')
   })
-
-  it('zaehlt Beitraege aus Einreichung und Textwerkstatt', () => {
-    expect(read('utils/occasionPosts.ts')).toContain(".from('composition_sessions').select(column).eq('organization_id', organizationId).not('post_id', 'is', null).in(column, ids)")
-  })
 })

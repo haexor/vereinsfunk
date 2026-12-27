@@ -7,17 +7,21 @@ import { useScopedLoad } from './useLatestRequest'
 const id = (n: number) => `10000000-1000-4000-8000-${String(n).padStart(12, '0')}`
 const GAME = { id: id(1), department_id: id(90), team_id: id(91), opponent_name: 'TuS', own_team_label: 'U13', kickoff_at: '2027-03-13T14:00:00+00:00', kickoff_time_confirmed: true, venue_name: null, is_home: true, status: 'scheduled', home_score: null, away_score: null }
 const EVENT = { id: id(2), department_id: id(90), team_id: null, title: 'Elternabend', starts_at: '2027-03-10T18:00:00+00:00', ends_at: null, all_day: false, location_name: null, status: 'scheduled' }
-const POST = { id: id(3), status: 'scheduled', scheduled_for: '2027-03-12T16:00:00+00:00', version: { title: 'Vorschau' } }
+const POST = { id: id(3), status: 'scheduled', scheduled_for: '2027-03-12T16:00:00+00:00', version: { title: 'Vorschau', publications: [{ status: 'queued' }] } }
 
 describe('useClubCalendar', () => {
   let tables: Record<string, unknown[]>
   let calls: string[]
   let failing: string
+  let links: { occasionId: string; postId: string }[]
 
   beforeEach(() => {
     calls = []
     failing = ''
-    tables = { fixtures: [GAME], club_events: [EVENT], posts: [], submissions: [], composition_sessions: [] }
+    tables = { fixtures: [GAME], club_events: [EVENT], posts: [] }
+    links = []
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-01T08:00:00Z') })
+    vi.stubGlobal('useApiClient', () => ({ request: async (path: string) => { calls.push(`api: ${path}`); return { items: links } } }))
     for (const [name, value] of Object.entries({ ref, computed, watch, useScopedLoad })) vi.stubGlobal(name, value)
     vi.stubGlobal('useSupabaseClient', () => ({
       from: (table: string) => {
@@ -38,7 +42,7 @@ describe('useClubCalendar', () => {
       },
     }))
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
   const load = async ({ departmentId = null as string | null, teamId = null as string | null, social = true } = {}) => {
     const month = ref('2027-03')
@@ -68,11 +72,18 @@ describe('useClubCalendar', () => {
 
   it('shows a post at its match and marks it as already shown', async () => {
     tables.posts = [POST]
-    tables.composition_sessions = [{ fixture_id: id(1), posts: POST }]
-    tables.submissions = [{ fixture_id: id(1), posts: [POST] }]
+    links = [{ occasionId: id(1), postId: id(3) }]
     const { entries } = await load()
     expect(entries.value.find((entry) => entry.kind === 'spiel')?.state).toBe('Beitrag geplant')
-    expect(entries.value.find((entry) => entry.kind === 'beitrag')).toMatchObject({ title: 'Vorschau', day: '2027-03-12', occasionDay: '2027-03-13' })
+    expect(entries.value.find((entry) => entry.kind === 'beitrag')).toMatchObject({ title: 'Vorschau', day: '2027-03-12', occasion: { day: '2027-03-13', lastDay: '2027-03-13' } })
+  })
+
+  it('keeps a post on its own when its match shows the result instead', async () => {
+    tables.fixtures = [{ ...GAME, status: 'played', home_score: 3, away_score: 1 }]
+    tables.posts = [POST]
+    links = [{ occasionId: id(1), postId: id(3) }]
+    const { entries } = await load()
+    expect(entries.value.find((entry) => entry.kind === 'beitrag')?.occasion).toBeNull()
   })
 
   it('asks for no posts without Social Media', async () => {

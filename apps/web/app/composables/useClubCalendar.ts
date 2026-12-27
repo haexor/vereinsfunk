@@ -21,6 +21,7 @@ async function allRows(page: (from: number, to: number) => PromiseLike<{ data: u
 
 /** Spiele, Termine und geplante Beitraege eines Monats fuer die gewaehlte Gruppe. */
 export function useClubCalendar({ organizationId, departmentId, teamId, organization, organizationTimezone }: ActiveScopeContext, month: Readonly<Ref<string>>, withPosts: ComputedRef<boolean>) {
+  const api = useApiClient()
   const entries = ref<CalendarEntry[]>([])
   const undated = ref<CalendarEntry[]>([])
   const loading = ref(true)
@@ -64,24 +65,20 @@ export function useClubCalendar({ organizationId, departmentId, teamId, organiza
     ])
     const fixtureRows = z.array(CalendarFixtureSchema).parse([...dated, ...open])
     const eventRows = z.array(CalendarEventSchema).parse(clubEvents)
-    const [fixturePosts, eventPosts] = withPosts.value
-      ? await Promise.all([
-          postsByOccasion(supabase, club, 'fixture_id', fixtureRows.map((row) => row.id)),
-          postsByOccasion(supabase, club, 'club_event_id', eventRows.map((row) => row.id)),
-        ])
-      : [new Map<string, LinkedPost[]>(), new Map<string, LinkedPost[]>()]
+    const linked = withPosts.value
+      ? await postsByOccasion(api, supabase, club, [...fixtureRows, ...eventRows].map((row) => row.id))
+      : new Map<string, LinkedPost[]>()
 
     const occasions = [
-      ...fixtureRows.map((row) => fixtureEntry(row, { timeZone, posts: fixturePosts.get(row.id) ?? [], groupName: row.team_id && groupName(row) })),
-      ...eventRows.map((row) => eventEntry(row, { timeZone, posts: eventPosts.get(row.id) ?? [],
+      ...fixtureRows.map((row) => fixtureEntry(row, { timeZone, posts: linked.get(row.id) ?? [], groupName: row.team_id && groupName(row) })),
+      ...eventRows.map((row) => eventEntry(row, { timeZone, posts: linked.get(row.id) ?? [],
         // Die oben gewaehlte Gruppe wird nicht noch einmal genannt.
         groupName: (row.team_id ?? row.department_id) === chosenId.value ? null : groupName(row) })),
     ]
-    const dayOfPost = new Map(occasions.flatMap((entry) => {
-      const linked = (entry.kind === 'spiel' ? fixturePosts : eventPosts).get(entry.id) ?? []
-      return entry.day ? linked.map((post) => [post.id, entry.day] as const) : []
-    }))
-    return [...occasions, ...planned.map(linkedPost).map((post) => postEntry(post, { timeZone, occasionDay: dayOfPost.get(post.id) ?? null }))]
+    // Beim Spiel mit Ergebnis steht das Ergebnis, nicht der Beitrag: Der behaelt dann seine eigene Zeile.
+    const occasionOfPost = new Map(occasions.flatMap(({ id, day, lastDay, isResult }) =>
+      day && lastDay && !isResult ? (linked.get(id) ?? []).map((post) => [post.id, { day, lastDay }] as const) : []))
+    return [...occasions, ...planned.map(linkedPost).map((post) => postEntry(post, { timeZone, occasion: occasionOfPost.get(post.id) ?? null }))]
   }
 
   const { ready } = useScopedLoad(
