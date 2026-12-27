@@ -45,6 +45,7 @@ import { registerBrandAssetRoutes } from './routes/brandAssets.js'
 import { registerChannelOAuthRoutes } from './routes/channelOAuth.js'
 import { registerChannelRoutes } from './routes/channels.js'
 import { registerClubScheduleRoutes } from './routes/clubSchedule.js'
+import { registerCalendarEntryRoutes } from './routes/calendarEntries.js'
 import { registerComplianceRoutes } from './routes/compliance.js'
 import { registerConsentRoutes } from './routes/consent.js'
 import { registerConsentRequestRoutes } from './routes/consentRequests.js'
@@ -447,6 +448,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerIntegrationRoutes(app, context)
 
   registerClubScheduleRoutes(app, context)
+  registerCalendarEntryRoutes(app, context)
 
   registerDirectoryRoutes(app, context)
 

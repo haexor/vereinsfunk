@@ -155,3 +155,11 @@ describe('Paket 052: PlayerBoard roles', () => {
     expect(canAssignRole(['player'], 'team_manager')).toBe(false)
   })
 })
+
+describe('Plan 062: Trainer tragen Spiele und Termine ihrer Mannschaft ein', () => {
+  it('lets a team manager manage fixtures and events, but no sources or structure', () => {
+    for (const permission of ['fixture.manage', 'event.manage'] as const) expect(hasPermission(['team_manager'], permission)).toBe(true)
+    for (const permission of ['integration.manage', 'team.manage', 'department.manage'] as const) expect(hasPermission(['team_manager'], permission)).toBe(false)
+    expect(hasPermission(['contributor'], 'fixture.manage')).toBe(false)
+  })
+})

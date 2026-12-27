@@ -94,6 +94,44 @@ export const ContentSuggestionSchema = z.object({
 }, { message: 'reference id must match the suggestion kind' })
 export const ContentSuggestionsResponseSchema = z.object({ suggestions: z.array(ContentSuggestionSchema) })
 
+// Plan 062: von Hand eingetragen. Tag und Uhrzeit gelten in der Zeitzone des Vereins.
+const EntryDateSchema = z.iso.date()
+const EntryTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+const EntryPlaceSchema = z.string().trim().max(200).nullable().transform((value) => value || null)
+const ScoreSchema = z.int().min(0).max(999).nullable()
+
+export const FixtureEntrySchema = z.object({
+  departmentId: UuidSchema,
+  teamId: UuidSchema.nullable(),
+  opponentName: z.string().trim().min(1).max(200),
+  isHome: z.boolean(),
+  venueName: EntryPlaceSchema,
+  date: EntryDateSchema.nullable(),
+  time: EntryTimeSchema.nullable(),
+  // Aus eigener Sicht; wer links steht, ergibt sich aus isHome.
+  ownScore: ScoreSchema,
+  opponentScore: ScoreSchema,
+})
+  .refine((value) => (value.ownScore === null) === (value.opponentScore === null), { path: ['opponentScore'], message: 'both scores or none' })
+  .refine((value) => value.date !== null || value.time === null, { path: ['time'], message: 'a time needs a date' })
+
+export const ClubEventEntrySchema = z.object({
+  departmentId: UuidSchema.nullable(),
+  teamId: UuidSchema.nullable(),
+  title: z.string().trim().min(1).max(200),
+  locationName: EntryPlaceSchema,
+  date: EntryDateSchema,
+  // Nur bei mehreren Tagen.
+  lastDate: EntryDateSchema.nullable(),
+  time: EntryTimeSchema.nullable(),
+})
+  .refine((value) => value.teamId === null || value.departmentId !== null, { path: ['teamId'], message: 'a team needs its department' })
+  .refine((value) => value.lastDate === null || value.lastDate >= value.date, { path: ['lastDate'], message: 'must not be before the first day' })
+
+export const EntryCancellationSchema = z.strictObject({ cancelled: z.boolean() })
+
+export type FixtureEntryInput = z.infer<typeof FixtureEntrySchema>
+export type ClubEventEntryInput = z.infer<typeof ClubEventEntrySchema>
 export type FixtureKind = z.infer<typeof FixtureKindSchema>
 export type FixtureStatus = z.infer<typeof FixtureStatusSchema>
 export type Fixture = z.infer<typeof FixtureSchema>

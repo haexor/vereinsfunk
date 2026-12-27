@@ -13,9 +13,18 @@ describe('Kalender', () => {
   })
 
   it('bietet Schreiben und Auswertung nur mit Recht und Modul an', () => {
-    const page = read('pages/kalender/[art]/[id].vue')
+    const page = read('pages/kalender/[art]/[id]/index.vue')
     expect(page).toContain("target, 'post.create')")
     expect(page).toContain("isModuleEnabled('playerboard')")
     expect(page).toContain('?clubEventId=${id}`')
+  })
+
+  it('bietet Aendern nur fuer eigene Eintraege in verwalteten Gruppen an', () => {
+    for (const path of ['pages/kalender/[art]/[id]/index.vue', 'pages/kalender/[art]/[id]/bearbeiten.vue']) {
+      expect(read(path)).toContain('source_id')
+      expect(read(path)).toContain('manageableGroups(')
+    }
+    expect(read('pages/kalender/[art]/[id]/bearbeiten.vue')).toContain('confirmAction(')
+    expect(read('components/CalendarEntryForm.vue')).toContain("headers: { 'idempotency-key': key }")
   })
 })

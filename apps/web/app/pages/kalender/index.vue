@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { calendarDays, markedDays, monthLabel, monthOf, shiftMonth, type CalendarFilter } from '../../utils/clubCalendar'
+import { manageableGroups } from '../../utils/calendarEntry'
 import { localDateKey } from '../../utils/memberDates'
 
 // Plan 062: was in der gewaehlten Gruppe ansteht, nach Tagen. Beitraege gehoeren zu Social Media und
 // erscheinen nur, wenn das Modul hier wirkt.
 const activeScope = await useActiveScope()
 const { organizationTimezone: timezone } = activeScope
-const { isEnabled: isModuleEnabled } = await useScopeModules()
+const { entries: moduleEntries, isEnabled: isModuleEnabled } = await useScopeModules()
 const withPosts = computed(() => isModuleEnabled('social_media'))
 
+const mayAdd = computed(() => (['fixture.manage', 'event.manage'] as const).some((permission) => activeScope.organization.value && manageableGroups(activeScope.organization.value, moduleEntries.value, permission).length))
+const addTo = computed(() => ({ path: '/kalender/eintragen', query: { tag: view.value.day ?? undefined, art: view.value.filter === 'termine' ? 'termine' : undefined } }))
 const today = computed(() => localDateKey(new Date(), timezone.value))
 const currentMonth = computed(() => monthOf(new Date(), timezone.value))
 const { view, show } = useCalendarView(currentMonth)
@@ -44,7 +47,12 @@ const emptyText = computed(() => {
 
 <template>
   <div>
-    <PageHeader title="Kalender">{{ withPosts ? 'Spiele, Termine und geplante Beiträge.' : 'Spiele und Termine.' }}</PageHeader>
+    <PageHeader title="Kalender">
+      {{ withPosts ? 'Spiele, Termine und geplante Beiträge.' : 'Spiele und Termine.' }}
+      <template v-if="mayAdd" #actions>
+        <NuxtLink :to="addTo" class="focus-ring inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white">Eintragen</NuxtLink>
+      </template>
+    </PageHeader>
 
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div class="min-w-0">

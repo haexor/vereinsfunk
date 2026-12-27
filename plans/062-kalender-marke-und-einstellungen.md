@@ -143,14 +143,14 @@ Prüfung: jede Art von Anfrage lässt sich von Anfang bis Ende bearbeiten; Lösc
 
 ## Betrieb und Wiederherstellung
 
-- **Migrationen und RLS:** keine neue exponierte Tabelle, keine neuen Rechte. PR 2 braucht voraussichtlich eine Spalte für den Schlüssel gegen doppeltes Anlegen, eindeutig je Verein. pgTAP prüft weiter, dass der Browser nicht schreiben darf.
+- **Migrationen und RLS:** keine neue exponierte Tabelle, keine neuen Rechte; `team_manager` bekommt zwei vorhandene dazu. PR 2 braucht voraussichtlich eine Spalte für den Schlüssel gegen doppeltes Anlegen, eindeutig je Verein. pgTAP prüft weiter, dass der Browser nicht schreiben darf.
 - **Datenschutz:** Kalendereinträge sind für alle Mitglieder des Vereins lesbar, wie heute. Das Formular weist darauf hin.
 - **Beobachtbarkeit:** abgelehnte und fehlgeschlagene Schreibvorgänge erscheinen mit Fehlercode und Kennung im Log, ohne Titel und Orte.
 - **Rückweg:** Jeder PR lässt sich einzeln zurücknehmen. Von Hand angelegte Einträge bleiben lesbar.
 
 ## Offene Entscheidungen
 
-1. **Dürfen Trainer Spiele und Termine ihrer Mannschaft eintragen?** Heute dürfen es nur Abteilungs- und Vereinsleitung (Paket 019, bewusst). Vorgesehen ist, das beizubehalten. Es lässt sich später ergänzen und braucht dann eine Änderung an Rollen in Code und Datenbank.
+1. **Trainer tragen Spiele und Termine ihrer Mannschaft selbst ein** (entschieden 2026-12-27, abweichend von Paket 019). Die Rolle `team_manager` bekommt `fixture.manage` und `event.manage` für die eigene Mannschaft, in Code und Datenbank; andere Mannschaften, Abteilung und Verein bleiben ihr verschlossen. Umgesetzt in PR 2.
 2. **Soll Vereinsfunk fällige Daten täglich selbst löschen?** Heute passiert nichts, bis jemand klickt; Fristen laufen also leicht ab. Das wäre ein eigenes Paket, weil es unwiderruflich ist.
 
 ## Risiken
