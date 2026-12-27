@@ -34,7 +34,7 @@ export function postOccasions(recentMatches: readonly PlayedFixture[], dates: re
  * Adresse zum Schreiben; null, wenn die Person dort nicht schreiben darf. Auf Vereinsebene wechselt sie in
  * die Gruppe des Termins: Ein Spiel gehoert immer zu einer Abteilung.
  */
-export function occasionLink(occasion: PostOccasion, organization: SessionScope, scope: ActiveScope, canWrite: (scope: ActiveScope) => boolean): string | null {
+export function occasionLink(occasion: Pick<PostOccasion, 'path' | 'departmentId' | 'teamId'>, organization: SessionScope, scope: ActiveScope, canWrite: (scope: ActiveScope) => boolean): string | null {
   if (scope.departmentId) return canWrite(scope) ? occasion.path : null
   const target = nearestGroup(organization, occasion).scope
   if (!canWrite(target) || (occasion.departmentId && !target.departmentId)) return null

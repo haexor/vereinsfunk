@@ -98,7 +98,6 @@
   "pages/impressum/[organizationId].vue": 6,
   "pages/impressum/index.vue": 8,
   "pages/integrationen.vue": 18,
-  "pages/kalender.vue": 12,
   "pages/kanaele.vue": 23,
   "pages/mannschaft/[orgSlug]/[departmentSlug]/[teamSlug].vue": 27,
   "pages/marke.vue": 4,
