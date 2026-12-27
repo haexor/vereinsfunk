@@ -6,33 +6,32 @@
 - **Warum**: Dateiformat und Darstellung ändern sich zusammen mit der Erzeugung.
 - **Verworfen**: Kopie nach Vereinsfunk (zwei Fassungen); Matchspace im iframe (zweite Anmeldung, eigene Zugriffskontrolle nötig).
 
-## R2 Ladezeit (SC-003)
+## R2 Nachladen statt ganz laden (SC-003)
 
-Gemessene Größen einer Szene mit 20 Figuren:
+Es ist kein Video. Der Browser bekommt die Figuren und ihre Bewegung und zeichnet daraus selbst, deshalb ist die Kamera frei.
+Gemessen an einer Szene von 12 s mit 20 Figuren: Figuren rund 295 MB (je Figur 11,5 + 3,1 + 0,8 + 0,2 MB in vier
+Detailstufen), Bewegung rund 15 MB, Kompression bringt wenig.
 
-| Teil | Größe |
-| --- | --- |
-| Figuren, alle vier Detailstufen | rund 295 MB (je Figur 11,5 + 3,1 + 0,8 + 0,2 MB) |
-| Bewegung (`.bones`) | rund 15 MB |
+- **Figuren** ändern sich während eines Spiels nicht: je Figur einmal laden, gröbste Stufe zuerst (20 Figuren rund 3 MB),
+  feinere nur für nahe Figuren, im Browser zwischenspeichern.
+- **Bewegung** wächst mit der Spiellänge: heute rund 64 kB je Figur und Sekunde, bei 22 Figuren rund 11 Mbit/s und für 90
+  Minuten rund 7 GB. Sie wird in Abschnitten von wenigen Sekunden nachgeladen, mit Vorlauf. Kompakter gespeichert (je
+  Knochen Drehung und Ort in 16 Bit) sind rechnerisch etwa 3,5 Mbit/s möglich.
+- **Verworfen**: auf dem Server rendern und als Video streamen. Das braucht je Zuschauer dauerhaft Rechenleistung einer GPU.
+- **Offen**: Ladezeit, Aussehen der groben Stufe und Genauigkeit der kompakten Bewegung sind nicht gemessen.
 
-Kompression bringt wenig (gzip: 13 von 15 MB).
+## R3 Wo die Daten liegen
 
-- **Entscheidung**: Das Skript speichert je Figur die Detailstufen getrennt. Die Ansicht lädt zuerst die gröbste (mit Bewegung
-  rund 19 MB, rechnerisch etwa 3 s bei 50 Mbit/s) und verfeinert im Hintergrund, die feinste Stufe nur für nahe Figuren.
-- **Offen**: Wie die grobe Stufe aussieht und ob die Zeit am Gerät erreicht wird, ist nicht gemessen.
-
-## R3 Dateigrenze
-
-Produktion erlaubt 50 MiB je Datei, die größte Szenendatei hat heute 15 MB. Keine Änderung am Server nötig. Der Plattenplatz
-des Servers (rund 310 MB je Szene) ist vor dem Bereitstellen zu prüfen.
+- **Entscheidung** (Betreiber): eigener Server mit GPU für das Matchspace-Backend; Vereinsfunk nur Oberfläche.
+- **Folge**: keine Spieltabellen und kein Bucket in Vereinsfunk. Der Server ist noch nicht bestimmt.
 
 ## R4 Zugriff
 
-- **Entscheidung**: privater Bucket ohne Richtlinien für `authenticated`; die API prüft `matchspace.view` und das Modul und
-  gibt signierte Adressen aus (10 Minuten, beim Nachladen neu anfordern).
-- **Wer keine Rechte hat, bekommt 404**, nicht 403 (User Story 1, Szenario 5). Das PlayerBoard-Muster (404, dann 403) verrät,
-  dass es den Datensatz gibt.
-- Eigene Tabelle statt `fixtures`: Spiele im Kalender darf jedes Vereinsmitglied lesen (FR-004).
+- **Entscheidung**: Die Vereinsfunk-API prüft `matchspace.view` und das Modul für die Mannschaft und unterschreibt eine Marke
+  (Mannschaft, Ablauf nach 10 Minuten, HMAC mit gemeinsamem Geheimnis aus der Umgebung). Der Matchspace-Dienst prüft sie und
+  liefert nur Daten dieser Mannschaft, mit CORS nur für die Vereinsfunk-Adresse.
+- **Wer keine Rechte hat, bekommt 404** (User Story 1, Szenario 5), von beiden Diensten.
+- **Verworfen**: alle Daten durch die Vereinsfunk-API leiten (belastet den kleinen Server mit dem ganzen Datenstrom).
 
 ## R5 Kameras
 
@@ -44,4 +43,4 @@ FR-021) werden beim Herauslösen geprüft und ergänzt, wo sie fehlen. Die Balls
 
 - Ein Teil der Figurenerzeugung (LHM++, Körpermodell) ist nicht kommerziell nutzbar.
 - Die Szenen zeigen Aussehen und Bewegung Minderjähriger, auch des Gegners. Die Spec verlangt dafür vor dem Verkauf eine
-  Datenschutz-Folgenabschätzung. Wer Szenen auf den Server legt, entscheidet der Betreiber.
+  Datenschutz-Folgenabschätzung. Welche Szenen auf den Server kommen, entscheidet der Betreiber.

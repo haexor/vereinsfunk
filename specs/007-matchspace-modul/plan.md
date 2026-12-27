@@ -7,18 +7,18 @@ Namenszuordnung, Momente, Kontingent und Betreiberseiten folgen in eigenen Plän
 
 ## Summary
 
-Matchspace wird drittes Modul. Unter "Spiele" stehen die Spiele einer Mannschaft, ein Spiel zeigt seine fertigen Szenen als
-begehbare 3D-Ansicht. Der Betreiber stellt Spiele per Skript bereit. Die 3D-Ansicht kommt als Paket aus dem
-Matchspace-Repository und wird nicht kopiert. Die Szenendateien liegen in einem privaten Bucket, die API gibt nach der
-Rechteprüfung signierte Adressen aus.
+Matchspace wird drittes Modul. In Vereinsfunk entstehen nur die Oberfläche und die Entscheidung, wer was sehen darf. Videos,
+Berechnung, Spiele und 3D-Daten gehören dem Matchspace-Dienst auf einem eigenen Server mit GPU. Die Vereinsfunk-API prüft
+Modul und Recht und stellt eine kurz gültige Zugangsmarke aus; damit holt der Browser die Daten direkt vom Matchspace-Dienst.
+Die 3D-Daten werden beim Abspielen nachgeladen, nie als Ganzes.
 
 ## Technical Context
 
-**Language/Version**: TypeScript (strict), SQL (Supabase Postgres)
+**Language/Version**: TypeScript (strict), SQL (Supabase Postgres); der Matchspace-Dienst in Python
 
 **Primary Dependencies**: vorhanden: Nuxt 4, Fastify, Supabase, `@haex-space/ui`. Neu: `three` und das Viewer-Paket aus Matchspace.
 
-**Storage**: Tabellen `matchspace_games`, `matchspace_scenes`; privater Bucket `matchspace-scenes`
+**Storage**: in Vereinsfunk keine neuen Tabellen und kein Bucket; Spiele und Dateien liegen beim Matchspace-Dienst
 
 **Testing**: vitest, pgTAP (`pnpm db:test`), `pnpm check`
 
@@ -26,9 +26,9 @@ Rechteprüfung signierte Adressen aus.
 
 **Performance Goals**: SC-003 (abspielbar nach 5 s bei 50 Mbit/s), SC-004 (30 Bilder je Sekunde, 22 Spieler)
 
-**Constraints**: Dateigrenze des Speichers in Produktion 50 MiB; größte Szenendatei heute 15 MB
+**Constraints**: der Aufwand beim Ansehen darf nicht mit der Spiellänge wachsen (ganzes Spiel)
 
-**Scale/Scope**: wenige Spiele mit je wenigen Szenen; eine Szene rund 310 MB
+**Scale/Scope**: in dieser Stufe unsere kurzen Szenen; das Format muss ein ganzes Spiel tragen
 
 ## Constitution Check
 
@@ -48,7 +48,6 @@ Nach dem Entwurf unverändert.
 **Wiederverwendet**
 
 - Modulrahmen: `apps/web/app/modules/registry.ts`, `modules/areas.ts`, `middleware/module.global.ts`, `pages/modul-inaktiv.vue`; API-Prüfung `module_disabled` in `apps/api/src/auth.ts` über `permissionModule`
-- Signierte Adressen wie `signPhotoUrls` in `apps/api/src/routes/playerboard/photos.ts`, Bucket ohne Richtlinien für `authenticated`
 - SQL-Muster "Modul und Recht" wie `has_playerboard_team_permission` in `supabase/migrations/2026100802_playerboard_core.sql`
 - `useCan`, `useActiveScope`
 - Viewer: `createPhotorealScene` samt Lader aus Matchspace (`web/app/lib/scene/splat/`)
@@ -60,18 +59,16 @@ Nach dem Entwurf unverändert.
 - SQL-Kopien der Rechte: `authz.has_team_permission`, `authz.has_department_permission`, `authz.role_permissions` (je vollständig ersetzen)
 - `pages/plattform-admin/tarife.vue`: Bezeichnung des Moduls
 - `composables/usePlayerboardTeam.ts`, `utils/playerboardTeams.ts`, `PlayerboardTeamPicker.vue`, `PlayerboardTeamEmpty.vue`: ohne PlayerBoard im Namen, für beide Module
-- `apps/api/src/services/calendarEntries.ts`: `matchspace_games` in `references`
-- `apps/api/src/loadTeamScope` (`routes/playerboard/shared.ts`): nach `routes/shared.ts`, für beide Module
-- Matchspace-Lader: Adressen kommen aus einer Funktion statt aus Basisordner plus Name; Detailstufen dürfen nachgeladen werden
+- `loadTeamScope` (`apps/api/src/routes/playerboard/shared.ts`): nach `routes/shared.ts`, für beide Module
+- Matchspace-Lader: Adressen und Zugangsmarke kommen vom Aufrufer; Figuren und Bewegung werden stückweise geladen
 
 **Neu**
 
-- Migrationen und Tabellen (es gibt keine Ablage für 3D-Spiele)
-- `apps/api/src/routes/matchspace.ts`
-- `apps/api/scripts/matchspace-publish.ts` (es gibt kein Importskript)
+- Migrationen für Modul und Rechte
+- `apps/api/src/routes/matchspace.ts` (Zugangsmarke; es gibt keine Ausgabe von Marken für fremde Dienste)
 - Seiten `apps/web/app/pages/matchspace/spiele/index.vue` und `[gameId].vue`
 - `apps/web/app/components/MatchStage.vue`
-- Paket `photoreal-viewer` im Matchspace-Repository
+- im Matchspace-Repository: Paket `photoreal-viewer` und der Dienst, der Spiele und Dateien ausliefert
 
 ## UI Building Blocks
 
@@ -89,27 +86,27 @@ Satz, leere Liste ein Satz. Fehlende Spieler einer Szene bleiben sichtbar benann
 ## Project Structure
 
 ```text
-supabase/migrations/           2 Migrationen (Enum allein; Rechte, Tabellen, Bucket)
-supabase/tests/                matchspace.test.sql
-packages/{authorization,contracts,domain}/
-apps/api/src/routes/matchspace.ts
-apps/api/scripts/matchspace-publish.ts
-apps/web/app/pages/matchspace/spiele/
-apps/web/app/components/MatchStage.vue
+Vereinsfunk
+  supabase/migrations/           2 Migrationen (Enum allein; Rechte)
+  supabase/tests/                matchspace.test.sql
+  packages/{authorization,contracts,domain}/
+  apps/api/src/routes/matchspace.ts
+  apps/web/app/pages/matchspace/spiele/
+  apps/web/app/components/MatchStage.vue
+
+Matchspace (eigene PRs, zuerst)
+  packages/photoreal-viewer/     auch von der Seite /photoreal benutzt
+  server/                        Spiele, Dateien, Prüfung der Zugangsmarke; später die Berechnung
 ```
 
-Im Matchspace-Repository (eigener PR, zuerst): `packages/photoreal-viewer/`; die Seite `/photoreal` nutzt danach dasselbe Paket.
-
-**Structure Decision**: vorhandenes Monorepo; der Viewer bleibt bei dem Projekt, das das Dateiformat erzeugt, und wird wie
-`@haex-space/ui` mit festem Commit eingebunden.
+**Structure Decision**: Vereinsfunk enthält die Oberfläche, Matchspace alles, was Videos und 3D-Daten berührt.
 
 ## Reihenfolge
 
-1. Viewer-Paket in Matchspace.
-2. Modul, Rechte, Migrationen, Tests.
-3. API und Skript zum Bereitstellen.
-4. Seiten und `MatchStage`.
-5. Tarif freischalten, Szenen bereitstellen, messen (Rechner und Telefon).
+1. In Matchspace: Format zum Nachladen, Viewer-Paket, Dienst mit unseren Szenen.
+2. In Vereinsfunk: Modul, Rechte, Zugangsmarke.
+3. Seiten und `MatchStage`.
+4. Dienst auf dem GPU-Server betreiben, Tarif freischalten, messen (Rechner und Telefon).
 
 ## Complexity Tracking
 

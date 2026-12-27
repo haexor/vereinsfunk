@@ -1,28 +1,17 @@
 # Data Model: Ausbaustufe 1
 
-## matchspace_games
+## Vereinsfunk
 
-| Feld | Regel |
+Keine neuen Tabellen. Modul `matchspace` und die Rechte `view`, `manage`, `delete` für Vereinsleitung, Abteilungsleitung und
+Trainer, `view` für Spieler. `manage` und `delete` werden in dieser Stufe noch nicht benutzt.
+
+## Matchspace-Dienst
+
+| Ding | Felder |
 | --- | --- |
-| `id` | uuid |
-| `organization_id`, `department_id`, `team_id` | Pflicht; genau eine Mannschaft (FR-004) |
-| `fixture_id` | optional, Bezug zum Kalender |
-| `opponent_name`, `played_on` | Pflicht, nur Beschriftung (FR-010) |
-| `created_at` | |
+| Spiel | `id`, `teamId` (aus Vereinsfunk, genau eine Mannschaft), `opponentName`, `playedOn` (nur Beschriftung, FR-010) |
+| Szene | `id`, `gameId`, `matchMinute`, `title` optional |
+| Figur | je Spieler und Spiel, Detailstufen einzeln abrufbar |
+| Bewegung | je Szene in Abschnitten, je Abschnitt alle Figuren |
 
-## matchspace_scenes
-
-| Feld | Regel |
-| --- | --- |
-| `id` | uuid |
-| `game_id` | Pflicht, Löschen des Spiels löscht die Szenen |
-| `match_minute` | ganze Zahl ab 0 |
-| `title` | optional |
-| `files` | Namen der Dateien im Bucket, nur `[A-Za-z0-9._-]` |
-
-Bucket `matchspace-scenes`: privat, Pfad `{organization}/{team}/{scene}/{datei}`, höchstens 50 MiB je Datei.
-
-Lesen (RLS): Modul an der Mannschaft wirksam und `matchspace.view`. Schreiben: nur Service-Rolle.
-
-Rechte: `view`, `manage`, `delete` für Vereinsleitung, Abteilungsleitung und Trainer; `view` für Spieler. `manage` und
-`delete` werden in dieser Stufe noch nicht benutzt.
+Das genaue Dateiformat beschreibt die Spezifikation im Matchspace-Repository.

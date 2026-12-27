@@ -1,19 +1,18 @@
 # API
 
-Alle Antworten 404, wenn die Person die Mannschaft oder das Spiel nicht sehen darf. Ist das Modul für eine berechtigte Person
-abgeschaltet, 403 `module_disabled`.
+## Vereinsfunk
+
+`POST /v1/teams/:teamId/matchspace/access` -> `{ token, expiresAt, baseUrl }`
+
+404, wenn die Person die Mannschaft nicht sehen darf; 403 `module_disabled`, wenn das Modul für eine berechtigte Person
+abgeschaltet ist.
+
+## Matchspace-Dienst (`Authorization: Bearer <Marke>`)
 
 | Aufruf | Antwort |
 | --- | --- |
-| `GET /v1/teams/:teamId/matchspace/games` | Spiele, neueste zuerst: `id`, `opponentName`, `playedOn`, `sceneCount` |
-| `GET /v1/matchspace/games/:gameId` | Spiel mit Szenen: `id`, `matchMinute`, `title` |
-| `GET /v1/matchspace/scenes/:sceneId/files` | `{ files: { name: signierteAdresse }, expiresAt }` |
+| `GET /games` | Spiele der Mannschaft aus der Marke |
+| `GET /games/:gameId` | Spiel mit Szenen |
+| `GET /scenes/:sceneId/...` | Szenenbeschreibung, Figuren je Detailstufe, Bewegung je Abschnitt |
 
-## Skript zum Bereitstellen
-
-`matchspace-publish <Szenenordner> --team <id> --opponent <name> --date <JJJJ-MM-TT> --minute <n> [--game <id>]`
-
-`matchspace-publish --delete <gameId>`
-
-Liest `SUPABASE_URL` und den Service-Schlüssel aus der Umgebung. Prüft `scene.json` vor dem Hochladen. Die Szene erscheint
-erst, wenn alle Dateien oben sind.
+Ungültige oder abgelaufene Marke: 401. Fremde Mannschaft: 404. Fertige Szenen legt der Betreiber direkt auf dem Server an.
