@@ -103,8 +103,8 @@ interface EntryContext {
 }
 
 export function fixtureResult(row: Pick<CalendarFixtureRow, 'is_home' | 'home_score' | 'away_score'>): string {
-  if (row.home_score === null || row.away_score === null) return ''
-  return fixtureScore({ is_home: row.is_home ?? true, home_score: row.home_score, away_score: row.away_score })
+  if (row.is_home === null || row.home_score === null || row.away_score === null) return ''
+  return fixtureScore({ is_home: row.is_home, home_score: row.home_score, away_score: row.away_score })
 }
 
 export function fixtureEntry(row: CalendarFixtureRow, { timeZone, posts, groupName }: EntryContext): CalendarEntry {

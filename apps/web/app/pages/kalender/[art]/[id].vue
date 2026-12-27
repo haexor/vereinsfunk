@@ -38,6 +38,8 @@ const facts = computed(() => {
   return [
     ['Stand', { cancelled: 'Abgesagt', postponed: 'Verschoben' }[row.status as string]],
     ['Für', group.value],
+    // Ist offen, wer zuhause spielte, sagt nur die Reihenfolge, wessen Tore es sind.
+    ['Ergebnis (Heim:Gast)', art === 'spiel' && row.is_home === null && row.home_score !== null && row.away_score !== null ? `${row.home_score}:${row.away_score}` : null],
     ...(art === 'spiel' ? [['Spielort', row.is_home === null ? null : row.is_home ? 'Zuhause' : 'Auswärts'], ['Wettbewerb', row.competition]] : []),
     ['Ort', place.filter(Boolean).join(', ')],
   ].flatMap(([label, value]) => (value ? [{ label: label!, value }] : []))

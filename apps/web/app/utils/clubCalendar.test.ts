@@ -47,8 +47,8 @@ describe('Eintraege', () => {
   it('zeigt das Ergebnis aus eigener Sicht und statt des Beitrags', () => {
     const played = { status: 'played' as const, home_score: 1, away_score: 3 }
     expect(fixtureEntry(fixture({ ...played, is_home: false }), { timeZone: TZ, posts: [post()] })).toMatchObject({ state: '3:1', isResult: true, detail: 'Auswärtsspiel · Sportpark Nord' })
-    // Ohne Heim oder Auswaerts ist offen, wessen Tore vorn stehen: dann in der Reihenfolge der Quelle.
-    expect(fixtureEntry(fixture({ ...played, is_home: null }), { timeZone: TZ, posts: [] })).toMatchObject({ state: '1:3', detail: 'Sportpark Nord' })
+    // Ohne Heim oder Auswaerts ist offen, wessen Tore vorn stehen: Eine Niederlage saehe sonst wie ein Sieg aus.
+    expect(fixtureEntry(fixture({ ...played, is_home: null }), { timeZone: TZ, posts: [] })).toMatchObject({ state: '', isResult: false, detail: 'Sportpark Nord' })
   })
 
   it('sagt Absage und Verlegung zuerst', () => {
