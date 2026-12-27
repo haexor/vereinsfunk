@@ -12,6 +12,10 @@ Berechnung, Spiele und 3D-Daten gehören dem Matchspace-Dienst auf einem eigenen
 Modul und Recht und stellt eine kurz gültige Zugangsmarke aus; damit holt der Browser die Daten direkt vom Matchspace-Dienst.
 Die 3D-Daten werden beim Abspielen nachgeladen, nie als Ganzes.
 
+**Zum Start** rechnet der Rechner des Betreibers. Der Matchspace-Dienst läuft ohne GPU auf dem vorhandenen Server und liefert
+die dorthin kopierten Ergebnisse aus. Wenn das Angebot etabliert ist, ziehen Dienst und Berechnung auf einen GPU-Server
+([research.md](research.md), R3).
+
 ## Technical Context
 
 **Language/Version**: TypeScript (strict), SQL (Supabase Postgres); der Matchspace-Dienst in Python
@@ -106,7 +110,7 @@ Matchspace (eigene PRs, zuerst)
 1. In Matchspace: Format zum Nachladen, Viewer-Paket, Dienst mit unseren Szenen.
 2. In Vereinsfunk: Modul, Rechte, Zugangsmarke.
 3. Seiten und `MatchStage`.
-4. Dienst auf dem GPU-Server betreiben, Tarif freischalten, messen (Rechner und Telefon).
+4. Dienst auf dem vorhandenen Server betreiben, fertige Szenen vom Rechner dorthin kopieren, Tarif freischalten, messen (Rechner und Telefon).
 
 ## Complexity Tracking
 
