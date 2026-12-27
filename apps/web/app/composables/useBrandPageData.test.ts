@@ -244,5 +244,17 @@ describe('useBrandPageData', () => {
     page.overrides.overrideFor(DEPARTMENT).primaryColor = null
     expect(page.hasSavedBrand.value).toBe(true)
   })
-})
 
+  it('speichert beim Zuruecksetzen keinen ungespeicherten Schalter mit', async () => {
+    rows = { department_brand_profiles: [{ ...departmentRow, primary_color: '#ff0000' }] }
+    const page = setup('department')
+    await page.loadAll()
+    page.overrides.overrideFor(DEPARTMENT).allowTeamOverrides = false
+    await page.reset()
+    expect(request).toHaveBeenCalledWith(`/v1/departments/${DEPARTMENT}/brand`, {
+      method: 'PUT', body: expect.objectContaining({ allowTeamOverrides: true, primaryColor: null }),
+    })
+    expect(page.overrides.readOverride(DEPARTMENT).allowTeamOverrides).toBe(false)
+    expect(page.dirty.value).toBe(true)
+  })
+})

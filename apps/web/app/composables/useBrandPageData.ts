@@ -405,10 +405,13 @@ export function useBrandPageData({
     if (!current || current.level === 'organization') return
     const { level, id, value } = current
     const base = level === 'team' ? blankTeam() : blankDepartment()
-    const empty = { ...base, allowTeamOverrides: value.allowTeamOverrides, lockedFields: value.lockedFields }
+    // Der Schalter fuer Mannschaften gehoert nicht zur Marke: gesendet wird sein gespeicherter Stand,
+    // ein ungespeicherter bleibt im Entwurf.
+    const stored = (level === 'team' ? undefined : saved.value.departments[id]) ?? base
+    const empty = { ...base, allowTeamOverrides: stored.allowTeamOverrides, lockedFields: stored.lockedFields }
     // Auch gesperrte Felder ausdruecklich leeren: die API nimmt null immer an.
     await putProfile(level, id, empty, new Set())
-    ;(level === 'team' ? teamOverrides : departmentOverrides).value[id] = copy(empty)
+    ;(level === 'team' ? teamOverrides : departmentOverrides).value[id] = { ...copy(empty), allowTeamOverrides: value.allowTeamOverrides }
     commit({ level, id, value: empty })
   })
 
