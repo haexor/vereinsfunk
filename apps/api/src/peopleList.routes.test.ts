@@ -41,7 +41,7 @@ interface Setup { people?: Row[]; service?: Record<string, Row[]>; rolesAt?: (sc
 const manager = (): Role[] => ['organization_admin']
 const coach = (scope: PermissionScope): Role[] => (scope.teamId === TEAM_ID ? ['team_manager'] : [])
 
-async function list(query: string, setup: Setup = {}) {
+async function call(path: string, setup: Setup) {
   // Was RLS der Person zeigt, steht in people; alles andere liest die API mit Service-Rechten.
   const service: Record<string, Row[]> = {
     departments: [{ id: DEPARTMENT_ID, organization_id: ORGANIZATION_ID }, { id: OTHER_DEPARTMENT, organization_id: ORGANIZATION_ID }, { id: id(703), organization_id: OTHER_ORGANIZATION }],
@@ -61,7 +61,11 @@ async function list(query: string, setup: Setup = {}) {
     roleProvider: { rolesForScope: async (_auth, scope) => (setup.rolesAt ?? manager)(scope) },
     ...(setup.modules ? { moduleStatusProvider: { modulesForScope: async () => ({ enabled: setup.modules, locked: [] }) } as never } : {}),
   })
-  const response = await app.inject({ method: 'GET', url: `/v1/organizations/${ORGANIZATION_ID}/people?${query}`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+  return app.inject({ method: 'GET', url: `/v1/organizations/${ORGANIZATION_ID}/${path}`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+}
+
+async function list(query: string, setup: Setup = {}) {
+  const response = await call(`people?${query}`, setup)
   const body = response.json() as { items: Row[]; counts: Row; hasMore: boolean }
   return { response, body, names: response.statusCode === 200 ? body.items.map((item) => item.name) : [] }
 }
@@ -301,5 +305,36 @@ describe('GET /v1/organizations/:id/people', () => {
       expect([loose(body), invited(body)]).toEqual([['gast1@example.org'], []])
       expect(response.body).not.toContain('gast2')
     })
+  })
+})
+
+describe('GET /v1/organizations/:id/group-sizes', () => {
+  const sizes = async (setup: Setup) => {
+    const response = await call('group-sizes', setup)
+    expect(response.statusCode).toBe(200)
+    expect(response.headers['cache-control']).toBe('private, no-store')
+    return (response.json() as { sizes: { scopeId: string; people: number }[] }).sizes.map(({ scopeId, people }) => [scopeId, people])
+  }
+  const setup: Setup = {
+    people: [person(1, 'Juna Becker'), person(2, 'Alex Zimmer', { team_id: null }), person(3, 'Mia Weg', { status: 'left' }), person(4, 'Kim Ritter', { department_id: null, team_id: null }), person(5, 'Toni Vogel', { department_id: OTHER_DEPARTMENT, team_id: null, profile_id: id(20) })],
+    service: { team_memberships: [teamRole(1, id(20), 'player'), teamRole(2, id(21), 'player')], profiles: [{ id: id(21), display_name: 'Pat Helfer' }] },
+  }
+
+  it('counts the same people as the list of each group', async () => {
+    const counted = await sizes(setup)
+    expect(counted).toEqual([[ORGANIZATION_ID, 5], [DEPARTMENT_ID, 4], [OTHER_DEPARTMENT, 1], [TEAM_ID, 3], [OTHER_TEAM, 0]])
+    expect((await list(`departmentId=${DEPARTMENT_ID}&teamId=${TEAM_ID}`, setup)).body.counts.all).toBe(3)
+    expect((await list(`departmentId=${DEPARTMENT_ID}`, setup)).body.counts.all).toBe(4)
+    expect((await list('', setup)).body.counts.all).toBe(5)
+  })
+
+  it('leaves out groups whose people the person asking may not see', async () => {
+    // Verein und Abteilung enthalten die Mannschaft; ihre Listen darf eine Trainerin oeffnen, andere Gruppen nicht.
+    expect((await sizes({ ...setup, rolesAt: coach })).map(([scopeId]) => scopeId)).toEqual([ORGANIZATION_ID, DEPARTMENT_ID, TEAM_ID])
+    expect(await sizes({ ...setup, rolesAt: () => [] })).toEqual([])
+  })
+
+  it('needs a signed-in person', async () => {
+    expect((await (await startApp({})).inject({ method: 'GET', url: `/v1/organizations/${ORGANIZATION_ID}/group-sizes` })).statusCode).toBe(401)
   })
 })

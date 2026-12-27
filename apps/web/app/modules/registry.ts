@@ -292,7 +292,7 @@ export function canUsePermissionAtScope(
 
 // --- Einstellungsseite "Module" ---------------------------------------------------------------
 
-// Die drei Zustaende aus PolicyFlagToggles.vue, auf Module uebertragen:
+// Die drei Zustaende aus GroupRules.vue, auf Module uebertragen:
 //   * aktiv/geerbt: wirksam, die Ebene hat keine eigene Auswahl (own = null);
 //   * aktiv/gewaehlt: wirksam und in der eigenen Auswahl;
 //   * abgewaehlt: auf DIESER Ebene abgewaehlt -- hier wieder einschaltbar;

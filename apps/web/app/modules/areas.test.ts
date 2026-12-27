@@ -69,14 +69,15 @@ describe('areas', () => {
     const [verein] = visibleAreas(allPages.filter((page) => ['/mitglieder', '/struktur'].includes(page.to)))
     expect(verein).toMatchObject({ label: 'Verein', to: '/mitglieder' })
     expect(verein?.menu).toEqual([
-      { label: 'Mitglieder', to: '/mitglieder', pages: [{ label: 'Personen', to: '/mitglieder' }, { label: 'Struktur', to: '/struktur' }] },
+      { label: 'Mitglieder', to: '/mitglieder', pages: [{ label: 'Mitglieder', to: '/mitglieder' }] },
+      { label: 'Abteilungen', to: '/struktur', pages: [{ label: 'Abteilungen', to: '/struktur' }] },
     ])
   })
 
   it('shows the owner every area and menu entry', () => {
     expect(areasFor({ organization: ['organization_owner'] })).toEqual({
       Start: ['Start'],
-      Verein: ['Kalender', 'Mitglieder', 'Marke', 'Einstellungen'],
+      Verein: ['Kalender', 'Mitglieder', 'Abteilungen', 'Marke', 'Einstellungen'],
       'Social Media': ['Beiträge', 'Assistent', 'Auswertung', 'Einstellungen'],
       PlayerBoard: ['Übersicht', 'Trainings', 'Rangliste', 'Kader', 'Spiele', 'Einstellungen'],
     })

@@ -1,7 +1,7 @@
 import { ConnectPersonAccountRequestSchema, PeopleListQuerySchema, UuidSchema } from '@vereinsfunk/contracts'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { loadPeopleList } from '../services/peopleList.js'
+import { loadGroupSizes, loadPeopleList } from '../services/peopleList.js'
 import { loadAccountRecord } from '../services/personAccess.js'
 import { loadPersonRecord } from '../services/personRecord.js'
 import type { ApiRouteContext } from './context.js'
@@ -22,6 +22,14 @@ export function registerPeopleRoutes(app: FastifyInstance, context: ApiRouteCont
     if (result === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     if (result === 'forbidden') return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
     return reply.code(200).header('cache-control', 'private, no-store').send(result)
+  })
+
+  app.get('/v1/organizations/:id/group-sizes', async (request, reply) => {
+    if (!(await requireAuth(request, reply))) return
+    const params = z.object({ id: UuidSchema }).parse(request.params)
+    const auth = request.auth!
+    const clients = { client: supabaseClients.forUser(auth.accessToken), service: supabaseClients.forService(), roleProvider, moduleStatusProvider }
+    return reply.code(200).header('cache-control', 'private, no-store').send(await loadGroupSizes(clients, auth, params.id))
   })
 
   app.get('/v1/people/:id/record', async (request, reply) => {

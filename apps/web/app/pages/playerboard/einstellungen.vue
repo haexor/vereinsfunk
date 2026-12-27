@@ -17,7 +17,7 @@ import { replaceableState, restrictionState, settingsPatch } from '../../utils/p
 // Paket 052, PR 3: PlayerBoard-Einstellungen je Ebene. Saisonbeginn und Sichtbarkeit gibt eine
 // Ebene vor; darunter laesst sich nur abweichen, wenn sie das freigibt (eine Ebene weit).
 // Erlaubnisse (Mannschaftskategorien, oeffentliche Seite) lassen sich nach unten nur verschaerfen.
-// Zustaende geerbt / eigener Wert / gesperrt wie PolicyFlagToggles.vue.
+// Zustaende geerbt / eigener Wert / gesperrt wie GroupRules.vue.
 const api = useApiClient()
 const { levels, organizationId } = await usePlayerboardTeam()
 

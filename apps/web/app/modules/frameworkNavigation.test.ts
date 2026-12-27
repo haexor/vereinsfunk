@@ -35,12 +35,12 @@ describe('framework navigation', () => {
   })
 
   it('shows a coach the pages of the own team', () => {
-    expect(labelsFor({ team: ['team_manager'] })).toEqual(['Personen'])
+    expect(labelsFor({ team: ['team_manager'] })).toEqual(['Mitglieder'])
   })
 
   it('shows a department admin the pages of the department', () => {
     expect(labelsFor({ department: ['department_admin'] })).toEqual([
-      'Struktur', 'Personen', 'Integrationen', 'Module', 'Richtlinien',
+      'Abteilungen', 'Mitglieder', 'Integrationen', 'Module', 'Richtlinien',
     ])
   })
 
@@ -56,7 +56,7 @@ describe('framework navigation', () => {
 
   it('hides pages without a team level in a team', () => {
     expect(labelsFor({ organization: ['organization_owner'], team: ['team_manager'] }, { inTeam: true })).not.toContain('Marke')
-    expect(labelsFor({ team: ['team_manager'] }, { inTeam: true })).toEqual(['Personen'])
+    expect(labelsFor({ team: ['team_manager'] }, { inTeam: true })).toEqual(['Mitglieder'])
   })
 
   it('hides the post policies when social media is not visible', () => {

@@ -25,8 +25,8 @@ const STRUCTURE_MANAGE: readonly Permission[] = ['organization.manage', 'departm
 
 export const frameworkNavigation: readonly FrameworkNavItem[] = [
   { label: 'Marke', to: '/marke', permissions: ['brand.manage'], activeScopeOnly: true, notForTeams: true },
-  { label: 'Struktur', to: '/struktur', permissions: STRUCTURE_MANAGE },
-  { label: 'Personen', to: '/mitglieder', permissions: ['directory.read', 'member.invite'] },
+  { label: 'Abteilungen', to: '/struktur', permissions: STRUCTURE_MANAGE },
+  { label: 'Mitglieder', to: '/mitglieder', permissions: ['directory.read', 'member.invite'] },
   { label: 'Integrationen', to: '/integrationen', permissions: ['integration.manage'] },
   // Module abwaehlen darf, wer die Ebene verwaltet (POLICY_MANAGE_PERMISSION in der API).
   { label: 'Module', to: '/einstellungen/module', permissions: STRUCTURE_MANAGE },

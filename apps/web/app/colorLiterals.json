@@ -69,7 +69,6 @@
   "components/PlayerboardVeoTeamHeatmap.vue": 5,
   "components/PlayerboardVeoThirds.vue": 1,
   "components/PlayerboardVeoThirdsPitch.vue": 3,
-  "components/PolicyFlagToggles.vue": 8,
   "components/ProcessorAgreements.vue": 14,
   "components/RetentionSettingsForm.vue": 11,
   "components/SearchableSelect.vue": 8,
@@ -129,6 +128,5 @@
   "pages/profil.vue": 10,
   "pages/registrieren.vue": 5,
   "pages/stilprofile.vue": 11,
-  "pages/struktur.vue": 17,
   "pages/textbausteine.vue": 9
 }

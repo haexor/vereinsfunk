@@ -53,6 +53,9 @@ export const PeopleListResponseSchema = z.object({
 
 const GroupRefSchema = z.object({ scope: ScopeLevelSchema, scopeId: UuidSchema })
 
+/** So viele Personen zeigt die Mitgliederliste je Gruppe. Gruppen, deren Liste die anfragende Person nicht oeffnen darf, fehlen. */
+export const GroupSizesResponseSchema = z.object({ sizes: z.array(GroupRefSchema.extend({ people: z.int().min(0) })) })
+
 /** Zugang einer Person oder eines Kontos, mit den Schritten, die die anfragende Person gehen darf. */
 export const PersonAccessSchema = z.object({
   // Mindestens eine geltende Aufgabe im Verein, auch wenn sie unten fehlt, weil sie in einer fremden Gruppe liegt.
@@ -102,6 +105,7 @@ export type PersonConsentState = z.infer<typeof PersonConsentStateSchema>
 export type PeopleListQuery = z.infer<typeof PeopleListQuerySchema>
 export type PersonListItem = z.infer<typeof PersonListItemSchema>
 export type PeopleListResponse = z.infer<typeof PeopleListResponseSchema>
+export type GroupSizesResponse = z.infer<typeof GroupSizesResponseSchema>
 export type PersonAccess = z.infer<typeof PersonAccessSchema>
 export type AccountRecord = z.infer<typeof AccountRecordSchema>
 export type PersonRecord = z.infer<typeof PersonRecordSchema>

@@ -85,10 +85,12 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `GroupLogo` | Logo von Verein, Abteilung oder Mannschaft | Initialen ohne Logo, leere Kachel beim Laden | `components/GroupLogo.vue` |
 | `PageTabs` | Unterseiten eines Menüpunkts | `PageHeader` setzt sie unter den Titel, nie selbst einsetzen; der Titel ist dann der Menüpunkt; auf Detailseiten fehlen sie | `components/PageTabs.vue` |
 | `AreaMenu` | Menü des aktiven Bereichs | Spalte, auf dem Telefon eine Zeile zum Wischen | `components/AreaMenu.vue` |
-| `ListRow` | Zeile einer Liste, die zu etwas führt | Zeichen links, Titel, zweite Zeile, rechts die Aktion als Wort oder ein Zustand (Slot `action`); die ganze Zeile ist der Link, ohne `to` ist sie keiner | `components/ListRow.vue` |
+| `ListRow` | Zeile einer Liste, die zu etwas führt | Zeichen links, Titel, bei Bedarf eine zweite Zeile, rechts die Aktion als Wort oder ein Zustand (Slot `action`); die ganze Zeile ist der Link, ohne `to` ist sie keiner | `components/ListRow.vue` |
 | `ListFilterBar` | Suche und Filter über einer langen Liste | Filter sind Knöpfe mit Anzahl; der Standard-Slot erscheint nur bei laufender Suche; die Gruppe wählt man oben, nie hier; der gewählte Filter steht in der Adresse | `components/ListFilterBar.vue` |
 | `PersonConsentCard` | Einwilligung einer Person | die Überschrift ist der Stand, darunter ein Satz und nur die Schritte, die dazu passen; ohne `consent.manage` keine Knöpfe; nach dem Speichern führt „Weiter mit …“ zur nächsten offenen Person | `components/PersonConsentCard.vue` |
 | `PersonAccessCard` | Zugang einer Person oder eines Kontos | die Überschrift ist der Stand, darunter jede Aufgabe mit Ort, Frist und einem Satz; angeboten wird nur, was die API erlaubt; Entziehen, Zurückziehen und Trennen fragen vorher | `components/PersonAccessCard.vue` |
+| `GroupRules` | Regeln von Verein, Abteilung oder Mannschaft | ein Schalter je Regel (`ShadcnSwitch`) mit einem Satz, was ausgeschaltet gilt; hat eine Ebene darüber sie ausgeschaltet, steht deren Name da statt eines Schalters | `components/GroupRules.vue` |
+| `GroupNameForm` | Abteilung oder Mannschaft anlegen und umbenennen | ein Feld, Fehler darunter | `components/GroupNameForm.vue` |
 | `OpenInvitation` | Offene Einladung in einer Liste | Adresse, Aufgabe, Frist; „Noch einmal senden“ und „Zurückziehen“ | `components/OpenInvitation.vue` |
 | `PersonDetailsCard` | Angaben zu einer Person | erst lesen, dann „Bearbeiten“ in derselben Karte | `components/PersonDetailsCard.vue` |
 | `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |

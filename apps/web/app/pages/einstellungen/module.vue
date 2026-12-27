@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { ApiRequestError } from '../../utils/apiClient'
 
 // Paket 051, PR 3: welche Module auf welcher Ebene wirken. Eine Ebene kann nur abwaehlen, was oben
-// aktiv ist; die drei Zustaende folgen PolicyFlagToggles.vue (geerbt / abgewaehlt / gesperrt).
+// aktiv ist; die drei Zustaende folgen GroupRules.vue (geerbt / abgewaehlt / gesperrt).
 // Jedes Mitglied sieht die Auswahl, aendern kann nur, wer die Ebene verwalten darf (canEdit).
 const BlockingPublicationsErrorSchema = z.object({ publications: ModuleBlockingPublicationSchema.array() })
 
