@@ -4,7 +4,7 @@
 
 ## Phase 1: Matchspace-Repository (eigene Spezifikation und PRs)
 
-- [ ] T001 Figuren je Detailstufe und Bewegung in Abschnitten per HTTP-Range laden (kein neues Dateiformat)
+- [x] T001 Figuren je Detailstufe und Bewegung in Abschnitten per HTTP-Range laden (kein neues Dateiformat)
 - [ ] T002 Spielersicht, Auswahl per Klick auf die Figur, Schalter für Namen und Ballspur im Viewer ergänzen
 - [ ] T003 Viewer als Paket `packages/photoreal-viewer`; `/photoreal` benutzt es; Adressen und Zugangsmarke kommen vom Aufrufer
 - [ ] T004 Dienst `server/`: Spiele und Szenen, Range, CORS, Prüfung der Zugangsmarke

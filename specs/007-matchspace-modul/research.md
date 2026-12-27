@@ -18,7 +18,9 @@ Detailstufen), Bewegung rund 15 MB, Kompression bringt wenig.
   Minuten rund 7 GB. Sie wird in Abschnitten von wenigen Sekunden nachgeladen, mit Vorlauf. Kompakter gespeichert (je
   Knochen Drehung und Ort in 16 Bit) sind rechnerisch etwa 3,5 Mbit/s möglich.
 - **Verworfen**: auf dem Server rendern und als Video streamen. Das braucht je Zuschauer dauerhaft Rechenleistung einer GPU.
-- **Offen**: Ladezeit, Aussehen der groben Stufe und Genauigkeit der kompakten Bewegung sind nicht gemessen.
+- **Gemessen** (2026-12-27, Matchspace-Zweig `038-progressive-loading`): vor dem ersten Bild 28 bis 32 MB statt rund 310 MB;
+  bei 50 Mbit/s nach 5,8 s abspielbereit (SC-003 verlangt 5 s). Weniger ginge, indem zuerst nur die gröbste Stufe geladen wird.
+- **Offen**: Messung an Telefon und echter Grafikkarte; die kompakte Speicherung der Bewegung ist nicht gebaut.
 
 ## R3 Wo die Daten liegen
 
