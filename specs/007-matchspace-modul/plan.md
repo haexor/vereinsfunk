@@ -8,7 +8,7 @@ Namenszuordnung, Momente, Kontingent und Betreiberseiten folgen in eigenen Plän
 ## Summary
 
 Matchspace wird drittes Modul. In Vereinsfunk entstehen nur die Oberfläche und die Entscheidung, wer was sehen darf. Videos,
-Berechnung, Spiele und 3D-Daten gehören dem Matchspace-Dienst auf einem eigenen Server mit GPU. Die Vereinsfunk-API prüft
+Berechnung, Spiele und 3D-Daten gehören dem Matchspace-Dienst, nicht Vereinsfunk. Die Vereinsfunk-API prüft
 Modul und Recht und stellt eine kurz gültige Zugangsmarke aus; damit holt der Browser die Daten direkt vom Matchspace-Dienst.
 Die 3D-Daten werden beim Abspielen nachgeladen, nie als Ganzes.
 
