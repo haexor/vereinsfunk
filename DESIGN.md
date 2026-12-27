@@ -99,6 +99,12 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `IntegrationConflictList` | Offene Fragen einer Datenquelle | die Frage in Alltagssprache, beide Werte, „So lassen“ und „Nicht mehr fragen“; kein „Übernehmen“, weil die Antwort keine Daten ändert | `components/IntegrationConflictList.vue` |
 | `IntegrationRunHistory` | Verlauf einer Datenquelle | Zeitpunkt, ob nur nachgesehen oder übernommen, Ergebnis in Worten | `components/IntegrationRunHistory.vue` |
 | `IntegrationMappingRowsEditor` | Spalten einer Datei zuordnen | je Zeile Spaltenname und Feld | `components/IntegrationMappingRowsEditor.vue` |
+| `ClubAdminGate` | Seite nur für die Vereinsleitung | ein Satz statt der Seite beim Laden, ohne Recht und nach einem Ladefehler | `components/ClubAdminGate.vue` |
+| `LegalOrganizationProfileForm` | Angaben im Impressum | drei Gruppen (Verein, Anschrift und Kontakt, Register), ein „Speichern“; die Freigabe ist ein eigener Schalter | `components/LegalOrganizationProfileForm.vue` |
+| `RetentionSettingsForm` | Löschfristen | je Frist ein Feld mit den Grenzen darunter | `components/RetentionSettingsForm.vue` |
+| `ProcessingRecordForm` | Verarbeitung anlegen und bearbeiten | dieselben Felder für beides | `components/ProcessingRecordForm.vue` |
+| `ProcessorAgreements` | Dienstleister mit Vertrag | Liste, Formular erst auf „Dienstleister hinzufügen“ | `components/ProcessorAgreements.vue` |
+| `LegalAuditChain` | Änderungsprotokoll prüfen | „Jetzt prüfen“ und „Versiegeln“, das Ergebnis in einem Satz | `components/LegalAuditChain.vue` |
 | `GroupNameForm` | Abteilung oder Mannschaft anlegen und umbenennen | ein Feld, Fehler darunter | `components/GroupNameForm.vue` |
 | `OpenInvitation` | Offene Einladung in einer Liste | Adresse, Aufgabe, Frist; „Noch einmal senden“ und „Zurückziehen“ | `components/OpenInvitation.vue` |
 | `PersonDetailsCard` | Angaben zu einer Person | erst lesen, dann „Bearbeiten“ in derselben Karte | `components/PersonDetailsCard.vue` |

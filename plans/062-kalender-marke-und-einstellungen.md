@@ -149,6 +149,11 @@ Abweichungen bei der Umsetzung:
 
 Prüfung: jede Art von Anfrage lässt sich von Anfang bis Ende bearbeiten; Löschen ohne vorherige Ansicht ist nicht möglich; die Aufgabe auf der Startseite führt zum richtigen Feld; Impressum bleibt ohne Freigabe „nicht gefunden“.
 
+Abweichungen bei der Umsetzung:
+
+- Eine Anfrage lässt sich nur beim Eintragen mit einer Person verknüpfen. Ohne Verknüpfung bietet ihre Seite weder Datei noch Löschen an.
+- „Aufbewahrung“ sieht erst auf Knopfdruck nach, was fällig ist. In der Übersicht steht deshalb keine Anzahl.
+
 ## Betrieb und Wiederherstellung
 
 - **Migrationen und RLS:** keine neue exponierte Tabelle, keine neuen Rechte; `team_manager` bekommt zwei vorhandene dazu. PR 2 braucht voraussichtlich eine Spalte für den Schlüssel gegen doppeltes Anlegen, eindeutig je Verein. pgTAP prüft weiter, dass der Browser nicht schreiben darf.

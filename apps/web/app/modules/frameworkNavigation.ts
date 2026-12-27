@@ -29,8 +29,8 @@ export const frameworkNavigation: readonly FrameworkNavItem[] = [
   // Richtlinien fuer Beitraege (Themen, Hashtags, Freigaben) -- fachlich Social Media (Plan 051).
   { label: 'Richtlinien', to: '/einstellungen', permissions: STRUCTURE_MANAGE, module: 'social_media' },
   { label: 'Tarif', to: '/einstellungen/tarif', permissions: ['billing.manage', 'organization.manage'], organizationOnly: true },
-  { label: 'Recht & Datenschutz', to: '/einstellungen/recht', permissions: ['organization.manage'], organizationOnly: true },
-  { label: 'Betroffenenanfragen', to: '/datenschutz/anfragen', permissions: ['organization.manage'], organizationOnly: true },
+  { label: 'Impressum', to: '/einstellungen/impressum', permissions: ['organization.manage'], organizationOnly: true },
+  { label: 'Datenschutz', to: '/einstellungen/datenschutz', permissions: ['organization.manage'], organizationOnly: true },
 ]
 
 /** Die Eintraege, die die Person im aktuellen Arbeitsbereich sinnvoll nutzen kann. */

@@ -57,8 +57,8 @@ describe('setupTasks', () => {
   const open = { hasLogo: false, hasResponsiblePerson: false, completedSteps: [] }
 
   it('lists only what is still missing, at club level', () => {
-    expect(setupTasks(CLUB, open).map((task) => task.to)).toEqual(['/marke', '/einstellungen/recht'])
-    expect(setupTasks(CLUB, { ...open, hasLogo: true }).map((task) => task.to)).toEqual(['/einstellungen/recht'])
+    expect(setupTasks(CLUB, open).map((task) => task.to)).toEqual(['/marke', '/einstellungen/impressum'])
+    expect(setupTasks(CLUB, { ...open, hasLogo: true }).map((task) => task.to)).toEqual(['/einstellungen/impressum'])
     expect(setupTasks(CLUB, { ...open, completedSteps: ['branding', 'responsible_person'] })).toEqual([])
     expect(setupTasks(CLUB, open)[0]!.scope).toEqual({ organizationId: 'verein', departmentId: null, teamId: null })
   })

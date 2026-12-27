@@ -61,7 +61,7 @@ describe('Person mit Einwilligung und Angaben', () => {
 
 describe('Betroffenenanfragen', () => {
   it('setzt das Eingangsdatum einer Betroffenenanfrage auf den heutigen Tag in der Vereinszeitzone', () => {
-    const page = read('./datenschutz/anfragen.vue')
+    const page = read('./einstellungen/datenschutz/anfragen/neu.vue')
 
     // toISOString() ist UTC: zwischen 0 und 2 Uhr deutscher Zeit stand dort der Vortag.
     expect(page).not.toContain('new Date().toISOString().slice(0, 10)')

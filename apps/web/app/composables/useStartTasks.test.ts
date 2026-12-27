@@ -57,7 +57,7 @@ describe('useStartTasks', () => {
 
   it('asks for missing setup steps only where the person manages the club', async () => {
     const { tasks } = await load([club(A, 'Nord', ['organization_owner']), club(B, 'Süd', ['viewer'])])
-    expect(tasks.value.filter((task) => task.area === 'Verein').map((task) => [task.groupName, task.to])).toEqual([['Nord', '/marke'], ['Nord', '/einstellungen/recht']])
+    expect(tasks.value.filter((task) => task.area === 'Verein').map((task) => [task.groupName, task.to])).toEqual([['Nord', '/marke'], ['Nord', '/einstellungen/impressum']])
     expect(request.mock.calls.filter(([path]) => path === '/v1/onboarding')).toHaveLength(1)
   })
 
@@ -65,7 +65,7 @@ describe('useStartTasks', () => {
     onboarding = () => { throw new ApiRequestError('not_found', 404) }
     logo = POST
     const { tasks, failed } = await load([club(A, 'Nord', ['organization_owner'])])
-    expect(tasks.value.map((task) => task.to)).toContain('/einstellungen/recht')
+    expect(tasks.value.map((task) => task.to)).toContain('/einstellungen/impressum')
     expect(failed.value).toBe(false)
   })
 

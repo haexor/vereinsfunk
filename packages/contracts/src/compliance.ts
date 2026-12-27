@@ -64,13 +64,16 @@ export const DataSubjectRequestSchema = z.object({
 // dass es einen Loeschweg fuer die Zeile gibt. 2020-01-01 liegt deutlich vor der ersten Zeile
 // dieses Projekts; "heute" schliesst ein Eingangsdatum in der Zukunft aus.
 const DATA_SUBJECT_REQUEST_RECEIVED_AT_MIN = '2020-01-01'
+// Heute ist, was irgendwo schon begonnen hat (UTC+14): die Oberflaeche schickt den Kalendertag des
+// Vereins, und der ist dem UTC-Datum nach Mitternacht einen Tag voraus.
+const latestToday = () => new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10)
 export const CreateDataSubjectRequestRequestSchema = z.object({
   kind: DataSubjectRequestKindSchema,
   subjectKind: DataSubjectRequestSubjectKindSchema,
   directoryPersonId: UuidSchema.nullable().optional(),
   subjectLabel: z.string().trim().min(1).max(200),
   receivedAt: z.iso.date().refine(
-    (value) => value >= DATA_SUBJECT_REQUEST_RECEIVED_AT_MIN && value <= new Date().toISOString().slice(0, 10),
+    (value) => value >= DATA_SUBJECT_REQUEST_RECEIVED_AT_MIN && value <= latestToday(),
     { message: `receivedAt must be between ${DATA_SUBJECT_REQUEST_RECEIVED_AT_MIN} and today` },
   ),
 })

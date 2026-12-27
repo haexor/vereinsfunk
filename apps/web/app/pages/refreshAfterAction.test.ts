@@ -26,9 +26,9 @@ describe('Aktualisierung nach einer Aktion', () => {
   })
 
   it('meldet einen ausgefuehrten Loeschlauf nicht als fehlgeschlagen, wenn nur die Loeschliste scheitert', () => {
-    const page = readFileSync(join(PAGES_DIR, 'einstellungen/recht.vue'), 'utf8')
+    const page = readFileSync(join(PAGES_DIR, 'einstellungen/datenschutz/aufbewahrung.vue'), 'utf8')
 
-    expect(page).toContain('runWasDry.value = dryRun\n    ran = true')
-    expect(page).toContain("runError.value = ran ? 'Der Lauf wurde ausgeführt, die Löschliste konnte aber nicht aktualisiert werden.")
+    expect(page).toContain('RunRetentionResponseSchema)\n    ran = true')
+    expect(page).toContain("errorMessage.value = ran ? 'Gelöscht wurde, die Liste darunter konnte aber nicht aktualisiert werden.")
   })
 })
