@@ -19,7 +19,10 @@ watch(() => props.groups, (groups) => {
 }, { immediate: true })
 
 const path = computed(() => (props.kind === 'spiel' ? 'fixtures' : 'club-events'))
-const isComplete = computed(() => Boolean(form.group && form.name.trim() && (props.kind === 'spiel' || form.date)) && (form.ownScore === '') === (form.opponentScore === ''))
+const halfScore = computed(() => (form.ownScore === '') !== (form.opponentScore === ''))
+// Mit Datum, oder solange schon ein Ergebnis dasteht: ein geloeschtes Datum verwirft es nicht.
+const showsScore = computed(() => props.kind === 'spiel' && props.entryId !== null && Boolean(form.date || form.ownScore !== '' || form.opponentScore !== ''))
+const isComplete = computed(() => Boolean(form.group && form.name.trim() && (props.kind === 'spiel' || form.date)) && !halfScore.value)
 
 async function save() {
   saving.value = true
@@ -65,10 +68,11 @@ const sides = [{ value: 'home', label: 'Zuhause' }, { value: 'away', label: 'Aus
         <input v-model="form.lastDate" type="date" :min="form.date" :class="fieldClass" />
       </label>
     </div>
-    <fieldset v-if="kind === 'spiel' && entryId && form.date" class="grid grid-cols-2 gap-4">
+    <fieldset v-if="showsScore" class="grid grid-cols-2 gap-4">
       <legend class="mb-1 text-sm font-semibold">Ergebnis, falls gespielt</legend>
-      <label><span class="mb-1 block text-xs text-muted-foreground">Wir</span><input v-model="form.ownScore" type="number" min="0" max="999" inputmode="numeric" :class="fieldClass" /></label>
-      <label><span class="mb-1 block text-xs text-muted-foreground">Gegner</span><input v-model="form.opponentScore" type="number" min="0" max="999" inputmode="numeric" :class="fieldClass" /></label>
+      <label><span class="mb-1 block text-xs text-muted-foreground">{{ form.side ? 'Wir' : 'Heim' }}</span><input v-model="form.ownScore" type="number" min="0" max="999" inputmode="numeric" :class="fieldClass" /></label>
+      <label><span class="mb-1 block text-xs text-muted-foreground">{{ form.side ? 'Gegner' : 'Gast' }}</span><input v-model="form.opponentScore" type="number" min="0" max="999" inputmode="numeric" :class="fieldClass" /></label>
+      <p v-if="halfScore" class="col-span-2 text-sm text-warning">Trage beide Tore ein oder keines.</p>
     </fieldset>
     <slot />
     <p class="text-xs text-muted-foreground">Alle Mitglieder eures Vereins sehen den Eintrag.</p>

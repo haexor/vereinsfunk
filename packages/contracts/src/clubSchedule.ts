@@ -104,7 +104,8 @@ export const FixtureEntrySchema = z.object({
   departmentId: UuidSchema,
   teamId: UuidSchema.nullable(),
   opponentName: z.string().trim().min(1).max(200),
-  isHome: z.boolean(),
+  // null: offen, wer zuhause spielt (aus einer entfernten Quelle). Dann zaehlen die Tore wie dort.
+  isHome: z.boolean().nullable(),
   venueName: EntryPlaceSchema,
   date: EntryDateSchema.nullable(),
   time: EntryTimeSchema.nullable(),

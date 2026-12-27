@@ -99,4 +99,22 @@ begin
 end;
 $$;
 
+-- Der letzte Tag, "ganztaegig" und eine nachgetragene Anstosszeit sind ebenfalls Aenderungen.
+drop trigger invalidate_approval_after_fixture_change on public.fixtures;
+create trigger invalidate_approval_after_fixture_change after update on public.fixtures
+  for each row when (
+    old.kickoff_at is distinct from new.kickoff_at or old.kickoff_time_confirmed is distinct from new.kickoff_time_confirmed
+    or old.opponent_name is distinct from new.opponent_name or old.is_home is distinct from new.is_home
+    or old.venue_name is distinct from new.venue_name or old.status is distinct from new.status
+    or old.home_score is distinct from new.home_score or old.away_score is distinct from new.away_score
+  )
+  execute function public.invalidate_approvals_for_fixture_change();
+drop trigger invalidate_approval_after_club_event_change on public.club_events;
+create trigger invalidate_approval_after_club_event_change after update on public.club_events
+  for each row when (
+    old.starts_at is distinct from new.starts_at or old.ends_at is distinct from new.ends_at
+    or old.all_day is distinct from new.all_day or old.location_name is distinct from new.location_name
+    or old.title is distinct from new.title or old.status is distinct from new.status
+  )
+  execute function public.invalidate_approvals_for_club_event_change();
 commit;

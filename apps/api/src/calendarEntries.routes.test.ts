@@ -145,6 +145,39 @@ describe('Spiele und Termine von Hand', () => {
     expect(db.tables.fixtures).toEqual([fixtureRow({ source_id: id(50) })])
   })
 
+  it('keeps a cancelled match cancelled when it is corrected', async () => {
+    const { send } = await server({ fixtures: [fixtureRow({ status: 'cancelled', home_score: 1, away_score: 3 })] })
+    expect((await send('PATCH', `/v1/fixtures/${id(1)}`, match({ ownScore: 3, opponentScore: 1, venueName: 'Platz 2' }))).json()).toMatchObject({ status: 'cancelled', venueName: 'Platz 2' })
+  })
+
+  it('keeps an unknown home side unknown, with the goals in the order of the source', async () => {
+    const { send } = await server({ fixtures: [fixtureRow({ is_home: null, status: 'played', home_score: 1, away_score: 3 })] })
+    expect((await send('PATCH', `/v1/fixtures/${id(1)}`, match({ isHome: null, ownScore: 1, opponentScore: 3 }))).json()).toMatchObject({ isHome: null, homeScore: 1, awayScore: 3 })
+  })
+
+  it('moves the end of a date along with its start', async () => {
+    const { db, send } = await server({ club_events: [eventRow()] })
+    await send('PATCH', `/v1/club-events/${id(2)}`, event({ date: '2027-03-11', time: '19:00' }))
+    expect(db.tables.club_events![0]).toMatchObject({ starts_at: '2027-03-11T18:00:00.000Z', ends_at: '2027-03-11T20:00:00.000Z' })
+  })
+
+  it('does not move an entry with posts or an analysis to another group', async () => {
+    const seed = { fixtures: [fixtureRow({ team_id: TEAM_ID })], playerboard_veo_matches: [{ organization_id: ORGANIZATION_ID, fixture_id: id(1) }] }
+    const db = database(seed)
+    const app = await startApp({ supabaseClients: { forUser: () => db.client, forService: () => db.client }, roleProvider: { rolesForScope: async () => ['department_admin'] } })
+    const response = await app.inject({ method: 'PATCH', url: `/v1/fixtures/${id(1)}`, payload: match({ teamId: OTHER_TEAM }), headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+    expect([response.statusCode, response.json().error]).toEqual([409, 'group_locked'])
+    expect(db.tables.fixtures![0]!.team_id).toBe(TEAM_ID)
+  })
+
+  it('does not pretend to save a second attempt that says something else', async () => {
+    const { db, send } = await server()
+    await send('POST', FIXTURES, match())
+    const changed = await send('POST', FIXTURES, match({ time: '15:00' }))
+    expect([changed.statusCode, changed.json().error]).toEqual([409, 'already_saved'])
+    expect(db.tables.fixtures).toHaveLength(1)
+  })
+
   it('deletes only what nothing refers to', async () => {
     for (const table of ['composition_sessions', 'submissions', 'playerboard_veo_matches']) {
       const { db, send } = await server({ fixtures: [fixtureRow()], [table]: [{ organization_id: ORGANIZATION_ID, fixture_id: id(1) }] })

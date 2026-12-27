@@ -57,10 +57,22 @@ describe('formFromOccasion', () => {
   })
 })
 
+describe('Spiel mit offenem Spielort oder ohne Datum', () => {
+  const row = { id: 'f', department_id: 'fussball', team_id: null, opponent_name: 'TuS', own_team_label: null, kickoff_at: null, kickoff_time_confirmed: true, venue_name: null, is_home: null, status: 'played' as const, home_score: 1, away_score: 3 }
+
+  it('erfindet kein Heimspiel und behaelt das Ergebnis', () => {
+    const form = formFromOccasion('spiel', row, 'Europe/Berlin')
+    expect(form).toMatchObject({ side: '', ownScore: '1', opponentScore: '3' })
+    expect(entryBody('spiel', form)).toMatchObject({ isHome: null, date: null, ownScore: 1, opponentScore: 3 })
+  })
+})
+
 describe('entryErrorText', () => {
   it('says why it did not work', () => {
     expect(entryErrorText(new ApiRequestError('entry_in_use', 409))).toContain('stattdessen ab')
     expect(entryErrorText(new ApiRequestError('managed_by_source', 409))).toContain('Datenquelle')
+    expect(entryErrorText(new ApiRequestError('group_locked', 409))).toContain('Gruppe')
+    expect(entryErrorText(new ApiRequestError('already_saved', 409))).toContain('schon gespeichert')
     expect(entryErrorText(new ApiRequestError('forbidden', 403))).toContain('Berechtigung')
     expect(entryErrorText(new Error('offline'))).toContain('noch einmal')
   })

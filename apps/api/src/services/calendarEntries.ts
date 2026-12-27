@@ -34,16 +34,18 @@ function instant(date: string, time: string | null, timeZone: string): string {
   return resolved.iso
 }
 
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000)
 const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
 function fixtureRow(input: FixtureEntryInput, current: Row | null, timeZone: string): Row {
-  const homeScore = input.isHome ? input.ownScore : input.opponentScore
-  const awayScore = input.isHome ? input.opponentScore : input.ownScore
+  const homeScore = input.isHome === false ? input.opponentScore : input.ownScore
+  const awayScore = input.isHome === false ? input.ownScore : input.opponentScore
   const stored = current?.kickoff_at ? localParts(current.kickoff_at, timeZone) : null
   const storedTime = stored && current!.kickoff_time_confirmed ? stored.time : null
   // Unveraendert bleibt unveraendert: eine Quelle oder ein Vorschlag soll keine Aenderung sehen.
   const kickoffUnchanged = current !== null && (stored?.date ?? null) === input.date && storedTime === input.time
-  const status = homeScore !== null ? 'played' : !current || current.status === 'played' ? 'scheduled' : current.status
+  // Abgesagt bleibt abgesagt: zurueck geht es nur ueber "Findet doch statt".
+  const status = current?.status === 'cancelled' ? 'cancelled' : homeScore !== null ? 'played' : !current || current.status === 'played' ? 'scheduled' : current.status
   return {
     department_id: input.departmentId, team_id: input.teamId, opponent_name: input.opponentName, is_home: input.isHome, venue_name: input.venueName,
     ...(kickoffUnchanged ? {} : { kickoff_at: input.date ? instant(input.date, input.time, timeZone) : null, kickoff_time_confirmed: !input.date || input.time !== null }),
@@ -61,7 +63,14 @@ function clubEventRow(input: ClubEventEntryInput, current: Row | null, timeZone:
     const lastDate = end > start.date ? end : null
     const time = current.all_day ? null : start.time
     // Das Formular kennt keine Uhrzeit des Endes: unveraendert bleibt sie stehen.
-    if (start.date === input.date && time === input.time && lastDate === (input.lastDate && input.lastDate > input.date ? input.lastDate : null)) return group
+    const nextLastDate = input.lastDate && input.lastDate > input.date ? input.lastDate : null
+    if (start.date === input.date && time === input.time && lastDate === nextLastDate) return group
+    // Gleich viele Tage mit Uhrzeit: der Termin behaelt seine Dauer.
+    if (current.ends_at && time !== null && input.time !== null && daysBetween(start.date, lastDate ?? start.date) === daysBetween(input.date, nextLastDate ?? input.date)) {
+      const startsAt = instant(input.date, input.time, timeZone)
+      const duration = Date.parse(current.ends_at as string) - Date.parse(current.starts_at as string)
+      return { ...group, starts_at: startsAt, ends_at: new Date(Date.parse(startsAt) + duration).toISOString(), all_day: false }
+    }
   }
   const lastDate = input.lastDate && input.lastDate > input.date ? input.lastDate : null
   return {
@@ -70,6 +79,15 @@ function clubEventRow(input: ClubEventEntryInput, current: Row | null, timeZone:
     ends_at: lastDate ? instant(input.time === null ? nextDay(lastDate) : lastDate, input.time, timeZone) : null,
     all_day: input.time === null,
   }
+}
+
+/** Steht in der Zeile, was dieser zweite Versuch auch sagt? Zeitpunkte schreibt die Datenbank anders. */
+export function sameEntry(row: Row, sent: Row): boolean {
+  return Object.entries(sent).every(([column, value]) => {
+    if (column === 'result_recorded_at') return true
+    const stored = row[column] ?? null
+    return column.endsWith('_at') && stored !== null && value !== null ? Date.parse(stored as string) === Date.parse(value as string) : stored === value
+  })
 }
 
 export const FIXTURE_ENTRIES: EntryKind<FixtureEntryInput> = {

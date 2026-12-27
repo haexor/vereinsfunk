@@ -59,7 +59,7 @@ export function useClubCalendar({ organizationId, departmentId, teamId, organiza
     }
     const [dated, open, clubEvents, planned] = await Promise.all([
       allRows((start, end) => fixtures().gte('kickoff_at', from).lt('kickoff_at', to).order('kickoff_at').order('id').range(start, end).throwOnError()),
-      allRows((start, end) => fixtures().is('kickoff_at', null).in('status', ['scheduled', 'postponed', 'unknown']).order('id').range(start, end).throwOnError()),
+      allRows((start, end) => fixtures().is('kickoff_at', null).in('status', ['scheduled', 'postponed', 'unknown', 'cancelled']).order('id').range(start, end).throwOnError()),
       allRows((start, end) => events().order('starts_at').order('id').range(start, end).throwOnError()),
       withPosts.value ? allRows((start, end) => posts().order('scheduled_for').order('id').range(start, end).throwOnError()) : [],
     ])

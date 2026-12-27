@@ -1,7 +1,7 @@
 import { EntryCancellationSchema, UuidSchema } from '@vereinsfunk/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { CLUB_EVENT_ENTRIES, FIXTURE_ENTRIES, type EntryKind } from '../services/calendarEntries.js'
+import { CLUB_EVENT_ENTRIES, FIXTURE_ENTRIES, sameEntry, type EntryKind } from '../services/calendarEntries.js'
 import { toPermissionScope } from '../services/scopeAuthorization.js'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
@@ -45,8 +45,9 @@ function register<Input extends { departmentId: string | null; teamId: string | 
     const input = kind.schema.parse(request.body)
     if (!(await allowed(request, reply, organizationId, input))) return
     const service = supabaseClients.forService()
+    const values = kind.toRow(input, null, await timeZoneOf(organizationId))
     const created = await service.from(kind.table)
-      .insert({ ...kind.toRow(input, null, await timeZoneOf(organizationId)), organization_id: organizationId, created_by: request.auth!.userId, idempotency_key: key.data })
+      .insert({ ...values, organization_id: organizationId, created_by: request.auth!.userId, idempotency_key: key.data })
       .select(kind.columns).single()
     if (created.error) {
       if (isUnknownGroup(created.error)) return reject(request, reply, 404, 'not_found')
@@ -55,6 +56,8 @@ function register<Input extends { departmentId: string | null; teamId: string | 
       const existing = await service.from(kind.table).select(kind.columns).eq('organization_id', organizationId).eq('idempotency_key', key.data).eq('created_by', request.auth!.userId).maybeSingle()
       if (existing.error) throw existing.error
       if (!existing.data) return reject(request, reply, 409, 'idempotency_key_reused')
+      // Zwischen den Versuchen geaendert: nicht so tun, als waere das gespeichert.
+      if (!sameEntry(existing.data as unknown as Row, values)) return reject(request, reply, 409, 'already_saved')
       return reply.code(200).send(kind.map(existing.data as unknown as Row))
     }
     const row = created.data as unknown as Row
@@ -75,6 +78,15 @@ function register<Input extends { departmentId: string | null; teamId: string | 
     return row
   }
 
+  async function isReferenced(row: Row): Promise<boolean> {
+    for (const { table, column } of kind.references) {
+      const found = await supabaseClients.forService().from(table).select(column).eq('organization_id', row.organization_id as string).eq(column, row.id as string).limit(1)
+      if (found.error) throw found.error
+      if (found.data.length > 0) return true
+    }
+    return false
+  }
+
   app.patch(`/v1/${kind.path}/:id`, async (request, reply) => {
     const current = await editable(request, reply)
     if (!current) return reply
@@ -87,6 +99,9 @@ function register<Input extends { departmentId: string | null; teamId: string | 
       const input = kind.schema.parse(request.body)
       // Beim Verschieben braucht es das Recht auch in der neuen Gruppe.
       if (!(await allowed(request, reply, organizationId, input))) return reply
+      // Beitraege und Auswertung blieben sonst in der alten Gruppe zurueck.
+      const moves = input.departmentId !== current.department_id || input.teamId !== current.team_id
+      if (moves && await isReferenced(current)) return reject(request, reply, 409, 'group_locked')
       patch = kind.toRow(input, current, await timeZoneOf(organizationId))
     }
     // source_id in der Schreibabfrage: ein gleichzeitiger Abgleich kommt nicht dazwischen.
@@ -104,13 +119,8 @@ function register<Input extends { departmentId: string | null; teamId: string | 
   app.delete(`/v1/${kind.path}/:id`, async (request, reply) => {
     const current = await editable(request, reply)
     if (!current) return reply
-    const service = supabaseClients.forService()
-    for (const { table, column } of kind.references) {
-      const found = await service.from(table).select(column).eq('organization_id', current.organization_id as string).eq(column, current.id as string).limit(1)
-      if (found.error) throw found.error
-      if (found.data.length > 0) return reject(request, reply, 409, 'entry_in_use')
-    }
-    const deleted = await service.from(kind.table).delete().eq('id', current.id as string).is('source_id', null).select('id')
+    if (await isReferenced(current)) return reject(request, reply, 409, 'entry_in_use')
+    const deleted = await supabaseClients.forService().from(kind.table).delete().eq('id', current.id as string).is('source_id', null).select('id')
     if (deleted.error) throw deleted.error
     if (deleted.data.length === 0) return reject(request, reply, 409, 'managed_by_source')
     await audit(request, 'deleted', current)

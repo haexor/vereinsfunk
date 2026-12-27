@@ -18,7 +18,8 @@ export interface EntryForm {
   date: string
   lastDate: string
   time: string
-  side: 'home' | 'away'
+  // '': offen, wer zuhause spielt.
+  side: 'home' | 'away' | ''
   ownScore: string
   opponentScore: string
 }
@@ -67,9 +68,9 @@ export function entryBody(kind: EntryKind, form: EntryForm) {
   if (kind === 'termin') {
     return { ...group, title: form.name.trim(), locationName: place, date: form.date, lastDate: form.lastDate > form.date ? form.lastDate : null, time: form.time || null }
   }
-  const score = (value: string) => (form.date && value !== '' ? Number(value) : null)
+  const score = (value: string) => (value !== '' ? Number(value) : null)
   return {
-    ...group, opponentName: form.name.trim(), isHome: form.side === 'home', venueName: place,
+    ...group, opponentName: form.name.trim(), isHome: form.side === '' ? null : form.side === 'home', venueName: place,
     date: form.date || null, time: form.date ? form.time || null : null,
     ownScore: score(form.ownScore), opponentScore: score(form.opponentScore),
   }
@@ -87,20 +88,21 @@ export function formFromOccasion(kind: EntryKind, row: CalendarFixtureRow | Cale
     return { ...emptyForm(group, date), name: event.title, place: event.location_name ?? '', lastDate: end > date ? end : '', time: event.all_day ? '' : timeOf(event.starts_at, timeZone) }
   }
   const fixture = row as CalendarFixtureRow
-  const isHome = fixture.is_home ?? true
-  const own = isHome ? fixture.home_score : fixture.away_score
-  const opponent = isHome ? fixture.away_score : fixture.home_score
+  const own = fixture.is_home === false ? fixture.away_score : fixture.home_score
+  const opponent = fixture.is_home === false ? fixture.home_score : fixture.away_score
   return {
     ...emptyForm(group, fixture.kickoff_at ? localDateKey(new Date(fixture.kickoff_at), timeZone) : ''),
     name: fixture.opponent_name ?? '', place: fixture.venue_name ?? '',
     time: fixture.kickoff_at && fixture.kickoff_time_confirmed ? timeOf(fixture.kickoff_at, timeZone) : '',
-    side: isHome ? 'home' : 'away', ownScore: own?.toString() ?? '', opponentScore: opponent?.toString() ?? '',
+    side: fixture.is_home === null ? '' : fixture.is_home ? 'home' : 'away', ownScore: own?.toString() ?? '', opponentScore: opponent?.toString() ?? '',
   }
 }
 
 export function entryErrorText(error: unknown): string {
   const code = error instanceof ApiRequestError ? error.code : ''
   if (code === 'entry_in_use') return 'Dazu gibt es schon Beiträge oder eine Auswertung. Sage den Eintrag stattdessen ab.'
+  if (code === 'group_locked') return 'Dazu gibt es schon Beiträge oder eine Auswertung. Die Gruppe lässt sich nicht mehr ändern.'
+  if (code === 'already_saved') return 'Der Eintrag wurde beim ersten Versuch schon gespeichert. Öffne ihn im Kalender und ändere ihn dort.'
   if (code === 'managed_by_source') return 'Dieser Eintrag kommt aus einer Datenquelle und wird dort geändert.'
   if (error instanceof ApiRequestError && error.statusCode === 403) return 'Dafür fehlt dir die Berechtigung in dieser Gruppe.'
   return 'Das hat nicht geklappt. Bitte versuche es noch einmal.'

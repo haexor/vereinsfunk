@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 set local role postgres;
 
@@ -54,7 +54,21 @@ update public.fixtures set opponent_name = 'SC' where id = '7a000000-2000-4000-8
 select is((select count(*)::integer from public.approval_requests where organization_id = '7a000000-1000-4000-8000-000000000001' and invalidated_at is null), 0,
   'changing the match invalidates the approval of a workshop post');
 
--- 4-8: die Trainerin nur in der eigenen Mannschaft, und auch dort nie direkt aus dem Browser.
+-- 4-5: auch der letzte Tag eines Termins und eine nachgetragene Anstosszeit sind Aenderungen.
+insert into public.club_events (id, organization_id, title, starts_at, ends_at, all_day) values
+  ('7a000000-3000-4000-8000-000000000001', '7a000000-1000-4000-8000-000000000001', 'Camp', '2027-03-26T23:00:00Z', '2027-03-29T22:00:00Z', true);
+update public.composition_sessions set fixture_id = null, club_event_id = '7a000000-3000-4000-8000-000000000001' where organization_id = '7a000000-1000-4000-8000-000000000001';
+update public.approval_requests set invalidated_at = null where organization_id = '7a000000-1000-4000-8000-000000000001';
+update public.club_events set ends_at = '2027-03-30T22:00:00Z' where id = '7a000000-3000-4000-8000-000000000001';
+select is((select count(*)::integer from public.approval_requests where organization_id = '7a000000-1000-4000-8000-000000000001' and invalidated_at is null), 0,
+  'changing the last day invalidates the approval');
+update public.composition_sessions set club_event_id = null, fixture_id = '7a000000-2000-4000-8000-000000000001' where organization_id = '7a000000-1000-4000-8000-000000000001';
+update public.approval_requests set invalidated_at = null where organization_id = '7a000000-1000-4000-8000-000000000001';
+update public.fixtures set kickoff_time_confirmed = not kickoff_time_confirmed where id = '7a000000-2000-4000-8000-000000000001';
+select is((select count(*)::integer from public.approval_requests where organization_id = '7a000000-1000-4000-8000-000000000001' and invalidated_at is null), 0,
+  'confirming a kickoff time invalidates the approval');
+
+-- 6-10: die Trainerin nur in der eigenen Mannschaft, und auch dort nie direkt aus dem Browser.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '7a000000-0000-4000-8000-000000000002', true);
 select is(authz.has_team_permission('7a000000-1200-4000-8000-000000000001', 'fixture.manage'), true, 'a team manager manages the own matches');
