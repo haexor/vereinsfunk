@@ -126,6 +126,8 @@ Prüfung: fremder Verein, fremde Abteilung und fehlendes Recht werden abgelehnt;
 
 - Seite mit Vorschau, drei Wahlen für Vorgaben, Mannschaftsebene.
 
+Umsetzung: Die Homepage-Erkennung bleibt auch Abteilungen erhalten. Ungespeicherte Änderungen bleiben beim Wechsel der Gruppe stehen; beim Verlassen der Seite fragt sie nach.
+
 Prüfung: jede Kombination aus erlaubt und gesperrt für drei Ebenen; Trainer ändert nur die eigene Mannschaft; vorhandene Einzelsperren bleiben ohne Änderung erhalten; Wechsel der Gruppe verwirft nichts ohne Rückfrage; keine fremden Farben beim Laden.
 
 ### PR 4 – Datenquellen und Module

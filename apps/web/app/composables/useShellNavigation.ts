@@ -16,7 +16,7 @@ const corePages: readonly ShellPage[] = [
 ]
 const organizationOnlyRoutes = new Set(frameworkNavigation.filter((item) => item.organizationOnly).map((item) => item.to))
 const notForTeamsRoutes = new Set(
-  [...frameworkNavigation, ...appModuleOrder.flatMap((module) => appModuleRegistry[module].managementNavigation)]
+  appModuleOrder.flatMap((module) => appModuleRegistry[module].managementNavigation)
     .filter((item) => item.notForTeams).map((item) => item.to),
 )
 

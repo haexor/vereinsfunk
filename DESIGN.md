@@ -90,6 +90,8 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `CalendarDayList` | Einträge des Kalenders nach Tagen | ein Abschnitt je Tag mit `ListRow`; links die Uhrzeit, rechts Ergebnis oder Stand des Beitrags; Absagen stehen in der zweiten Zeile | `components/CalendarDayList.vue` |
 | `CalendarMonth` | Kleiner Monat zum Springen auf einen Tag | Punkt = an dem Tag steht etwas; nochmaliges Wählen zeigt wieder den ganzen Monat; nur neben der Liste ab `lg`, auf dem Handy reicht die Liste | `components/CalendarMonth.vue` |
 | `CalendarEntryForm` | Spiel oder Termin anlegen und ändern | eigene Seite; „Für“ zeigt nur Gruppen, in denen die Person eintragen darf; das Ergebnis erscheint erst beim Ändern; Löschen steht unter dem Formular, Absagen auf der Seite des Eintrags | `components/CalendarEntryForm.vue` |
+| `BrandPreview` | So sehen Beitrag und Knopf mit dem Entwurf der Marke aus | folgt jeder Änderung vor dem Speichern; am Computer neben den Feldern, am Telefon darüber | `components/BrandPreview.vue` |
+| `BrandGroupRules` | Was Gruppen darunter an der Marke ändern dürfen | ein Schalter; beim Verein darunter drei Knöpfe für Logo, Farben, Schrift | `components/BrandGroupRules.vue` |
 | `PersonConsentCard` | Einwilligung einer Person | die Überschrift ist der Stand, darunter ein Satz und nur die Schritte, die dazu passen; ohne `consent.manage` keine Knöpfe; nach dem Speichern führt „Weiter mit …“ zur nächsten offenen Person | `components/PersonConsentCard.vue` |
 | `PersonAccessCard` | Zugang einer Person oder eines Kontos | die Überschrift ist der Stand, darunter jede Aufgabe mit Ort, Frist und einem Satz; angeboten wird nur, was die API erlaubt; Entziehen, Zurückziehen und Trennen fragen vorher | `components/PersonAccessCard.vue` |
 | `GroupRules` | Regeln von Verein, Abteilung oder Mannschaft | ein Schalter je Regel (`ShadcnSwitch`) mit einem Satz, was ausgeschaltet gilt; hat eine Ebene darüber sie ausgeschaltet, steht deren Name da statt eines Schalters | `components/GroupRules.vue` |
@@ -154,7 +156,7 @@ nicht die Seite. Jede Seite muss auf dem Telefon ohne waagerechtes Scrollen bedi
 | Ort | Was abweichen darf | Warum |
 | --- | ------------------ | ----- |
 | `composables/platformLabels.ts` | Feste Farben | Markenfarben fremder Plattformen |
-| Markenvorschau in `pages/marke.vue` und `pages/onboarding/index.vue` | Farben aus Eingaben | Zeigt die Farben des Vereins |
+| Markenvorschau in `components/BrandPreview.vue` und `pages/onboarding/index.vue` | Farben aus Eingaben | Zeigt die Farben des Vereins |
 
 **Entschieden, im Code noch nicht umgesetzt.** Bestehende Stellen werden schrittweise umgestellt, neue
 halten sich sofort daran:

@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { Upload } from '@lucide/vue'
-import type { ActiveScopeLevel } from '../composables/useActiveScope'
 import type { BrandAssetRow } from '../composables/useBrandAssets'
 
-// Logo-Dateien der aktiven Ebene und die vom Verein geerbten Logos. Auswahl, Upload und Loeschen
-// fuehrt die Seite ueber useBrandAssets aus.
-defineProps<{
-  level: ActiveScopeLevel
+// Logo-Dateien der Gruppe und die von oben geerbten Logos. Auswahl, Upload und Loeschen fuehrt die
+// Seite ueber useBrandAssets aus.
+const props = defineProps<{
   ownLogoAssets: readonly BrandAssetRow[]
   selectableLogoAssets: readonly BrandAssetRow[]
   assetSignedUrls: Readonly<Record<string, string>>
@@ -23,19 +21,18 @@ const emit = defineEmits<{ upload: [event: Event]; toggle: [assetId: string]; re
 // vereinheitlicht sie auf logo_primary; diese Zuordnung hält auch wiederhergestellte Altbestände
 // verständlich.
 const LOGO_ASSET_LABEL = 'Logo'
+
+const inherited = computed(() =>
+  props.selectableLogoAssets.filter((asset) => !props.ownLogoAssets.some((own) => own.id === asset.id)))
 </script>
 
 <template>
   <section class="card p-6">
-    <h2 class="font-display text-base font-bold">Logo</h2>
-    <p class="mt-2 text-xs text-[#7a817c]">
-      Das erste hochgeladene Logo gilt sofort. Bei mehreren Dateien legt „Als Logo verwenden“ fest,
-      welche in der App und in euren Beiträgen erscheint.
-    </p>
-    <p v-if="level === 'department' && logoLocked" class="mt-4 text-sm text-muted-foreground">Euer Verein gibt das Logo vor.</p>
+    <h2 class="font-display text-lg font-bold">Logo</h2>
+    <p v-if="logoLocked" class="mt-2 text-sm text-muted-foreground">Das Logo ist vorgegeben.</p>
     <div v-else class="mt-4 flex flex-wrap gap-2">
       <label
-        class="focus-ring relative flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#dfe0d9] px-3 py-1.5 text-[11px] font-semibold"
+        class="focus-ring relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold"
       >
         <input
           type="file"
@@ -44,11 +41,11 @@ const LOGO_ASSET_LABEL = 'Logo'
           :disabled="uploading"
           @change="emit('upload', $event)"
         />
-        <Upload :size="12" /> Logo hochladen
+        <Upload :size="16" /> Logo hochladen
       </label>
     </div>
     <p v-if="ownLogoAssets.length && !activeLogoAssetId && !logoLocked" class="mt-4 text-sm font-semibold text-warning">
-      Noch kein Logo ausgewählt. Wähle eins mit „Als Logo verwenden“ und speichere die Änderungen.
+      Noch kein Logo ausgewählt. Wähle eins mit „Als Logo verwenden“ und speichere.
     </p>
     <div v-if="ownLogoAssets.length" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div
@@ -88,23 +85,20 @@ const LOGO_ASSET_LABEL = 'Logo'
     <p v-if="deleteError" class="mt-2 text-[11px] text-amber-800">
       {{ deleteError }}
     </p>
-    <div v-if="level !== 'organization' && selectableLogoAssets.length" class="mt-4">
-      <p class="text-[11px] font-semibold text-[#7b827d]">
-        Wählbar (vom Verein) — erneut
-        klicken entfernt die Auswahl
-      </p>
+    <div v-if="inherited.length && !logoLocked" class="mt-4">
+      <p class="text-sm font-semibold text-muted-foreground">Oder eins von oben nehmen</p>
       <div class="mt-2 flex flex-wrap gap-2">
         <button
-          v-for="asset in selectableLogoAssets"
+          v-for="asset in inherited"
           :key="asset.id"
           type="button"
-          class="focus-ring rounded-lg px-2 py-1 text-[10px] disabled:opacity-50"
-          :class="activeLogoAssetId === asset.id ? 'bg-primary text-white' : 'bg-[#f4f6f1]'"
+          class="focus-ring flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold"
+          :class="activeLogoAssetId === asset.id ? 'border-primary bg-primary/10' : 'border-border bg-card'"
           :aria-pressed="activeLogoAssetId === asset.id"
-          :disabled="logoLocked"
           @click="emit('toggle', asset.id)"
         >
-          {{ LOGO_ASSET_LABEL }} — {{ assetOrigin(asset) }}
+          <img v-if="assetSignedUrls[asset.id]" :src="assetSignedUrls[asset.id]" alt="" class="h-8 w-8 object-contain" />
+          {{ assetOrigin(asset) }}
         </button>
       </div>
     </div>

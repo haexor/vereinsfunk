@@ -100,7 +100,7 @@ describe('areas', () => {
 
   it('shows a coach no club settings', () => {
     const areas = areasFor({ team: ['team_manager'] }, true)
-    expect(areas.Verein).toEqual(['Kalender', 'Mitglieder'])
+    expect(areas.Verein).toEqual(['Kalender', 'Mitglieder', 'Marke'])
     expect(areas['Social Media']).toContain('Beiträge')
   })
 })

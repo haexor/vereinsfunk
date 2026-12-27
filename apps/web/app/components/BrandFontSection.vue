@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LoaderCircle, Upload } from '@lucide/vue'
-import { curatedFontPairings, type CuratedFontPairing } from '@vereinsfunk/domain'
+import { curatedFontPairings, findCuratedFont, type CuratedFontPairing } from '@vereinsfunk/domain'
 import type { ActiveScopeLevel } from '../composables/useActiveScope'
 import type { BrandAssetRow } from '../composables/useBrandAssets'
 
@@ -11,6 +11,8 @@ interface LicenseDraft { licenseHolder: string; licenseNote: string; confirmed: 
 // Lizenzbestaetigung und die Auswahl als Ueberschriften-/Fliesstext-Schrift.
 defineProps<{
   level: ActiveScopeLevel
+  // Name der Ebene darueber; leer beim Verein.
+  parentName: string
   displayFontKey: string
   uploading: boolean
   uploadError: string
@@ -34,41 +36,33 @@ const emit = defineEmits<{
 
 <template>
   <section class="card p-6">
-    <h2 class="font-display text-base font-bold">Schriften</h2>
-    <template v-if="level === 'organization'">
-      <p class="mt-2 text-xs text-[#7a817c]">
-        Kuratiertes Paar wählen oder eine eigene Schrift hochladen.
-      </p>
-      <div class="mt-4 grid gap-2 sm:grid-cols-2">
-        <label
-          v-for="pairing in curatedFontPairings"
-          :key="pairing.key"
-          class="focus-ring relative cursor-pointer rounded-xl border p-3"
-          :class="
-            displayFontKey === pairing.displayFontKey
-              ? 'border-primary bg-primary/10'
-              : 'border-[#e1e2db]'
-          "
-        >
-          <input
-            :checked="displayFontKey === pairing.displayFontKey"
-            type="radio"
-            :value="pairing.displayFontKey"
-            class="sr-only"
-            @change="emit('select-pairing', pairing)"
-          />
-          <strong class="block text-xs">{{ pairing.label }}</strong>
-        </label>
-      </div>
-    </template>
+    <h2 class="font-display text-lg font-bold">Schrift</h2>
+    <div v-if="level === 'organization'" class="mt-4 grid gap-3 sm:grid-cols-2">
+      <label
+        v-for="pairing in curatedFontPairings"
+        :key="pairing.key"
+        class="focus-ring relative flex min-h-16 cursor-pointer items-center rounded-2xl border px-4 py-3 text-lg font-bold"
+        :class="displayFontKey === pairing.displayFontKey ? 'border-primary bg-primary/10' : 'border-border bg-card'"
+        :style="{ fontFamily: findCuratedFont(pairing.displayFontKey)?.family }"
+      >
+        <input
+          :checked="displayFontKey === pairing.displayFontKey"
+          type="radio"
+          :value="pairing.displayFontKey"
+          class="sr-only"
+          @change="emit('select-pairing', pairing)"
+        />
+        {{ pairing.label }}
+      </label>
+    </div>
     <!-- Abteilungen/Mannschaften waehlen kein eigenes kuratiertes Paar (dafuer fehlt die
            Spalte bewusst, siehe Migration) -- nur eine eigene Schriftdatei oder Erben. -->
-    <p v-else class="mt-2 text-xs text-[#7a817c]">
-      Erbt das kuratierte Paar des Vereins, sofern hier keine eigene Schrift ausgewählt ist.
+    <p v-else class="mt-2 text-sm text-muted-foreground">
+      Es gilt die Schrift von {{ parentName }}, sofern hier keine eigene Schrift ausgewählt ist.
     </p>
 
-    <div class="mt-6 border-t border-[#eceee7] pt-4">
-      <p class="text-xs font-semibold">Eigene Schrift</p>
+    <details class="mt-4" :open="pendingLicenseAssets.length > 0 || Boolean(activeFontAssetIds.display || activeFontAssetIds.body)">
+      <summary class="focus-ring min-h-11 cursor-pointer py-2.5 text-sm font-semibold">Eigene Schrift</summary>
       <label
         class="focus-ring relative mt-2 flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[#dfe0d9] px-4 py-2.5 text-xs font-semibold"
       >
@@ -163,6 +157,6 @@ const emit = defineEmits<{
           </span>
         </div>
       </div>
-    </div>
+    </details>
   </section>
 </template>

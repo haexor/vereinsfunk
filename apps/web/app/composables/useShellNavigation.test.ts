@@ -36,8 +36,8 @@ describe('useShellNavigation', () => {
     const { scope, labels } = shell(DEPARTMENT)
     expect(labels()).toEqual(expect.arrayContaining(['Marke', 'Bildstil', 'Textbausteine', 'Stilprofile', 'Bildkomposition']))
     scope.value = TEAM
-    for (const label of ['Marke', 'Bildstil', 'Textbausteine']) expect(labels()).not.toContain(label)
-    expect(labels()).toEqual(expect.arrayContaining(['Stilprofile', 'Bildkomposition']))
+    for (const label of ['Bildstil', 'Textbausteine']) expect(labels()).not.toContain(label)
+    expect(labels()).toEqual(expect.arrayContaining(['Marke', 'Stilprofile', 'Bildkomposition']))
   })
 
   it('leads to the posts when someone reviews them only in a group below', () => {
@@ -63,7 +63,7 @@ describe('useShellNavigation', () => {
     expect(tabsForPath(shell(ORGANIZATION, path).areas.value, path)).toBeNull()
   })
 
-  it.each(['/marke', '/bildstil', '/textbausteine'])('leaves %s when a team becomes the working area', async (path) => {
+  it.each(['/bildstil', '/textbausteine'])('leaves %s when a team becomes the working area', async (path) => {
     const { scope } = shell(DEPARTMENT, path)
     expect(navigateTo).not.toHaveBeenCalled()
     scope.value = TEAM
