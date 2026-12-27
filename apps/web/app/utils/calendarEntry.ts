@@ -3,7 +3,7 @@ import type { ScopeModules } from '@vereinsfunk/contracts'
 import { anchorScopes, canUsePermissionAtScope } from '../modules/registry'
 import type { SessionScope } from '../composables/useSession'
 import { ApiRequestError } from './apiClient'
-import type { CalendarEventRow, CalendarFixtureRow } from './clubCalendar'
+import { eventDays, timeOf, type CalendarEventRow, type CalendarFixtureRow } from './clubCalendar'
 import { localDateKey } from './memberDates'
 
 // Plan 062: Spiele und Termine von Hand, ohne Netz und ohne Vue.
@@ -76,16 +76,12 @@ export function entryBody(kind: EntryKind, form: EntryForm) {
   }
 }
 
-const timeOf = (value: string, timeZone: string) => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(value))
-
 export function formFromOccasion(kind: EntryKind, row: CalendarFixtureRow | CalendarEventRow, timeZone: string): EntryForm {
   const group = groupValue(row.department_id, row.team_id)
   if (kind === 'termin') {
     const event = row as CalendarEventRow
-    const date = localDateKey(new Date(event.starts_at), timeZone)
-    // Ein Ende um Mitternacht gehoert noch zum Tag davor.
-    const end = event.ends_at ? localDateKey(new Date(Date.parse(event.ends_at) - 1), timeZone) : date
-    return { ...emptyForm(group, date), name: event.title, place: event.location_name ?? '', lastDate: end > date ? end : '', time: event.all_day ? '' : timeOf(event.starts_at, timeZone) }
+    const { day, lastDay } = eventDays(event, timeZone)
+    return { ...emptyForm(group, day), name: event.title, place: event.location_name ?? '', lastDate: lastDay > day ? lastDay : '', time: event.all_day ? '' : timeOf(event.starts_at, timeZone) }
   }
   const fixture = row as CalendarFixtureRow
   const own = fixture.is_home === false ? fixture.away_score : fixture.home_score

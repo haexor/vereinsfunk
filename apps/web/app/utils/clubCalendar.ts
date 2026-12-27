@@ -60,7 +60,7 @@ export function dayLabel(day: string): string {
   return new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(day))
 }
 
-const timeOf = (value: string, timeZone: string) => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(value))
+export const timeOf = (value: string, timeZone: string) => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(value))
 const line = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ')
 const STATUS_WORDS: Readonly<Record<string, string>> = { cancelled: 'Abgesagt', postponed: 'Verschoben' }
 
@@ -119,11 +119,16 @@ export function fixtureEntry(row: CalendarFixtureRow, { timeZone, posts, groupNa
   }
 }
 
-export function eventEntry(row: CalendarEventRow, { timeZone, posts, groupName }: EntryContext): CalendarEntry {
+/** Erster und letzter Tag eines Termins. */
+export function eventDays(row: Pick<CalendarEventRow, 'starts_at' | 'ends_at'>, timeZone: string): { day: string; lastDay: string } {
   const day = localDateKey(new Date(row.starts_at), timeZone)
   // Ein Ende um Mitternacht gehoert noch zum Tag davor.
   const end = row.ends_at && localDateKey(new Date(Date.parse(row.ends_at) - 1), timeZone)
-  const lastDay = end && end > day ? end : day
+  return { day, lastDay: end && end > day ? end : day }
+}
+
+export function eventEntry(row: CalendarEventRow, { timeZone, posts, groupName }: EntryContext): CalendarEntry {
+  const { day, lastDay } = eventDays(row, timeZone)
   return {
     key: `termin:${row.id}`, id: row.id, kind: 'termin', to: `/kalender/termin/${row.id}`, day, lastDay,
     time: row.all_day ? '' : timeOf(row.starts_at, timeZone), title: row.title,
