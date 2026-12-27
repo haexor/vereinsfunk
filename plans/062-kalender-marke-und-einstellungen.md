@@ -137,6 +137,11 @@ Prüfung: jede Kombination aus erlaubt und gesperrt für drei Ebenen; Trainer ä
 
 Prüfung: Kalender-Link liefert Spiele und Termine; Vorschau schreibt nichts; Abteilungsleitung sieht nur ihre Quellen; ein Modul mit geplanten Beiträgen lässt sich weiter nicht abschalten.
 
+Abweichungen bei der Umsetzung:
+
+- Die Antwort auf eine offene Frage wird nur gemerkt und ändert keine Daten. Die Seite bietet deshalb „So lassen“ und „Nicht mehr fragen“ an und sagt, wie man den Wert ändert. Ein Übernehmen auf Antwort wäre eine eigene Änderung der API.
+- Die Schalter stehen in einer eigenen Karte „Module“ (`GroupModules.vue`) neben den Regeln, damit jede Karte ihre eigenen Fehlermeldungen behält.
+
 ### PR 5 – Tarif, Impressum und Datenschutz
 
 - Drei Reiter, Seiten je Anfrage und Nachweis, Umleitungen.

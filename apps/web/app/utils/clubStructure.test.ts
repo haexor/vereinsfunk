@@ -1,7 +1,7 @@
 import type { PolicySetting } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
 import { ApiRequestError } from './apiClient'
-import { buildClubGroups, groupErrorMessage, groupLine, groupSections, hasModule, lockedBy, peopleCount, peopleLink } from './clubStructure'
+import { buildClubGroups, groupErrorMessage, groupLine, groupSections, hasModule, lockedBy, moduleErrorMessage, moduleRows, peopleCount, peopleLink } from './clubStructure'
 
 const free = { effective: true, ownValue: null, lockedByAncestor: false, canEdit: true }
 const setting = (scope: PolicySetting['scope'], scopeId: string, over: Partial<PolicySetting> = {}): PolicySetting => ({ scope, scopeId, name: scopeId, inviteAllowed: free, postsVisibleOrgWide: free, ...over })
@@ -87,5 +87,39 @@ describe('club structure', () => {
     for (const code of ['department_delete_blocked', 'team_delete_blocked']) expect(failed(code)).toContain('archivieren')
     expect(failed('unknown')).toBe('Hat nicht geklappt.')
     expect(groupErrorMessage(new Error('offline'), 'Hat nicht geklappt.')).toBe('Hat nicht geklappt.')
+  })
+})
+
+describe('module switches of a group', () => {
+  const entry = (over: object = {}) => ({
+    scope: 'department' as const, scopeId: 'football', name: 'Fußball', departmentId: 'football', own: ['social_media' as const], canEdit: true,
+    modules: [
+      { module: 'social_media' as const, enabled: true, blockedBy: null },
+      { module: 'playerboard' as const, enabled: false, blockedBy: 'department' as const },
+    ],
+    ...over,
+  })
+
+  it('lets the group switch a module it has on or has switched off itself', () => {
+    expect(moduleRows(entry()).map(({ module, isOn, canSwitch, reason }) => [module, isOn, canSwitch, reason])).toEqual([
+      ['social_media', true, true, ''],
+      ['playerboard', false, true, ''],
+    ])
+  })
+
+  it('says why a module cannot be switched on here', () => {
+    const rows = moduleRows(entry({ modules: [{ module: 'playerboard', enabled: false, blockedBy: 'organization' }] }))
+    expect(rows.find((row) => row.module === 'playerboard')).toMatchObject({ isOn: false, canSwitch: false, reason: 'vom Verein abgeschaltet' })
+  })
+
+  it('offers no switch to someone who may not manage the group', () => {
+    expect(moduleRows(entry({ canEdit: false })).map((row) => row.canSwitch)).toEqual([false, false])
+  })
+
+  it('counts the planned posts that keep a module from being switched off', () => {
+    const error = new ApiRequestError('module_has_active_publications', 409, { error: 'x', ...{ publications: [{}, {}] } })
+    expect(moduleErrorMessage(error)).toContain('2 Veröffentlichungen sind eingeplant')
+    expect(moduleErrorMessage(new ApiRequestError('module_not_available', 409))).toContain('im Tarif')
+    expect(moduleErrorMessage(new Error('x'))).toBe('Die Modulauswahl konnte nicht gespeichert werden.')
   })
 })

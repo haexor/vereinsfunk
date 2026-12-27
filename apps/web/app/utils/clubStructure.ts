@@ -1,6 +1,6 @@
 import type { AppModule, GroupSizesResponse, PolicySetting, ScopeLevel, ScopeModules } from '@vereinsfunk/contracts'
 import { withScope } from '../composables/useScope'
-import { scopeModulesFor } from '../modules/registry'
+import { appModuleOrder, appModuleRegistry, blockedByLabel, moduleToggleState, scopeModulesFor } from '../modules/registry'
 import { ApiRequestError } from './apiClient'
 
 // Plan 061: Verein, Abteilungen und Mannschaften fuer die Uebersicht und die Seite einer Gruppe.
@@ -103,4 +103,32 @@ const ERRORS: Record<string, string> = {
 }
 export function groupErrorMessage(error: unknown, fallback: string): string {
   return (error instanceof ApiRequestError && ERRORS[error.code]) || fallback
+}
+
+/** Die Module einer Gruppe: an oder aus, hier schaltbar, und sonst warum nicht. */
+export function moduleRows(entry: ScopeModules) {
+  return appModuleOrder.map((module) => {
+    const state = moduleToggleState(entry, module)
+    const blockedBy = entry.modules.find((item) => item.module === module)?.blockedBy ?? null
+    return {
+      module,
+      label: appModuleRegistry[module].label,
+      isOn: state === 'inherited' || state === 'selected',
+      canSwitch: entry.canEdit && state !== 'locked',
+      reason: state === 'locked' ? blockedByLabel(blockedBy, entry.scope) : '',
+    }
+  })
+}
+
+export function moduleErrorMessage(error: unknown): string {
+  const code = error instanceof ApiRequestError ? error.code : ''
+  if (code === 'module_has_active_publications') {
+    const { publications } = (error as ApiRequestError).data as { publications?: unknown }
+    const count = Array.isArray(publications) ? publications.length : 0
+    const which = count === 1 ? '1 Veröffentlichung ist' : `${count || 'Mehrere'} Veröffentlichungen sind`
+    return `Social Media lässt sich hier nicht abschalten: ${which} eingeplant oder läuft. Brich sie zuerst ab oder warte, bis sie erschienen sind.`
+  }
+  if (code === 'module_not_available') return 'Dieses Modul ist weiter oben oder im Tarif nicht aktiv.'
+  if (code === 'forbidden') return 'Du darfst die Module dieser Gruppe nicht ändern.'
+  return 'Die Modulauswahl konnte nicht gespeichert werden.'
 }

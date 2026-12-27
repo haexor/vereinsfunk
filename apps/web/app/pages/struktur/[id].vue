@@ -110,6 +110,8 @@ async function remove() {
       <p v-if="errorMessage && !renaming" role="alert" class="text-sm text-destructive">{{ errorMessage }}</p>
       <p v-if="message" role="status" class="text-sm text-success">{{ message }}</p>
 
+      <GroupModules :group="group" />
+
       <GroupRules :group="group" :groups="groups" @changed="reload" />
 
       <section v-if="storage" class="card p-6" aria-label="Speicher">

@@ -40,7 +40,7 @@ describe('framework navigation', () => {
 
   it('shows a department admin the pages of the department', () => {
     expect(labelsFor({ department: ['department_admin'] })).toEqual([
-      'Abteilungen', 'Mitglieder', 'Integrationen', 'Module', 'Richtlinien',
+      'Abteilungen', 'Mitglieder', 'Datenquellen', 'Richtlinien',
     ])
   })
 

@@ -30,6 +30,17 @@ function removeRow(row: MappingRow) {
 </script>
 
 <template>
-  <div v-for="row in rows" :key="keyOf(row)" class="mb-2 flex flex-wrap items-center gap-2"><input v-model="row.column" placeholder="Spalte in der Datei" class="focus-ring w-44 rounded-lg border border-[#dfe0d9] p-2 text-xs" /><span class="text-xs text-[#9aa096]">→</span><Select :model-value="row.field || '__none__'" @update:model-value="(value: unknown) => setRowField(row, value as string)"><SelectTrigger class="w-auto rounded-lg p-2 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__none__">Internes Feld wählen …</SelectItem><SelectItem v-for="target in targets" :key="target.value" :value="target.value">{{ target.label }}</SelectItem></SelectContent></Select><button type="button" class="focus-ring text-xs text-[#8a9186] hover:text-amber-800" @click="removeRow(row)">Entfernen</button></div>
-  <button type="button" class="focus-ring text-xs font-semibold text-forest" @click="addRow">+ Zeile hinzufügen</button>
+  <div v-for="row in rows" :key="keyOf(row)" class="mb-2 flex flex-wrap items-center gap-2">
+    <input v-model="row.column" aria-label="Spalte in der Datei" placeholder="Spalte in der Datei" class="focus-ring min-h-11 w-44 rounded-xl border border-border bg-card px-3 text-sm" />
+    <span aria-hidden="true" class="text-muted-foreground">→</span>
+    <Select :model-value="row.field || '__none__'" @update:model-value="(value: unknown) => setRowField(row, value as string)">
+      <SelectTrigger aria-label="Feld in Vereinsfunk" class="min-h-11 w-auto rounded-xl px-3 text-sm"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__none__">Feld wählen …</SelectItem>
+        <SelectItem v-for="target in targets" :key="target.value" :value="target.value">{{ target.label }}</SelectItem>
+      </SelectContent>
+    </Select>
+    <button type="button" class="focus-ring min-h-11 px-2 text-sm font-semibold text-muted-foreground" @click="removeRow(row)">Entfernen</button>
+  </div>
+  <button type="button" class="focus-ring min-h-11 text-sm font-semibold" @click="addRow">+ Spalte hinzufügen</button>
 </template>

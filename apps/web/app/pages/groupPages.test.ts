@@ -12,6 +12,7 @@ describe('Abteilungen', () => {
   it('zeigt in der Uebersicht nur die Gliederung; Verwalten liegt auf der Seite der Gruppe', () => {
     expect(overview).not.toMatch(/GroupRules|UsageBar|archived: /)
     expect(page).toContain('<GroupRules')
+    expect(page).toContain('<GroupModules')
     expect(page).toContain('<UsageBar')
   })
 
