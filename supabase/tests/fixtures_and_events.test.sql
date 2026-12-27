@@ -216,10 +216,10 @@ select is(authz.has_department_permission('69000000-1100-4000-8000-000000000001'
   'a plain editor does not have fixture.manage') from (select set_config('request.jwt.claim.sub', '69000000-0000-4000-8000-000000000005', true)) _;
 select is(authz.has_department_permission('69000000-1100-4000-8000-000000000001', 'event.manage'), false,
   'a plain editor does not have event.manage') from (select set_config('request.jwt.claim.sub', '69000000-0000-4000-8000-000000000005', true)) _;
-select is(authz.has_team_permission('69000000-1200-4000-8000-000000000001', 'fixture.manage'), false,
-  'a team_manager does not have fixture.manage -- the department manages fixtures, not the team') from (select set_config('request.jwt.claim.sub', '69000000-0000-4000-8000-000000000004', true)) _;
-select is(authz.has_team_permission('69000000-1200-4000-8000-000000000001', 'event.manage'), false,
-  'a team_manager does not have event.manage -- same reasoning as team.manage/integration.manage') from (select set_config('request.jwt.claim.sub', '69000000-0000-4000-8000-000000000004', true)) _;
+select is(authz.has_team_permission('69000000-1200-4000-8000-000000000001', 'fixture.manage'), true,
+  'a team_manager has fixture.manage for the own team (plan 062)') from (select set_config('request.jwt.claim.sub', '69000000-0000-4000-8000-000000000004', true)) _;
+select is(authz.has_team_permission('69000000-1200-4000-8000-000000000001', 'event.manage'), true,
+  'a team_manager has event.manage for the own team (plan 062)') from (select set_config('request.jwt.claim.sub', '69000000-0000-4000-8000-000000000004', true)) _;
 select is(authz.has_department_permission('69000000-1100-4000-8000-000000000002', 'fixture.manage'), true,
   'the organization admin has fixture.manage in Handball via the organization-permission fallback, without a direct department_membership row there') from (select set_config('request.jwt.claim.sub', '69000000-0000-4000-8000-000000000001', true)) _;
 select is(authz.has_department_permission('69000000-1100-4000-8000-000000000002', 'event.manage'), true,

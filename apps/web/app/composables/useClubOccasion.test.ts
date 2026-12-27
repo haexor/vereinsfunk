@@ -4,8 +4,8 @@ import { useClubOccasion } from './useClubOccasion'
 import { useScopedLoad } from './useLatestRequest'
 
 const id = (n: number) => `10000000-1000-4000-8000-${String(n).padStart(12, '0')}`
-const GAME = { id: id(1), department_id: id(90), team_id: id(91), opponent_name: 'TuS', own_team_label: 'U13', kickoff_at: '2027-03-13T14:00:00+00:00', kickoff_time_confirmed: true, venue_name: null, is_home: true, status: 'scheduled', home_score: null, away_score: null, competition: null, venue_address: null, note: 'Treffpunkt 13 Uhr' }
-const EVENT = { id: id(2), department_id: null, team_id: null, title: 'Elternabend', starts_at: '2027-03-10T18:00:00+00:00', ends_at: null, all_day: false, location_name: null, status: 'scheduled', description: null, location_address: null, registration_url: null }
+const GAME = { id: id(1), department_id: id(90), team_id: id(91), opponent_name: 'TuS', own_team_label: 'U13', kickoff_at: '2027-03-13T14:00:00+00:00', kickoff_time_confirmed: true, venue_name: null, is_home: true, status: 'scheduled', home_score: null, away_score: null, competition: null, venue_address: null, note: 'Treffpunkt 13 Uhr', source_id: null }
+const EVENT = { id: id(2), department_id: null, team_id: null, title: 'Elternabend', starts_at: '2027-03-10T18:00:00+00:00', ends_at: null, all_day: false, location_name: null, status: 'scheduled', description: null, location_address: null, registration_url: null, source_id: null }
 const post = (n: number, status: string) => ({ id: id(n), status, scheduled_for: null, version: { title: `Beitrag ${n}`, publications: [] } })
 
 describe('useClubOccasion', () => {

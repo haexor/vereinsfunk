@@ -76,8 +76,8 @@ export const rolePermissions: Readonly<Record<Role, ReadonlySet<Permission>>> = 
     // verwalten (integration_sources kennt keine Team-Ebene, deshalb nur hier, nicht bei team_manager).
     'directory.read',
     'integration.manage',
-    // Paket 019: Spielplaene/Veranstaltungen der eigenen Abteilung verwalten -- ebenfalls nicht
-    // bei team_manager, aus demselben Grund wie team.manage/integration.manage.
+    // Paket 019: Spielplaene/Veranstaltungen der eigenen Abteilung verwalten (seit Plan 062 traegt
+    // auch team_manager fuer die eigene Mannschaft ein).
     'fixture.manage',
     'event.manage',
     // Paket 015: Einwilligungen betreffen Elternkontakt und Rechtsnachweise, dieselbe
@@ -107,6 +107,9 @@ export const rolePermissions: Readonly<Record<Role, ReadonlySet<Permission>>> = 
     'training.view',
     'training.manage',
     'playerboard.manage',
+    // Plan 062: Spiele und Termine der eigenen Mannschaft von Hand eintragen.
+    'fixture.manage',
+    'event.manage',
   ]),
   // Paket 052: sieht gespeicherte Trainings, Punkte und Rangliste der eigenen Mannschaft.
   player: new Set(['training.view']),

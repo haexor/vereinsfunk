@@ -102,6 +102,11 @@ describe('useClubCalendar', () => {
     expect([entries.value.filter((entry) => entry.kind === 'spiel').map((entry) => entry.id), undated.value.map((entry) => entry.id)]).toEqual([[id(1)], [id(7)]])
   })
 
+  it('keeps a cancelled match without a date reachable', async () => {
+    await load({ social: false })
+    expect(callTo('fixtures')).toContain('in status scheduled,postponed,unknown,cancelled')
+  })
+
   it('reports a failure instead of an empty month and drops the entries of the month before', async () => {
     const calendar = await load()
     failing = 'club_events'

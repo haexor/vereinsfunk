@@ -4,8 +4,8 @@ import { CalendarEventSchema, CalendarFixtureSchema, type CalendarEventRow, type
 import { postsByOccasion } from '../utils/occasionPosts'
 import { CALENDAR_EVENT_COLUMNS, CALENDAR_FIXTURE_COLUMNS } from './useClubCalendar'
 
-const FixtureDetailSchema = CalendarFixtureSchema.extend({ competition: z.string().nullable(), venue_address: z.string().nullable(), note: z.string().nullable() })
-const EventDetailSchema = CalendarEventSchema.extend({ description: z.string().nullable(), location_address: z.string().nullable(), registration_url: z.string().nullable() })
+const FixtureDetailSchema = CalendarFixtureSchema.extend({ competition: z.string().nullable(), venue_address: z.string().nullable(), note: z.string().nullable(), source_id: z.uuid().nullable() })
+const EventDetailSchema = CalendarEventSchema.extend({ description: z.string().nullable(), location_address: z.string().nullable(), registration_url: z.string().nullable(), source_id: z.uuid().nullable() })
 export type FixtureDetail = CalendarFixtureRow & z.infer<typeof FixtureDetailSchema>
 export type EventDetail = CalendarEventRow & z.infer<typeof EventDetailSchema>
 export type ClubOccasion = { kind: 'spiel'; row: FixtureDetail; hasAnalysis: boolean } | { kind: 'termin'; row: EventDetail; hasAnalysis: false }
@@ -21,10 +21,10 @@ export function useClubOccasion(kind: 'spiel' | 'termin', id: string, organizati
   async function fetchOccasion(club: string): Promise<ClubOccasion | null> {
     const supabase = useSupabaseClient()
     if (kind === 'termin') {
-      const { data } = await supabase.from('club_events').select(`${CALENDAR_EVENT_COLUMNS}, description, location_address, registration_url`).eq('organization_id', club).eq('id', id).maybeSingle().throwOnError()
+      const { data } = await supabase.from('club_events').select(`${CALENDAR_EVENT_COLUMNS}, description, location_address, registration_url, source_id`).eq('organization_id', club).eq('id', id).maybeSingle().throwOnError()
       return data ? { kind, row: EventDetailSchema.parse(data), hasAnalysis: false } : null
     }
-    const { data } = await supabase.from('fixtures').select(`${CALENDAR_FIXTURE_COLUMNS}, competition, venue_address, note`).eq('organization_id', club).eq('id', id).maybeSingle().throwOnError()
+    const { data } = await supabase.from('fixtures').select(`${CALENDAR_FIXTURE_COLUMNS}, competition, venue_address, note, source_id`).eq('organization_id', club).eq('id', id).maybeSingle().throwOnError()
     if (!data) return null
     const row = FixtureDetailSchema.parse(data)
     // Schlaegt nur diese Abfrage fehl, fehlt der Knopf, nicht das Spiel.

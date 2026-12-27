@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { UuidSchema } from '@vereinsfunk/contracts'
-import { anchorScopes, canUsePermissionAtScope } from '../../../modules/registry'
-import { dayLabel, eventEntry, fixtureEntry, occasionState } from '../../../utils/clubCalendar'
-import { clubGroupName } from '../../../utils/peopleList'
-import { teamsInScope } from '../../../utils/playerboardTeams'
-import { occasionLink } from '../../../utils/postOccasions'
-import { formatDay, matchAnalysisPath } from '../../../utils/startPage'
-import type { ActiveScope } from '../../../composables/useScope'
+import { FixtureStatusSchema, UuidSchema } from '@vereinsfunk/contracts'
+import { z } from 'zod'
+import { anchorScopes, canUsePermissionAtScope } from '../../../../modules/registry'
+import { entryErrorText, formFromOccasion, manageableGroups } from '../../../../utils/calendarEntry'
+import { dayLabel, eventEntry, fixtureEntry, occasionState } from '../../../../utils/clubCalendar'
+import { clubGroupName } from '../../../../utils/peopleList'
+import { teamsInScope } from '../../../../utils/playerboardTeams'
+import { occasionLink } from '../../../../utils/postOccasions'
+import { formatDay, matchAnalysisPath } from '../../../../utils/startPage'
+import type { ActiveScope } from '../../../../composables/useScope'
 
 // Plan 062: ein Spiel oder Termin mit allem, was man dazu wissen und tun kann.
 definePageMeta({ validate: ({ params }) => ['spiel', 'termin'].includes(String(params.art)) && UuidSchema.safeParse(params.id).success })
@@ -58,6 +60,31 @@ const writeTo = computed(() => {
   const path = kind === 'spiel' ? `/erstellen?fixtureId=${id}` : `/erstellen?clubEventId=${id}`
   return occasionLink({ kind: kind === 'spiel' ? 'fixture' : 'event', path, departmentId: row.department_id, teamId: row.team_id }, organization.value, scope.value, canWrite)
 })
+// Von Hand eingetragen und in einer Gruppe, die die Person verwaltet.
+const editable = computed(() => {
+  if (!occasion.value || occasion.value.row.source_id !== null || !organization.value) return false
+  const groups = manageableGroups(organization.value, moduleEntries.value, kind === 'spiel' ? 'fixture.manage' : 'event.manage')
+  const own = formFromOccasion(kind, occasion.value.row, timezone.value).group
+  return groups.some((group) => group.value === own)
+})
+const api = useApiClient()
+const changing = ref(false)
+const changeError = ref('')
+async function setCancelled(cancelled: boolean) {
+  const current = occasion.value
+  if (!current) return
+  if (cancelled && posts.value.length && !(await confirmAction({ title: 'Absagen?', description: 'Ein freigegebener Beitrag dazu muss danach neu freigegeben werden.', action: 'Absagen', isHarmless: true }))) return
+  changing.value = true
+  changeError.value = ''
+  try {
+    const saved = await api.request(`/v1/${kind === 'spiel' ? 'fixtures' : 'club-events'}/${id}`, { method: 'PATCH', body: { cancelled } }, z.object({ status: FixtureStatusSchema }))
+    occasion.value = { ...current, row: { ...current.row, status: saved.status } } as typeof current
+  } catch (failure) {
+    changeError.value = entryErrorText(failure)
+  } finally {
+    changing.value = false
+  }
+}
 const analysisTo = computed(() => (occasion.value?.hasAnalysis && isModuleEnabled('playerboard') ? matchAnalysisPath(occasion.value.row, teamsInScope(session.value?.scopes ?? [], scope.value)) : null))
 </script>
 
@@ -80,11 +107,17 @@ const analysisTo = computed(() => (occasion.value?.hasAnalysis && isModuleEnable
           </div>
         </dl>
         <p v-if="text" class="mt-5 whitespace-pre-line break-words text-sm">{{ text }}</p>
-        <div v-if="writeTo || analysisTo || registration" class="mt-6 flex flex-wrap gap-2">
+        <p v-if="occasion.row.source_id !== null" class="mt-5 text-xs text-muted-foreground">Kommt aus einer Datenquelle. Änderungen werden von dort übernommen.</p>
+        <div v-if="writeTo || analysisTo || registration || editable" class="mt-6 flex flex-wrap gap-2">
           <NuxtLink v-if="writeTo" :to="writeTo" class="focus-ring inline-flex min-h-11 items-center rounded-xl px-5 text-sm font-bold" :class="posts.length ? 'border border-input bg-card text-ink' : 'bg-primary text-white'">{{ posts.length ? 'Weiteren Beitrag schreiben' : 'Beitrag schreiben' }}</NuxtLink>
           <NuxtLink v-if="analysisTo" :to="analysisTo" class="focus-ring inline-flex min-h-11 items-center rounded-xl border border-input bg-card px-5 text-sm font-bold">Auswertung ansehen</NuxtLink>
           <a v-if="registration" :href="registration" target="_blank" rel="noopener noreferrer" class="focus-ring inline-flex min-h-11 items-center rounded-xl border border-input bg-card px-5 text-sm font-bold">Zur Anmeldung</a>
+          <template v-if="editable">
+            <NuxtLink :to="`/kalender/${kind}/${id}/bearbeiten`" class="focus-ring inline-flex min-h-11 items-center rounded-xl border border-input bg-card px-5 text-sm font-bold">Bearbeiten</NuxtLink>
+            <ShadcnButton type="button" variant="ghost" class="min-h-11" :disabled="changing" @click="setCancelled(occasion.row.status !== 'cancelled')">{{ occasion.row.status === 'cancelled' ? 'Findet doch statt' : 'Absagen' }}</ShadcnButton>
+          </template>
         </div>
+        <p v-if="changeError" role="alert" class="mt-3 text-sm text-destructive">{{ changeError }}</p>
       </section>
       <section v-if="posts.length" aria-labelledby="posts-heading">
         <h2 id="posts-heading" class="mb-3 font-display text-lg font-bold">{{ posts.length === 1 ? 'Beitrag' : 'Beiträge' }} dazu</h2>
