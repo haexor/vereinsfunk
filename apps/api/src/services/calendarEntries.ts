@@ -1,5 +1,6 @@
 import { ClubEventEntrySchema, FixtureEntrySchema, type ClubEventEntryInput, type FixtureEntryInput } from '@vereinsfunk/contracts'
 import type { Permission } from '@vereinsfunk/authorization'
+import { addDays, daysBetween } from '@vereinsfunk/domain'
 import type { ZodType } from 'zod'
 import { CLUB_EVENT_COLUMNS, FIXTURE_COLUMNS, mapClubEventRow, mapFixtureRow } from '../apiMappers.js'
 import { resolveScheduleDateTime } from './integrationSync.js'
@@ -34,8 +35,6 @@ function instant(date: string, time: string | null, timeZone: string): string {
   return resolved.iso
 }
 
-const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000)
-const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
 function fixtureRow(input: FixtureEntryInput, current: Row | null, timeZone: string): Row {
   const homeScore = input.isHome === false ? input.opponentScore : input.ownScore
@@ -77,7 +76,7 @@ function clubEventRow(input: ClubEventEntryInput, current: Row | null, timeZone:
     ...group,
     starts_at: instant(input.date, input.time, timeZone),
     // Ein Ende um Mitternacht zaehlt zum Tag davor: ganztaegig und ab 00:00 deshalb der Folgetag.
-    ends_at: lastDate ? instant(input.time === null || input.time === '00:00' ? nextDay(lastDate) : lastDate, input.time, timeZone) : null,
+    ends_at: lastDate ? instant(input.time === null || input.time === '00:00' ? addDays(lastDate, 1) : lastDate, input.time, timeZone) : null,
     all_day: input.time === null,
   }
 }
