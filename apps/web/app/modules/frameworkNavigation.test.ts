@@ -54,9 +54,8 @@ describe('framework navigation', () => {
     expect(labelsFor({ organization: ['organization_owner'] }, { inDepartment: true })).not.toContain('Tarif')
   })
 
-  it('hides pages without a team level in a team', () => {
-    expect(labelsFor({ organization: ['organization_owner'], team: ['team_manager'] }, { inTeam: true })).not.toContain('Marke')
-    expect(labelsFor({ team: ['team_manager'] }, { inTeam: true })).toEqual(['Mitglieder'])
+  it('shows a coach the brand of the own team', () => {
+    expect(labelsFor({ team: ['team_manager'] }, { inTeam: true })).toEqual(['Marke', 'Mitglieder'])
   })
 
   it('hides the post policies when social media is not visible', () => {
