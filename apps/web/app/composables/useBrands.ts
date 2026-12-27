@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import { parseGroupBrands, resolveGroupBrand, type GroupBrand, type GroupBrands } from '../utils/groupBrands'
 import { clearLogoCache, loadLogo } from '../utils/logoCache'
 import { brandVariables, parseBrandColors, type BrandColors } from '../utils/sidebarBrand'
-import { selectableTeams, toScopeSelection, type ActiveScope } from './useScope'
+import { toScopeSelection, type ActiveScope } from './useScope'
 import type { SessionState } from './useSession'
 
 // Laenger haelt die Marke die App beim ersten Besuch nicht auf.
@@ -134,7 +134,7 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
       { organizationId, departmentId: null, teamId: null },
       ...departments.flatMap((department) => [
         { organizationId, departmentId: department.id, teamId: null },
-        ...selectableTeams(department).map((team) => ({ organizationId, departmentId: department.id, teamId: team.id })),
+        ...department.teams.map((team) => ({ organizationId, departmentId: department.id, teamId: team.id })),
       ]),
     ])
     const load = async () => {

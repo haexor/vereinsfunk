@@ -1,12 +1,13 @@
 import type { Permission, Role } from '@vereinsfunk/authorization'
-import { PeopleListResponseSchema, type PeopleListQuery, type PeopleListResponse, type PersonConsentState, type PersonListItem, type ScopeLevel } from '@vereinsfunk/contracts'
+import { GroupSizesResponseSchema, PeopleListResponseSchema, type GroupSizesResponse, type PeopleListQuery, type PeopleListResponse, type PersonConsentState, type PersonListItem, type ScopeLevel } from '@vereinsfunk/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { findDisabledModule, permissionScopeKey, type RoleProvider } from '../auth.js'
 import type { ModuleStatusProvider } from '../moduleStatus.js'
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
-import { ACCESS_PERMISSIONS, loadGroupRights, type Group } from './groupRights.js'
+import { ACCESS_PERMISSIONS, loadGroupRights, type Group, type GroupRights } from './groupRights.js'
 import { loadOpenInvitations } from './personAccess.js'
 import { rolesOfLinkedPerson, type LinkedPerson } from './sharedAccount.js'
+import { scopeLevelOf } from './scopeAuthorization.js'
 import { OPEN_CONSENT_STATES, PERSON_CONSENT_COLUMNS, personConsent, type PersonConsentRow } from './personConsent.js'
 
 const PAGE_SIZE = 50
@@ -63,33 +64,8 @@ async function loadConsentStates(service: SupabaseClient, organizationId: string
   return new Map(people.map((person) => [person.id, personConsent(recordsByPerson.get(person.id) ?? [], { isMinor: person.is_minor, hasOpenRequest: requested.has(person.id), declinedAt: declined.get(person.id) ?? null }, now).state]))
 }
 
-/**
- * Alle, die zur gewaehlten Gruppe gehoeren. Jeder Teil hat sein eigenes Recht: Personen ueber RLS mit dem
- * Nutzer-Client, Aufgaben und Einwilligungen nach eigener Pruefung ueber die Service Role, weil
- * team_memberships_select einer Mannschaftsleitung die Aufgaben ihrer Mannschaft nicht zeigt.
- */
-export async function loadPeopleList(
-  { client, service, roleProvider, moduleStatusProvider }: PeopleListContext,
-  auth: { userId: string; accessToken: string },
-  organizationId: string,
-  query: PeopleListQuery,
-): Promise<PeopleListResponse | 'not_found' | 'forbidden'> {
-  const { groups, scopeOf, permitted } = await loadGroupRights(service, roleProvider, auth, organizationId)
-  const chosen: Group = { departmentId: query.departmentId ?? null, teamId: query.teamId ?? null }
-  if (!groups.some((group) => group.departmentId === chosen.departmentId && group.teamId === chosen.teamId)) return 'not_found'
-
-  const isChosen = (group: Group) => (!chosen.departmentId || group.departmentId === chosen.departmentId) && (!chosen.teamId || group.teamId === chosen.teamId)
-  if (!groups.some((group) => isChosen(group) && permitted(group, ['directory.read', ...ACCESS_PERMISSIONS]).length > 0)) return 'forbidden'
-
-  // post.edit gehoert zu Social Media: ohne das Modul zaehlt es nicht (wie requirePermissionAnyOf).
-  const consentAccess = new Map<string, Promise<boolean>>()
-  const canSeeConsent = (group: Group) => {
-    const key = permissionScopeKey(scopeOf(group))
-    const granted = permitted(group, CONSENT_PERMISSIONS)
-    if (!consentAccess.has(key)) consentAccess.set(key, granted.length === 0 ? Promise.resolve(false) : findDisabledModule(moduleStatusProvider, granted, scopeOf(group)).then((module) => module === null))
-    return consentAccess.get(key)!
-  }
-
+/** Personen, Aufgaben und Einladungen eines Vereins, soweit die anfragende Person sie sehen darf, und wer davon in welcher Gruppe steht. */
+async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'client' | 'service'>, organizationId: string, permitted: GroupRights['permitted']) {
   const [people, allMemberships, invitations] = await Promise.all([
     // Auch ausserhalb der Gruppe: Wer hier nur eine Aufgabe hat, soll mit dem Namen aus dem Verzeichnis erscheinen.
     fetchAllRows<PersonRow>((from, to) =>
@@ -116,10 +92,65 @@ export async function loadPeopleList(
     return person.status !== 'left' || rolesOf(person, memberships.filter((role) => role.userId === person.profile_id)).length > 0
   }
 
-  const invitedHere = new Set(visibleInvitations.filter((row) => isChosen(row.group)).map((row) => row.personId))
-  const shownPeople = people.filter((person) =>
-    isChosen({ departmentId: person.department_id, teamId: person.team_id }) || invitedHere.has(person.id) || rolesOfPerson(person).some(isChosen))
-  const accountIds = [...everVisible.entries()].filter(([userId, roles]) => !linked.has(userId) && roles.some(isChosen)).map(([userId]) => userId)
+  const shownIn = (isChosen: (group: Group) => boolean) => {
+    const invitedHere = new Set(visibleInvitations.filter((row) => isChosen(row.group)).map((row) => row.personId))
+    return {
+      people: people.filter((person) =>
+        isChosen({ departmentId: person.department_id, teamId: person.team_id }) || invitedHere.has(person.id) || rolesOfPerson(person).some(isChosen)),
+      // Konten ohne Person im Verzeichnis.
+      accountIds: [...everVisible.entries()].filter(([userId, roles]) => !linked.has(userId) && roles.some(isChosen)).map(([userId]) => userId),
+    }
+  }
+  return { visibleInvitations, invited, personIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, shownIn }
+}
+
+/** Zu einer Abteilung gehoeren auch ihre Mannschaften, zum Verein alle Gruppen. */
+const within = (chosen: Group) => (group: Group) => (!chosen.departmentId || group.departmentId === chosen.departmentId) && (!chosen.teamId || group.teamId === chosen.teamId)
+const PEOPLE_PERMISSIONS: readonly Permission[] = ['directory.read', ...ACCESS_PERMISSIONS]
+
+/** Wie viele Personen die Liste je Gruppe zeigt, nur fuer Gruppen, deren Liste die anfragende Person oeffnen darf. */
+export async function loadGroupSizes({ client, service, roleProvider }: PeopleListContext, auth: { userId: string; accessToken: string }, organizationId: string): Promise<GroupSizesResponse> {
+  const { groups, permitted } = await loadGroupRights(service, roleProvider, auth, organizationId)
+  const open = groups.filter((group) => groups.some((inner) => within(group)(inner) && permitted(inner, PEOPLE_PERMISSIONS).length > 0))
+  if (open.length === 0) return { sizes: [] }
+  const { shownIn } = await loadClubPeople({ client, service }, organizationId, permitted)
+  return GroupSizesResponseSchema.parse({
+    sizes: open.map((group) => {
+      const { people, accountIds } = shownIn(within(group))
+      return { scope: scopeLevelOf(group), scopeId: group.teamId ?? group.departmentId ?? organizationId, people: people.filter((person) => person.status !== 'left').length + accountIds.length }
+    }),
+  })
+}
+
+/**
+ * Alle, die zur gewaehlten Gruppe gehoeren. Jeder Teil hat sein eigenes Recht: Personen ueber RLS mit dem
+ * Nutzer-Client, Aufgaben und Einwilligungen nach eigener Pruefung ueber die Service Role, weil
+ * team_memberships_select einer Mannschaftsleitung die Aufgaben ihrer Mannschaft nicht zeigt.
+ */
+export async function loadPeopleList(
+  { client, service, roleProvider, moduleStatusProvider }: PeopleListContext,
+  auth: { userId: string; accessToken: string },
+  organizationId: string,
+  query: PeopleListQuery,
+): Promise<PeopleListResponse | 'not_found' | 'forbidden'> {
+  const { groups, scopeOf, permitted } = await loadGroupRights(service, roleProvider, auth, organizationId)
+  const chosen: Group = { departmentId: query.departmentId ?? null, teamId: query.teamId ?? null }
+  if (!groups.some((group) => group.departmentId === chosen.departmentId && group.teamId === chosen.teamId)) return 'not_found'
+
+  const isChosen = within(chosen)
+  if (!groups.some((group) => isChosen(group) && permitted(group, PEOPLE_PERMISSIONS).length > 0)) return 'forbidden'
+
+  // post.edit gehoert zu Social Media: ohne das Modul zaehlt es nicht (wie requirePermissionAnyOf).
+  const consentAccess = new Map<string, Promise<boolean>>()
+  const canSeeConsent = (group: Group) => {
+    const key = permissionScopeKey(scopeOf(group))
+    const granted = permitted(group, CONSENT_PERMISSIONS)
+    if (!consentAccess.has(key)) consentAccess.set(key, granted.length === 0 ? Promise.resolve(false) : findDisabledModule(moduleStatusProvider, granted, scopeOf(group)).then((module) => module === null))
+    return consentAccess.get(key)!
+  }
+
+  const { visibleInvitations, invited, personIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, shownIn } = await loadClubPeople({ client, service }, organizationId, permitted)
+  const { people: shownPeople, accountIds } = shownIn(isChosen)
   const current = shownPeople.filter((person) => person.status !== 'left')
   const consentVisible = await Promise.all(current.map((person) => canSeeConsent({ departmentId: person.department_id, teamId: person.team_id })))
   const [consents, profiles] = await Promise.all([

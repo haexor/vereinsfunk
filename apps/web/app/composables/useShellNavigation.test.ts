@@ -49,8 +49,9 @@ describe('useShellNavigation', () => {
   it('knows the active area, menu entry and tabs of a page', () => {
     const { areas, activeArea, activeItem } = shell(ORGANIZATION, '/struktur')
     expect(activeArea.value?.key).toBe('verein')
-    expect(activeItem.value?.label).toBe('Mitglieder')
-    expect(tabsForPath(areas.value, '/struktur')?.pages.map((tab) => tab.label)).toEqual(['Personen', 'Struktur'])
+    expect(activeItem.value?.label).toBe('Abteilungen')
+    expect(tabsForPath(areas.value, '/struktur')).toBeNull()
+    expect(tabsForPath(areas.value, '/integrationen')?.pages.map((tab) => tab.label)).toContain('Integrationen')
   })
 
   it.each([

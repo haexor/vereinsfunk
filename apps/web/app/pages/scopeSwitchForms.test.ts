@@ -44,7 +44,8 @@ describe('Entwurf der Textwerkstatt', () => {
 
 describe('Erfolg und Fehler', () => {
   it('meldet eine gespeicherte Strukturaenderung nicht als Fehlschlag, wenn nur die Sitzung nicht neu laedt', () => {
-    expect(page('struktur.vue')).toMatch(/async function reload\(\) \{\n(?: {2}\/\/.*\n)* {2}await refreshSession\(\)\.catch\(\(\) => undefined\)\n {2}await load\(\)/)
+    const structure = page('../composables/useClubStructure.ts')
+    expect(structure).toMatch(/async function refresh\(\) \{\n(?: {4}\/\/.*\n)* {4}await refreshSession\(\)\.catch\(\(\) => undefined\)\n {4}await reload\(\)/)
   })
 
   it('verraet bei der Anmeldung nicht, ob es ein Konto gibt, und zeigt andere Fehler weiter', () => {

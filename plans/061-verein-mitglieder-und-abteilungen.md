@@ -150,12 +150,16 @@ Prüfung: pgTAP für fremde Person, fremde Mannschaft, gesperrtes Einladungsrech
 
 - `/struktur` als Übersicht mit Logo, Name und Anzahl; Seite je Gruppe mit Umbenennen, Archivieren, Löschen, Speicher und den zwei Regeln in Alltagssprache.
 - Ist eine Regel von der Ebene darüber gesperrt, nennt die Seite diese Ebene.
+- Der Verein hat ebenfalls eine Seite. Dort liegen die Regeln für alle Gruppen; sichtbar für die Vereinsleitung.
+- Die Anzahl kommt aus `GET /v1/organizations/:id/group-sizes` und zählt genau die Personen der Mitgliederliste.
+- Eine Mannschaft ohne eigene Rolle ist oben nicht wählbar. „Mitglieder ansehen“ führt dort zur Liste der Abteilung und heißt auch so.
+- Die Regel für Beiträge erscheint nur mit Social Media.
 
 Prüfung: Regeln wirken wie bisher (vorhandene Tests zu `policy_settings`); archivierte Gruppen bleiben auffindbar; Tastatur und 390 px.
 
 ## Betrieb und Wiederherstellung
 
-- **Migrationen und RLS:** keine neue Tabelle. PR 3 ändert eine Funktion und ergänzt einen Index.
+- **Migrationen und RLS:** keine neue Tabelle. PR 3 ändert eine Funktion und ergänzt eine zweite zum Verbinden eines Kontos.
 - **Datenschutz:** Es werden keine neuen Angaben gespeichert. Neu ist, dass Name, Aufgaben und Einwilligung zusammen erscheinen; die Rechte je Teil verhindern, dass jemand dadurch mehr erfährt. Auskunft und Löschung laufen weiter über `/datenschutz/anfragen`.
 - **Audit:** Alle Schreibwege sind vorhandene Routen und protokollieren bereits.
 - **Rückweg:** PR 1, 2 und 4 lassen sich einzeln zurücknehmen. Bei PR 3 bleiben gesetzte Verbindungen gültig, wenn die Oberfläche zurückgenommen wird.

@@ -21,8 +21,8 @@ function before(source: string, first: string, second: string): boolean {
 // lassen -- dieselbe Bauart wie targetPlatformDefaults.test.ts.
 describe('Vereinsseiten', () => {
   it('verwirft nach einem Vereinswechsel spaete Antworten auf /struktur', () => {
-    const structure = functionBody(read('struktur.vue'), 'load')
-    expect(before(structure, 'if (!isLatest()) return', 'departments.value = parsedDepartments.data')).toBe(true)
+    const structure = read('../composables/useClubStructure.ts')
+    expect(before(structure, 'if (!isLatest()) return', 'groups.value = buildClubGroups(')).toBe(true)
   })
 
   it('sperrt auf /marke die Schriftwahl wie Logo und Farben', () => {

@@ -252,6 +252,13 @@ describe('useBrands', () => {
     await vi.waitFor(() => expect(downloads).toEqual([`logos/${TEAM_LOGO_ID}.png`, `logos/${CLUB_LOGO_ID}.png`]))
   })
 
+  // Wer den Verein verwaltet, hat in den Mannschaften keine eigene Rolle, sieht ihre Logos aber unter Abteilungen.
+  it('also loads the logo of a team without an own role', async () => {
+    session.value!.scopes[0]!.departments[0]!.teams[0]!.roles = [] as never
+    await mountBrands(ref(club)).ready
+    await vi.waitFor(() => expect(downloads).toContain(`logos/${TEAM_LOGO_ID}.png`))
+  })
+
   it('asks for the remembered logo before the brands are loaded', async () => {
     storage.set('vf-brand-logo', 'logos/remembered.png')
     queryError = new Error('offline')

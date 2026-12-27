@@ -21,7 +21,8 @@ const PAGES = [
   'plattform-admin/vereine/[id].vue',
   'plattform-admin/vision-vergleich.vue',
   'profil.vue',
-  'struktur.vue',
+  'struktur/[id].vue',
+  'struktur/index.vue',
 ]
 
 describe('API-Client auf den Vereins- und Betreiberseiten', () => {

@@ -1,6 +1,6 @@
 import type { PlayerboardSettingsValues, ScopePlayerboardSettings } from '@vereinsfunk/contracts'
 
-// Paket 052, PR 3: Zustaende der Einstellungsseite, Muster PolicyFlagToggles.vue.
+// Paket 052, PR 3: Zustaende der Einstellungsseite, Muster GroupRules.vue.
 
 // Ersetzbare Felder (Saisonbeginn, Sichtbarkeit): oben verbindlich gesetzt -> gesperrt; sonst
 // geerbt (kein eigener Wert) oder eigener Wert.
