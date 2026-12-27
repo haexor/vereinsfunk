@@ -156,18 +156,23 @@ export async function finishSyncRun(input: {
   skippedCount: number
   pendingConflicts: readonly PendingConflict[]
 }) {
-  // Jeder Lauf berechnet alle Fragen neu. Die offenen von vorher gelten damit als ersetzt, sonst
-  // stuende dieselbe Frage nach Vorschau und Uebernehmen mehrfach da. Beantwortete bleiben.
-  const cleared = await input.service.from('integration_sync_conflicts').delete()
-    .eq('source_id', input.sourceId).eq('domain', input.domain).eq('resolution', 'pending')
-  if (cleared.error) throw cleared.error
+  // Jeder Lauf berechnet alle Fragen neu. Eine Vorschau speichert nur die, die noch nicht offen sind,
+  // und entfernt nichts: wer abbricht, behaelt seine Fragen.
+  let toStore = input.pendingConflicts
+  if (input.mode === 'dry_run' && toStore.length > 0) {
+    const open = await input.service.from('integration_sync_conflicts').select('fingerprint')
+      .eq('source_id', input.sourceId).eq('domain', input.domain).eq('resolution', 'pending')
+    if (open.error) throw open.error
+    const known = new Set(open.data.map((row) => row.fingerprint as string))
+    toStore = toStore.filter((conflict) => !known.has(conflict.fingerprint))
+  }
 
   let conflictRows: Record<string, unknown>[] = []
-  if (input.pendingConflicts.length > 0) {
+  if (toStore.length > 0) {
     const conflictInsert = await input.service
       .from('integration_sync_conflicts')
       .insert(
-        input.pendingConflicts.map((conflict) => ({
+        toStore.map((conflict) => ({
           organization_id: input.organizationId, sync_run_id: input.runId, source_id: input.sourceId, domain: input.domain,
           external_id: conflict.externalId, local_id: conflict.localId, label: conflict.label, field: conflict.field,
           current_value: conflict.currentValue, incoming_value: conflict.incomingValue, kind: conflict.kind, fingerprint: conflict.fingerprint,
@@ -176,6 +181,13 @@ export async function finishSyncRun(input: {
       .select(SYNC_CONFLICT_COLUMNS)
     if (conflictInsert.error) throw conflictInsert.error
     conflictRows = conflictInsert.data
+  }
+
+  // Erst nach dem Speichern: schlaegt es fehl, bleiben die bisherigen Fragen stehen. Beantwortete bleiben immer.
+  if (input.mode === 'apply') {
+    const replaced = await input.service.from('integration_sync_conflicts').delete()
+      .eq('source_id', input.sourceId).eq('domain', input.domain).eq('resolution', 'pending').neq('sync_run_id', input.runId)
+    if (replaced.error) throw replaced.error
   }
 
   const run = await input.service

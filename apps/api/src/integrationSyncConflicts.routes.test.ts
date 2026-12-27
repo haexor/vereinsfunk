@@ -31,11 +31,13 @@ async function runSync(input: {
   mode?: 'dry_run' | 'apply'
   teams?: readonly Row[]
   departments?: readonly Row[]
+  stored?: readonly Row[]
 }) {
   const { domain, mode = 'apply', departmentId = DEPARTMENT_ID } = input
   const inserted: Row[] = []
   const updates: Row[] = []
   const conflictWrites: unknown[] = []
+  const fingerprints: unknown[] = []
   const domainTable = { people: 'directory_people', teams: 'teams', fixtures: 'fixtures', events: 'club_events' }[domain]
   const service = {
     rpc: async () => ({ data: [{ result: 'acquired', run_id: RUN_ID }], error: null }),
@@ -52,16 +54,17 @@ async function runSync(input: {
       if (table === 'organizations') return chain({ data: { timezone: 'Europe/Berlin' }, error: null })
       if (table === 'integration_sync_conflicts') {
         return {
-          select: () => chain({ data: [], error: null }),
+          select: () => filteringTable(input.stored ?? []),
           delete: () => {
             const filters: Row = {}
             const builder = {
               eq: (column: string, value: unknown) => { filters[column] = value; return builder },
+              neq: (column: string, value: unknown) => { filters[`not_${column}`] = value; return builder },
               then: (resolve: (value: { error: unknown }) => unknown) => { conflictWrites.push({ deleted: filters }); return resolve({ error: null }) },
             }
             return builder
           },
-          insert: (rows: Row[]) => (conflictWrites.push('inserted'), chain({
+          insert: (rows: Row[]) => (conflictWrites.push('inserted'), fingerprints.push(...rows.map((row) => row.fingerprint)), chain({
             data: rows.map((row, index) => ({ id: `19000000-5000-4000-8000-${String(index).padStart(12, '0')}`, resolution: 'pending', resolved_at: null, created_at: new Date().toISOString(), ...row })),
             error: null,
           })),
@@ -101,7 +104,7 @@ async function runSync(input: {
   })
   expect(response.statusCode).toBe(200)
   const body = response.json() as { run: Row; conflicts: Row[] }
-  return { ...body, inserted, updates, conflictWrites }
+  return { ...body, inserted, updates, conflictWrites, fingerprints }
 }
 
 function personRow(overrides: Row = {}): Row {
@@ -194,14 +197,25 @@ describe('Personen-Sync: abteilungsgebundene Quelle ohne Abteilungsspalte', () =
 })
 
 describe('Spiele-Sync: nicht schreibbare Zeilen', () => {
-  // Jeder Abruf beginnt mit einer Vorschau; ohne Ersetzen stuende dieselbe Frage mehrfach da.
-  it.each(['dry_run', 'apply'] as const)('replaces the pending questions of this source and domain (%s)', async (mode) => {
-    const pending = { deleted: { source_id: SOURCE_ID, domain: 'people', resolution: 'pending' } }
-    const mapping = { Vorname: 'firstName', Nachname: 'lastName', Abteilung: 'departmentName' }
-    const asking = await runSync({ domain: 'people', mode, mapping, csv: 'Vorname,Nachname,Abteilung\nMax,Muster,Schach' })
-    expect(asking.conflictWrites).toEqual([pending, 'inserted'])
-    const clean = await runSync({ domain: 'people', mode, mapping, csv: 'Vorname,Nachname,Abteilung\nMax,Muster,Fußball' })
-    expect(clean.conflictWrites).toEqual([pending])
+  // Jeder Abruf beginnt mit einer Vorschau; ohne Abgleich stuende dieselbe Frage mehrfach da.
+  const mapping = { Vorname: 'firstName', Nachname: 'lastName', Abteilung: 'departmentName' }
+  const asking = 'Vorname,Nachname,Abteilung\nMax,Muster,Schach'
+
+  it('lets a preview add only the questions that are not open yet, and remove none', async () => {
+    const first = await runSync({ domain: 'people', mode: 'dry_run', mapping, csv: asking })
+    expect(first.conflictWrites).toEqual(['inserted'])
+    const fingerprint = first.fingerprints[0]
+    const again = await runSync({ domain: 'people', mode: 'dry_run', mapping, csv: asking, stored: [{ fingerprint, resolution: 'pending' }] })
+    expect(again.conflictWrites).toEqual([])
+  })
+
+  // Erst speichern, dann aufraeumen: schlaegt das Speichern fehl, bleiben die alten Fragen.
+  it('replaces the pending questions of this source and domain when the run is applied', async () => {
+    const replaced = { deleted: { source_id: SOURCE_ID, domain: 'people', resolution: 'pending', not_sync_run_id: RUN_ID } }
+    const open = await runSync({ domain: 'people', mapping, csv: asking })
+    expect(open.conflictWrites).toEqual(['inserted', replaced])
+    const clean = await runSync({ domain: 'people', mapping, csv: 'Vorname,Nachname,Abteilung\nMax,Muster,Fußball' })
+    expect(clean.conflictWrites).toEqual([replaced])
   })
 
   it.each(['dry_run', 'apply'] as const)('reports a new fixture played without both scores and writes the other rows (%s)', async (mode) => {
