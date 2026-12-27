@@ -1,5 +1,6 @@
-import type { GroupSizesResponse, PolicySetting, ScopeLevel } from '@vereinsfunk/contracts'
+import type { AppModule, GroupSizesResponse, PolicySetting, ScopeLevel, ScopeModules } from '@vereinsfunk/contracts'
 import { withScope } from '../composables/useScope'
+import { scopeModulesFor } from '../modules/registry'
 import { ApiRequestError } from './apiClient'
 
 // Plan 061: Verein, Abteilungen und Mannschaften fuer die Uebersicht und die Seite einer Gruppe.
@@ -73,6 +74,12 @@ export function lockedBy(group: ClubGroup, groups: readonly ClubGroup[], rule: R
   if (!group.setting?.[rule].lockedByAncestor) return null
   const above = [groups.find((entry) => entry.scope === 'organization'), departmentOf(group, groups)]
   return above.find((entry) => entry?.setting?.[rule].ownValue === false)?.name ?? 'der Ebene darüber'
+}
+
+/** Ob ein Modul in dieser Gruppe aktiv ist. Unbekannt zaehlt als aktiv, wie in useScopeModules(). */
+export function hasModule(entries: readonly ScopeModules[] | null, group: ClubGroup, module: AppModule): boolean {
+  const state = scopeModulesFor(entries ?? [], { organizationId: group.organizationId, departmentId: group.departmentId, teamId: group.scope === 'team' ? group.id : null })
+  return state?.modules.find((item) => item.module === module)?.enabled ?? true
 }
 
 /** Mitgliederliste dieser Gruppe. Eine Mannschaft ohne eigene Rolle ist nicht waehlbar (selectableTeams), dann die ihrer Abteilung. */

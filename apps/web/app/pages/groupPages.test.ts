@@ -17,7 +17,6 @@ describe('Abteilungen', () => {
 
   it('zeigt Knoepfe nur, wenn die Person die Gruppe verwalten darf', () => {
     expect(page).toContain('v-if="canManage && group.scope !== \'organization\'"')
-    expect(overview).toContain('v-if="canAddDepartment"')
     expect(overview).toContain('canAddTeam(')
   })
 
@@ -32,8 +31,15 @@ describe('Abteilungen', () => {
     expect(rules).toMatch(/<ShadcnSwitch[\s\S]*?v-if="rule\.state\.canEdit && !rule\.lock"/)
   })
 
-  it('zeigt die Regel fuer Beitraege nur mit Social Media', () => {
-    expect(rules).toContain("isModuleEnabled('social_media')")
+  // Die Uebersicht fuehrt zu jeder Gruppe, gleich welche oben gewaehlt ist.
+  it('zeigt die Regel fuer Beitraege, wenn Social Media in dieser Gruppe aktiv ist, nicht in der oben gewaehlten', () => {
+    expect(rules).not.toContain('isEnabled')
+    expect(rules).toContain("hasModule(entries.value, props.group, 'social_media')")
+  })
+
+  it('bietet der Vereinsleitung das Anlegen einer Abteilung immer an, auch mit einer Abteilung als gewaehlter Gruppe', () => {
+    expect(overview).toContain('v-if="canManageClub" #actions')
+    expect(overview).not.toContain('activeDepartmentId')
   })
 
   it('unterscheidet einen Ladefehler von einem leeren Verein', () => {

@@ -1,7 +1,7 @@
 import type { PolicySetting } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
 import { ApiRequestError } from './apiClient'
-import { buildClubGroups, groupErrorMessage, groupLine, groupSections, lockedBy, peopleCount, peopleLink } from './clubStructure'
+import { buildClubGroups, groupErrorMessage, groupLine, groupSections, hasModule, lockedBy, peopleCount, peopleLink } from './clubStructure'
 
 const free = { effective: true, ownValue: null, lockedByAncestor: false, canEdit: true }
 const setting = (scope: PolicySetting['scope'], scopeId: string, over: Partial<PolicySetting> = {}): PolicySetting => ({ scope, scopeId, name: scopeId, inviteAllowed: free, postsVisibleOrgWide: free, ...over })
@@ -68,6 +68,15 @@ describe('club structure', () => {
     expect(peopleLink(football!, session).to).toContain('bereich=department%3Afootball')
     expect(peopleLink(u13!, session)).toEqual({ to: '/mitglieder?verein=club&bereich=department%3Afootball', label: 'Mitglieder der Abteilung ansehen' })
     expect(peopleLink(u13!, { departments: [{ id: 'football', teams: [{ id: 'u13', roles: ['team_manager'] }] }] })).toEqual({ to: '/mitglieder?verein=club&bereich=team%3Au13', label: 'Mitglieder ansehen' })
+  })
+
+  it('knows whether a module is active in this group', () => {
+    const entry = (scope: 'department' | 'team', scopeId: string, enabled: boolean) => ({ scope, scopeId, name: scopeId, departmentId: 'football', own: null, canEdit: true, modules: [{ module: 'social_media' as const, enabled, blockedBy: null }] })
+    const entries = [entry('department', 'football', true), entry('team', 'u13', false)]
+    const [club, football, u13] = build()
+    expect([hasModule(entries, football!, 'social_media'), hasModule(entries, u13!, 'social_media')]).toEqual([true, false])
+    // Unbekannt, etwa nach einem Ladefehler: nichts verstecken (wie useScopeModules).
+    expect([hasModule(null, football!, 'social_media'), hasModule(entries, club!, 'social_media')]).toEqual([true, true])
   })
 
   it('explains why a step did not work', () => {

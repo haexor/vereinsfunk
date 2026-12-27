@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { PolicyFlag } from '@vereinsfunk/contracts'
-import { groupErrorMessage, lockedBy, type ClubGroup } from '../utils/clubStructure'
+import { groupErrorMessage, hasModule, lockedBy, type ClubGroup } from '../utils/clubStructure'
 
 // Eine Gruppe kann eine Regel nur ausschalten. Ist sie weiter oben aus, waere ein Schalter hier wirkungslos:
 // Dann steht da, wer sie ausgeschaltet hat.
 const props = defineProps<{ group: ClubGroup; groups: readonly ClubGroup[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const api = useApiClient()
-const { isEnabled: isModuleEnabled } = await useScopeModules()
+const { entries } = await useScopeModules()
 
 const rules = computed(() => {
   const { setting } = props.group
@@ -15,7 +15,7 @@ const rules = computed(() => {
   const below = { organization: ' Gilt für alle Abteilungen und Mannschaften.', department: ' Gilt auch für ihre Mannschaften.', team: '' }[props.group.scope]
   return [
     { flag: 'invite_allowed' as const, field: 'inviteAllowed' as const, label: 'Zugang vergeben', help: `Ist das aus, kann hier niemand Personen einladen oder ihnen neue Aufgaben geben.${below}` },
-    ...(isModuleEnabled('social_media')
+    ...(hasModule(entries.value, props.group, 'social_media')
       ? [{ flag: 'posts_visible_org_wide' as const, field: 'postsVisibleOrgWide' as const, label: 'Beiträge im ganzen Verein sichtbar', help: `Ist das aus, sieht geplante und veröffentlichte Beiträge nur die eigene Gruppe.${below}` }]
       : []),
   ].map((rule) => ({ ...rule, state: setting[rule.field], lock: lockedBy(props.group, props.groups, rule.field) }))

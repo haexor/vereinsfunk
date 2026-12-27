@@ -1,3 +1,4 @@
+import { effectScope } from 'vue'
 import { GroupSizesResponseSchema, PolicySettingSchema } from '@vereinsfunk/contracts'
 import { z } from 'zod'
 import { buildClubGroups, type ClubGroup } from '../utils/clubStructure'
@@ -10,8 +11,17 @@ export async function useClubStructure() {
   // Vor dem ersten await, siehe useActiveScope().
   const api = useApiClient()
   const supabase = useSupabaseClient()
-  const { organizationId, departmentId, organization } = await useActiveScope()
+  // Eigener Scope, damit die Watcher mit der Seite enden; warum, steht in useChannels().
+  const lifetime = effectScope()
+  const scope = await useActiveScope()
+  const owner = lifetime.active ? lifetime : effectScope(true)
+  const { ready, ...state } = owner.run(() => createClubStructure(api, supabase, scope))!
+  if (owner !== lifetime) owner.stop()
+  await ready
+  return state
+}
 
+function createClubStructure(api: ReturnType<typeof useApiClient>, supabase: ReturnType<typeof useSupabaseClient>, { organizationId, organization }: Awaited<ReturnType<typeof useActiveScope>>) {
   const groups = ref<ClubGroup[]>([])
   const loading = ref(true)
   const loadError = ref('')
@@ -38,7 +48,6 @@ export async function useClubStructure() {
       if (isLatest()) loading.value = false
     }
   })
-  await ready
 
   // Abteilungen und Mannschaften stehen auch in der Sitzung (Gruppenwahl oben, Gruppen beim Vergeben von Aufgaben).
   async function refresh() {
@@ -47,5 +56,5 @@ export async function useClubStructure() {
     await reload()
   }
 
-  return { organizationId, departmentId, organization, groups, loading, loadError, reload, refresh }
+  return { ready, organizationId, organization, groups, loading, loadError, reload, refresh }
 }

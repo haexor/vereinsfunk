@@ -4,16 +4,16 @@ import { groupErrorMessage, groupLine, groupSections, peopleCount, type ClubGrou
 // Plan 061: So ist der Verein gegliedert. Verwaltet wird auf der Seite jeder Gruppe.
 const api = useApiClient()
 const logoOf = useGroupLogo()
-const { organizationId, departmentId: activeDepartmentId, groups, loading, loadError, refresh } = await useClubStructure()
+const { organizationId, groups, loading, loadError, refresh } = await useClubStructure()
 
 const club = computed(() => groups.value.find((group) => group.scope === 'organization'))
 const sections = computed(() => groupSections(groups.value))
 const groupLogo = (group: ClubGroup) => logoOf({ organizationId: group.organizationId, departmentId: group.departmentId, teamId: group.scope === 'team' ? group.id : null })
 
-// Neue Abteilungen legt nur die Vereinsleitung an, und nur mit dem Verein als gewaehlter Gruppe.
+// Die Seite zeigt immer den ganzen Verein, gleich welche Gruppe oben gewaehlt ist.
 const canManageClub = computed(() => useCan('organization.manage', { organizationId: organizationId.value ?? '' }))
-const canAddDepartment = computed(() => canManageClub.value && !activeDepartmentId.value)
 const canAddTeam = (department: ClubGroup) => department.scope === 'department' && useCan('team.manage', { organizationId: department.organizationId, departmentId: department.id })
+const canManageAny = computed(() => canManageClub.value || groups.value.some(canAddTeam))
 
 // 'department' oder die Abteilung, die eine Mannschaft bekommt.
 const adding = ref<string | null>(null)
@@ -46,8 +46,8 @@ async function create(name: string) {
 <template>
   <div>
     <PageHeader title="Abteilungen">
-      So ist dein Verein gegliedert.
-      <template v-if="canAddDepartment" #actions>
+      So ist dein Verein gegliedert.<template v-if="canManageAny"> Öffne eine Gruppe, um sie umzubenennen, zu archivieren oder zu löschen.</template>
+      <template v-if="canManageClub" #actions>
         <ShadcnButton class="min-h-11" @click="open('department')">Abteilung anlegen</ShadcnButton>
       </template>
     </PageHeader>
