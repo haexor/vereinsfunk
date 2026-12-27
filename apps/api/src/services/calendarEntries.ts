@@ -66,7 +66,7 @@ function clubEventRow(input: ClubEventEntryInput, current: Row | null, timeZone:
     const nextLastDate = input.lastDate && input.lastDate > input.date ? input.lastDate : null
     if (start.date === input.date && time === input.time && lastDate === nextLastDate) return group
     // Gleich viele Tage mit Uhrzeit: der Termin behaelt seine Dauer.
-    if (current.ends_at && time !== null && input.time !== null && daysBetween(start.date, lastDate ?? start.date) === daysBetween(input.date, nextLastDate ?? input.date)) {
+    if (current.ends_at && time !== null && input.time !== null && !(nextLastDate && input.time === '00:00') && daysBetween(start.date, lastDate ?? start.date) === daysBetween(input.date, nextLastDate ?? input.date)) {
       const startsAt = instant(input.date, input.time, timeZone)
       const duration = Date.parse(current.ends_at as string) - Date.parse(current.starts_at as string)
       return { ...group, starts_at: startsAt, ends_at: new Date(Date.parse(startsAt) + duration).toISOString(), all_day: false }
@@ -76,7 +76,8 @@ function clubEventRow(input: ClubEventEntryInput, current: Row | null, timeZone:
   return {
     ...group,
     starts_at: instant(input.date, input.time, timeZone),
-    ends_at: lastDate ? instant(input.time === null ? nextDay(lastDate) : lastDate, input.time, timeZone) : null,
+    // Ein Ende um Mitternacht zaehlt zum Tag davor: ganztaegig und ab 00:00 deshalb der Folgetag.
+    ends_at: lastDate ? instant(input.time === null || input.time === '00:00' ? nextDay(lastDate) : lastDate, input.time, timeZone) : null,
     all_day: input.time === null,
   }
 }

@@ -110,6 +110,15 @@ describe('Spiele und Termine von Hand', () => {
     expect(camp.json()).toMatchObject({ startsAt: '2027-03-26T23:00:00.000Z', endsAt: '2027-03-29T22:00:00.000Z', allDay: true })
   })
 
+  it('keeps the last day of several days that start at midnight', async () => {
+    const { db, send } = await server({ club_events: [eventRow()] })
+    expect((await send('POST', EVENTS, event({ date: '2027-03-10', lastDate: '2027-03-11', time: '00:00' }), 'm')).json().endsAt).toBe('2027-03-11T23:00:00.000Z')
+    // Auch beim Verschieben einer vorhandenen Uhrzeit auf Mitternacht.
+    Object.assign(db.tables.club_events![0]!, { ends_at: '2027-03-11T17:00:00.000Z' })
+    await send('PATCH', `/v1/club-events/${id(2)}`, event({ lastDate: '2027-03-11', time: '00:00' }))
+    expect(db.tables.club_events![0]!.ends_at).toBe('2027-03-11T23:00:00.000Z')
+  })
+
   it('records the result from the own point of view and takes it back', async () => {
     const { db, send } = await server({ fixtures: [fixtureRow()] })
     const played = await send('PATCH', `/v1/fixtures/${id(1)}`, match({ ownScore: 3, opponentScore: 1 }))
