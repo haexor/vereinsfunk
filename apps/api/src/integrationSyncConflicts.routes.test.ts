@@ -35,6 +35,7 @@ async function runSync(input: {
   const { domain, mode = 'apply', departmentId = DEPARTMENT_ID } = input
   const inserted: Row[] = []
   const updates: Row[] = []
+  const conflictWrites: unknown[] = []
   const domainTable = { people: 'directory_people', teams: 'teams', fixtures: 'fixtures', events: 'club_events' }[domain]
   const service = {
     rpc: async () => ({ data: [{ result: 'acquired', run_id: RUN_ID }], error: null }),
@@ -52,10 +53,18 @@ async function runSync(input: {
       if (table === 'integration_sync_conflicts') {
         return {
           select: () => chain({ data: [], error: null }),
-          insert: (rows: Row[]) => chain({
+          delete: () => {
+            const filters: Row = {}
+            const builder = {
+              eq: (column: string, value: unknown) => { filters[column] = value; return builder },
+              then: (resolve: (value: { error: unknown }) => unknown) => { conflictWrites.push({ deleted: filters }); return resolve({ error: null }) },
+            }
+            return builder
+          },
+          insert: (rows: Row[]) => (conflictWrites.push('inserted'), chain({
             data: rows.map((row, index) => ({ id: `19000000-5000-4000-8000-${String(index).padStart(12, '0')}`, resolution: 'pending', resolved_at: null, created_at: new Date().toISOString(), ...row })),
             error: null,
-          }),
+          })),
         }
       }
       if (table === 'integration_sync_runs') {
@@ -92,7 +101,7 @@ async function runSync(input: {
   })
   expect(response.statusCode).toBe(200)
   const body = response.json() as { run: Row; conflicts: Row[] }
-  return { ...body, inserted, updates }
+  return { ...body, inserted, updates, conflictWrites }
 }
 
 function personRow(overrides: Row = {}): Row {
@@ -185,6 +194,16 @@ describe('Personen-Sync: abteilungsgebundene Quelle ohne Abteilungsspalte', () =
 })
 
 describe('Spiele-Sync: nicht schreibbare Zeilen', () => {
+  // Jeder Abruf beginnt mit einer Vorschau; ohne Ersetzen stuende dieselbe Frage mehrfach da.
+  it.each(['dry_run', 'apply'] as const)('replaces the pending questions of this source and domain (%s)', async (mode) => {
+    const pending = { deleted: { source_id: SOURCE_ID, domain: 'people', resolution: 'pending' } }
+    const mapping = { Vorname: 'firstName', Nachname: 'lastName', Abteilung: 'departmentName' }
+    const asking = await runSync({ domain: 'people', mode, mapping, csv: 'Vorname,Nachname,Abteilung\nMax,Muster,Schach' })
+    expect(asking.conflictWrites).toEqual([pending, 'inserted'])
+    const clean = await runSync({ domain: 'people', mode, mapping, csv: 'Vorname,Nachname,Abteilung\nMax,Muster,Fußball' })
+    expect(clean.conflictWrites).toEqual([pending])
+  })
+
   it.each(['dry_run', 'apply'] as const)('reports a new fixture played without both scores and writes the other rows (%s)', async (mode) => {
     const result = await runSync({ domain: 'fixtures', mapping: fixtureMapping, mode, csv: 'Nr,Gegner,Status,Heimtore\r\next-1,SV Gegner,played,2\r\next-2,TSV Nord,scheduled,' })
     expect(result.run).toMatchObject({ createdCount: 1, conflictCount: 1 })

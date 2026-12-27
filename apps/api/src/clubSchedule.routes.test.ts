@@ -61,7 +61,7 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
         if (table === 'organizations') return chain({ data: { timezone: 'Europe/Berlin' }, error: null })
         if (table === 'integration_sync_conflicts') {
           return {
-            select: () => chain({ data: [], error: null }),
+            delete: () => chain({ data: null, error: null }), select: () => chain({ data: [], error: null }),
             insert: (rows: Record<string, unknown>[]) =>
               chain({
                 data: rows.map((row, index) => ({ id: `19000000-5000-4000-8000-${String(index).padStart(12, '0')}`, resolution: 'pending', resolved_at: null, created_at: new Date().toISOString(), ...row })),

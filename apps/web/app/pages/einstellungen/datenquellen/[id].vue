@@ -11,7 +11,7 @@ import {
 } from '@vereinsfunk/contracts'
 import { useDataSources } from '../../../composables/useDataSources'
 import { ApiRequestError } from '../../../utils/apiClient'
-import { MAPPING_TARGETS, needsKind, runSummary, SOURCE_KINDS, sourceLine, syncErrorText, toFieldMapping } from '../../../utils/dataSources'
+import { hasChanges, MAPPING_TARGETS, needsKind, runSummary, SOURCE_KINDS, sourceLine, syncDomains, syncErrorText, toFieldMapping, workerOutcome } from '../../../utils/dataSources'
 
 // Plan 062, PR 4: eine Quelle. Jeder Abruf zeigt zuerst, was sich aendern wuerde.
 const route = useRoute()
@@ -54,7 +54,10 @@ const preview = ref<IntegrationSyncRun | null>(null)
 const busy = ref(false)
 const errorMessage = ref('')
 const message = ref('')
-const domain = computed(() => source.value?.enabledDomains[0])
+// Ueber die API angelegte Quellen koennen mehreres liefern; dann waehlt die Person, was sie holt.
+const domains = computed(() => (source.value ? syncDomains(source.value) : []))
+const chosenDomain = ref('')
+const domain = computed(() => domains.value.find((item) => item === chosenDomain.value) ?? domains.value[0])
 
 watch(() => source.value?.id, (id) => {
   runs.value = []
@@ -133,6 +136,10 @@ async function syncInWorker() {
     }
     if (unmounted) return
     await reload()
+    if (route.params.id !== sourceId) return
+    const outcome = workerOutcome(runs.value.find((item) => item.id === queued.runId)?.status ?? 'running')
+    message.value = outcome.message
+    errorMessage.value = outcome.error
   } catch (error) {
     errorMessage.value = syncErrorText(error instanceof ApiRequestError ? error.code : '')
   } finally {
@@ -232,11 +239,11 @@ const field = 'focus-ring mt-1 block min-h-11 w-full rounded-xl border border-bo
         <h2 id="sync-heading" class="font-display text-lg font-bold">{{ preview ? 'Das würde sich ändern' : 'Neuen Stand holen' }}</h2>
         <template v-if="preview">
           <p class="mt-1 text-sm text-muted-foreground">Noch ist nichts gespeichert.</p>
+          <p v-if="!hasChanges(preview)" class="mt-3 text-sm">Alles ist schon auf dem neuesten Stand.</p>
           <ul v-if="runSummary(preview).length" class="mt-3 list-disc pl-5 text-sm"><li v-for="line in runSummary(preview)" :key="line">{{ line }}</li></ul>
-          <p v-else class="mt-3 text-sm">Alles ist schon auf dem neuesten Stand.</p>
           <div class="mt-4 flex flex-wrap gap-2">
-            <ShadcnButton v-if="runSummary(preview).length" class="min-h-11" :disabled="busy" @click="sync('apply')">Übernehmen</ShadcnButton>
-            <ShadcnButton variant="ghost" class="min-h-11" :disabled="busy" @click="preview = null">{{ runSummary(preview).length ? 'Abbrechen' : 'Schließen' }}</ShadcnButton>
+            <ShadcnButton v-if="hasChanges(preview)" class="min-h-11" :disabled="busy" @click="sync('apply')">Übernehmen</ShadcnButton>
+            <ShadcnButton variant="ghost" class="min-h-11" :disabled="busy" @click="preview = null">{{ hasChanges(preview) ? 'Abbrechen' : 'Schließen' }}</ShadcnButton>
           </div>
         </template>
         <template v-else-if="source.transport === 'http'">
@@ -245,6 +252,9 @@ const field = 'focus-ring mt-1 block min-h-11 w-full rounded-xl border border-bo
         </template>
         <template v-else>
           <p class="mt-1 text-sm text-muted-foreground">{{ source.enabled ? 'Du siehst zuerst, was sich ändern würde.' : 'Die Quelle ist ausgeschaltet.' }}</p>
+          <div v-if="domains.length > 1" class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Was holen?">
+            <ShadcnButton v-for="item in domains" :key="item" :variant="domain === item ? 'default' : 'outline'" class="min-h-11" :aria-pressed="domain === item" @click="chosenDomain = item">{{ SOURCE_KINDS.find((kind) => kind.key === item)?.label ?? item }}</ShadcnButton>
+          </div>
           <label v-if="source.transport === 'file'" class="mt-4 block text-sm font-bold">
             Datei aus eurer Mitgliederverwaltung
             <input type="file" accept=".csv,.xlsx,.xls" class="focus-ring mt-1 block min-h-11 w-full text-sm font-normal" @change="chooseFile" />

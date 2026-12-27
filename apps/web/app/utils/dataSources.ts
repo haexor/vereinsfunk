@@ -1,4 +1,4 @@
-import type { IntegrationSource, IntegrationSyncRun } from '@vereinsfunk/contracts'
+import type { IntegrationSource, IntegrationSyncConflict, IntegrationSyncRun } from '@vereinsfunk/contracts'
 import type { Permission } from '@vereinsfunk/authorization'
 
 // Plan 062, PR 4: die Leitung waehlt, was sie uebernehmen moechte; Weg und Bereich ergeben sich.
@@ -79,8 +79,41 @@ export function sourceState(source: IntegrationSource, openQuestions: number): s
 export function runSummary(run: IntegrationSyncRun): string[] {
   return ([
     [run.createdCount, 'neu'], [run.updatedCount, 'geändert'], [run.retiredCount, 'nicht mehr da'],
-    [run.skippedCount, 'übersprungen'], [run.conflictCount, run.conflictCount === 1 ? 'offene Frage' : 'offene Fragen'],
+    [run.conflictCount, run.conflictCount === 1 ? 'offene Frage' : 'offene Fragen'],
   ] as const).filter(([count]) => count > 0).map(([count, text]) => `${count} ${text}`)
+}
+
+// Uebersprungen sind auch alle unveraenderten Eintraege; nur diese drei schreibt "Uebernehmen".
+export const hasChanges = (run: IntegrationSyncRun) => run.createdCount + run.updatedCount + run.retiredCount > 0
+
+/** Was sich abrufen laesst. Ein Kalender-Link liefert nie Personen. */
+export const syncDomains = (source: IntegrationSource) =>
+  source.transport === 'ical' ? source.enabledDomains.filter((domain) => domain === 'fixtures' || domain === 'events') : source.enabledDomains
+
+const FIELD_NAMES: Record<string, string> = { startsAt: 'Beginn', endsAt: 'Ende', kickoffAt: 'Anstoß', status: 'Ergebnis', departmentId: 'Abteilung' }
+
+/** Die offene Frage in Alltagssprache; Feldschluessel und Pruefmeldungen der API bleiben weg. */
+export function questionText({ kind, label, field, currentValue, incomingValue }: IntegrationSyncConflict): string {
+  const name = `„${label}“`
+  if (incomingValue === 'duplicate_external_id') return `${name} steht in der Quelle mehrfach.`
+  if (kind === 'unknown_structure') return `${name} nennt eine Abteilung oder Mannschaft, die es hier nicht gibt.`
+  if (kind === 'ambiguous_match') return `Zu ${name} passen mehrere Einträge.`
+  if (kind === 'value_conflict') {
+    return currentValue && incomingValue
+      ? `${name}: in Vereinsfunk „${currentValue}“, in der Quelle „${incomingValue}“.`
+      : `Zu ${name} gibt es zwei verschiedene Angaben.`
+  }
+  // Nur die Mannschaften liefern hier einen deutschen Grund, sonst steht dort der Rohwert oder die Pruefmeldung.
+  if (field === 'name' && incomingValue) return `${name}: ${incomingValue}.`
+  const what = FIELD_NAMES[field]
+  return `${name} konnte nicht gelesen werden.${what ? ` Prüft die Angabe „${what}“.` : ''}`
+}
+
+/** Meldung nach einem Abruf im Hintergrund, je nach Stand des Laufs. */
+export function workerOutcome(status: IntegrationSyncRun['status']): { message: string; error: string } {
+  if (status === 'succeeded') return { message: 'Abgerufen.', error: '' }
+  if (status === 'running') return { message: 'Der Abruf läuft noch. Das Ergebnis steht später unter „Mehr“ im Verlauf.', error: '' }
+  return { message: '', error: status === 'aborted_loss_threshold' ? 'Abgebrochen: Es wäre zu viel weggefallen.' : 'Der Abruf ist fehlgeschlagen.' }
 }
 
 export const RUN_STATUS_LABELS: Record<string, string> = {

@@ -1,6 +1,6 @@
-import type { IntegrationSource, IntegrationSyncRun } from '@vereinsfunk/contracts'
+import type { IntegrationSource, IntegrationSyncConflict, IntegrationSyncRun } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { createSourceBody, needsKind, ownerOptions, runSummary, sourceLine, sourceState } from './dataSources'
+import { createSourceBody, hasChanges, needsKind, ownerOptions, questionText, runSummary, sourceLine, sourceState, syncDomains, workerOutcome } from './dataSources'
 
 const source = (values: Partial<IntegrationSource>): IntegrationSource => ({
   id: 's1', organizationId: 'o1', transport: 'ical', providerKey: 'ical', displayName: 'Spielplan', enabledDomains: ['fixtures'],
@@ -67,5 +67,59 @@ describe('Anzeige einer Quelle', () => {
     const run = { createdCount: 2, updatedCount: 1, retiredCount: 0, skippedCount: 0, conflictCount: 0 } as IntegrationSyncRun
     expect(runSummary(run)).toEqual(['2 neu', '1 geändert'])
     expect(runSummary({ ...run, createdCount: 0, updatedCount: 0 })).toEqual([])
+  })
+})
+
+describe('ein erneuter Abruf ohne Neuigkeiten', () => {
+  const unchanged = { createdCount: 0, updatedCount: 0, retiredCount: 0, skippedCount: 30, conflictCount: 0 } as IntegrationSyncRun
+
+  it('zaehlt unveraenderte Eintraege nicht als Aenderung', () => {
+    expect(runSummary(unchanged)).toEqual([])
+    expect(hasChanges(unchanged)).toBe(false)
+    expect(hasChanges({ ...unchanged, retiredCount: 1 })).toBe(true)
+  })
+
+  it('bietet nichts zum Uebernehmen an, wenn nur Fragen offen sind', () => {
+    expect(hasChanges({ ...unchanged, conflictCount: 2 })).toBe(false)
+  })
+})
+
+describe('questionText', () => {
+  const question = (values: Partial<IntegrationSyncConflict>) => questionText({ kind: 'ambiguous_match', label: 'Max Muster', field: 'identity', currentValue: null, incomingValue: null, ...values } as IntegrationSyncConflict)
+
+  it('zeigt weder interne Feldnamen noch leere Werte', () => {
+    expect(question({})).toBe('Zu „Max Muster“ passen mehrere Einträge.')
+    expect(question({ kind: 'unknown_structure', field: 'structure' })).toBe('„Max Muster“ nennt eine Abteilung oder Mannschaft, die es hier nicht gibt.')
+    expect(question({ kind: 'invalid_record', field: 'record', incomingValue: 'Invalid input: expected string' })).toBe('„Max Muster“ konnte nicht gelesen werden.')
+  })
+
+  it('sagt, wenn die Quelle etwas doppelt enthaelt', () => {
+    expect(question({ incomingValue: 'duplicate_external_id' })).toBe('„Max Muster“ steht in der Quelle mehrfach.')
+  })
+
+  it('nennt das Feld in Alltagssprache und die deutschen Gruende der Mannschaften', () => {
+    expect(question({ kind: 'invalid_record', field: 'kickoffAt', incomingValue: '32.13.' })).toBe('„Max Muster“ konnte nicht gelesen werden. Prüft die Angabe „Anstoß“.')
+    expect(question({ kind: 'invalid_record', field: 'name', incomingValue: 'Name kollidiert mit einer bestehenden Mannschaft' })).toBe('„Max Muster“: Name kollidiert mit einer bestehenden Mannschaft.')
+  })
+
+  it('stellt zwei Werte nur gegenueber, wenn es beide gibt', () => {
+    expect(question({ kind: 'value_conflict', currentValue: 'a', incomingValue: 'b' })).toBe('„Max Muster“: in Vereinsfunk „a“, in der Quelle „b“.')
+  })
+})
+
+describe('syncDomains', () => {
+  it('bietet bei einem Kalender-Link nur Spiele und Termine an', () => {
+    expect(syncDomains(source({ enabledDomains: ['people', 'events'] }))).toEqual(['events'])
+    expect(syncDomains(source({ enabledDomains: ['fixtures', 'events'] }))).toEqual(['fixtures', 'events'])
+    expect(syncDomains(source({ transport: 'file', enabledDomains: ['people'] }))).toEqual(['people'])
+  })
+})
+
+describe('workerOutcome', () => {
+  it('meldet einen fehlgeschlagenen Lauf als Fehler statt als Start', () => {
+    expect(workerOutcome('failed')).toEqual({ message: '', error: 'Der Abruf ist fehlgeschlagen.' })
+    expect(workerOutcome('aborted_loss_threshold').error).toContain('zu viel')
+    expect(workerOutcome('succeeded')).toEqual({ message: 'Abgerufen.', error: '' })
+    expect(workerOutcome('running').message).toContain('läuft noch')
   })
 })

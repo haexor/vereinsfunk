@@ -26,7 +26,6 @@ export const frameworkNavigation: readonly FrameworkNavItem[] = [
   { label: 'Abteilungen', to: '/struktur', permissions: STRUCTURE_MANAGE },
   { label: 'Mitglieder', to: '/mitglieder', permissions: ['directory.read', 'member.invite'] },
   { label: 'Datenquellen', to: '/einstellungen/datenquellen', permissions: ['integration.manage'] },
-  // Module abwaehlen darf, wer die Ebene verwaltet (POLICY_MANAGE_PERMISSION in der API).
   // Richtlinien fuer Beitraege (Themen, Hashtags, Freigaben) -- fachlich Social Media (Plan 051).
   { label: 'Richtlinien', to: '/einstellungen', permissions: STRUCTURE_MANAGE, module: 'social_media' },
   { label: 'Tarif', to: '/einstellungen/tarif', permissions: ['billing.manage', 'organization.manage'], organizationOnly: true },

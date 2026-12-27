@@ -11,6 +11,10 @@ const options = (kind: SourceKind) => (organization.value ? ownerOptions(kind, o
 const kinds = computed(() => SOURCE_KINDS.filter((kind) => options(kind.key).length))
 
 const kind = ref<SourceKind>(kinds.value[0]?.key ?? 'fixtures')
+// Nach einem Vereinswechsel darf die Person die gewaehlte Art dort vielleicht nicht anlegen.
+watch(kinds, (list) => {
+  if (list.length && !list.some((item) => item.key === kind.value)) kind.value = list[0]!.key
+})
 const owners = computed(() => options(kind.value))
 const departmentId = ref('')
 // Nach einem Wechsel der Art oder des Vereins darf keine Abteilung stehen bleiben, die nicht passt.

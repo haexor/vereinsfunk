@@ -156,6 +156,12 @@ export async function finishSyncRun(input: {
   skippedCount: number
   pendingConflicts: readonly PendingConflict[]
 }) {
+  // Jeder Lauf berechnet alle Fragen neu. Die offenen von vorher gelten damit als ersetzt, sonst
+  // stuende dieselbe Frage nach Vorschau und Uebernehmen mehrfach da. Beantwortete bleiben.
+  const cleared = await input.service.from('integration_sync_conflicts').delete()
+    .eq('source_id', input.sourceId).eq('domain', input.domain).eq('resolution', 'pending')
+  if (cleared.error) throw cleared.error
+
   let conflictRows: Record<string, unknown>[] = []
   if (input.pendingConflicts.length > 0) {
     const conflictInsert = await input.service

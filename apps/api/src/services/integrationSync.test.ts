@@ -76,6 +76,7 @@ describe('sync run completion', () => {
         if (table === 'integration_sync_runs') {
           return { update: (row: Record<string, unknown>) => ({ eq: () => ({ eq: () => ({ select: () => ({ single: async () => ({ data: runRow(row), error: null }) }) }) }) }) }
         }
+        if (table === 'integration_sync_conflicts') return { delete: () => ({ eq: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }) }) }
         if (table === 'integration_sources') return { update: () => ({ eq: async () => ({ data: null, error: { message: 'connection reset' } }) }) }
         if (table === 'audit_events') return { insert: async () => ({ error: null }) }
         throw new Error(`unexpected table in test fake: ${table}`)

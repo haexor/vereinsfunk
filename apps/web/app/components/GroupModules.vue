@@ -15,7 +15,16 @@ const rows = computed(() => (entry.value ? moduleRows(entry.value) : []))
 const busy = ref(false)
 const errorMessage = ref('')
 const hasBlockingPublications = ref(false)
-watch(() => props.group.id, () => { errorMessage.value = ''; hasBlockingPublications.value = false })
+// Eine eben angelegte Gruppe fehlt in der geteilten Liste noch: dann einmal neu laden.
+const checked = ref(false)
+watch(() => props.group.id, async () => {
+  errorMessage.value = ''
+  hasBlockingPublications.value = false
+  if (import.meta.server) return
+  checked.value = false
+  if (!entry.value) await refresh()
+  checked.value = true
+}, { immediate: true })
 
 async function save(target: ScopeModules, enabledModules: AppModule[] | null) {
   busy.value = true
@@ -63,4 +72,5 @@ async function save(target: ScopeModules, enabledModules: AppModule[] | null) {
       {{ entry.scope === 'organization' ? 'Alle Module des Tarifs übernehmen' : 'Auswahl von oben übernehmen' }}
     </button>
   </section>
+  <p v-else-if="checked" role="alert" class="card p-6 text-sm text-destructive">Die Module konnten nicht geladen werden. Bitte lade die Seite neu.</p>
 </template>

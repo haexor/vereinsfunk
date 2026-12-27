@@ -25,7 +25,7 @@ describe('Datenquellen', () => {
   })
 
   it('uebernimmt erst, nachdem die Vorschau zu sehen war', () => {
-    expect(page()).toContain("v-if=\"runSummary(preview).length\" class=\"min-h-11\" :disabled=\"busy\" @click=\"sync('apply')\"")
+    expect(page()).toContain("v-if=\"hasChanges(preview)\" class=\"min-h-11\" :disabled=\"busy\" @click=\"sync('apply')\"")
     expect(page().match(/sync\('apply'\)/g)).toHaveLength(1)
   })
 })

@@ -221,7 +221,7 @@ describe('Paket 014: Integrationsrahmen und Mitgliederverzeichnis', () => {
             if (table === 'teams') return chain({ data: [], error: null })
             if (table === 'integration_sync_conflicts') {
               return {
-                select: () => chain({ data: [], error: null }), // ignore_permanently-Nachschlag: keine vorherigen Laeufe
+                delete: () => chain({ data: null, error: null }), select: () => chain({ data: [], error: null }), // ignore_permanently-Nachschlag: keine vorherigen Laeufe
                 insert: (rows: Record<string, unknown>[]) =>
                   chain({
                     data: rows.map((row, index) => ({ id: `14000000-5000-4000-8000-00000000000${index}`, resolution: 'pending', resolved_at: null, created_at: new Date().toISOString(), ...row })),
@@ -319,7 +319,7 @@ describe('Paket 014: Integrationsrahmen und Mitgliederverzeichnis', () => {
             if (table === 'teams') return chain({ data: [], error: null })
             if (table === 'integration_sync_conflicts') {
               return {
-                select: () => chain({ data: [], error: null }), // ignore_permanently-Nachschlag: keine vorherigen Laeufe
+                delete: () => chain({ data: null, error: null }), select: () => chain({ data: [], error: null }), // ignore_permanently-Nachschlag: keine vorherigen Laeufe
                 insert: (rows: Record<string, unknown>[]) =>
                   chain({
                     data: rows.map((row, index) => ({ id: `14000000-5000-4000-8000-00000000000${index}`, resolution: 'pending', resolved_at: null, created_at: new Date().toISOString(), ...row })),
