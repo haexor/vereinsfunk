@@ -23,7 +23,12 @@ Detailstufen), Bewegung rund 15 MB, Kompression bringt wenig.
 ## R3 Wo die Daten liegen
 
 - **Entscheidung** (Betreiber): eigener Server mit GPU für das Matchspace-Backend; Vereinsfunk nur Oberfläche.
-- **Folge**: keine Spieltabellen und kein Bucket in Vereinsfunk. Der Server ist noch nicht bestimmt.
+- **Folge**: keine Spieltabellen und kein Bucket in Vereinsfunk.
+- **Zum Start** rechnet der Rechner des Betreibers. Der Matchspace-Dienst, der nur ausliefert und keine GPU braucht, läuft auf
+  dem vorhandenen Server (am 2026-12-27: 434 GB frei); fertige Ergebnisse werden dorthin kopiert.
+- **Später**, wenn das Angebot etabliert ist, ziehen Dienst, Daten und Berechnung auf einen GPU-Server. Für Vereinsfunk
+  ändert sich dabei nur die Adresse des Dienstes.
+- **Verworfen**: vom Rechner des Betreibers ausliefern (nicht immer an, müsste aus dem Internet erreichbar sein).
 
 ## R4 Zugriff
 
