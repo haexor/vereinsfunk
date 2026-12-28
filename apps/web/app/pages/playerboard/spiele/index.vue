@@ -61,7 +61,7 @@ const matchLink = (fixtureId: string) => `/playerboard/spiele/${fixtureId}?team=
   <div>
     <PageHeader title="Spiele" />
 
-    <PlayerboardTeamEmpty v-if="!team" />
+    <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <template v-else>
       <PlayerboardPeriodPicker v-model="period" :periods="periods" :season-from="seasonFrom" />
 

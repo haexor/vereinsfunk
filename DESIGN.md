@@ -111,8 +111,9 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |
 | `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Überschrift der Spielseite: Gegner und Tag groß, das Ergebnis steht daneben; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört | `components/PlayerboardMatchPicker.vue` |
 | `PlayerboardVeoAssignments` | Rückennummern eines Spiels dem Kader zuordnen | Nur auf der Seite des Spiels, für Trainer; zugeklappt, sobald nichts mehr offen ist | `components/PlayerboardVeoAssignments.vue` |
-| `PlayerboardTeamEmpty` | PlayerBoard ohne gewählte Mannschaft | „Welche Mannschaft?“ als Liste; schaltet oben um, eine einzige wird ohne Frage gewählt. Keine eigene Mannschaftswahl auf den Seiten | `components/PlayerboardTeamEmpty.vue` |
+| `ModuleTeamChoice` | Seite eines Moduls ohne gewählte Mannschaft | „Welche Mannschaft?“ als Liste; schaltet oben um, eine einzige wird ohne Frage gewählt. Keine eigene Mannschaftswahl auf den Seiten | `components/ModuleTeamChoice.vue` |
 | `PlayerboardPointEntry` | Punkte eines Trainings erfassen und lesen | Oben eine Kategorie, je Spieler eine Zeile; Speicherstand und Freigabe bleiben unten in Reichweite | `components/PlayerboardPointEntry.vue` |
+| `MatchStage` | Szene eines Spiels in 3D | die Fläche mit Ladestand; darunter Abspielen, Zeit, Vollbild, Kamera, Spieler, Tempo und Schalter; Ladefehler rot, fehlende Spieler namentlich; die Szene startet angehalten | `components/MatchStage.vue` |
 | `PostPreview` | Beitrag, wie er erscheint | Gruppe, Bilder und genau der Text, der veröffentlicht wird | `components/PostPreview.vue` |
 | `PostProgress` | Stand eines Beitrags | vier Stationen; bei einem abgelehnten Beitrag weglassen | `components/PostProgress.vue` |
 | `PostSchedule` | Beitrag einplanen oder verschieben | Kanäle und Zeit zum Antippen, eigene Zeit nur auf Wunsch; Zeiten in der Zeitzone des Vereins | `components/PostSchedule.vue` |

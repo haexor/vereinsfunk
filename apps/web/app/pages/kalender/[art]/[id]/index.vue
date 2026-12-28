@@ -5,7 +5,7 @@ import { anchorScopes, canUsePermissionAtScope } from '../../../../modules/regis
 import { entryErrorText, formFromOccasion, manageableGroups } from '../../../../utils/calendarEntry'
 import { dayLabel, eventEntry, fixtureEntry, occasionState } from '../../../../utils/clubCalendar'
 import { clubGroupName } from '../../../../utils/peopleList'
-import { playerboardTeams } from '../../../../utils/playerboardTeams'
+import { moduleTeams } from '../../../../utils/moduleTeams'
 import { occasionLink } from '../../../../utils/postOccasions'
 import { formatDay, matchAnalysisPath } from '../../../../utils/startPage'
 import type { ActiveScope } from '../../../../composables/useScope'
@@ -85,7 +85,7 @@ async function setCancelled(cancelled: boolean) {
     changing.value = false
   }
 }
-const analysisTo = computed(() => (occasion.value?.hasAnalysis && isModuleEnabled('playerboard') ? matchAnalysisPath(occasion.value.row, playerboardTeams(session.value?.scopes ?? [], organizationId.value)) : null))
+const analysisTo = computed(() => (occasion.value?.hasAnalysis && isModuleEnabled('playerboard') ? matchAnalysisPath(occasion.value.row, moduleTeams(session.value?.scopes ?? [], organizationId.value)) : null))
 </script>
 
 <template>

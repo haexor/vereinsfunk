@@ -18,7 +18,7 @@ describe('PlayerBoard-Rahmen', () => {
   })
 
   it('fragt nach der Mannschaft und waehlt die einzige selbst', () => {
-    const ask = read('../components/PlayerboardTeamEmpty.vue')
+    const ask = read('../components/ModuleTeamChoice.vue')
     expect(ask).toContain('Welche Mannschaft?')
     expect(ask).toContain('if (teams.value.length === 1) teamId.value = teams.value[0]!.id')
     // Auch wenn oben gewechselt wird, waehrend die Frage schon steht.

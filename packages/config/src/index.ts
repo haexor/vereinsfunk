@@ -109,10 +109,18 @@ const ApiEnvironmentBaseSchema = z.object({
   // moegliche Werte). Eigenes Feld statt SECRET_BOX_KEYS zweckzuentfremden: das ist eine
   // JSON-Map fuer verschluesselte Secrets, kein Klartext-Pfeffer.
   CONSENT_RESPONSE_HASH_PEPPER: optionalSecret,
+  // specs/007: Adresse des Matchspace-Dienstes (vom Browser erreichbar) und das gemeinsame Geheimnis
+  // fuer die Zugangsmarken. Ohne beides bietet die API Matchspace nicht an.
+  MATCHSPACE_URL: optionalUrl,
+  MATCHSPACE_SECRET: internalToken,
 })
 
 // In production the API cannot start without a real database and token-verification secret.
 export const ApiEnvironmentSchema = ApiEnvironmentBaseSchema.superRefine((environment, context) => {
+  if (Boolean(environment.MATCHSPACE_URL) !== Boolean(environment.MATCHSPACE_SECRET)) {
+    const missing = environment.MATCHSPACE_SECRET ? 'MATCHSPACE_URL' : 'MATCHSPACE_SECRET'
+    context.addIssue({ code: 'custom', path: [missing], message: 'MATCHSPACE_URL and MATCHSPACE_SECRET must be set together' })
+  }
   if (environment.NODE_ENV === 'production' && environment.PUBLISHING_MODE === 'fake') {
     context.addIssue({
       code: 'custom',

@@ -15,7 +15,8 @@ import type { ApiRouteContext } from '../context.js'
 import { createAuditRecorder } from '../shared.js'
 import { fetchAllRowsForIds } from '../../supabase.js'
 import { PLAYERBOARD_PHOTO_BUCKET } from './photos.js'
-import { loadTeamScope, loadTrainingScope, mapTrainingRow, requireStatsAccess, sendDatabaseError, TRAINING_COLUMNS } from './shared.js'
+import { loadTrainingScope, mapTrainingRow, requireStatsAccess, sendDatabaseError, TRAINING_COLUMNS } from './shared.js'
+import { loadTeamScope } from '../shared.js'
 
 type EntryRow = { player_id: string; category_id: string; value: number }
 

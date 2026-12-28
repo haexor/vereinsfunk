@@ -229,7 +229,7 @@ const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border
   <div>
     <PageHeader title="Saison-Auswertung" />
 
-    <PlayerboardTeamEmpty v-if="!team" />
+    <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <template v-else>
       <div class="mb-4 flex gap-2" role="group" aria-label="Ansicht">
         <button type="button" :class="toggleClass(view === 'team')" class="px-5 text-sm" :aria-pressed="view === 'team'" @click="view = 'team'">Mannschaft</button>

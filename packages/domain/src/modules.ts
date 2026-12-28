@@ -5,7 +5,7 @@ import type { ScopeLevelName } from './reviewRoute.js'
 // (Migration 2026100602_app_modules.sql), in packages/contracts (AppModuleSchema) und in
 // packages/authorization (permissionModule) -- alle vier muessen bei einem neuen Modul gemeinsam
 // angepasst werden, wie die Permission-Listen zwischen TS und SQL.
-export const appModules = ['social_media', 'playerboard'] as const
+export const appModules = ['social_media', 'playerboard', 'matchspace'] as const
 export type AppModule = (typeof appModules)[number]
 
 // Wo ein Modul abgeschaltet wurde: im Tarif oder auf einer Ebene der Hierarchie.

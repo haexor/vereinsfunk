@@ -24,7 +24,8 @@ import { createSecretBoxFromEnvironment } from '../../secretBox.js'
 import { enqueueIntegrationSync, isSourceDisabledError } from '../../services/integrationQueue.js'
 import type { ApiRouteContext } from '../context.js'
 import { createAuditRecorder, readIdempotencyKeyHeader } from '../shared.js'
-import { loadTeamScope, requireStatsAccess, sendDatabaseError } from './shared.js'
+import { requireStatsAccess, sendDatabaseError } from './shared.js'
+import { loadTeamScope } from '../shared.js'
 import { openVeoLinkToken, sealVeoLinkToken, type VeoTeamChoice } from './veoLinkToken.js'
 
 // Paket 053, PR 2: Veo verbinden und abgleichen. Der Trainer (playerboard.manage auf der

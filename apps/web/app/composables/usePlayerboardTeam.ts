@@ -1,6 +1,4 @@
 import type { ScopeLevel } from '@vereinsfunk/contracts'
-import { playerboardTeams } from '../utils/playerboardTeams'
-import { fromScopeSelection } from './useScope'
 
 export interface PlayerboardLevel {
   scope: ScopeLevel
@@ -10,26 +8,10 @@ export interface PlayerboardLevel {
   permissionScope: { organizationId: string; departmentId?: string; teamId?: string }
 }
 
-// Paket 052, PR 3; Plan 063: die Mannschaft, an der die PlayerBoard-Seiten arbeiten, ist der oben
-// gewaehlte Arbeitsbereich. Wer hier eine Mannschaft setzt, schaltet oben um.
+// Paket 052, PR 3: die Mannschaft der PlayerBoard-Seiten (useModuleTeam) samt Rechten und den Ebenen
+// fuer Kategorien und Einstellungen.
 export async function usePlayerboardTeam() {
-  // Beide Aufrufe vor dem ersten await (NUXT_E1001, siehe useScope()).
-  const sessionPromise = useSession()
-  const activeScopePromise = useActiveScope()
-  const [session, { scope, organizationId, organization, organizationTimezone }] = await Promise.all([sessionPromise, activeScopePromise])
-
-  // Alle waehlbaren des Vereins: fuer Links auf eine andere Mannschaft und den Vergleich.
-  const clubTeams = computed(() => playerboardTeams(session.value?.scopes ?? [], organizationId.value))
-  // Die zur Wahl stehen, wenn oben der Verein oder eine Abteilung steht.
-  const teams = computed(() => clubTeams.value.filter((item) => !scope.value?.departmentId || item.departmentId === scope.value.departmentId))
-  const teamId = computed<string | null>({
-    get: () => scope.value?.teamId ?? null,
-    set: (value) => {
-      const next = value && organization.value ? fromScopeSelection(organization.value, `team:${value}`) : null
-      if (next) scope.value = next
-    },
-  })
-  const team = computed(() => clubTeams.value.find((item) => item.id === teamId.value) ?? null)
+  const { teams, clubTeams, teamId, team, scope, organizationId, organization, organizationTimezone } = await useModuleTeam()
   // Rechte auf der gewaehlten Mannschaft -- Komfort, durchgesetzt wird in API und RLS.
   const permissionScope = computed(() =>
     team.value && organizationId.value ? { organizationId: organizationId.value, departmentId: team.value.departmentId, teamId: team.value.id } : null)

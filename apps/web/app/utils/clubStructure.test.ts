@@ -96,6 +96,7 @@ describe('module switches of a group', () => {
     modules: [
       { module: 'social_media' as const, enabled: true, blockedBy: null },
       { module: 'playerboard' as const, enabled: false, blockedBy: 'department' as const },
+      { module: 'matchspace' as const, enabled: true, blockedBy: null },
     ],
     ...over,
   })
@@ -104,6 +105,7 @@ describe('module switches of a group', () => {
     expect(moduleRows(entry()).map(({ module, isOn, canSwitch, reason }) => [module, isOn, canSwitch, reason])).toEqual([
       ['social_media', true, true, ''],
       ['playerboard', false, true, ''],
+      ['matchspace', true, true, ''],
     ])
   })
 
@@ -113,7 +115,7 @@ describe('module switches of a group', () => {
   })
 
   it('offers no switch to someone who may not manage the group', () => {
-    expect(moduleRows(entry({ canEdit: false })).map((row) => row.canSwitch)).toEqual([false, false])
+    expect(moduleRows(entry({ canEdit: false })).map((row) => row.canSwitch)).toEqual([false, false, false])
   })
 
   it('counts the planned posts that keep a module from being switched off', () => {

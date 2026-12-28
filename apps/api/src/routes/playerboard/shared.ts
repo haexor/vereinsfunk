@@ -14,21 +14,12 @@ import type { PermissionScope } from '../../auth.js'
 import { indexByScopeLevel, type ScopeLevelIndex } from '../../moduleStatus.js'
 import { parseSupabaseData } from '../../supabase.js'
 import type { ApiRouteContext } from '../context.js'
-import { resolveMembershipScope, scopeLevelOf } from '../../services/scopeAuthorization.js'
+import { scopeLevelOf } from '../../services/scopeAuthorization.js'
+import { loadTeamScope } from '../shared.js'
 
 /**
  * Paket 052: gemeinsame Bausteine der PlayerBoard-Routen.
- *
- * Mannschaften werden ueber den Service-Client aufgeloest: teams_select_member verlangt eine
- * Abteilungsmitgliedschaft, ein Spieler (reines Mannschaftsmitglied) saehe seine eigene Mannschaft
- * sonst als "not found" (derselbe Fund wie in routes/modules.ts). Die Aufloesung liefert nur den
- * Scope-Pfad; Berechtigung pruefen requirePermission bzw. requireStatsAccess danach.
  */
-export async function loadTeamScope(service: SupabaseClient, teamId: string): Promise<Required<PermissionScope> | null> {
-  const scope = await resolveMembershipScope(service, 'team', teamId)
-  return scope?.departmentId ? { organizationId: scope.organizationId, departmentId: scope.departmentId, teamId } : null
-}
-
 /** Laedt den Mannschaftsscope eines Trainings vor der Rechtepruefung; sendet bei Fehlen 404 und liefert null. */
 export async function loadTrainingScope(
   service: SupabaseClient, request: FastifyRequest, reply: FastifyReply, trainingId: string,

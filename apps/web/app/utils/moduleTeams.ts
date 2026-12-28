@@ -1,10 +1,10 @@
 import { selectableTeams } from '../composables/useScope'
 import type { SessionScope } from '../composables/useSession'
 
-// Plan 063: die Mannschaften, in denen eine Person in PlayerBoard arbeiten kann. Gewaehlt wird sie
-// oben als Arbeitsbereich; eine eigene Wahl merkt sich PlayerBoard nicht.
+// Plan 063: die Mannschaften, in denen eine Person in einem Modul arbeiten kann. Gewaehlt wird sie
+// oben als Arbeitsbereich; eine eigene Wahl merken sich die Module nicht.
 
-export interface PlayerboardTeamOption {
+export interface ModuleTeamOption {
   id: string
   name: string
   departmentId: string
@@ -12,7 +12,7 @@ export interface PlayerboardTeamOption {
 }
 
 /** Die waehlbaren Mannschaften des Vereins; ohne passenden Verein bleibt die Liste leer. */
-export function playerboardTeams(scopes: readonly SessionScope[], organizationId: string | null): PlayerboardTeamOption[] {
+export function moduleTeams(scopes: readonly SessionScope[], organizationId: string | null): ModuleTeamOption[] {
   const organization = scopes.find((item) => item.organizationId === organizationId)
   if (!organization) return []
   return organization.departments.flatMap((department) =>

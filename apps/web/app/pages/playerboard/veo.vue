@@ -201,7 +201,7 @@ const secondaryButtonClass = 'focus-ring inline-flex min-h-11 items-center gap-2
   <div>
     <PageHeader title="Veo" />
 
-    <PlayerboardTeamEmpty v-if="!team" />
+    <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <p v-else-if="!canManagePlayerboard" class="card p-6 text-sm text-[#6c756f]">Veo verbinden dürfen nur Trainer dieser Mannschaft.</p>
     <div v-else class="max-w-3xl space-y-5">
       <p v-if="errorMessage" class="rounded-xl bg-[#fbeee6] p-3 text-sm text-amber-800" role="alert">{{ errorMessage }}</p>

@@ -14,7 +14,8 @@ import { createInvitation, InvitationCreationError } from '../../services/invita
 import { parseSupabaseData } from '../../supabase.js'
 import type { ApiRouteContext } from '../context.js'
 import { createAuditRecorder } from '../shared.js'
-import { loadTeamScope, requireStatsAccess, sendDatabaseError } from './shared.js'
+import { requireStatsAccess, sendDatabaseError } from './shared.js'
+import { loadTeamScope } from '../shared.js'
 
 type RosterRow = {
   player_id: string; directory_person_id: string; first_name: string; last_name: string

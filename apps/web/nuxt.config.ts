@@ -6,7 +6,9 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-08-02',
   devtools: { enabled: true },
   // Tailwind 4 laeuft als Vite-Plugin. @nuxtjs/tailwindcss gibt es nur fuer v3.
-  vite: { plugins: [tailwindcss()] },
+  // @matchspace/viewer kommt als TypeScript-Quelle und startet einen Worker (specs/007).
+  vite: { plugins: [tailwindcss()], optimizeDeps: { exclude: ['@matchspace/viewer'] } },
+  build: { transpile: ['@matchspace/viewer'] },
   css: ['~/assets/css/main.css'],
   // Paket 057: Anmeldung per Link, ohne Passwoerter -- alte Lesezeichen landen auf der Anmeldung.
   // Paket 053, PR 4: playerboard.de war vorher das eigenstaendige playerboard -- dessen Adressen
