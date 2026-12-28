@@ -11,7 +11,7 @@ import {
 } from '@vereinsfunk/contracts'
 import { useClubAdmin } from '../../../../composables/useClubAdmin'
 import { localDateKey } from '../../../../utils/memberDates'
-import { dueDate, dueState, germanDate, isOpen, nextStep, REQUEST_KINDS, REQUEST_STATUS } from '../../../../utils/privacy'
+import { dueDate, dueState, erasureNote, extensionChange, germanDate, isOpen, nextStep, REQUEST_KINDS, REQUEST_STATUS, withDraftNote } from '../../../../utils/privacy'
 
 // Plan 062, PR 5: eine Anfrage mit dem naechsten Schritt fuer ihre Art.
 const route = useRoute()
@@ -79,7 +79,7 @@ async function run(action: (current: DataSubjectRequest, isCurrent: () => boolea
 }
 
 const update = (body: UpdateDataSubjectRequestRequest, done: string) => run(async (current, isCurrent) => {
-  const updated = await api.request(`/v1/data-subject-requests/${current.id}`, { method: 'PATCH', body }, DataSubjectRequestSchema)
+  const updated = await api.request(`/v1/data-subject-requests/${current.id}`, { method: 'PATCH', body: withDraftNote(body, note.value, current.resolutionNote) }, DataSubjectRequestSchema)
   if (!isCurrent()) return
   show(updated)
   message.value = done
@@ -94,16 +94,25 @@ async function erasePerson() {
   if (!(await confirmAction({ title: `Daten von „${request.value?.subjectLabel}“ löschen?`, description: 'Eintrag, E-Mail-Adresse und Gesichtszuordnung werden gelöscht. Das lässt sich nicht zurücknehmen.', action: 'Löschen' }))) return
   await run(async (current, isCurrent) => {
     const result = await api.request(`/v1/data-subjects/${current.directoryPersonId}/erase`, { method: 'POST' }, DataSubjectEraseResponseSchema)
-    if (isCurrent()) erased.value = result
+    if (!isCurrent()) return
+    erased.value = result
+    // Die Loeschung ist passiert: scheitert nur das Festhalten, ist sie nicht fehlgeschlagen.
+    try {
+      const updated = await api.request(`/v1/data-subject-requests/${current.id}`, { method: 'PATCH', body: { resolutionNote: erasureNote(note.value, result.retained, today.value) } }, DataSubjectRequestSchema)
+      if (isCurrent()) show(updated)
+    } catch {
+      if (isCurrent()) errorMessage.value = 'Gelöscht wurde, die Notiz dazu konnte aber nicht gespeichert werden.'
+    }
   }, 'Die Löschung konnte nicht ausgeführt werden.')
 }
 
 function saveExtension() {
-  if (!extend.until) {
+  const change = extensionChange(extend, request.value?.extendedUntil ?? null)
+  if (!change) {
     errorMessage.value = 'Bitte das neue Datum eintragen.'
     return
   }
-  void update({ extendedUntil: extend.until, extensionReason: extend.reason.trim() || null }, 'Frist verlängert.')
+  void update(change, change.extendedUntil ? 'Frist verlängert.' : 'Verlängerung zurückgenommen.')
 }
 
 const field = 'focus-ring mt-1 block min-h-11 w-full rounded-xl border border-border bg-card px-3 font-normal'
@@ -137,7 +146,7 @@ const field = 'focus-ring mt-1 block min-h-11 w-full rounded-xl border border-bo
               <ul class="list-disc pl-5"><li v-for="item in erased.retained" :key="item.category">{{ item.category }}: {{ item.reason }}</li></ul>
             </div>
             <div class="mt-4 flex flex-wrap gap-2">
-              <ShadcnButton v-if="step.action === 'export' && !exported" class="min-h-11" :disabled="busy" @click="exportPerson">Datei erzeugen</ShadcnButton>
+              <ShadcnButton v-if="step.action === 'export'" :variant="exported ? 'ghost' : 'default'" class="min-h-11" :disabled="busy" @click="exportPerson">{{ exported ? 'Datei neu erzeugen' : 'Datei erzeugen' }}</ShadcnButton>
               <ShadcnButton v-if="step.action === 'erase' && !erased" variant="destructive" class="min-h-11" :disabled="busy" @click="erasePerson">Prüfen und löschen</ShadcnButton>
               <ShadcnButton :variant="step.action === 'manual' || exported || erased ? 'default' : 'ghost'" class="min-h-11" :disabled="busy" @click="update({ status: 'completed' }, 'Die Anfrage ist erledigt.')">Als erledigt markieren</ShadcnButton>
               <ShadcnButton v-if="request.directoryPersonId && !erased" variant="outline" class="min-h-11" @click="navigateTo(`/personen/${request.directoryPersonId}`)">Zur Person</ShadcnButton>
@@ -151,14 +160,14 @@ const field = 'focus-ring mt-1 block min-h-11 w-full rounded-xl border border-bo
             <form v-if="isOpen(request)" class="grid gap-3" @submit.prevent="saveExtension">
               <label class="text-sm font-bold">Frist verlängern bis<input v-model="extend.until" type="date" :class="field" /></label>
               <label class="text-sm font-bold">Warum<input v-model="extend.reason" maxlength="500" :class="field" /></label>
-              <ShadcnButton type="submit" variant="outline" class="min-h-11 justify-self-start" :disabled="busy">Frist verlängern</ShadcnButton>
+              <ShadcnButton type="submit" variant="outline" class="min-h-11 justify-self-start" :disabled="busy">Frist speichern</ShadcnButton>
             </form>
             <form class="grid gap-3" @submit.prevent="update({ resolutionNote: note.trim() || null }, 'Notiz gespeichert.')">
               <label class="text-sm font-bold">Notiz<textarea v-model="note" rows="3" maxlength="2000" :class="field" /></label>
               <ShadcnButton type="submit" variant="outline" class="min-h-11 justify-self-start" :disabled="busy">Notiz speichern</ShadcnButton>
             </form>
             <div v-if="isOpen(request)" class="flex flex-wrap gap-2">
-              <ShadcnButton v-for="status in (['in_progress', 'partially_completed', 'rejected'] as DataSubjectRequestStatus[]).filter((item) => item !== request!.status)" :key="status" variant="outline" class="min-h-11" :disabled="busy" @click="update({ status }, 'Gespeichert.')">{{ REQUEST_STATUS[status] }}</ShadcnButton>
+              <ShadcnButton v-for="status in (['open', 'in_progress', 'partially_completed', 'rejected'] as DataSubjectRequestStatus[]).filter((item) => item !== request!.status)" :key="status" variant="outline" class="min-h-11" :disabled="busy" @click="update({ status }, 'Gespeichert.')">{{ REQUEST_STATUS[status] }}</ShadcnButton>
             </div>
           </div>
         </details>

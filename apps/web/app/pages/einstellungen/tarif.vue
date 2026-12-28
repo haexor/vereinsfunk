@@ -128,7 +128,7 @@ async function changePlan() {
             <h2 id="plan-heading" class="font-display text-lg font-bold">{{ summary.plan.displayName }}</h2>
             <p class="mt-1 text-sm text-muted-foreground">{{ formatPlanPrice(summary.plan.monthlyPriceCents, summary.plan.currency) }} im Monat<template v-if="moduleEntries">, mit: {{ ownModules }}</template></p>
           </div>
-          <ShadcnButton v-if="canChangePlan" variant="outline" class="min-h-11" :aria-expanded="showPlans" @click="showPlans = !showPlans">{{ showPlans ? 'Schließen' : 'Tarif wechseln' }}</ShadcnButton>
+          <ShadcnButton variant="outline" class="min-h-11" :aria-expanded="showPlans" @click="showPlans = !showPlans">{{ showPlans ? 'Schließen' : canChangePlan ? 'Tarif wechseln' : 'Tarife vergleichen' }}</ShadcnButton>
         </div>
         <p v-if="summary.isStorageOverridden || summary.isStructureOverridden" class="mt-3 text-sm font-semibold text-warning">Für euren Verein gelten eigene Grenzen.</p>
         <p v-if="actionError" role="alert" class="mt-3 text-sm text-destructive">{{ actionError }}</p>
@@ -138,7 +138,7 @@ async function changePlan() {
             <p class="font-display text-lg font-bold">{{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}</p>
             <ul class="flex-1 text-sm text-muted-foreground"><li v-for="line in planLines(plan)" :key="line">{{ line }}</li></ul>
             <p v-if="plan.key === summary.plan.key" class="min-h-11 text-sm font-semibold">Euer Tarif</p>
-            <ShadcnButton v-else class="min-h-11" :disabled="saving" @click="choosePlan(plan)">Auswählen</ShadcnButton>
+            <ShadcnButton v-else-if="canChangePlan" class="min-h-11" :disabled="saving" @click="choosePlan(plan)">Auswählen</ShadcnButton>
           </li>
         </ul>
       </section>

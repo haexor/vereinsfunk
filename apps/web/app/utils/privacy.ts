@@ -1,4 +1,4 @@
-import type { DataSubjectRequest, DataSubjectRequestKind, DataSubjectRequestStatus, RetentionDeletion, RetentionRuleKey } from '@vereinsfunk/contracts'
+import type { DataSubjectEraseResponse, DataSubjectRequest, DataSubjectRequestKind, DataSubjectRequestStatus, UpdateDataSubjectRequestRequest, RetentionDeletion, RetentionRuleKey } from '@vereinsfunk/contracts'
 
 // Plan 062, PR 5: Anfragen und Loeschfristen in Alltagssprache.
 export const REQUEST_KINDS: Record<DataSubjectRequestKind, string> = {
@@ -26,6 +26,10 @@ export const openFirst = (requests: readonly DataSubjectRequest[]) =>
 
 export function nextStep(request: DataSubjectRequest): { action: 'export' | 'erase' | 'manual'; head: string; text: string } {
   const linked = request.directoryPersonId !== null
+  // Das Loeschen entfernt auch die Verknuepfung; nur die Notiz weiss dann noch davon.
+  if (request.kind === 'deletion' && !linked && request.resolutionNote?.startsWith(ERASED_PREFIX)) {
+    return { action: 'manual', head: 'Daten sind gelöscht', text: 'Sagt der Person Bescheid. Was aufbewahrt bleibt, steht in der Notiz unter „Mehr“.' }
+  }
   if (request.kind === 'deletion') {
     return linked
       ? { action: 'erase', head: 'Daten löschen', text: 'Eintrag, E-Mail-Adresse und Gesichtszuordnung werden entfernt. Nachweise, die ihr aufbewahren müsst, bleiben erhalten.' }
@@ -54,3 +58,22 @@ export const retentionDue = (results: readonly RetentionDeletion[]) =>
 
 /** Kalendertag ohne Zeitzonenverschiebung: die Werte sind reine Daten. */
 export const germanDate = (value: string | null) => (value ? new Date(value).toLocaleDateString('de-DE', { timeZone: 'UTC' }) : 'nicht angegeben')
+
+const ERASED_PREFIX = 'Daten gelöscht am '
+
+export function erasureNote(note: string, retained: DataSubjectEraseResponse['retained'], today: string): string {
+  const kept = retained.length ? ` Aufbewahrt: ${retained.map((item) => `${item.category} (${item.reason})`).join(', ')}.` : ''
+  return [`${ERASED_PREFIX}${germanDate(today)}.${kept}`, note.trim()].filter(Boolean).join('\n').slice(0, 2000)
+}
+
+/** Eine getippte Notiz geht mit jeder Aenderung mit, sonst ueberschreibt die Antwort sie. */
+export function withDraftNote(body: UpdateDataSubjectRequestRequest, draft: string, saved: string | null): UpdateDataSubjectRequestRequest {
+  const note = draft.trim() || null
+  return note === saved ? body : { resolutionNote: note, ...body }
+}
+
+/** Ein geleertes Datum nimmt eine bestehende Verlaengerung zurueck; ohne eine gibt es nichts zu tun. */
+export function extensionChange(draft: { until: string; reason: string }, saved: string | null): UpdateDataSubjectRequestRequest | null {
+  if (draft.until) return { extendedUntil: draft.until, extensionReason: draft.reason.trim() || null }
+  return saved ? { extendedUntil: null, extensionReason: null } : null
+}

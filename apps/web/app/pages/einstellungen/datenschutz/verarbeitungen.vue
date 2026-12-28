@@ -42,6 +42,7 @@ async function send(path: string, method: 'POST' | 'PATCH', body: unknown) {
     records.value = method === 'POST' ? [...records.value, saved] : records.value.map((item) => (item.id === saved.id ? saved : item))
     editing.value = null
   } catch {
+    if (organizationId.value !== id) return
     errorMessage.value = 'Das konnte nicht gespeichert werden.'
   } finally {
     busy.value = false

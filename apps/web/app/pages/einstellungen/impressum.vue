@@ -13,9 +13,13 @@ const draft = ref<ImprintDraft | null>(null)
 const members = ref<Member[]>([])
 const loading = ref(true)
 const loadError = ref('')
+const errorMessage = ref('')
+const message = ref('')
 const { ready } = useScopedLoad(() => clubId.value, async (id, isLatest) => {
   profile.value = null
   draft.value = null
+  errorMessage.value = ''
+  message.value = ''
   loadError.value = ''
   if (!id) { loading.value = false; return }
   loading.value = true
@@ -37,8 +41,6 @@ const { ready } = useScopedLoad(() => clubId.value, async (id, isLatest) => {
 await ready
 
 const saving = ref(false)
-const errorMessage = ref('')
-const message = ref('')
 async function patch(body: Record<string, unknown>, done: string) {
   const id = organizationId.value
   if (!id) return
@@ -52,6 +54,7 @@ async function patch(body: Record<string, unknown>, done: string) {
     profile.value = updated
     message.value = done
   } catch (error) {
+    if (organizationId.value !== id) return
     errorMessage.value = error instanceof ApiRequestError && error.code === 'invalid_responsible_person'
       ? 'Die gewählte Person ist kein aktives Mitglied dieses Vereins.'
       : 'Die Angaben konnten nicht gespeichert werden.'

@@ -71,6 +71,7 @@ async function save() {
     preview.value = null
     message.value = 'Gespeichert.'
   } catch {
+    if (organizationId.value !== id) return
     errorMessage.value = 'Die Fristen konnten nicht gespeichert werden.'
   } finally {
     busy.value = false
@@ -99,6 +100,7 @@ async function run(dryRun: boolean) {
       deletions.value = await api.request(`/v1/organizations/${id}/retention-deletions`, {}, RetentionDeletionSchema.array())
     }
   } catch {
+    if (organizationId.value !== id) return
     errorMessage.value = ran ? 'Gelöscht wurde, die Liste darunter konnte aber nicht aktualisiert werden. Bitte lade die Seite neu.' : 'Das hat nicht geklappt.'
   } finally {
     busy.value = false

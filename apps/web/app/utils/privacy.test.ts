@@ -1,6 +1,6 @@
 import type { DataSubjectRequest, RetentionDeletion } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { dueState, isOpen, nextStep, openFirst, retentionDue } from './privacy'
+import { dueState, isOpen, nextStep, openFirst, retentionDue, erasureNote, extensionChange, withDraftNote } from './privacy'
 
 const request = (values: Partial<DataSubjectRequest>) => ({
   id: 'r1', kind: 'access', status: 'open', directoryPersonId: 'p1', dueAt: '2027-03-20', extendedUntil: null, ...values,
@@ -57,5 +57,27 @@ describe('retentionDue', () => {
 
   it('nennt nur, was wirklich faellig ist, in Alltagssprache', () => {
     expect(retentionDue([result('raw_media', 3), result('audit_events', 0)])).toEqual([{ label: 'Hochgeladene Fotos und Videos', count: 3, cutoffDate: '2027-01-05' }])
+  })
+})
+
+describe('Aenderungen an einer Anfrage', () => {
+  it('nimmt eine getippte, noch nicht gespeicherte Notiz mit', () => {
+    expect(withDraftNote({ status: 'completed' }, ' Per Post geantwortet ', null)).toEqual({ status: 'completed', resolutionNote: 'Per Post geantwortet' })
+    expect(withDraftNote({ status: 'completed' }, '', 'alt')).toEqual({ status: 'completed', resolutionNote: null })
+    expect(withDraftNote({ status: 'completed' }, 'alt', 'alt')).toEqual({ status: 'completed' })
+  })
+
+  it('verlaengert, nimmt eine Verlaengerung zurueck oder hat nichts zu tun', () => {
+    expect(extensionChange({ until: '2026-09-01', reason: ' ' }, null)).toEqual({ extendedUntil: '2026-09-01', extensionReason: null })
+    expect(extensionChange({ until: '', reason: 'alt' }, '2026-09-01')).toEqual({ extendedUntil: null, extensionReason: null })
+    expect(extensionChange({ until: '', reason: '' }, null)).toBeNull()
+  })
+
+  it('haelt eine Loeschung in der Notiz fest und erkennt sie beim naechsten Besuch', () => {
+    const note = erasureNote('Ausweis geprueft', [{ category: 'Einwilligungen', reason: 'Nachweispflicht' }], '2026-07-10')
+    expect(note).toBe('Daten gelöscht am 10.7.2026. Aufbewahrt: Einwilligungen (Nachweispflicht).\nAusweis geprueft')
+    expect(erasureNote('x'.repeat(2000), [], '2026-07-10')).toHaveLength(2000)
+    const after = nextStep({ kind: 'deletion', directoryPersonId: null, resolutionNote: note } as DataSubjectRequest)
+    expect(after).toMatchObject({ action: 'manual', head: 'Daten sind gelöscht' })
   })
 })

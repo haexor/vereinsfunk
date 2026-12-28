@@ -7,6 +7,7 @@ import {
   UuidSchema,
 } from '@vereinsfunk/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { localDateKey } from '@vereinsfunk/domain'
 import type { FastifyInstance } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -46,6 +47,15 @@ export function registerDataSubjectRoutes(app: FastifyInstance, context: ApiRout
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const input = CreateDataSubjectRequestRequestSchema.parse(request.body)
     if (!(await requirePermission(request, reply, 'organization.manage', toPermissionScope(params.id)))) return
+    // Das Schema kennt nur die weiteste Zeitzone; ob der Tag beim Verein schon war, steht erst hier fest.
+    // Frueher als der UTC-Tag ist er in Deutschland immer, dafuer braucht es keine Abfrage.
+    if (input.receivedAt >= new Date().toISOString().slice(0, 10)) {
+      const organization = await supabaseClients.forService().from('organizations').select('timezone').eq('id', params.id).single()
+      if (organization.error) throw organization.error
+      if (input.receivedAt > localDateKey(new Date(), organization.data.timezone as string)) {
+        return reply.code(400).send({ error: 'received_at_in_future', correlationId: request.id })
+      }
+    }
     if (input.directoryPersonId) {
       const person = await supabaseClients.forService().from('directory_people').select('id').eq('id', input.directoryPersonId).eq('organization_id', params.id).maybeSingle()
       if (person.error) throw person.error
