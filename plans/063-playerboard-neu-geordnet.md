@@ -63,3 +63,17 @@ Jedes Paket ist ein eigener PR mit Tests, Typecheck, Lint, Build, Browserdurchla
 - Unter den Kategorien steht für Trainer der Wertebereich, weil Werte auch getippt werden können.
 - Die Summe je Spieler und Training entfällt wie im Entwurf; Summen zeigt die Rangliste.
 - „Löschen“ und „Wieder als Entwurf“ eines Trainings stehen unter „Bearbeiten“.
+
+## Umsetzung Paket 3: Abweichungen
+
+- Die Wahl „Saison / Gesamt“ bleibt über der Liste, obwohl der Entwurf sie nicht zeigt.
+- Die Saison-Tabelle je Spieler entfällt auf „Alle Spiele“; die Werte stehen in der Saison-Auswertung unter „Spieler“.
+- Zugeordnet wird auf der Seite des Spiels unter „Spieler“.
+- Die Spielkarte mit allen Werten zeigt nur noch die öffentliche Mannschaftsseite.
+
+## Umsetzung Paket 4: Abweichungen
+
+- „Allgemein“ ist der erste Reiter der Einstellungen, wie im Entwurf.
+- Auch die Ebene, die nichts erbt, wird benannt: „Nicht festgelegt“ oder „Standard: Nur die eigene Mannschaft“.
+- Der Satz zur öffentlichen Seite zeigt den gespeicherten Stand, nicht die noch offene Auswahl.
+- Woher ein Wert kommt, liefert die vorhandene Auflösungsregel in `packages/domain` jetzt mit.

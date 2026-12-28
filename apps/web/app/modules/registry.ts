@@ -75,10 +75,10 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     navigation: [
       { label: 'Rangliste', to: '/playerboard', permissions: ['training.view'] },
       { label: 'Trainings', to: '/playerboard/trainings', permissions: ['training.view'] },
-      { label: 'Spiele', to: '/playerboard/spiele', permissions: ['training.view'] },
+      { label: 'Alle Spiele', to: '/playerboard/spiele', permissions: ['training.view'] },
       // Spec 002: Nachbau von Veos Analytics Studio fuer die Saison der Mannschaft.
       {
-        label: 'Veo Analytics',
+        label: 'Saison-Auswertung',
         to: '/playerboard/analytics',
         permissions: ['training.view'],
       },

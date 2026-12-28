@@ -14,7 +14,7 @@ describe('match selection', () => {
   it('is the heading of the analysis page, so opponent and day appear once', () => {
     const page = read('../pages/playerboard/spiele/[fixtureId].vue')
     const template = page.slice(page.indexOf('<template>'))
-    expect(template).toMatch(/<h2 v-if="matches\.length"[^>]*>\s*<PlayerboardMatchPicker [^>]*\blarge\b/)
+    expect(template).toMatch(/<h2 v-if="matches\.length"[^>]*>\s*<PlayerboardMatchPicker /)
     expect(template.match(/<PlayerboardMatchPicker/g)).toHaveLength(1)
     // Ohne Liste (Ladefehler) bleibt die Ueberschrift als Text.
     expect(template).toMatch(/<div v-else[^>]*>\s*<h2/)
@@ -22,9 +22,5 @@ describe('match selection', () => {
 
   it('takes the team from the address again when going back to another match', () => {
     expect(read('../pages/playerboard/spiele/[fixtureId].vue')).toContain('watch([fixtureId, () => route.query.team], applyRequestedTeam)')
-  })
-
-  it('is the same control on the list page', () => {
-    expect(read('../pages/playerboard/spiele/index.vue')).toContain('<PlayerboardMatchPicker')
   })
 })

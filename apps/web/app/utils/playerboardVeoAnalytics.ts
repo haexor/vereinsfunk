@@ -23,7 +23,12 @@ export interface AnalyticsFilterState {
 }
 
 const listOf = (value: unknown) => (typeof value === 'string' && value ? value.split(',').filter(Boolean) : [])
-const isDate = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+// Nur echte Tage: die Adresse kann von Hand geaendert sein, und "2026-13-01" liesse die Anzeige werfen.
+function isDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
+}
 
 /** Filter aus der URL-Query; Standard wie Veo: die letzten 10 Spiele aller Spielarten. */
 export function filterFromQuery(query: Record<string, unknown>): AnalyticsFilterState {
@@ -46,6 +51,20 @@ export function filterToQuery(state: AnalyticsFilterState): Record<string, strin
     if (state.to) query.bis = state.to
   } else if (state.last !== DEFAULT_LAST) query.anzahl = String(state.last)
   return query
+}
+
+const filterDay = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const dayOf = (date: string) => filterDay.format(new Date(`${date}T00:00:00Z`))
+
+/** Der Filter in Worten, fuer die zugeklappte Zeile; eine leere Auswahl laedt die letzten Spiele. */
+export function filterSummary(state: AnalyticsFilterState): { what: string; kinds: string } {
+  const count = state.fixtureIds.length
+  if (state.mode === 'selection' && count) return { what: `${count} ${count === 1 ? 'ausgewähltes Spiel' : 'ausgewählte Spiele'}`, kinds: '' }
+  const kinds = state.kinds.length ? state.kinds.map((kind) => KIND_LABELS[kind] ?? kind).join(', ') : 'alle Spielarten'
+  if (state.mode !== 'range') return { what: `Letzte ${state.last} Spiele`, kinds }
+  const { from, to } = state
+  const what = from && to ? `${dayOf(from)} – ${dayOf(to)}` : from ? `Ab ${dayOf(from)}` : to ? `Bis ${dayOf(to)}` : 'Alle Spiele'
+  return { what, kinds }
 }
 
 /** Filter fuer die API; eine Auswahl gilt allein. */

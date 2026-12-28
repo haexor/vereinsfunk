@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { PlayerboardVeoKeyMetricIdSchema } from '@vereinsfunk/contracts'
 import { VEO_TEAM_KEY_METRICS } from '@vereinsfunk/domain'
 import { describe, expect, it } from 'vitest'
-import { filterFromQuery, filterToQuery, formatKeyMetric, keyMetricCaption, seasonFilter } from './playerboardVeoAnalytics'
+import { filterFromQuery, filterToQuery, formatKeyMetric, keyMetricCaption, seasonFilter, filterSummary } from './playerboardVeoAnalytics'
 
 const registry = readFileSync(join(import.meta.dirname, '../modules/registry.ts'), 'utf8')
 const migration = readFileSync(join(import.meta.dirname, '../../../../supabase/migrations/2026102201_playerboard_veo_season.sql'), 'utf8')
@@ -49,7 +49,38 @@ describe('playerboardVeoAnalytics', () => {
 
   it('links Veo Analytics in the PlayerBoard navigation', () => {
     expect(registry).toMatch(
-      /label: 'Veo Analytics',\s+to: '\/playerboard\/analytics',\s+permissions: \['training\.view'\]/,
+      /label: 'Saison-Auswertung',\s+to: '\/playerboard\/analytics',\s+permissions: \['training\.view'\]/,
     )
+  })
+})
+
+describe('filterSummary', () => {
+  const summary = (query: Record<string, unknown>) => filterSummary(filterFromQuery(query))
+
+  it('nennt ohne Auswahl die letzten zehn Spiele aller Spielarten', () => {
+    expect(summary({})).toEqual({ what: 'Letzte 10 Spiele', kinds: 'alle Spielarten' })
+  })
+
+  it('nennt gewaehlte Spielarten und den Zeitraum', () => {
+    expect(summary({ art: 'match,cup', anzahl: '5' })).toEqual({ what: 'Letzte 5 Spiele', kinds: 'Punktspiel, Pokal' })
+    expect(summary({ von: '2026-09-01', bis: '2026-12-31' }).what).toBe('1.9.2026 – 31.12.2026')
+    expect(summary({ von: '2026-09-01' }).what).toBe('Ab 1.9.2026')
+    expect(summary({ bis: '2026-12-31' }).what).toBe('Bis 31.12.2026')
+  })
+
+  it('nennt bei einer Auswahl nur deren Groesse', () => {
+    expect(summary({ spiele: 'a' })).toEqual({ what: '1 ausgewähltes Spiel', kinds: '' })
+    expect(summary({ spiele: 'a,b' })).toEqual({ what: '2 ausgewählte Spiele', kinds: '' })
+  })
+
+  it('nennt bei leerem Zeitraum alle Spiele und bei leerer Auswahl, was dann geladen wird', () => {
+    const base = filterFromQuery({})
+    expect(filterSummary({ ...base, mode: 'range' }).what).toBe('Alle Spiele')
+    expect(filterSummary({ ...base, mode: 'selection' })).toEqual({ what: 'Letzte 10 Spiele', kinds: 'alle Spielarten' })
+  })
+
+  it('uebergeht unmoegliche Daten aus der Adresse statt daran zu scheitern', () => {
+    expect(summary({ von: '2026-13-01' })).toEqual({ what: 'Letzte 10 Spiele', kinds: 'alle Spielarten' })
+    expect(summary({ von: '2026-02-31', bis: '2026-03-01' }).what).toBe('Bis 1.3.2026')
   })
 })

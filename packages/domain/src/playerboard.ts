@@ -29,6 +29,10 @@ export interface ResolvedPlayerboardSettings {
   publicSharingAllowed: boolean
   // true = ein Wert oberhalb der Zielebene bindet; ein eigener Wert hier waere wirkungslos.
   locked: { seasonStart: boolean; statsVisibility: boolean }
+  // Ebene, von der der wirksame Wert stammt; null, wenn keine einen gesetzt hat.
+  sources: { seasonStart: ScopeLevelName | null; statsVisibility: ScopeLevelName | null }
+  // Ebene, die die weitere Abweichung nicht freigegeben hat; nur sie kann die Sperre aufheben.
+  lockedBy: { seasonStart: ScopeLevelName | null; statsVisibility: ScopeLevelName | null }
 }
 
 const levelOrder: readonly ScopeLevelName[] = ['organization', 'department', 'team']
@@ -42,23 +46,33 @@ function resolveReplaceable<T>(
   target: ScopeLevelName,
   field: PlayerboardReplaceableField,
   read: (level: PlayerboardSettingsLevel) => T | null,
-): { value: T | null; lockedAtTarget: boolean } {
+): { value: T | null; source: ScopeLevelName | null; lockedAtTarget: boolean; lockedBy: ScopeLevelName | null } {
   let current: T | null = null
+  let source: ScopeLevelName | null = null
   let open = true
   let lockedAtTarget = false
+  let lockedBy: ScopeLevelName | null = null
   for (const levelName of levelOrder.slice(0, levelOrder.indexOf(target) + 1)) {
     if (levelName === target) lockedAtTarget = !open
     const level = path[levelName]
     if (!level) {
       // Ohne eigene Zeile gibt eine Ebene nichts frei: ein gesetzter Wert bleibt bindend.
-      if (current !== null) open = false
+      if (open && current !== null) {
+        open = false
+        if (levelName !== target) lockedBy = levelName
+      }
       continue
     }
     const own = read(level)
-    if (open && own !== null) current = own
-    open = current === null || (open && level.overridableFields.includes(field))
+    if (open && own !== null) {
+      current = own
+      source = levelName
+    }
+    const stays: boolean = current === null || (open && level.overridableFields.includes(field))
+    if (open && !stays && levelName !== target) lockedBy = levelName
+    open = stays
   }
-  return { value: current, lockedAtTarget }
+  return { value: current, source, lockedAtTarget, lockedBy: lockedAtTarget ? lockedBy : null }
 }
 
 /**
@@ -77,6 +91,8 @@ export function resolvePlayerboardSettings(path: PlayerboardSettingsPath, target
     teamCategoriesAllowed: !levels.some((level) => level.teamCategoriesAllowed === false),
     publicSharingAllowed: !levels.some((level) => level.publicSharingAllowed === false),
     locked: { seasonStart: seasonStart.lockedAtTarget, statsVisibility: statsVisibility.lockedAtTarget },
+    sources: { seasonStart: seasonStart.source, statsVisibility: statsVisibility.source },
+    lockedBy: { seasonStart: seasonStart.lockedBy, statsVisibility: statsVisibility.lockedBy },
   }
 }
 

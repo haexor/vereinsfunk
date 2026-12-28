@@ -238,16 +238,28 @@ export function matchDayLabel(match: { kickoffAt: string; isHome: boolean | null
   return match.isHome === null ? day : `${day} · ${match.isHome ? 'Heim' : 'Auswärts'}`
 }
 
-/** Eintrag der Spielauswahl: Datum, Gegner, Ergebnis. */
-export function matchOptionLabel(match: { kickoffAt: string; opponentName: string | null; ownScore: number | null; opponentScore: number | null }, timezone: string): string {
-  const date = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: timezone }).format(new Date(match.kickoffAt))
-  return `${date} · ${match.opponentName ?? 'unbekannt'} · ${scoreLabel(match)}`
-}
-
 /** Sieg, Unentschieden oder Niederlage fuer die Faerbung; null ohne Endstand. */
 export function matchOutcome(match: { ownScore: number | null; opponentScore: number | null }): 'win' | 'draw' | 'loss' | null {
   if (match.ownScore === null || match.opponentScore === null) return null
   return match.ownScore > match.opponentScore ? 'win' : match.ownScore < match.opponentScore ? 'loss' : 'draw'
+}
+
+/** Farben fuer das Ergebnis eines Spiels. */
+export function scoreToneClass(match: { ownScore: number | null; opponentScore: number | null }): string {
+  const outcome = matchOutcome(match)
+  return outcome === 'win' ? 'bg-success/15 text-success' : outcome === 'loss' ? 'bg-warning/15 text-warning' : 'bg-muted text-ink'
+}
+
+/**
+ * Rueckennummern, die niemandem gehoeren -- jede einmal, dazu das erste Spiel mit einer. matched_manually
+ * zaehlt nicht: es bleibt auch stehen, wenn der zugeordnete Spieler geloescht wurde.
+ */
+export function openJerseys(
+  matches: readonly { fixtureId: string; players: readonly { jerseyNumber: number; playerId: string | null }[] }[],
+): { count: number; fixtureId: string | null } {
+  const isOpen = (player: { playerId: string | null }) => !player.playerId
+  const numbers = new Set(matches.flatMap((match) => match.players.filter(isOpen).map((player) => player.jerseyNumber)))
+  return { count: numbers.size, fixtureId: matches.find((match) => match.players.some(isOpen))?.fixtureId ?? null }
 }
 
 /** Person-Id einer zugeordneten Veo-Zeile fuer den Profil-Link; ohne Kader oder Zuordnung leer. */

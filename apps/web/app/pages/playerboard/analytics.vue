@@ -222,12 +222,12 @@ const READ_ME = {
   zones: 'Der Anteil je Drittel ist der Durchschnitt der Anteile in den einzelnen Spielen, wie bei Veo.',
   radar: 'Das Radar vergleicht sechs Kennzahlen mit einer anderen Mannschaft des Vereins oder mit einem anderen Zeitraum der eigenen Mannschaft. Jede Achse misst beide Seiten am größeren der beiden Werte.',
 } as const
-const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-xs font-semibold', active ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink']
+const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border px-3 text-xs font-semibold', active ? 'border-primary bg-primary/10 text-ink' : 'border-input bg-white text-ink']
 </script>
 
 <template>
   <div>
-    <PageHeader title="Veo Analytics" />
+    <PageHeader title="Saison-Auswertung" />
 
     <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <template v-else>
@@ -235,18 +235,17 @@ const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border
         <button type="button" :class="toggleClass(view === 'team')" class="px-5 text-sm" :aria-pressed="view === 'team'" @click="view = 'team'">Mannschaft</button>
         <button type="button" :class="toggleClass(view === 'players')" class="px-5 text-sm" :aria-pressed="view === 'players'" @click="view = 'players'">Spieler</button>
       </div>
-      <nav class="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Abschnitte">
-        <a v-for="section in (view === 'team' ? SECTIONS : PLAYER_SECTIONS)" :key="section.id" :href="`#${section.id}`" class="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border border-[#dfe0d9] bg-white px-4 text-xs font-semibold text-ink">{{ section.label }}</a>
-      </nav>
-      <PlayerboardVeoFilters v-model="filter" :options="selectionOptions" class="mb-3" @need-options="loadSelectionOptions" />
-      <p class="mb-5 text-sm text-[#5b625d]" role="status">
+      <PlayerboardVeoFilters v-model="filter" :options="selectionOptions" class="mb-4" @need-options="loadSelectionOptions">
         <template v-if="loading">Spiele werden geladen …</template>
-        <template v-else>{{ matches.length }} {{ matches.length === 1 ? 'Spiel' : 'Spiele' }} gefiltert<template v-if="withoutAnalysis"> · {{ withoutAnalysis }} ohne vollständige Veo-Analyse, dort fehlen einige Werte</template></template>
-      </p>
-      <p v-if="errorMessage" class="mb-4 text-sm text-amber-800" role="alert">{{ errorMessage }}</p>
+        <template v-else>{{ matches.length }} {{ matches.length === 1 ? 'Spiel' : 'Spiele' }} gefunden<template v-if="withoutAnalysis"> · {{ withoutAnalysis }} ohne vollständige Veo-Analyse, dort fehlen einige Werte</template></template>
+      </PlayerboardVeoFilters>
+      <nav class="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Abschnitte">
+        <a v-for="section in (view === 'team' ? SECTIONS : PLAYER_SECTIONS)" :key="section.id" :href="`#${section.id}`" class="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-full border border-input bg-white px-4 text-xs font-semibold text-ink">{{ section.label }}</a>
+      </nav>
+      <p v-if="errorMessage" class="mb-4 text-sm text-warning" role="alert">{{ errorMessage }}</p>
       <p v-if="saveMessage" class="mb-4 text-sm text-forest" role="status">{{ saveMessage }}</p>
 
-      <div v-if="!loading && matches.length === 0 && !errorMessage" class="card p-6 text-sm text-[#6c756f]">
+      <div v-if="!loading && matches.length === 0 && !errorMessage" class="card p-6 text-sm text-muted-foreground">
         Für diese Filter gibt es keine Spiele mit Veo-Aufnahme. Ändere die Filter oder gleiche Veo unter „Veo“ ab.
       </div>
       <div v-else-if="view === 'team'" class="grid gap-6" :aria-busy="loading">
@@ -261,7 +260,7 @@ const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border
             <PlayerboardVeoSeasonShotMap :matches="matches" :own-label="ownLabel" :player-names="playerNames" />
           </PlayerboardVeoAnalysisSection>
           <PlayerboardVeoAnalysisSection :id="SECTIONS[2].id" title="Heatmap" :read-me="READ_ME.heatmap" class="lg:col-span-2">
-            <p v-if="teamHeatmapsFailed" class="text-sm text-amber-800" role="alert">Die Heatmap konnte nicht geladen werden.</p>
+            <p v-if="teamHeatmapsFailed" class="text-sm text-warning" role="alert">Die Heatmap konnte nicht geladen werden.</p>
             <PlayerboardVeoSeasonTeamHeatmap v-else-if="teamHeatmaps" :heatmaps="teamHeatmaps" :own-label="ownLabel" />
           </PlayerboardVeoAnalysisSection>
           <PlayerboardVeoAnalysisSection v-for="(zone, index) in ([['pass', passThirds, 'Passzonen'], ['possession', possessionThirds, 'Ballbesitzzonen']] as const)" :id="SECTIONS[3 + index]!.id" :key="zone[0]" :title="zone[2]" :read-me="READ_ME.zones">
@@ -270,7 +269,7 @@ const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border
               <button type="button" :class="toggleClass(zoneTeam[zone[0]] === 'opponent')" :aria-pressed="zoneTeam[zone[0]] === 'opponent'" @click="zoneTeam[zone[0]] = 'opponent'">Gegner</button>
             </div>
             <PlayerboardVeoThirdsPitch v-if="zone[1][zoneTeam[zone[0]]]" :percents="zone[1][zoneTeam[zone[0]]]!" :label="`${zone[2]} ${zoneTeam[zone[0]] === 'own' ? ownLabel : 'Gegner'}`" />
-            <p v-else class="text-sm text-[#6c756f]">Veo hat in diesen Spielen keine {{ zone[0] === 'pass' ? 'Passorte' : 'Ballbesitzorte' }} erkannt.</p>
+            <p v-else class="text-sm text-muted-foreground">Veo hat in diesen Spielen keine {{ zone[0] === 'pass' ? 'Passorte' : 'Ballbesitzorte' }} erkannt.</p>
           </PlayerboardVeoAnalysisSection>
         </div>
         <PlayerboardVeoAnalysisSection :id="SECTIONS[5].id" title="Vergleich" :read-me="READ_ME.radar">
@@ -281,9 +280,9 @@ const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border
         </PlayerboardVeoAnalysisSection>
       </div>
       <div v-else :aria-busy="playersLoading">
-        <p v-if="playersLoading" class="mb-4 text-sm text-[#5b625d]" role="status">Spielerwerte werden geladen …</p>
-        <p v-if="playersError" class="mb-4 text-sm text-amber-800" role="alert">{{ playersError }}</p>
-        <div v-if="!playersLoading && playerRows.length === 0 && !playersError" class="card p-6 text-sm text-[#6c756f]">
+        <p v-if="playersLoading" class="mb-4 text-sm text-muted-foreground" role="status">Spielerwerte werden geladen …</p>
+        <p v-if="playersError" class="mb-4 text-sm text-warning" role="alert">{{ playersError }}</p>
+        <div v-if="!playersLoading && playerRows.length === 0 && !playersError" class="card p-6 text-sm text-muted-foreground">
           Veo hat in diesen Spielen keine Spielerwerte erkannt.
         </div>
         <div v-else-if="playerRows.length" class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
@@ -328,7 +327,7 @@ const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border
               </template>
             </PlayerboardVeoPlayerCard>
           </div>
-          <p v-else class="hidden rounded-2xl border border-dashed border-[#dfe0d9] p-4 text-sm text-[#6c756f] lg:block">Wähle einen Spieler, um seine Karte zu sehen.</p>
+          <p v-else class="hidden rounded-2xl border border-dashed border-input p-4 text-sm text-muted-foreground lg:block">Wähle einen Spieler, um seine Karte zu sehen.</p>
         </div>
       </div>
     </template>

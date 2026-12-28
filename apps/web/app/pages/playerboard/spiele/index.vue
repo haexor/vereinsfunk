@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { PlayerboardPlayerSchema, type PlayerboardPlayer, type PlayerboardVeoMatch } from '@vereinsfunk/contracts'
+import type { PlayerboardVeoMatch } from '@vereinsfunk/contracts'
+import { ChevronRight } from '@lucide/vue'
 import { playerboardErrorMessage } from '../../../utils/playerboardErrors'
-import { personIdLookup, veoSeasonMatches } from '../../../utils/playerboardVeo'
-import type { VeoCardMatch } from '../../../components/PlayerboardVeoMatchCard.vue'
+import { matchDayLabel, openJerseys, scoreLabel, scoreToneClass, seasonRecord } from '../../../utils/playerboardVeo'
 
-// Paket 053, PR 3: Spiele mit Veo-Werten fuer alle, die die Kennzahlen der Mannschaft sehen
-// (training.view oder stats_visibility). Trainer ordnen hier Rueckennummern dem Kader zu.
-const api = useApiClient()
+// Plan 063, Paket 3: alle Spiele mit Veo-Werten auf einen Blick, fuer alle, die die Kennzahlen der
+// Mannschaft sehen (training.view oder stats_visibility). Zugeordnet wird auf der Seite des Spiels.
 const { team, teamId, organizationId, organizationTimezone, canManage, permissionScope } = await usePlayerboardTeam()
 const { loadSeasonFrom } = usePlayerboardRanking()
 const { loadMatches } = usePlayerboardVeo()
@@ -16,14 +15,12 @@ const period = ref<'season' | 'all'>('season')
 const periods = [{ kind: 'season', label: 'Saison' }, { kind: 'all', label: 'Gesamt' }] as const
 const seasonFrom = ref<string | null>(null)
 const matches = ref<PlayerboardVeoMatch[]>([])
-const roster = ref<PlayerboardPlayer[] | undefined>(undefined)
-const selectedFixtureId = ref<string | null>(null)
 const loading = ref(false)
 const errorMessage = ref('')
 
-/** Laedt Saisonanfang, Spiele des Zeitraums und fuer Trainer den Kader; spaete Antworten verfallen. */
+/** Laedt Saisonanfang und Spiele des Zeitraums; spaete Antworten verfallen. */
 const loadRuns = useLatestRequest()
-async function load(keepSelection = false) {
+async function load() {
   const isLatest = loadRuns.begin()
   errorMessage.value = ''
   if (!teamId.value || !organizationId.value) {
@@ -37,20 +34,10 @@ async function load(keepSelection = false) {
     // der Saisonbeginn der vorigen Mannschaft ueber den Spielen der neuen.
     const loadedSeasonFrom = await loadSeasonFrom(organizationId.value, requestedTeamId, organizationTimezone.value)
     const range = period.value === 'season' && loadedSeasonFrom ? { from: loadedSeasonFrom } : {}
-    const [loaded, players] = await Promise.all([
-      loadMatches(requestedTeamId, range),
-      // Den Kader brauchen alle fuer die Profil-Links; nur Trainer ordnen damit Rueckennummern zu. Faellt er fuer
-      // andere aus, fehlen nur die Links.
-      api.request(`/v1/playerboard/teams/${requestedTeamId}/players`, {}, PlayerboardPlayerSchema.array()).catch((error) => {
-        if (canManage.value) throw error
-        return undefined
-      }),
-    ])
+    const loaded = await loadMatches(requestedTeamId, range)
     if (!isLatest()) return
     seasonFrom.value = loadedSeasonFrom
     matches.value = loaded
-    roster.value = players
-    if (!keepSelection || !loaded.some((match) => match.fixtureId === selectedFixtureId.value)) selectedFixtureId.value = loaded[0]?.fixtureId ?? null
   } catch (error) {
     if (isLatest()) errorMessage.value = playerboardErrorMessage(error, 'Die Spiele konnten nicht geladen werden.')
   } finally {
@@ -60,24 +47,14 @@ async function load(keepSelection = false) {
 await load()
 watch([teamId, period], () => { void load() })
 
-const personIdOf = computed(() => personIdLookup(roster.value ?? []))
-const seasonMatches = computed(() => veoSeasonMatches(matches.value, roster.value ?? []))
-const selectedMatch = computed<VeoCardMatch | null>(() => {
-  const match = matches.value.find((entry) => entry.fixtureId === selectedFixtureId.value)
-  if (!match) return null
-  return {
-    ...match,
-    players: match.players.map((player) => ({
-      jerseyNumber: player.jerseyNumber,
-      playerId: player.playerId,
-      label: `#${player.jerseyNumber} ${player.name ?? '· nicht zugeordnet'}`,
-      ...personIdOf.value(player.playerId),
-      stats: player.stats,
-    })),
-  }
-})
-// Verschiedene offene Rueckennummern, nicht Eintraege: Nummer 12 in fuenf Spielen zaehlt einmal.
-const unassignedCount = computed(() => new Set(matches.value.flatMap((match) => match.players.filter((player) => !player.playerId).map((player) => player.jerseyNumber))).size)
+const record = computed(() => seasonRecord(matches.value))
+const facts = computed(() => [
+  { label: 'Siege · Unentschieden · Niederlagen', value: `${record.value.wins} · ${record.value.draws} · ${record.value.losses}` },
+  { label: 'Tore', value: `${record.value.goalsFor} : ${record.value.goalsAgainst}` },
+  { label: 'Spiele', value: `${matches.value.length}` },
+])
+const open = computed(() => openJerseys(matches.value))
+const matchLink = (fixtureId: string) => `/playerboard/spiele/${fixtureId}?team=${teamId.value}`
 </script>
 
 <template>
@@ -88,37 +65,38 @@ const unassignedCount = computed(() => new Set(matches.value.flatMap((match) => 
     <template v-else>
       <PlayerboardPeriodPicker v-model="period" :periods="periods" :season-from="seasonFrom" />
 
-      <p v-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
-      <div v-else-if="!loading && matches.length === 0" class="card p-6 text-sm text-[#6c756f]">
+      <p v-if="errorMessage" class="text-sm text-warning" role="alert">{{ errorMessage }}</p>
+      <div v-else-if="!loading && matches.length === 0" class="card p-6 text-sm text-muted-foreground">
         <p>Für diesen Zeitraum gibt es noch keine Spiele mit Veo-Werten.</p>
         <p v-if="canManagePlayerboard" class="mt-2">
           <NuxtLink to="/playerboard/veo" class="font-semibold text-forest underline">Veo verbinden oder abgleichen</NuxtLink>
         </p>
       </div>
-      <div v-else :aria-busy="loading" :class="loading ? 'opacity-60' : ''" class="space-y-6">
-        <section class="card p-5" aria-labelledby="veo-season-heading">
-          <h2 id="veo-season-heading" class="mb-4 font-display text-base font-bold text-ink">{{ period === 'season' ? 'Saison' : 'Alle Spiele' }}</h2>
-          <PlayerboardVeoSeason :matches="seasonMatches" />
-          <p v-if="canManage && unassignedCount" class="mt-3 text-xs text-[#6c756f]">
-            {{ unassignedCount }} {{ unassignedCount === 1 ? 'Rückennummer ist' : 'Rückennummern sind' }} in mindestens einem Spiel keinem Spieler zugeordnet; ihre Werte fehlen hier. Zuordnen kannst du sie im jeweiligen Spiel.
-          </p>
-        </section>
-
-        <section aria-labelledby="veo-match-heading">
-          <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-            <h2 id="veo-match-heading" class="font-display text-base font-bold text-ink">Spiel</h2>
-            <PlayerboardMatchPicker v-model="selectedFixtureId" :matches="matches" :timezone="organizationTimezone" />
+      <div v-else :aria-busy="loading" :class="loading ? 'opacity-60' : ''" class="space-y-4">
+        <dl class="card flex flex-wrap gap-x-10 gap-y-3 px-5 py-4">
+          <div v-for="fact in facts" :key="fact.label">
+            <dt class="text-xs text-muted-foreground">{{ fact.label }}</dt>
+            <dd class="font-display text-xl font-extrabold tabular-nums text-ink">{{ fact.value }}</dd>
           </div>
-          <PlayerboardVeoMatchCard
-            v-if="selectedMatch"
-            :key="selectedMatch.fixtureId"
-            :match="selectedMatch"
-            :timezone="organizationTimezone"
-            :roster="canManage ? roster : undefined"
-            :analysis-link="`/playerboard/spiele/${selectedMatch.fixtureId}?team=${teamId}`"
-            @assigned="load(true)"
-          />
-        </section>
+        </dl>
+
+        <div v-if="canManage && open.count" class="card flex flex-wrap items-center gap-3 px-5 py-3">
+          <p class="min-w-0 flex-1 text-sm text-ink">{{ open.count === 1 ? '1 Rückennummer aus Veo gehört' : `${open.count} Rückennummern aus Veo gehören` }} noch zu niemandem.</p>
+          <NuxtLink :to="`${matchLink(open.fixtureId!)}&ansicht=spieler`" class="focus-ring inline-flex min-h-11 items-center rounded-xl border border-input bg-card px-4 text-sm font-semibold text-ink">Zuordnen</NuxtLink>
+        </div>
+
+        <ul class="card divide-y divide-border overflow-hidden">
+          <li v-for="match in matches" :key="match.fixtureId">
+            <NuxtLink :to="matchLink(match.fixtureId)" class="focus-ring flex min-h-16 items-center gap-4 px-4 py-3 hover:bg-muted sm:px-5">
+              <span class="w-16 shrink-0 rounded-xl py-2 text-center font-display text-xl font-extrabold tabular-nums" :class="scoreToneClass(match)">{{ scoreLabel(match) }}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-bold text-ink">gegen {{ match.opponentName ?? 'unbekannt' }}</span>
+                <span class="block text-xs text-muted-foreground">{{ matchDayLabel(match, organizationTimezone) }}</span>
+              </span>
+              <ChevronRight :size="18" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+            </NuxtLink>
+          </li>
+        </ul>
       </div>
     </template>
   </div>

@@ -2,6 +2,7 @@
 import { Lock, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { PlayerboardCategorySchema, type PlayerboardCategory, type ScopeLevel } from '@vereinsfunk/contracts'
 import { playerboardErrorMessage } from '../../utils/playerboardErrors'
+import { levelSentence } from '../../utils/playerboardSettings'
 
 // Paket 052, PR 3: Punktekategorien je Ebene. Eine Ebene sieht ihre eigenen und die geerbten
 // Kategorien; geerbte sind hier schreibgeschuetzt und nennen ihre Herkunft. Kategorien mit Punkten
@@ -9,11 +10,8 @@ import { playerboardErrorMessage } from '../../utils/playerboardErrors'
 const api = useApiClient()
 const { levels } = await usePlayerboardTeam()
 
-const selectedScope = ref<ScopeLevel>(levels.value.at(-1)?.scope ?? 'organization')
-watch(levels, (list) => {
-  if (!list.some((level) => level.scope === selectedScope.value)) selectedScope.value = list.at(-1)?.scope ?? 'organization'
-})
-const level = computed(() => levels.value.find((item) => item.scope === selectedScope.value) ?? null)
+// Plan 063, Paket 4: die Seite gilt fuer das, was oben gewaehlt ist.
+const level = computed(() => levels.value.at(-1) ?? null)
 const canEditLevel = computed(() => (level.value ? useCan('playerboard.manage', level.value.permissionScope) : false))
 
 const categories = ref<PlayerboardCategory[]>([])
@@ -145,44 +143,42 @@ watch(levelKey, () => {
   busyId.value = null
 })
 
-const inputClass = 'focus-ring h-11 w-full rounded-xl border border-[#dfe0d9] bg-white px-3 text-sm text-ink'
-const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
+const inputClass = 'focus-ring h-11 w-full rounded-xl border border-input bg-card px-3 text-sm text-ink'
+const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
 </script>
 
 <template>
   <div>
     <PageHeader title="Kategorien">
-      Wofür es im Training Punkte gibt. Kategorien des Vereins und der Abteilung gelten für alle Mannschaften darunter; eine Mannschaft kann eigene ergänzen, wenn das oben erlaubt ist.
+      <template v-if="level">{{ levelSentence(level.scope, level.name) }}</template>
     </PageHeader>
 
-    <PlayerboardLevelTabs v-model="selectedScope" :levels="levels" />
-
-    <p v-if="actionError" class="mb-4 text-sm font-semibold text-amber-800" role="alert">{{ actionError }}</p>
-    <p v-if="loading" class="text-xs text-[#7b827d]">Wird geladen …</p>
-    <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
-    <div v-else-if="level" :id="`playerboard-level-panel-${level.scope}`" role="tabpanel" :aria-labelledby="`playerboard-level-tab-${level.scope}`" tabindex="0">
+    <p v-if="actionError" class="mb-4 text-sm font-semibold text-warning" role="alert">{{ actionError }}</p>
+    <p v-if="loading" class="text-xs text-muted-foreground">Wird geladen …</p>
+    <p v-else-if="errorMessage" class="text-sm text-warning">{{ errorMessage }}</p>
+    <div v-else-if="level">
       <section v-if="inherited.length > 0" class="mb-6" aria-labelledby="inherited-heading">
-        <h2 id="inherited-heading" class="mb-2 text-[11px] font-bold uppercase tracking-[.12em] text-[#7b827d]">Geerbt</h2>
-        <ul class="card divide-y divide-[#ecece5]">
+        <h2 id="inherited-heading" class="mb-2 text-[11px] font-bold uppercase tracking-[.12em] text-muted-foreground">Von weiter oben</h2>
+        <ul class="card divide-y divide-border">
           <li v-for="category in inherited" :key="category.id" class="flex min-h-14 flex-wrap items-center gap-3 px-4 py-2" :class="category.effective ? '' : 'opacity-60'">
-            <Lock :size="15" class="shrink-0 text-[#9aa096]" aria-hidden="true" />
+            <Lock :size="15" class="shrink-0 text-muted-foreground" aria-hidden="true" />
             <span class="min-w-0 flex-1">
               <span class="block text-sm font-semibold text-ink">{{ category.name }}</span>
-              <span class="block text-xs text-[#6c756f]">{{ category.valueMin }}–{{ category.valueMax }} · {{ originLabels[category.scope] }}<template v-if="!category.active"> · deaktiviert</template></span>
+              <span class="block text-xs text-muted-foreground">{{ category.valueMin }}–{{ category.valueMax }} · {{ originLabels[category.scope] }}<template v-if="!category.active"> · deaktiviert</template></span>
             </span>
           </li>
         </ul>
       </section>
 
       <section class="mb-6" aria-labelledby="own-heading">
-        <h2 id="own-heading" class="mb-2 text-[11px] font-bold uppercase tracking-[.12em] text-[#7b827d]">{{ level.label }} {{ level.name }}</h2>
-        <p v-if="own.length === 0" class="card p-5 text-sm text-[#6c756f]">Auf dieser Ebene gibt es noch keine eigene Kategorie.</p>
-        <ul v-else class="card divide-y divide-[#ecece5]">
+        <h2 id="own-heading" class="mb-2 text-[11px] font-bold uppercase tracking-[.12em] text-muted-foreground">{{ level.label }} {{ level.name }}</h2>
+        <p v-if="own.length === 0" class="card p-5 text-sm text-muted-foreground">Auf dieser Ebene gibt es noch keine eigene Kategorie.</p>
+        <ul v-else class="card divide-y divide-border">
           <li v-for="category in own" :key="category.id" class="px-4 py-2">
             <div class="flex min-h-12 flex-wrap items-center gap-3">
               <span class="min-w-0 flex-1" :class="category.active ? '' : 'opacity-60'">
                 <span class="block text-sm font-semibold text-ink">{{ category.name }}</span>
-                <span class="block text-xs text-[#6c756f]">
+                <span class="block text-xs text-muted-foreground">
                   {{ category.valueMin }}–{{ category.valueMax }}<template v-if="!category.active"> · deaktiviert</template><template v-else-if="!category.effective"> · gilt hier nicht (Mannschaftskategorien sind oben nicht erlaubt)</template>
                 </span>
               </span>
@@ -190,8 +186,8 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
                 <label class="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
                   <input type="checkbox" class="h-5 w-5 accent-primary" :checked="category.active" :disabled="busyId !== null" @change="toggleActive(category, $event)" /> aktiv
                 </label>
-                <button type="button" class="focus-ring grid min-h-11 w-11 place-items-center rounded-xl border border-[#dfe0d9] text-ink" :aria-label="`${category.name} bearbeiten`" @click="startEdit(category)"><Pencil :size="15" /></button>
-                <button type="button" class="focus-ring grid min-h-11 w-11 place-items-center rounded-xl border border-[#dfe0d9] text-[#8a4b3c] disabled:opacity-60" :disabled="busyId !== null" :aria-label="`${category.name} löschen`" @click="remove(category)"><Trash2 :size="15" /></button>
+                <button type="button" class="focus-ring grid min-h-11 w-11 place-items-center rounded-xl border border-input text-ink" :aria-label="`${category.name} bearbeiten`" @click="startEdit(category)"><Pencil :size="15" /></button>
+                <button type="button" class="focus-ring grid min-h-11 w-11 place-items-center rounded-xl border border-input text-destructive disabled:opacity-60" :disabled="busyId !== null" :aria-label="`${category.name} löschen`" @click="remove(category)"><Trash2 :size="15" /></button>
               </template>
             </div>
             <form v-if="editingId === category.id" class="mt-2 grid gap-3 pb-2 sm:grid-cols-4" @submit.prevent="saveEdit(category)">
@@ -200,7 +196,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
               <label :class="labelClass">Bis<input v-model="editForm.valueMax" type="number" inputmode="numeric" required min="-1000" max="1000" :class="inputClass" /></label>
               <div class="flex gap-2 sm:col-span-4">
                 <button type="submit" class="focus-ring min-h-11 rounded-xl bg-primary px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="busyId !== null">Speichern</button>
-                <button type="button" class="focus-ring min-h-11 rounded-xl border border-[#dfe0d9] px-5 text-xs font-semibold text-ink" @click="editingId = null">Abbrechen</button>
+                <button type="button" class="focus-ring min-h-11 rounded-xl border border-input px-5 text-xs font-semibold text-ink" @click="editingId = null">Abbrechen</button>
               </div>
             </form>
           </li>

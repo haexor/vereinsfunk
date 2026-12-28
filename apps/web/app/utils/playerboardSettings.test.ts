@@ -1,6 +1,6 @@
 import type { ScopePlayerboardSettings } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { replaceableState, restrictionState, settingsPatch, suggestPublicSlug } from './playerboardSettings'
+import { inheritedSetting, levelSentence, publicPageSentence, restrictionState, settingSentence, settingsPatch, suggestPublicSlug } from './playerboardSettings'
 
 const ID = '10000000-1200-4000-8000-000000000001'
 
@@ -17,14 +17,6 @@ function entry(overrides: { own?: Partial<ScopePlayerboardSettings['own']>; effe
     locked: { seasonStart: false, statsVisibility: false, ...overrides.locked },
   }
 }
-
-describe('replaceableState', () => {
-  it('distinguishes inherited, own and locked', () => {
-    expect(replaceableState(entry(), 'seasonStart')).toBe('inherited')
-    expect(replaceableState(entry({ own: { seasonStart: '2026-08-01' } }), 'seasonStart')).toBe('own')
-    expect(replaceableState(entry({ own: { statsVisibility: 'team' }, locked: { statsVisibility: true } }), 'statsVisibility')).toBe('locked')
-  })
-})
 
 describe('restrictionState', () => {
   it('shows an own prohibition as restricted and one from above as locked', () => {
@@ -48,3 +40,53 @@ describe('suggestPublicSlug', () => {
     expect(suggestPublicSlug('  1. Herren (Kreisliga) ')).toBe('1-herren-kreisliga')
   })
 })
+
+describe('inheritedSetting', () => {
+  const organization = { ...entry({ own: { seasonStart: '2026-08-01', overridableFields: ['season_start'] } }), scope: 'organization' as const, departmentId: null }
+  const department = { ...entry({ own: { seasonStart: '2026-07-01', overridableFields: ['season_start'] } }), scope: 'department' as const, scopeId: ID, departmentId: ID }
+
+  it('sagt, was ohne eigenen Wert gilt und von wem', () => {
+    const team = { ...entry({ own: { seasonStart: '2026-09-01' } }), scopeId: '10000000-1200-4000-8000-000000000002' }
+    expect(inheritedSetting([organization, department, team], team, 'seasonStart')).toEqual({ value: '2026-07-01', source: 'department', locked: false, lockedBy: null })
+  })
+
+  it('erkennt einen verbindlichen Wert', () => {
+    const binding = { ...organization, own: { ...organization.own, overridableFields: [] } }
+    const team = entry()
+    expect(inheritedSetting([binding, team], team, 'seasonStart')).toEqual({ value: '2026-08-01', source: 'organization', locked: true, lockedBy: 'organization' })
+  })
+
+  it('erbt auf Vereinsebene nichts', () => {
+    expect(inheritedSetting([organization], organization, 'seasonStart')).toEqual({ value: null, source: null, locked: false, lockedBy: null })
+  })
+})
+
+describe('settingSentence', () => {
+  const base = { own: null, inherited: { value: '1. Juli', source: 'department' as const, locked: false, lockedBy: null }, fallback: 'Nicht festgelegt' }
+
+  it('nennt die Herkunft in ganzen Worten', () => {
+    expect(settingSentence(base)).toBe('Wie in der Abteilung: 1. Juli')
+    expect(settingSentence({ ...base, inherited: { ...base.inherited, source: 'organization' } })).toBe('Wie im Verein: 1. Juli')
+    expect(settingSentence({ ...base, inherited: { ...base.inherited, locked: true, source: 'organization', lockedBy: 'organization' } })).toBe('Vom Verein festgelegt: 1. Juli')
+    // Der Wert stammt vom Verein, gesperrt hat ihn die Abteilung: nur sie kann ihn freigeben.
+    expect(settingSentence({ ...base, inherited: { ...base.inherited, locked: true, source: 'organization', lockedBy: 'department' } })).toBe('Von der Abteilung festgelegt: 1. Juli')
+    expect(settingSentence({ ...base, own: '1. August' })).toBe('Hier festgelegt: 1. August')
+    expect(settingSentence({ ...base, inherited: { value: null, source: null, locked: false, lockedBy: null } })).toBe('Nicht festgelegt')
+  })
+})
+
+describe('levelSentence', () => {
+  it('sagt, wofuer die Seite gilt und wo man wechselt', () => {
+    expect(levelSentence('team', 'U13')).toBe('Gilt für die Mannschaft U13. Für die Abteilung oder den Verein oben umschalten.')
+    expect(levelSentence('department', 'Fußball')).toBe('Gilt für die Abteilung Fußball und ihre Mannschaften. Für den Verein oder eine Mannschaft oben umschalten.')
+    expect(levelSentence('organization', 'SV Nord')).toBe('Gilt für den ganzen Verein. Für eine Abteilung oder Mannschaft oben umschalten.')
+  })
+})
+
+describe('publicPageSentence', () => {
+  it('zaehlt auf, was ohne Anmeldung zu sehen ist', () => {
+    expect(publicPageSentence(entry().own)).toBe('Aus. Ohne Anmeldung sieht niemand etwas.')
+    expect(publicPageSentence({ ...entry().own, publicPointsEnabled: true, publicVeoStatsEnabled: true })).toBe('An: Rangliste, Spiele')
+  })
+})
+

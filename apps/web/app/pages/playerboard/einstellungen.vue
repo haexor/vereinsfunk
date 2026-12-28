@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CameraOff, Copy, Lock, Save } from '@lucide/vue'
+import { CameraOff, Copy, Save } from '@lucide/vue'
 import {
   PlayerboardPhotoConsentSchema,
   PlayerboardPlayerSchema,
@@ -8,24 +8,20 @@ import {
   type PlayerboardPlayer,
   type PlayerboardSettingsValues,
   type PlayerboardStatsVisibility,
-  type ScopeLevel,
   type ScopePlayerboardSettings,
 } from '@vereinsfunk/contracts'
 import { playerboardErrorMessage } from '../../utils/playerboardErrors'
-import { replaceableState, restrictionState, settingsPatch } from '../../utils/playerboardSettings'
+import { inheritedSetting, levelSentence, publicPageSentence, restrictionState, settingSentence, settingsPatch } from '../../utils/playerboardSettings'
 
 // Paket 052, PR 3: PlayerBoard-Einstellungen je Ebene. Saisonbeginn und Sichtbarkeit gibt eine
 // Ebene vor; darunter laesst sich nur abweichen, wenn sie das freigibt (eine Ebene weit).
 // Erlaubnisse (Mannschaftskategorien, oeffentliche Seite) lassen sich nach unten nur verschaerfen.
-// Zustaende geerbt / eigener Wert / gesperrt wie GroupRules.vue.
+// Jede Zeile sagt in einem Satz, was gilt und woher es kommt.
 const api = useApiClient()
 const { levels, organizationId } = await usePlayerboardTeam()
 
-const selectedScope = ref<ScopeLevel>(levels.value.at(-1)?.scope ?? 'organization')
-watch(levels, (list) => {
-  if (!list.some((level) => level.scope === selectedScope.value)) selectedScope.value = list.at(-1)?.scope ?? 'organization'
-})
-const level = computed(() => levels.value.find((item) => item.scope === selectedScope.value) ?? null)
+// Plan 063, Paket 4: die Seite gilt fuer das, was oben gewaehlt ist.
+const level = computed(() => levels.value.at(-1) ?? null)
 
 const entries = ref<ScopePlayerboardSettings[]>([])
 const loading = ref(false)
@@ -55,11 +51,10 @@ watch(entry, (value) => { draft.value = value ? structuredClone(toRaw(value.own)
 const patch = computed(() => (entry.value && draft.value ? settingsPatch(entry.value.own, draft.value) : {}))
 const dirty = computed(() => Object.keys(patch.value).length > 0)
 const canEdit = computed(() => entry.value?.canEdit === true)
-const levelAbove = computed(() => (selectedScope.value === 'team' ? 'Abteilung oder Verein' : selectedScope.value === 'department' ? 'Verein' : ''))
-const levelBelow = computed(() => (selectedScope.value === 'organization' ? 'Abteilungen' : 'Mannschaften'))
-// Der Verein erbt nichts: ohne eigenen Wert gilt dort der Standard.
-const inheritedLabel = computed(() => (selectedScope.value === 'organization' ? 'Standard' : 'geerbt'))
-watch(selectedScope, () => { notice.value = ''; saveError.value = '' })
+const scope = computed(() => entry.value?.scope ?? 'organization')
+const levelBelow = computed(() => (scope.value === 'organization' ? 'Abteilungen' : 'Mannschaften'))
+watch(() => level.value?.scopeId, () => { notice.value = ''; saveError.value = ''; showPublic.value = false })
+const showPublic = ref(false)
 
 // --- Speichern ---------------------------------------------------------------------------------
 
@@ -92,10 +87,43 @@ const visibilityLabels: Record<PlayerboardStatsVisibility, string> = {
   organization: 'Der ganze Verein',
 }
 const seasonFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', timeZone: 'UTC' })
-function formatSeason(value: string | null): string {
-  return value ? seasonFormat.format(new Date(`${value}T00:00:00Z`)) : 'nicht festgelegt'
-}
+const formatSeason = (value: string) => seasonFormat.format(new Date(`${value}T00:00:00Z`))
 
+/** Die beiden ersetzbaren Felder mit ihrem Satz; der folgt schon der noch nicht gespeicherten Wahl. */
+const replaceable = computed(() => {
+  const current = entry.value
+  const values = draft.value
+  if (!current || !values) return []
+  const season = inheritedSetting(entries.value, current, 'seasonStart')
+  const visibility = inheritedSetting(entries.value, current, 'statsVisibility')
+  return [
+    {
+      field: 'seasonStart' as const, release: 'season_start' as const, label: 'Saisonbeginn', locked: season.locked, isOwn: values.seasonStart !== null,
+      help: 'Ab hier zählt die Rangliste „Saison“.',
+      releaseLabel: `${levelBelow.value} dürfen den Saisonbeginn anders festlegen`,
+      sentence: settingSentence({
+        own: values.seasonStart && formatSeason(values.seasonStart),
+        inherited: { ...season, value: season.value && formatSeason(season.value) },
+        fallback: 'Nicht festgelegt',
+      }),
+    },
+    {
+      field: 'statsVisibility' as const, release: 'stats_visibility' as const, label: 'Wer sieht Punkte und Rangliste?', locked: visibility.locked, isOwn: values.statsVisibility !== null,
+      help: 'Trainingsnotizen und Fotos bleiben immer in der Mannschaft.',
+      releaseLabel: `${levelBelow.value} dürfen die Sichtbarkeit anders festlegen`,
+      sentence: settingSentence({
+        own: values.statsVisibility && visibilityLabels[values.statsVisibility],
+        inherited: { ...visibility, value: visibility.value && visibilityLabels[visibility.value] },
+        fallback: `Standard: ${visibilityLabels.team}`,
+      }),
+    },
+  ]
+})
+
+/** Ein halb getipptes Datum meldet ''; entfernt wird der Wert nur ueber „Zuruecksetzen“. */
+function setSeason(value: string) {
+  if (value && draft.value) draft.value.seasonStart = value
+}
 function setOwnSeason(enabled: boolean) {
   if (!draft.value) return
   draft.value.seasonStart = enabled ? (entry.value?.effective.seasonStart ?? `${new Date().getFullYear()}-08-01`) : null
@@ -103,6 +131,10 @@ function setOwnSeason(enabled: boolean) {
 function setOwnVisibility(enabled: boolean) {
   if (!draft.value) return
   draft.value.statsVisibility = enabled ? (entry.value?.effective.statsVisibility ?? 'team') : null
+}
+function setOwn(field: 'seasonStart' | 'statsVisibility', enabled: boolean) {
+  if (field === 'seasonStart') setOwnSeason(enabled)
+  else setOwnVisibility(enabled)
 }
 function toggleRelease(field: PlayerboardOverridableField, enabled: boolean) {
   if (!draft.value) return
@@ -116,9 +148,14 @@ function setRestriction(field: 'teamCategoriesAllowed' | 'publicSharingAllowed',
 }
 
 const restrictionFields = [
-  { field: 'teamCategoriesAllowed' as const, label: 'Eigene Kategorien der Mannschaften', restrictedLabel: 'nicht erlaubt' },
-  { field: 'publicSharingAllowed' as const, label: 'Öffentliche Mannschaftsseiten', restrictedLabel: 'nicht erlaubt' },
+  { field: 'teamCategoriesAllowed' as const, label: 'Eigene Kategorien der Mannschaften' },
+  { field: 'publicSharingAllowed' as const, label: 'Öffentliche Mannschaftsseiten' },
 ]
+/** Wer eine Erlaubnis oben ausgeschaltet hat: der Verein, sonst die Abteilung. */
+function forbiddenBy(field: 'teamCategoriesAllowed' | 'publicSharingAllowed'): string {
+  const club = entries.value.find((item) => item.scope === 'organization')
+  return club?.own[field] === false ? 'Vom Verein nicht erlaubt' : 'Von der Abteilung nicht erlaubt'
+}
 
 // --- Oeffentliche Mannschaftsseite -------------------------------------------------------------
 
@@ -153,126 +190,83 @@ const { ready: consentsReady } = useScopedLoad(() => level.value && `${level.val
 })
 await consentsReady
 
-const chipClass = 'rounded-full px-2 py-0.5 text-[10px] font-bold'
-const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white px-3 text-sm text-ink disabled:bg-[#f4f4ef] disabled:text-[#9aa096]'
+const inputClass = 'focus-ring h-11 min-w-0 rounded-xl border border-input bg-card px-3 text-sm text-ink disabled:bg-muted disabled:text-muted-foreground'
+const buttonClass = 'focus-ring min-h-11 shrink-0 rounded-xl border border-input bg-card px-4 text-sm font-semibold text-ink'
+const checkClass = 'flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink'
 </script>
 
 <template>
   <div>
     <PageHeader title="Einstellungen">
-      Was der Verein vorgibt, gilt darunter. Abweichen kann eine Ebene nur, wenn die Ebene darüber es freigibt; Erlaubnisse lassen sich nach unten nur einschränken.
+      <template v-if="level">{{ levelSentence(level.scope, level.name) }}</template>
     </PageHeader>
 
-    <PlayerboardLevelTabs v-model="selectedScope" :levels="levels" />
+    <p v-if="loading && entries.length === 0" class="text-sm text-muted-foreground">Wird geladen …</p>
+    <p v-else-if="errorMessage" class="text-sm text-warning" role="alert">{{ errorMessage }}</p>
+    <p v-else-if="!entry || !draft" class="card p-6 text-sm text-muted-foreground">Für diese Ebene liegen keine Einstellungen vor.</p>
+    <template v-else>
+      <p v-if="!canEdit" class="mb-4 text-sm text-muted-foreground">Du kannst die Einstellungen hier ansehen, aber nicht ändern.</p>
+      <p v-if="saveError" class="mb-4 text-sm font-semibold text-warning" role="alert">{{ saveError }}</p>
+      <p v-if="notice && !dirty" class="mb-4 text-sm font-semibold text-success" role="status">{{ notice }}</p>
 
-    <p v-if="loading && entries.length === 0" class="text-xs text-[#7b827d]">Wird geladen …</p>
-    <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
-    <p v-else-if="!entry || !draft" class="card p-6 text-sm text-[#6c756f]">Für diese Ebene liegen keine Einstellungen vor.</p>
-    <div v-else :id="`playerboard-level-panel-${selectedScope}`" role="tabpanel" :aria-labelledby="`playerboard-level-tab-${selectedScope}`" tabindex="0">
-      <p v-if="!canEdit" class="mb-4 text-xs text-[#6c756f]">Du kannst die Einstellungen dieser Ebene ansehen, aber nicht ändern.</p>
-      <p v-if="saveError" class="mb-4 text-sm font-semibold text-amber-800" role="alert">{{ saveError }}</p>
-      <p v-if="notice && !dirty" class="mb-4 text-sm font-semibold text-forest" role="status">{{ notice }}</p>
-
-      <section class="card mb-5 divide-y divide-[#ecece5] p-0" aria-labelledby="season-heading">
-        <h2 id="season-heading" class="px-5 pt-5 pb-3 font-display text-base font-bold text-ink">Saison und Sichtbarkeit</h2>
-
-        <!-- Saisonbeginn -->
-        <div class="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-semibold text-ink">Saisonbeginn</span>
-              <span v-if="replaceableState(entry, 'seasonStart') === 'locked'" :class="[chipClass, 'bg-[#eef1ea] text-[#9aa096]']"><Lock :size="10" class="mr-0.5 inline" />gesperrt</span>
-              <span v-else-if="draft.seasonStart === null" :class="[chipClass, 'bg-[#eef1ea] text-[#5b625d]']">{{ inheritedLabel }}</span>
-              <span v-else :class="[chipClass, 'bg-amber-100 text-amber-800']">eigener Wert</span>
+      <ul class="card divide-y divide-border">
+        <li v-for="row in replaceable" :key="row.field" class="px-5 py-4">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="min-w-0 flex-1 basis-56">
+              <p class="text-sm font-bold text-ink">{{ row.label }}</p>
+              <p class="text-sm text-ink">{{ row.sentence }}</p>
+              <p class="text-xs text-muted-foreground">{{ row.help }}</p>
             </div>
-            <p class="mt-1 text-xs text-[#6c756f]">
-              Ab hier zählt die Rangliste „Saison“. Wirksam: {{ formatSeason(entry.effective.seasonStart) }}.
-              <template v-if="replaceableState(entry, 'seasonStart') === 'locked'"> Von {{ levelAbove }} verbindlich vorgegeben.</template>
-            </p>
+            <span v-if="row.locked" class="text-sm text-muted-foreground">fest</span>
+            <template v-else-if="canEdit">
+              <template v-if="row.isOwn">
+                <input
+                  v-if="row.field === 'seasonStart'" :value="draft.seasonStart ?? ''" type="date" aria-label="Saisonbeginn" :class="inputClass"
+                  @input="setSeason(($event.target as HTMLInputElement).value)"
+                />
+                <select v-else v-model="draft.statsVisibility" aria-label="Sichtbarkeit" :class="inputClass">
+                  <option v-for="(label, value) in visibilityLabels" :key="value" :value="value">{{ label }}</option>
+                </select>
+                <button type="button" :class="buttonClass" @click="setOwn(row.field, false)">Zurücksetzen</button>
+              </template>
+              <button v-else type="button" :class="buttonClass" @click="setOwn(row.field, true)">{{ scope === 'organization' ? 'Festlegen' : 'Anders festlegen' }}</button>
+            </template>
           </div>
-          <div v-if="replaceableState(entry, 'seasonStart') !== 'locked'" class="flex flex-wrap items-center gap-3">
-            <label v-if="selectedScope !== 'organization'" class="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.seasonStart !== null" :disabled="!canEdit" @change="setOwnSeason(($event.target as HTMLInputElement).checked)" /> eigener Wert
-            </label>
-            <input
-              v-if="draft.seasonStart !== null || selectedScope === 'organization'"
-              :value="draft.seasonStart ?? ''"
-              type="date"
-              :disabled="!canEdit"
-              aria-label="Saisonbeginn"
-              :class="inputClass"
-              @input="draft.seasonStart = ($event.target as HTMLInputElement).value || null"
+          <label v-if="scope !== 'team'" :class="checkClass">
+            <input type="checkbox" class="h-5 w-5 shrink-0 accent-primary" :checked="draft.overridableFields.includes(row.release)" :disabled="!canEdit" @change="toggleRelease(row.release, ($event.target as HTMLInputElement).checked)" />
+            {{ row.releaseLabel }}
+          </label>
+        </li>
+
+        <template v-if="scope !== 'team'">
+          <li v-for="item in restrictionFields" :key="item.field" class="flex items-center gap-4 px-5 py-4">
+            <div class="min-w-0 flex-1">
+              <p :id="`permission-${item.field}`" class="text-sm font-bold text-ink">{{ item.label }}</p>
+              <p class="text-sm text-ink">
+                {{ restrictionState(entry, item.field) === 'locked' ? forbiddenBy(item.field) : draft[item.field] === false ? 'Nicht erlaubt' : 'Erlaubt' }}
+              </p>
+            </div>
+            <span v-if="restrictionState(entry, item.field) === 'locked'" class="text-sm text-muted-foreground">fest</span>
+            <ShadcnSwitch
+              v-else-if="canEdit" :model-value="draft[item.field] !== false" :aria-labelledby="`permission-${item.field}`"
+              @update:model-value="setRestriction(item.field, !$event)"
             />
-          </div>
-        </div>
+          </li>
+        </template>
 
-        <!-- Sichtbarkeit -->
-        <div class="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-semibold text-ink">Wer sieht Punkte und Rangliste?</span>
-              <span v-if="replaceableState(entry, 'statsVisibility') === 'locked'" :class="[chipClass, 'bg-[#eef1ea] text-[#9aa096]']"><Lock :size="10" class="mr-0.5 inline" />gesperrt</span>
-              <span v-else-if="draft.statsVisibility === null" :class="[chipClass, 'bg-[#eef1ea] text-[#5b625d]']">{{ inheritedLabel }}</span>
-              <span v-else :class="[chipClass, 'bg-amber-100 text-amber-800']">eigener Wert</span>
+        <li v-else class="px-5 py-4">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="min-w-0 flex-1 basis-56">
+              <p class="text-sm font-bold text-ink">Öffentliche Mannschaftsseite</p>
+              <p class="text-sm text-ink">{{ entry.effective.publicSharingAllowed ? publicPageSentence(entry.own) : forbiddenBy('publicSharingAllowed') }}</p>
             </div>
-            <p class="mt-1 text-xs text-[#6c756f]">
-              Wirksam: {{ visibilityLabels[entry.effective.statsVisibility] }}. Trainingsnotizen und Fotos bleiben immer in der Mannschaft.
-              <template v-if="replaceableState(entry, 'statsVisibility') === 'locked'"> Von {{ levelAbove }} verbindlich vorgegeben.</template>
-            </p>
+            <span v-if="!entry.effective.publicSharingAllowed" class="text-sm text-muted-foreground">fest</span>
+            <button v-else type="button" :class="buttonClass" :aria-expanded="showPublic" @click="showPublic = !showPublic">
+              {{ showPublic ? 'Schließen' : canEdit ? 'Einrichten' : 'Ansehen' }}
+            </button>
           </div>
-          <div v-if="replaceableState(entry, 'statsVisibility') !== 'locked'" class="flex flex-wrap items-center gap-3">
-            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.statsVisibility !== null" :disabled="!canEdit" @change="setOwnVisibility(($event.target as HTMLInputElement).checked)" /> eigener Wert
-            </label>
-            <select v-if="draft.statsVisibility !== null" v-model="draft.statsVisibility" :disabled="!canEdit" aria-label="Sichtbarkeit" :class="inputClass">
-              <option v-for="(label, value) in visibilityLabels" :key="value" :value="value">{{ label }}</option>
-            </select>
-          </div>
-        </div>
 
-        <!-- Freigaben fuer die Ebene darunter -->
-        <div v-if="selectedScope !== 'team'" class="px-5 py-4">
-          <span class="text-sm font-semibold text-ink">Freigabe für {{ levelBelow }}</span>
-          <p class="mt-1 text-xs text-[#6c756f]">Ohne Freigabe gilt der Wert dieser Ebene verbindlich. Eine Freigabe reicht nur eine Ebene weit.</p>
-          <div class="mt-2 flex flex-wrap gap-x-6">
-            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.overridableFields.includes('season_start')" :disabled="!canEdit" @change="toggleRelease('season_start', ($event.target as HTMLInputElement).checked)" />
-              Saisonbeginn darf abweichen
-            </label>
-            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.overridableFields.includes('stats_visibility')" :disabled="!canEdit" @change="toggleRelease('stats_visibility', ($event.target as HTMLInputElement).checked)" />
-              Sichtbarkeit darf abweichen
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="selectedScope !== 'team'" class="card mb-5 p-5" aria-labelledby="permissions-heading">
-        <h2 id="permissions-heading" class="mb-3 font-display text-base font-bold text-ink">Erlaubnisse</h2>
-        <div v-for="item in restrictionFields" :key="item.field" class="flex min-h-11 flex-wrap items-center justify-between gap-2">
-          <span class="text-sm text-ink">{{ item.label }}</span>
-          <span v-if="restrictionState(entry, item.field) === 'locked'" :class="[chipClass, 'bg-[#eef1ea] text-[#9aa096]']">gesperrt (von {{ levelAbove }} nicht erlaubt)</span>
-          <button
-            v-else-if="canEdit"
-            type="button"
-            class="focus-ring min-h-11 rounded-full px-4 text-xs font-semibold"
-            :class="draft[item.field] === false ? 'bg-amber-100 text-amber-800' : 'bg-[#eef1ea] text-[#5b625d]'"
-            :aria-pressed="draft[item.field] === false"
-            @click="setRestriction(item.field, draft[item.field] !== false)"
-          >
-            {{ draft[item.field] === false ? `hier ${item.restrictedLabel}` : selectedScope === 'organization' ? 'erlaubt' : 'erlaubt (geerbt)' }}
-          </button>
-          <span v-else :class="[chipClass, 'bg-[#eef1ea] text-[#5b625d]']">{{ entry.effective[item.field] ? 'erlaubt' : 'nicht erlaubt' }}</span>
-        </div>
-      </section>
-
-      <section v-if="selectedScope === 'team'" class="card mb-5 p-5" aria-labelledby="public-heading">
-        <h2 id="public-heading" class="font-display text-base font-bold text-ink">Öffentliche Mannschaftsseite</h2>
-        <p class="mt-1 text-xs text-[#6c756f]">Ohne Anmeldung erreichbar. Die Namensanzeige lässt sich für diese Mannschaft einstellen.</p>
-        <p v-if="!entry.effective.publicSharingAllowed" class="mt-3 rounded-xl bg-[#eef1ea] p-3 text-sm text-[#5b625d]">
-          <Lock :size="14" class="mr-1 inline" /> Von {{ levelAbove }} nicht erlaubt.
-        </p>
-        <template v-else>
+          <div v-if="showPublic && entry.effective.publicSharingAllowed" class="mt-3 border-t border-border pt-3">
           <div class="mt-3 flex flex-wrap gap-x-6">
             <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
               <input type="checkbox" class="h-5 w-5 accent-primary" :checked="draft.publicPointsEnabled === true" :disabled="!canEdit" @change="draft.publicPointsEnabled = ($event.target as HTMLInputElement).checked" />
@@ -291,7 +285,7 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
               Spiele und Veo-Werte zeigen
             </label>
           </div>
-          <label class="mt-3 grid max-w-md gap-1.5 text-xs font-semibold text-[#5b625d]">
+          <label class="mt-3 grid max-w-md gap-1.5 text-xs font-semibold text-muted-foreground">
             Spielernamen auf der öffentlichen Seite
             <select v-model="draft.publicPlayerNameFormat" :disabled="!canEdit" :class="inputClass">
               <option value="initials">Initialen (M. K.)</option>
@@ -299,31 +293,31 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
               <option value="full_name">Vollständiger Name (Max König)</option>
             </select>
           </label>
-          <div class="mt-3 grid max-w-md gap-1.5 text-xs font-semibold text-[#5b625d]">
+          <div class="mt-3 grid max-w-md gap-1.5 text-xs font-semibold text-muted-foreground">
             Adresse der Seite
-            <span class="font-normal text-[#6c756f]">Verein und Abteilung stehen fest, das letzte Segment folgt dem Mannschaftsnamen. Nach einer Umbenennung der Mannschaft gilt die neue Adresse, der alte Link zeigt nichts mehr an.</span>
+            <span class="font-normal text-muted-foreground">Verein und Abteilung stehen fest, das letzte Segment folgt dem Mannschaftsnamen. Nach einer Umbenennung der Mannschaft gilt die neue Adresse, der alte Link zeigt nichts mehr an.</span>
           </div>
-          <div v-if="publicUrl" class="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#f6f8f3] p-3">
+          <div v-if="publicUrl" class="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-muted p-3">
             <code class="min-w-0 flex-1 break-all text-xs text-ink">{{ publicUrl }}</code>
-            <button type="button" class="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#dfe0d9] bg-white px-3 text-xs font-semibold text-ink" @click="copyLink">
+            <button type="button" class="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-input bg-card px-3 text-xs font-semibold text-ink" @click="copyLink">
               <Copy :size="14" /> {{ copied ? 'Kopiert' : 'Link kopieren' }}
             </button>
           </div>
-        </template>
-
-        <div v-if="playersWithoutConsent" class="mt-5 border-t border-[#ecece5] pt-4">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-ink"><CameraOff :size="15" class="text-amber-700" /> Ohne Einwilligung für öffentliche Fotos</h3>
-          <p v-if="playersWithoutConsent.length === 0" class="mt-1 text-xs text-[#6c756f]">Für alle aktiven Spieler liegt eine gültige Einwilligung vor.</p>
+        <div v-if="playersWithoutConsent" class="mt-5 border-t border-border pt-4">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-ink"><CameraOff :size="15" class="text-warning" /> Ohne Einwilligung für öffentliche Fotos</h3>
+          <p v-if="playersWithoutConsent.length === 0" class="mt-1 text-xs text-muted-foreground">Für alle aktiven Spieler liegt eine gültige Einwilligung vor.</p>
           <template v-else>
-            <p class="mt-1 text-xs text-[#6c756f]">Fotos, auf denen sie erkennbar sind, bleiben intern. Einwilligungen holst du unter <NuxtLink to="/mitglieder?filter=einwilligung" class="font-semibold text-forest underline">Mitglieder</NuxtLink> ein.</p>
+            <p class="mt-1 text-xs text-muted-foreground">Fotos, auf denen sie erkennbar sind, bleiben intern. Einwilligungen holst du unter <NuxtLink to="/mitglieder?filter=einwilligung" class="font-semibold text-forest underline">Mitglieder</NuxtLink> ein.</p>
             <ul class="mt-2 flex flex-wrap gap-2">
-              <li v-for="player in playersWithoutConsent" :key="player.id" class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+              <li v-for="player in playersWithoutConsent" :key="player.id" class="rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
                 <PersonLink :person-id="player.directoryPersonId">{{ playerLabel(player) }}</PersonLink>
               </li>
             </ul>
           </template>
         </div>
-      </section>
-    </div>
+          </div>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>

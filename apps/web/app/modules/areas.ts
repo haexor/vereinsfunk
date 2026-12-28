@@ -82,7 +82,7 @@ export const areaDefinitions: readonly AreaDefinition[] = [
     { label: 'Kader', pages: ['/playerboard/kader'] },
     {
       label: 'Einstellungen',
-      pages: ['/playerboard/kategorien', '/playerboard/veo', '/playerboard/einstellungen'],
+      pages: ['/playerboard/einstellungen', '/playerboard/kategorien', '/playerboard/veo'],
     },
   ]),
   moduleArea('matchspace', [{ label: 'Spiele', pages: ['/matchspace/spiele'] }]),
