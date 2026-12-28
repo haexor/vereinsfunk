@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PhotorealMode, PhotorealScene, PhotorealState, Viewer } from '@matchspace/viewer'
 import { Maximize, Pause, Play } from '@lucide/vue'
+import { abortingWith } from '../utils/matchspaceAccess'
 import { playerLabels } from '../utils/matchspaceText'
 
 // specs/007: eine Szene eines Spiels in 3D. Die Buehne zeichnet der Viewer von Matchspace; hier stehen
@@ -36,7 +37,7 @@ onMounted(async () => {
   }
   try {
     const { openPhotorealScene } = await import('@matchspace/viewer')
-    const opened = await openPhotorealScene(host.value!, { base: props.base, fetch: props.fetch },
+    const opened = await openPhotorealScene(host.value!, { base: props.base, fetch: abortingWith(leaving.signal, props.fetch) },
       { playing: false, labels: labels.value, trail: trail.value, surroundings: surroundings.value, signal: leaving.signal },
       {
         onScene: (value) => { scene.value = value },
@@ -116,6 +117,7 @@ function toggleFullscreen() {
             <SelectItem v-for="item in modes" :key="item.value" :value="item.value">{{ item.label }}</SelectItem>
           </SelectContent>
         </Select>
+        <ShadcnButton variant="outline" @click="viewer.view.topView()">Oben</ShadcnButton>
         <Select :model-value="String(state.selected)" @update:model-value="selectPlayer">
           <SelectTrigger class="w-48" aria-label="Spieler"><SelectValue /></SelectTrigger>
           <SelectContent>

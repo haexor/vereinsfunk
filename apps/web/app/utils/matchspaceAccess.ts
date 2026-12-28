@@ -25,3 +25,8 @@ export function createMatchspaceFetch(getAccess: () => Promise<MatchspaceAccess>
 
   return { access, fetch: send as typeof fetch }
 }
+
+/** Alle Aufrufe ueber den gelieferten fetch brechen mit dem Signal ab, etwa beim Verlassen der Szene. */
+export function abortingWith(signal: AbortSignal, fetchFn: typeof fetch): typeof fetch {
+  return (input, init) => fetchFn(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal })
+}

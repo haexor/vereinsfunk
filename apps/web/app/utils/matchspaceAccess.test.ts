@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createMatchspaceFetch } from './matchspaceAccess'
+import { abortingWith, createMatchspaceFetch } from './matchspaceAccess'
 
 const access = (token: string, expiresAt: number) => ({ token, expiresAt: new Date(expiresAt).toISOString(), baseUrl: 'https://matchspace.example' })
 
@@ -35,5 +35,19 @@ describe('createMatchspaceFetch', () => {
     await expect(client.fetch('a')).rejects.toThrow('offline')
     await client.fetch('a')
     expect(getAccess).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('abortingWith', () => {
+  it.each([
+    ['its own', undefined],
+    ['the signal of the caller as well', new AbortController().signal],
+  ])('stops a request with %s', async (_label, signal) => {
+    const fetchFn = vi.fn<typeof fetch>(async () => new Response())
+    const leaving = new AbortController()
+    await abortingWith(leaving.signal, fetchFn)('a', { signal, headers: { Range: 'bytes=0-9' } })
+    const sent = fetchFn.mock.calls[0]![1]!
+    leaving.abort()
+    expect([sent.signal!.aborted, new Headers(sent.headers).get('Range')]).toEqual([true, 'bytes=0-9'])
   })
 })

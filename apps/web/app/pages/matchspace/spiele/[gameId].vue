@@ -1,22 +1,17 @@
 <script setup lang="ts">
-import { UuidSchema, type MatchspaceGame } from '@vereinsfunk/contracts'
+import type { MatchspaceGame } from '@vereinsfunk/contracts'
 import { matchspaceErrorMessage, playedOnLabel, sceneLabel } from '../../../utils/matchspaceText'
 
-// specs/007: ein Spiel mit seinen Szenen. ?team= waehlt die Mannschaft, damit Links auch geteilt
-// funktionieren; ?szene= die Szene.
+// specs/007: ein Spiel mit seinen Szenen. ?team= waehlt die Mannschaft (middleware/groupLink), damit
+// Links auch geteilt funktionieren; ?szene= die Szene.
 const route = useRoute()
-const { clubTeams, team, teamId } = await useModuleTeam('matchspace.view')
+const { team, teamId } = await useModuleTeam('matchspace.view')
 const { openTeam } = useMatchspace()
 const gameId = computed(() => String(route.params.gameId ?? ''))
 
 const client = shallowRef<Awaited<ReturnType<typeof openTeam>> | null>(null)
 const game = shallowRef<MatchspaceGame | null>(null)
 const errorMessage = ref('')
-
-function applyRequestedTeam() {
-  const requested = UuidSchema.safeParse(route.query.team).data
-  if (requested && clubTeams.value.some((entry) => entry.id === requested)) teamId.value = requested
-}
 
 const loadRuns = useLatestRequest()
 async function load() {
@@ -36,8 +31,6 @@ async function load() {
   }
 }
 onMounted(() => {
-  applyRequestedTeam()
-  watch(() => route.query.team, applyRequestedTeam)
   watch([() => team.value?.id, gameId], load, { immediate: true })
 })
 
