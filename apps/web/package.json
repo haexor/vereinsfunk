@@ -14,7 +14,7 @@
     "@haex-space/ui": "^0.4.0",
     "@internationalized/date": "^3.12.3",
     "@lucide/vue": "^1.96.0",
-    "@matchspace/viewer": "github:haexor/matchspace#b8d9c0438ba5e901ddc740ecb4eb706bb9c9268b&path:/web/app/lib",
+    "@matchspace/viewer": "github:haexor/matchspace#d93e282ecc4fa825a121c5124850b87c8c5df86d&path:/web/app/lib",
     "@supabase/supabase-js": "^2.55.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vereinsfunk/authorization": "workspace:*",

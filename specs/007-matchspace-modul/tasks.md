@@ -37,6 +37,6 @@ Reihenfolge: Phase 1 vor T013/T014; T005 vor T006; Phase 2 vor Phase 3.
 Geprüft: Tests, Typprüfung, Lint, Produktionsbuild, pgTAP in einer Wegwerf-Datenbank und ein Durchlauf im Browser (WebGL in Software) mit einer echten Szene, am Rechner und in Telefonbreite.
 
 Offen:
-- Der gepinnte Stand von `@matchspace/viewer` besteht die Typprüfung erst mit der Korrektur im Matchspace-Branch `042-viewer-strict`; danach auf den gemergten Commit pinnen.
+- `@matchspace/viewer` ist auf den Matchspace-Stand mit der Typkorrektur gepinnt (PR haexor/matchspace#138).
 - Die untere Navigation kürzt am Telefon die Namen bei fünf Bereichen ab.
 - Noch nicht geprüft: echtes Telefon, Bildrate, Vollbild, `nuxt dev`, Installation frisch von GitHub, Docker-Image (T016).

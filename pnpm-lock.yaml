@@ -214,8 +214,8 @@ importers:
         specifier: ^1.96.0
         version: 1.96.0(vue@3.5.40(typescript@6.0.3))
       '@matchspace/viewer':
-        specifier: github:haexor/matchspace#b8d9c0438ba5e901ddc740ecb4eb706bb9c9268b&path:/web/app/lib
-        version: https://codeload.github.com/haexor/matchspace/tar.gz/b8d9c0438ba5e901ddc740ecb4eb706bb9c9268b#path:/web/app/lib(three@0.187.0)
+        specifier: github:haexor/matchspace#d93e282ecc4fa825a121c5124850b87c8c5df86d&path:/web/app/lib
+        version: https://codeload.github.com/haexor/matchspace/tar.gz/d93e282ecc4fa825a121c5124850b87c8c5df86d#path:/web/app/lib(three@0.187.0)
       '@supabase/supabase-js':
         specifier: ^2.55.0
         version: 2.111.0
@@ -1666,8 +1666,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  '@matchspace/viewer@https://codeload.github.com/haexor/matchspace/tar.gz/b8d9c0438ba5e901ddc740ecb4eb706bb9c9268b#path:/web/app/lib':
-    resolution: {gitHosted: true, integrity: sha512-MI1YnnueCh3ZnIzE4eLFxa/GAOyicZipmTbYtzvovFI+gI/mAKwmNi4TtTmQl+TBcZ3RpnmH5vdn7jTFg3XN7A==, path: /web/app/lib, tarball: https://codeload.github.com/haexor/matchspace/tar.gz/b8d9c0438ba5e901ddc740ecb4eb706bb9c9268b}
+  '@matchspace/viewer@https://codeload.github.com/haexor/matchspace/tar.gz/d93e282ecc4fa825a121c5124850b87c8c5df86d#path:/web/app/lib':
+    resolution: {gitHosted: true, integrity: sha512-aUyCbF29AFb5aUUcs6Zulo2/txrKp8LdVkO+Xf/2UBtfP/0MFQVnWmq1vRuuivt0hpLPsdydM78vOTgUP1FPlQ==, path: /web/app/lib, tarball: https://codeload.github.com/haexor/matchspace/tar.gz/d93e282ecc4fa825a121c5124850b87c8c5df86d}
     version: 0.1.0
     peerDependencies:
       three: 0.187.0
@@ -7967,7 +7967,7 @@ snapshots:
       - encoding
       - supports-color
 
-  '@matchspace/viewer@https://codeload.github.com/haexor/matchspace/tar.gz/b8d9c0438ba5e901ddc740ecb4eb706bb9c9268b#path:/web/app/lib(three@0.187.0)':
+  '@matchspace/viewer@https://codeload.github.com/haexor/matchspace/tar.gz/d93e282ecc4fa825a121c5124850b87c8c5df86d#path:/web/app/lib(three@0.187.0)':
     dependencies:
       three: 0.187.0
 
