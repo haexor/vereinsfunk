@@ -104,3 +104,35 @@ describe('currentSeasonStart', () => {
     expect(currentSeasonStart('2024-02-29', '2025-02-27')).toBe('2024-02-29')
   })
 })
+
+describe('resolvePlayerboardSettings: Herkunft', () => {
+  const level = (patch: Partial<PlayerboardSettingsLevel> = {}): PlayerboardSettingsLevel => ({
+    seasonStart: null, statsVisibility: null, overridableFields: [], teamCategoriesAllowed: null, publicSharingAllowed: null, ...patch,
+  })
+
+  it('nennt die Ebene, von der ein wirksamer Wert stammt', () => {
+    const resolved = resolvePlayerboardSettings({
+      organization: level({ statsVisibility: 'organization' }),
+      department: level({ seasonStart: '2026-07-01' }),
+      team: level(),
+    }, 'team')
+    expect(resolved.sources).toEqual({ seasonStart: 'department', statsVisibility: 'organization' })
+  })
+
+  it('bleibt beim Verein, wenn er nicht freigibt, und ist leer ohne Wert', () => {
+    const resolved = resolvePlayerboardSettings({
+      organization: level({ seasonStart: '2026-08-01' }),
+      department: level({ seasonStart: '2026-07-01' }),
+    }, 'department')
+    expect(resolved.sources).toEqual({ seasonStart: 'organization', statsVisibility: null })
+  })
+
+  it('nennt die Ebene, die eine Abweichung nicht freigibt', () => {
+    const resolved = resolvePlayerboardSettings({
+      organization: level({ seasonStart: '2026-07-01', overridableFields: ['season_start'] }),
+      department: level(),
+      team: level(),
+    }, 'team')
+    expect(resolved.lockedBy).toEqual({ seasonStart: 'department', statsVisibility: null })
+  })
+})

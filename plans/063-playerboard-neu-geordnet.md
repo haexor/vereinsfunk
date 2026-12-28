@@ -70,3 +70,10 @@ Jedes Paket ist ein eigener PR mit Tests, Typecheck, Lint, Build, Browserdurchla
 - Die Saison-Tabelle je Spieler entfällt auf „Alle Spiele“; die Werte stehen in der Saison-Auswertung unter „Spieler“.
 - Zugeordnet wird auf der Seite des Spiels unter „Spieler“.
 - Die Spielkarte mit allen Werten zeigt nur noch die öffentliche Mannschaftsseite.
+
+## Umsetzung Paket 4: Abweichungen
+
+- „Allgemein“ ist der erste Reiter der Einstellungen, wie im Entwurf.
+- Auch die Ebene, die nichts erbt, wird benannt: „Nicht festgelegt“ oder „Standard: Nur die eigene Mannschaft“.
+- Der Satz zur öffentlichen Seite zeigt den gespeicherten Stand, nicht die noch offene Auswahl.
+- Woher ein Wert kommt, liefert die vorhandene Auflösungsregel in `packages/domain` jetzt mit.
