@@ -32,7 +32,7 @@ import {
 } from './auth.js'
 import { createEmailSender, type EmailSender } from './email.js'
 import { launchVeoLoginBrowser } from './veoBrowser.js'
-import { SupabaseModuleStatusProvider, unofferedModules, type ModuleStatusProvider } from './moduleStatus.js'
+import { SupabaseModuleStatusProvider, type ModuleStatusProvider } from './moduleStatus.js'
 import { SupabaseUploadService } from './mediaUpload.js'
 import { createServiceClient, createUserClient } from './supabase.js'
 import { registerAnalyticsRoutes } from './routes/analytics.js'
@@ -206,7 +206,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     new SupabasePlatformAdminProvider(() => supabaseClients.forService())
   const moduleStatusProvider =
     options.moduleStatusProvider ??
-    new SupabaseModuleStatusProvider(() => supabaseClients.forService(), unofferedModules(environment))
+    new SupabaseModuleStatusProvider(() => supabaseClients.forService())
   const useFakePublishing = environment.PUBLISHING_MODE === 'fake'
   async function loadMetaConfiguration(): Promise<{
     clientId: string
