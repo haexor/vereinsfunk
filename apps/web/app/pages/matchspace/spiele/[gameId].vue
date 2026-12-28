@@ -31,8 +31,12 @@ async function load() {
   }
 }
 // Ein Spiel gehoert zu einer Mannschaft: wer oben eine andere waehlt, will deren Spiele.
-watch(() => team.value?.id, (now, before) => {
-  if (before && now && now !== before) void navigateTo('/matchspace/spiele')
+// Auch ueber den Verein hinweg (dazwischen ist keine Mannschaft gewaehlt) zaehlt die zuletzt gezeigte.
+let shownTeam = team.value?.id
+watch(() => team.value?.id, (now) => {
+  if (!now) return
+  if (shownTeam && now !== shownTeam) void navigateTo('/matchspace/spiele')
+  shownTeam = now
 })
 onMounted(() => {
   watch([() => team.value?.id, gameId], load, { immediate: true })

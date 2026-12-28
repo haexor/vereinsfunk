@@ -2,7 +2,7 @@
 
 ## Vereinsfunk
 
-`POST /v1/teams/:teamId/matchspace/access` -> `{ token, expiresAt, baseUrl }`
+`POST /v1/teams/:teamId/matchspace/access` -> `{ token, expiresInSeconds, baseUrl }` (Restlaufzeit ab Empfang, damit eine falsch gehende Geräteuhr nicht stört)
 
 404, wenn die Person die Mannschaft nicht sehen darf; 403 `module_disabled`, wenn das Modul für eine berechtigte Person
 abgeschaltet ist.
