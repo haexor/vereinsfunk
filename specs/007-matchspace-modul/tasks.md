@@ -5,9 +5,9 @@
 ## Phase 1: Matchspace-Repository (eigene Spezifikation und PRs)
 
 - [x] T001 Figuren je Detailstufe und Bewegung in Abschnitten per HTTP-Range laden (kein neues Dateiformat)
-- [ ] T002 Spielersicht, Auswahl per Klick auf die Figur, Schalter für Namen und Ballspur im Viewer ergänzen
-- [ ] T003 Viewer als Paket `packages/photoreal-viewer`; `/photoreal` benutzt es; Adressen und Zugangsmarke kommen vom Aufrufer
-- [ ] T004 Dienst `server/`: Spiele und Szenen, Range, CORS, Prüfung der Zugangsmarke
+- [x] T002 Spielersicht, Auswahl per Klick auf die Figur, Schalter für Namen und Ballspur im Viewer ergänzen
+- [x] T003 Viewer als Paket `@matchspace/viewer` (Ordner `web/app/lib`); `/photoreal` benutzt es; Adressen und Zugangsmarke kommen vom Aufrufer
+- [x] T004 Dienst `tools/scene_service.py`: Spiele und Szenen, Range, CORS, Prüfung der Zugangsmarke
 
 ## Phase 2: Modul und Rechte (Vereinsfunk)
 

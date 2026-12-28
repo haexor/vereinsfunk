@@ -7,6 +7,9 @@
 404, wenn die Person die Mannschaft nicht sehen darf; 403 `module_disabled`, wenn das Modul für eine berechtigte Person
 abgeschaltet ist.
 
+Marke: `base64url(JSON {"team": <teamId>, "exp": <Unixzeit in Sekunden>})`, ein Punkt, `base64url(HMAC-SHA256 über den ersten
+Teil)`, ohne Füllzeichen. Das Geheimnis hat mindestens 32 Bytes. `baseUrl` ist die Adresse des Matchspace-Dienstes.
+
 ## Matchspace-Dienst (`Authorization: Bearer <Marke>`)
 
 | Aufruf | Antwort |

@@ -99,8 +99,8 @@ Vereinsfunk
   apps/web/app/components/MatchStage.vue
 
 Matchspace (eigene PRs, zuerst)
-  packages/photoreal-viewer/     auch von der Seite /photoreal benutzt
-  server/                        Spiele, Dateien, Prüfung der Zugangsmarke; später die Berechnung
+  web/app/lib/                   Paket @matchspace/viewer, auch von der Seite /photoreal benutzt
+  tools/scene_service.py         Spiele, Dateien, Prüfung der Zugangsmarke
 ```
 
 **Structure Decision**: Vereinsfunk enthält die Oberfläche, Matchspace alles, was Videos und 3D-Daten berührt.
