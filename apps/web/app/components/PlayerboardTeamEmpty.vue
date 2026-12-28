@@ -4,8 +4,11 @@ import { ChevronRight, Users } from '@lucide/vue'
 // Plan 063: PlayerBoard zeigt immer eine Mannschaft. Steht oben der Verein oder eine Abteilung,
 // fragt die Seite und schaltet oben um; wer nur eine hat, wird nicht gefragt.
 const { teams, teamId } = await usePlayerboardTeam()
+// Erst im Browser: die Wahl haengt am Arbeitsbereich, und der kann wechseln, waehrend die Frage steht.
 onMounted(() => {
-  if (teams.value.length === 1) teamId.value = teams.value[0]!.id
+  watch(teams, () => {
+    if (teams.value.length === 1) teamId.value = teams.value[0]!.id
+  }, { immediate: true })
 })
 </script>
 

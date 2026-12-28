@@ -21,9 +21,18 @@ describe('PlayerBoard-Rahmen', () => {
     const ask = read('../components/PlayerboardTeamEmpty.vue')
     expect(ask).toContain('Welche Mannschaft?')
     expect(ask).toContain('if (teams.value.length === 1) teamId.value = teams.value[0]!.id')
+    // Auch wenn oben gewechselt wird, waehrend die Frage schon steht.
+    expect(ask).toContain('watch(teams, ')
   })
 
   it('folgt auf der Seite eines Trainings dessen Mannschaft', () => {
-    expect(read('./playerboard/trainings/[id].vue')).toContain('watch(() => teamPath.value?.teamId')
+    const page = read('./playerboard/trainings/[id].vue')
+    expect(page).toContain('watch(() => teamPath.value?.teamId')
+    // Auch die eines anderen Vereins: Verein, Abteilung und Mannschaft zusammen setzen.
+    expect(page).toContain('activeScope.value = { organizationId, departmentId, teamId }')
+  })
+
+  it('zeigt beim Mannschaftswechsel nicht die Rangliste der vorigen', () => {
+    expect(read('./playerboard/index.vue').replace(/\s+/g, ' ')).toContain('watch(teamId, async () => { items.value = [] loading.value = true')
   })
 })

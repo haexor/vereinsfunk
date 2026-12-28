@@ -53,6 +53,13 @@ describe('useScope', () => {
     expect(selectableTeams({ organizationRoles: ['organization_owner'] }, fussball).map((team) => team.id)).toEqual(['u13', 'u15'])
   })
 
+  it('does not count a side role such as contributor or social manager as leadership', () => {
+    const club = SCOPES[0]!
+    const fussball = club.departments[0]!
+    expect(selectableTeams(club, { ...fussball, roles: ['contributor'] }).map((team) => team.id)).toEqual(['u13'])
+    expect(selectableTeams({ organizationRoles: ['social_manager'] }, fussball).map((team) => team.id)).toEqual(['u13'])
+  })
+
   it('lets the leadership work in a team without an own role in it', () => {
     const team = { organizationId: 'verein-1', departmentId: 'fussball', teamId: 'u15' }
     expect(findValidScope([{ ...SCOPES[0]!, organizationRoles: ['organization_owner'] }], team)).toEqual(team)

@@ -1,3 +1,4 @@
+import { hasPermission, type Role } from '@vereinsfunk/authorization'
 import { z } from 'zod'
 
 // Sowohl Nuxt-State als auch das Cookie koennen aus einem frueheren Client-Build oder einer
@@ -18,12 +19,13 @@ export function parseActiveScope(candidate: unknown): ActiveScope | null {
 }
 
 // Als Arbeitsbereich waehlbar: die eigenen Mannschaften, und fuer die Leitung einer Abteilung oder
-// des Vereins alle darunter -- PlayerBoard arbeitet je Mannschaft (Plan 063).
+// des Vereins alle darunter -- PlayerBoard arbeitet je Mannschaft (Plan 063). Leitung ist, wer
+// darueber die Trainings sehen darf; eine Nebenrolle wie Redaktion zaehlt nicht.
 export function selectableTeams<T extends { roles: readonly unknown[] }>(
   organization: { organizationRoles: readonly unknown[] },
   department: { roles: readonly unknown[]; teams: readonly T[] },
 ): T[] {
-  const leads = organization.organizationRoles.length > 0 || department.roles.length > 0
+  const leads = hasPermission([...organization.organizationRoles, ...department.roles] as Role[], 'training.view')
   return department.teams.filter((team) => leads || team.roles.length > 0)
 }
 

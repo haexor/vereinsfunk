@@ -40,8 +40,13 @@ const teamPath = computed(() => {
 })
 // Farben und Daten sollen derselben Mannschaft gehoeren: die Seite stellt oben die des Trainings ein,
 // und wer oben wechselt, landet in der Liste der anderen Mannschaft.
+const activeScope = await useScope()
 const { teamId: activeTeamId } = await usePlayerboardTeam()
-watch(() => teamPath.value?.teamId, (id) => { if (id) activeTeamId.value = id }, { immediate: true })
+watch(() => teamPath.value?.teamId, () => {
+  if (!teamPath.value) return
+  const { organizationId, departmentId, teamId } = teamPath.value
+  activeScope.value = { organizationId, departmentId, teamId }
+}, { immediate: true })
 watch(activeTeamId, (id) => { if (teamPath.value && id !== teamPath.value.teamId) void navigateTo('/playerboard/trainings') })
 const canManage = computed(() => (teamPath.value ? useCan('training.manage', teamPath.value) : false))
 const activePlayers = computed(() => players.value.filter((player) => player.active))

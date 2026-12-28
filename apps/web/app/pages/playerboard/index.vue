@@ -90,6 +90,9 @@ async function load() {
 }
 if (await loadSeason()) await load()
 watch(teamId, async () => {
+  items.value = []
+  loading.value = true
+  rankingRuns.begin() // eine noch laufende Antwort der vorigen Mannschaft verfaellt
   if (await loadSeason()) await load()
 })
 watch([period, month, customFrom, customTo], () => {
