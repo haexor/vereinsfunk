@@ -62,7 +62,7 @@ Nach dem Entwurf unverändert.
 - `packages/contracts/src/modules.ts`, `packages/domain/src/modules.ts`: Modul `matchspace`
 - SQL-Kopien der Rechte: `authz.has_team_permission`, `authz.has_department_permission`, `authz.role_permissions` (je vollständig ersetzen)
 - `pages/plattform-admin/tarife.vue`: Bezeichnung des Moduls
-- `composables/usePlayerboardTeam.ts`, `utils/playerboardTeams.ts`, `PlayerboardTeamPicker.vue`, `PlayerboardTeamEmpty.vue`: ohne PlayerBoard im Namen, für beide Module
+- `composables/useModuleTeam.ts`, `utils/moduleTeams.ts`, `ModuleTeamChoice.vue`: ohne PlayerBoard im Namen, für beide Module
 - `loadTeamScope` (`apps/api/src/routes/playerboard/shared.ts`): nach `routes/shared.ts`, für beide Module
 - Matchspace-Lader: Adressen und Zugangsmarke kommen vom Aufrufer; Figuren und Bewegung werden stückweise geladen
 
@@ -79,7 +79,7 @@ Nach dem Entwurf unverändert.
 **Wiederverwendet**: Layout `default`, `PageHeader`, `ListRow`, `EmptyState`, `ShadcnButton`, `ShadcnSlider`, `Select*`,
 `ShadcnSwitch`, Symbole aus `@lucide/vue`
 
-**Erweitert**: Mannschaftswahl (`PlayerboardTeamPicker`, `PlayerboardTeamEmpty`) wird zur gemeinsamen Komponente
+**Erweitert**: Mannschaftswahl (`PlayerboardTeamEmpty`) wird zur gemeinsamen Komponente `ModuleTeamChoice`
 
 **Neu**: `MatchStage` (3D-Fläche mit Leiste: Abspielen, Zeitleiste, Tempo, Kamera, Spieler, Schalter, Vollbild). Nichts
 Vorhandenes zeigt eine 3D-Fläche. Zeile in `DESIGN.md`, Abschnitt 4.
