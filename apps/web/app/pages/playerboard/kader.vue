@@ -239,7 +239,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
       </template>
     </PageHeader>
 
-    <PlayerboardTeamEmpty v-if="!team" />
+    <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <template v-else>
       <p v-if="actionError" class="mb-4 text-sm font-semibold text-destructive" role="alert">{{ actionError }}</p>
       <p v-if="notice" class="mb-4 text-sm font-semibold text-ink" role="status">{{ notice }}</p>

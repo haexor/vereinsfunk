@@ -35,7 +35,7 @@ async function create() {
   <div>
     <PageHeader title="Training anlegen" back-to="/playerboard/trainings" back-label="Alle Trainings" />
 
-    <PlayerboardTeamEmpty v-if="!team" />
+    <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <p v-else-if="!canManage" class="card p-6 text-sm text-[#6c756f]">Trainings legen die Trainer dieser Mannschaft an.</p>
     <form v-else class="card grid max-w-xl gap-4 p-5" @submit.prevent="create">
       <label class="grid gap-1.5 text-xs font-semibold text-[#5b625d]">

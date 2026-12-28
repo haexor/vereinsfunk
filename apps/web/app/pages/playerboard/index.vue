@@ -110,7 +110,7 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-border bg-card px-3
       </template>
     </PageHeader>
 
-    <PlayerboardTeamEmpty v-if="!team" />
+    <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <template v-else>
       <PlayerboardPeriodPicker v-model="period" :periods="periods" :season-from="seasonFrom">
         <input

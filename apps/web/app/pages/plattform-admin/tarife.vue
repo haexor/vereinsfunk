@@ -21,7 +21,7 @@ const MEDIA_ORIGINS: readonly MediaOrigin[] = MediaOriginSchema.options
 // Paket 051: welche Module ein Tarif enthaelt. Ein Verein, eine Abteilung oder Mannschaft kann
 // daraus nur abwaehlen, nie etwas hinzunehmen.
 const APP_MODULES: readonly AppModule[] = AppModuleSchema.options
-const APP_MODULE_LABELS: Record<AppModule, string> = { social_media: 'Social Media', playerboard: 'PlayerBoard' }
+const APP_MODULE_LABELS: Record<AppModule, string> = { social_media: 'Social Media', playerboard: 'PlayerBoard', matchspace: 'Matchspace' }
 
 const api = useApiClient()
 const loading = ref(true)

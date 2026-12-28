@@ -177,7 +177,7 @@ const READ_ME = {
       <a v-if="analysis?.veoUrl" :href="analysis.veoUrl" target="_blank" rel="noopener" class="focus-ring inline-flex min-h-11 items-center self-center rounded-xl border border-[#dfe0d9] bg-white px-4 text-sm font-semibold text-ink">In Veo öffnen ↗</a>
     </div>
 
-    <PlayerboardTeamEmpty v-if="!team" />
+    <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <div v-else-if="notFound" class="card p-6 text-sm text-[#6c756f]">
       <p>Dieses Spiel gibt es für {{ ownLabel }} nicht, oder du darfst seine Auswertung nicht sehen.</p>
       <NuxtLink to="/playerboard/spiele" class="mt-2 inline-flex min-h-11 items-center font-semibold text-forest underline">Zu den Spielen</NuxtLink>

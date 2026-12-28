@@ -85,6 +85,7 @@ export const areaDefinitions: readonly AreaDefinition[] = [
       pages: ['/playerboard/kategorien', '/playerboard/veo', '/playerboard/einstellungen'],
     },
   ]),
+  moduleArea('matchspace', [{ label: 'Spiele', pages: ['/matchspace/spiele'] }]),
 ]
 
 const menuRoutes = areaDefinitions

@@ -84,7 +84,7 @@ const unassignedCount = computed(() => new Set(matches.value.flatMap((match) => 
   <div>
     <PageHeader title="Spiele" />
 
-    <PlayerboardTeamEmpty v-if="!team" />
+    <ModuleTeamChoice v-if="!team" module-name="PlayerBoard" />
     <template v-else>
       <PlayerboardPeriodPicker v-model="period" :periods="periods" :season-from="seasonFrom" />
 

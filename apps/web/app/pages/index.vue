@@ -2,7 +2,7 @@
 import { ArrowRight, Plus } from '@lucide/vue'
 import { withScope } from '../composables/useScope'
 import { anchorScopes, canUsePermissionAtScope } from '../modules/registry'
-import { playerboardTeams } from '../utils/playerboardTeams'
+import { moduleTeams } from '../utils/moduleTeams'
 import { matchAnalysisPath, nearestGroup, taskDetail } from '../utils/startPage'
 
 // Plan 059, PR 4: Aufgaben aus allen Gruppen der Person, daneben Spiel und Termine der gewaehlten Gruppe.
@@ -19,7 +19,7 @@ await Promise.all([tasksReady, scheduleReady])
 
 const matchDetailsTo = computed(() =>
   lastMatch.value && hasAnalysis.value && isModuleEnabled('playerboard')
-    ? matchAnalysisPath(lastMatch.value, playerboardTeams(session.value?.scopes ?? [], activeScope.organizationId.value))
+    ? matchAnalysisPath(lastMatch.value, moduleTeams(session.value?.scopes ?? [], activeScope.organizationId.value))
     : null,
 )
 // Ein Spiel gehoert zu einer Abteilung; auf Vereinsebene faende die Textwerkstatt es nicht.

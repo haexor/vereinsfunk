@@ -1,4 +1,4 @@
-import { Megaphone, Trophy } from '@lucide/vue'
+import { Megaphone, Rotate3d, Trophy } from '@lucide/vue'
 import {
   hasPermission,
   permissionModule,
@@ -103,9 +103,18 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     ],
     extraRoutes: [],
   },
+  matchspace: {
+    key: 'matchspace',
+    label: 'Matchspace',
+    icon: Rotate3d,
+    // specs/007: fertige Spiele in 3D ansehen.
+    navigation: [{ label: 'Spiele', to: '/matchspace/spiele', permissions: ['matchspace.view'] }],
+    managementNavigation: [],
+    extraRoutes: [],
+  },
 }
 
-export const appModuleOrder: readonly AppModule[] = ['social_media', 'playerboard']
+export const appModuleOrder: readonly AppModule[] = ['social_media', 'playerboard', 'matchspace']
 
 function routesOf(definition: AppModuleDefinition): string[] {
   return [...definition.navigation, ...definition.managementNavigation]
