@@ -251,13 +251,13 @@ export function scoreToneClass(match: { ownScore: number | null; opponentScore: 
 }
 
 /**
- * Rueckennummern, die noch niemandem gehoeren -- jede einmal, dazu das erste Spiel mit einer.
- * Bewusst nicht zugeordnete (matchedManually) sind erledigt.
+ * Rueckennummern, die niemandem gehoeren -- jede einmal, dazu das erste Spiel mit einer. matched_manually
+ * zaehlt nicht: es bleibt auch stehen, wenn der zugeordnete Spieler geloescht wurde.
  */
 export function openJerseys(
-  matches: readonly { fixtureId: string; players: readonly { jerseyNumber: number; playerId: string | null; matchedManually: boolean }[] }[],
+  matches: readonly { fixtureId: string; players: readonly { jerseyNumber: number; playerId: string | null }[] }[],
 ): { count: number; fixtureId: string | null } {
-  const isOpen = (player: { playerId: string | null; matchedManually: boolean }) => !player.playerId && !player.matchedManually
+  const isOpen = (player: { playerId: string | null }) => !player.playerId
   const numbers = new Set(matches.flatMap((match) => match.players.filter(isOpen).map((player) => player.jerseyNumber)))
   return { count: numbers.size, fixtureId: matches.find((match) => match.players.some(isOpen))?.fixtureId ?? null }
 }

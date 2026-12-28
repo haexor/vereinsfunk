@@ -39,6 +39,32 @@ describe('Seite eines Spiels', () => {
   })
 })
 
+describe('Zuordnung nach dem Review', () => {
+  const match = () => read('./playerboard/spiele/[fixtureId].vue')
+
+  it('sagt Trainern, warum die Zuordnung fehlt', () => {
+    expect(match()).toContain('Die Zuordnung der Rückennummern konnte nicht geladen werden.')
+    expect(match()).toContain('@click="retryAssignments"')
+    expect(match()).toContain('Rückennummern lassen sich zuordnen, sobald der')
+  })
+
+  it('behaelt die Auswertung, wenn nur das Nachladen scheitert', () => {
+    expect(match()).toContain('v-else-if="errorMessage && !analysis"')
+  })
+
+  it('verwirft eine aeltere Antwort der Spieleliste', () => {
+    const load = match().slice(match().indexOf('async function loadMatchOptions'), match().indexOf('await Promise.all([load(), loadMatchOptions()])'))
+    expect(load).toContain('const isLatest = matchRuns.begin()')
+    expect(load).toContain('if (isLatest()) matches.value = loaded')
+  })
+
+  it('laedt auch nach, wenn waehrend des Speicherns das Spiel gewechselt wird', () => {
+    // Ein emit einer abgebauten Komponente verfaellt, ein Funktions-Prop nicht.
+    expect(match()).toContain(':on-assigned="refresh"')
+    expect(read('../components/PlayerboardVeoAssignments.vue')).toContain('props.onAssigned()')
+  })
+})
+
 describe('Saison-Auswertung', () => {
   it('zeigt den Filter als eine Zeile und oeffnet ihn auf Wunsch', () => {
     const filters = read('../components/PlayerboardVeoFilters.vue')

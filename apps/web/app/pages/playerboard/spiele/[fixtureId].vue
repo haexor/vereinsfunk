@@ -55,15 +55,19 @@ watch([teamId, fixtureId], () => { void load() })
 
 // Alle Spiele der Mannschaft fuer die Auswahl im Kopf. Faellt sie aus, bleibt der Weg ueber die Liste.
 const matches = ref<PlayerboardVeoMatch[]>([])
+const matchesFailed = ref(false)
+const matchRuns = useLatestRequest()
 async function loadMatchOptions(keep = false) {
+  const isLatest = matchRuns.begin()
+  matchesFailed.value = false
   if (!keep) matches.value = []
   if (!teamId.value) return
-  const requested = teamId.value
   try {
-    const loaded = await loadMatches(requested, {})
-    if (requested === teamId.value) matches.value = loaded
+    const loaded = await loadMatches(teamId.value, {})
+    if (isLatest()) matches.value = loaded
   } catch {
-    // Nur die Auswahl fehlt; die Auswertung bleibt vollstaendig.
+    // Auswahl und Zuordnung fehlen; die Auswertung bleibt vollstaendig.
+    if (isLatest()) matchesFailed.value = true
   }
 }
 // Zusammen laden, damit die Ueberschrift nicht erst als Text und dann als Auswahl erscheint.
@@ -81,16 +85,25 @@ const matchPlayers = computed(() => matches.value.find((match) => match.fixtureI
 // Kader fuer Position und eigene Zeile in der Spielertabelle. Ohne Kader (Fehler, fehlendes Recht)
 // zeigt die Tabelle die Werte trotzdem, die Spielerkarte nimmt dann Veos Rueckfall-Kacheln.
 const roster = ref<PlayerboardPlayer[]>([])
+const rosterState = ref<'loading' | 'failed' | 'ready'>('loading')
 async function loadRoster() {
   roster.value = []
+  rosterState.value = 'loading'
   if (!teamId.value) return
   const requested = teamId.value
   try {
     const loaded = await api.request(`/v1/playerboard/teams/${requested}/players`, {}, PlayerboardPlayerSchema.array())
-    if (requested === teamId.value) roster.value = loaded
+    if (requested !== teamId.value) return
+    roster.value = loaded
+    rosterState.value = 'ready'
   } catch {
     // Nur Zusatzangaben; die Auswertung bleibt vollstaendig.
+    if (requested === teamId.value) rosterState.value = 'failed'
   }
+}
+function retryAssignments() {
+  void loadRoster()
+  void loadMatchOptions(true)
 }
 void loadRoster()
 watch(teamId, () => { void loadRoster() })
@@ -190,8 +203,9 @@ const READ_ME = {
       <p>Dieses Spiel gibt es für {{ ownLabel }} nicht, oder du darfst seine Auswertung nicht sehen.</p>
       <NuxtLink to="/playerboard/spiele" class="mt-2 inline-flex min-h-11 items-center font-semibold text-forest underline">Zu den Spielen</NuxtLink>
     </div>
-    <p v-else-if="errorMessage" class="text-sm text-warning" role="alert">{{ errorMessage }}</p>
+    <p v-else-if="errorMessage && !analysis" class="text-sm text-warning" role="alert">{{ errorMessage }}</p>
     <template v-else-if="analysis">
+      <p v-if="errorMessage" class="mb-4 text-sm text-warning" role="alert">{{ errorMessage }}</p>
       <p v-if="statusNote" class="mb-4 rounded-xl bg-muted p-3 text-sm text-muted-foreground">{{ statusNote }}</p>
 
       <div class="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Ansicht">
@@ -238,8 +252,15 @@ const READ_ME = {
       <div v-else-if="tab === 'players'" id="veo-analysis-panel-players" role="tabpanel" aria-labelledby="veo-analysis-tab-players">
         <PlayerboardVeoAssignments
           v-if="canManage && fixtureId && roster.length && matchPlayers.length"
-          :key="fixtureId" :fixture-id="fixtureId" :players="matchPlayers" :roster="roster" class="mb-4" @assigned="refresh"
+          :key="fixtureId" :fixture-id="fixtureId" :players="matchPlayers" :roster="roster" :on-assigned="refresh" class="mb-4"
         />
+        <div v-else-if="canManage && (rosterState === 'failed' || matchesFailed)" class="card mb-4 flex flex-wrap items-center gap-3 px-4 py-3" role="alert">
+          <p class="min-w-0 flex-1 text-sm text-warning">Die Zuordnung der Rückennummern konnte nicht geladen werden.</p>
+          <button type="button" class="focus-ring min-h-11 rounded-xl border border-input bg-card px-4 text-sm font-semibold text-ink" @click="retryAssignments">Erneut laden</button>
+        </div>
+        <p v-else-if="canManage && rosterState === 'ready' && !roster.length && matchPlayers.length" class="card mb-4 px-4 py-3 text-sm text-muted-foreground">
+          Rückennummern lassen sich zuordnen, sobald der <NuxtLink to="/playerboard/kader" class="font-semibold text-forest underline">Kader</NuxtLink> Spieler hat.
+        </p>
         <template v-if="analysis.players.length">
           <PlayerboardVeoPanelFilters v-model:period="playerPeriod" :periods="analysis.periods" :own-label="ownLabel" :opponent-label="opponentLabel" :with-team="false" />
           <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">

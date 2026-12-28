@@ -109,7 +109,7 @@ describe('matchDayLabel', () => {
 })
 
 describe('openJerseys', () => {
-  const player = (jerseyNumber: number, playerId: string | null, matchedManually = false) => ({ jerseyNumber, playerId, matchedManually })
+  const player = (jerseyNumber: number, playerId: string | null) => ({ jerseyNumber, playerId })
 
   it('zaehlt jede offene Nummer einmal und nennt das erste Spiel mit einer', () => {
     expect(openJerseys([
@@ -119,8 +119,10 @@ describe('openJerseys', () => {
     ])).toEqual({ count: 2, fixtureId: 'b' })
   })
 
-  it('zaehlt bewusst nicht zugeordnete Nummern nicht als offen', () => {
-    expect(openJerseys([{ fixtureId: 'a', players: [player(12, null, true)] }])).toEqual({ count: 0, fixtureId: null })
+  // Ein geloeschter Spieler laesst seine Nummern mit matched_manually = true zurueck.
+  it('zaehlt auch von Hand gesetzte Nummern ohne Spieler als offen', () => {
+    const manual = { ...player(12, null), matchedManually: true }
+    expect(openJerseys([{ fixtureId: 'a', players: [manual] }])).toEqual({ count: 1, fixtureId: 'a' })
   })
 })
 

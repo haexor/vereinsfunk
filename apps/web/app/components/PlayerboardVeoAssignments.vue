@@ -6,8 +6,9 @@ import { openJerseys } from '../utils/playerboardVeo'
 
 // Plan 063, Paket 3: Rueckennummern eines Veo-Spiels dem Kader zuordnen (vorher Teil der Spielkarte,
 // Paket 053). Die Wahl gilt als manuell und uebersteht jeden weiteren Abgleich.
-const props = defineProps<{ fixtureId: string; players: PlayerboardVeoMatch['players']; roster: PlayerboardPlayer[] }>()
-const emit = defineEmits<{ assigned: [] }>()
+// onAssigned ist ein Funktions-Prop und kein emit: beim Wechsel des Spiels waehrend des Speicherns ist
+// die Komponente abgebaut, und ein emit verfiele -- die Seite lued dann nicht nach.
+const props = defineProps<{ fixtureId: string; players: PlayerboardVeoMatch['players']; roster: PlayerboardPlayer[]; onAssigned: () => void }>()
 
 const { assign } = usePlayerboardVeo()
 const applyToOthers = ref(true)
@@ -31,7 +32,7 @@ async function choose(jerseyNumber: number, select: HTMLSelectElement) {
     const playerId = value || null
     const result = await assign({ fixtureId: props.fixtureId, jerseyNumber, playerId, applyToUnassigned: applyToOthers.value && playerId !== null })
     message.value = result.changed > 1 ? `Gespeichert, in ${result.changed} Spielen übernommen.` : 'Gespeichert.'
-    emit('assigned')
+    props.onAssigned()
   } catch (error) {
     // Ohne Zuruecksetzen zeigte die Auswahl weiter die nicht gespeicherte Wahl -- die Zuordnung
     // selbst hat sich nicht geaendert, also patcht Vue das Element nicht.

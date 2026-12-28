@@ -68,5 +68,5 @@ Jedes Paket ist ein eigener PR mit Tests, Typecheck, Lint, Build, Browserdurchla
 
 - Die Wahl „Saison / Gesamt“ bleibt über der Liste, obwohl der Entwurf sie nicht zeigt.
 - Die Saison-Tabelle je Spieler entfällt auf „Alle Spiele“; die Werte stehen in der Saison-Auswertung unter „Spieler“.
-- Zugeordnet wird auf der Seite des Spiels unter „Spieler“. Bewusst nicht zugeordnete Nummern zählen nicht als offen.
+- Zugeordnet wird auf der Seite des Spiels unter „Spieler“.
 - Die Spielkarte mit allen Werten zeigt nur noch die öffentliche Mannschaftsseite.
