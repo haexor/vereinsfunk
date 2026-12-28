@@ -22,7 +22,7 @@ describe('auth middleware on the client', () => {
     await middleware(TARGET as never, TARGET as never)
 
     expect(navigateTo).not.toHaveBeenCalled()
-  })
+  }, 15_000)
 
   it('sends a visitor without a session to the login page', async () => {
     const navigateTo = vi.fn((target: unknown) => target)

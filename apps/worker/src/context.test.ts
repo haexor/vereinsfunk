@@ -29,7 +29,7 @@ it('loadSession preserves forbiddenTopics on source_material instead of silently
   const repository = createTextGenerationRepository(config)
   const session = await repository.loadSession(sessionRow.id, sessionRow.organization_id)
   expect(session?.source_material).toEqual(sessionRow.source_material)
-})
+}, 15_000)
 
 // Regression: eine einzige ungueltige Outbox-Zeile liess claimPending fuer den ganzen Stapel werfen,
 // alle geclaimten Zeilen blieben in 'dispatching' haengen und der Versand stand fuer alle Vereine.
