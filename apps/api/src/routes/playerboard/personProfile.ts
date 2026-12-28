@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { permissionScopeKey } from '../../auth.js'
 import type { ApiRouteContext } from '../context.js'
 import { resolveRolesForScopes } from '../../services/scopeAuthorization.js'
-import { loadTeamScope } from './shared.js'
+import { loadTeamScope } from '../shared.js'
 
 // Rueckgabe von public.person_profile (2026101701_person_profile.sql). An dieser Grenze validiert,
 // damit eine abweichende Datenbankantwort nie als halbes Profil beim Browser ankommt.

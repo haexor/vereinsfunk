@@ -78,6 +78,7 @@ import { registerPolicyRuleRoutes } from './routes/policyRules.routes.js'
 import { registerMemberReviewTrustRoutes } from './routes/memberReviewTrust.js'
 import { registerModuleRoutes } from './routes/modules.js'
 import { registerPlayerboardRoutes } from './routes/playerboard/index.js'
+import { registerMatchspaceRoutes } from './routes/matchspace.js'
 import { registerPeopleRoutes } from './routes/people.js'
 import { registerPostRoutes } from './routes/posts.js'
 import { registerPublishingRoutes } from './routes/publishing.js'
@@ -426,6 +427,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerMemberReviewTrustRoutes(app, context)
   registerModuleRoutes(app, context)
   registerPlayerboardRoutes(app, context)
+  registerMatchspaceRoutes(app, context)
   registerApprovalRoutes(app, context)
   registerPeopleRoutes(app, context)
   registerPostRoutes(app, context)

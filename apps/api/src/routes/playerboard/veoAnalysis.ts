@@ -14,7 +14,8 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { ApiRouteContext } from '../context.js'
 import { createAuditRecorder } from '../shared.js'
-import { loadTeamScope, requireStatsAccess, sendDatabaseError } from './shared.js'
+import { requireStatsAccess, sendDatabaseError } from './shared.js'
+import { loadTeamScope } from '../shared.js'
 
 // Spec 002, PR 2: Spielauswertung eines Veo-Spiels (contracts/veo-analysis.md). Erst das Modul, dann
 // die Sicht auf die Kennzahlen der Mannschaft; ein unbekanntes Spiel und eines einer anderen

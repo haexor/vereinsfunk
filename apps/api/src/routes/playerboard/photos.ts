@@ -13,7 +13,8 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { ApiRouteContext } from '../context.js'
 import { createAuditRecorder } from '../shared.js'
-import { loadTeamScope, loadTrainingScope, requirePlayerboardModule, sendDatabaseError } from './shared.js'
+import { loadTrainingScope, requirePlayerboardModule, sendDatabaseError } from './shared.js'
+import { loadTeamScope } from '../shared.js'
 
 export const PLAYERBOARD_PHOTO_BUCKET = 'playerboard-training-photos'
 const SIGNED_URL_SECONDS = 600

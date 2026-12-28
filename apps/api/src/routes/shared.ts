@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { mapChannelScopeRow, mapSocialConnectionRow } from '../apiMappers.js'
 import type { PermissionScope } from '../auth.js'
 import type { SupabaseClientFactory } from './context.js'
-import { toPermissionScope } from '../services/scopeAuthorization.js'
+import { resolveMembershipScope, toPermissionScope } from '../services/scopeAuthorization.js'
 
 // Ein abteilungseigener Kanal -- Instagram/Facebook per OAuth (channelOAuth.ts), ein Website-Kanal
 // per POST /v1/channels (Plan 039) -- braucht dieselbe vereinsweite Freigabe (Plan 012: "eine
@@ -147,4 +147,14 @@ export function readIdempotencyKeyHeader(request: FastifyRequest): string | null
   if (Array.isArray(header)) return null
   const parsed = SyncIdempotencyKeySchema.safeParse(header ?? randomUUID())
   return parsed.success ? parsed.data : null
+}
+
+/**
+ * Scope-Pfad einer Mannschaft, ueber den Service-Client: teams_select_member verlangt eine
+ * Abteilungsmitgliedschaft, ein Spieler (reines Mannschaftsmitglied) saehe seine eigene Mannschaft
+ * sonst als "not found" (derselbe Fund wie in routes/modules.ts). Berechtigung pruefen die Aufrufer.
+ */
+export async function loadTeamScope(service: SupabaseClient, teamId: string): Promise<Required<PermissionScope> | null> {
+  const scope = await resolveMembershipScope(service, 'team', teamId)
+  return scope?.departmentId ? { organizationId: scope.organizationId, departmentId: scope.departmentId, teamId } : null
 }
