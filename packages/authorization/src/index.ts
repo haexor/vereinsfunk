@@ -22,6 +22,10 @@ export const permissions = [
   'training.view',
   'training.manage',
   'playerboard.manage',
+  // specs/007: Modul Matchspace.
+  'matchspace.view',
+  'matchspace.manage',
+  'matchspace.delete',
 ] as const
 
 export type Permission = (typeof permissions)[number]
@@ -87,6 +91,10 @@ export const rolePermissions: Readonly<Record<Role, ReadonlySet<Permission>>> = 
     'training.view',
     'training.manage',
     'playerboard.manage',
+    // specs/007: Matchspace aller Mannschaften der Abteilung.
+    'matchspace.view',
+    'matchspace.manage',
+    'matchspace.delete',
   ]),
   editor: new Set(['post.create', 'post.edit', 'post.submit', 'analytics.view']),
   approver: new Set(['post.approve', 'analytics.view']),
@@ -110,9 +118,13 @@ export const rolePermissions: Readonly<Record<Role, ReadonlySet<Permission>>> = 
     // Plan 062: Spiele und Termine der eigenen Mannschaft von Hand eintragen.
     'fixture.manage',
     'event.manage',
+    // specs/007: Spiele der eigenen Mannschaft in 3D.
+    'matchspace.view',
+    'matchspace.manage',
+    'matchspace.delete',
   ]),
   // Paket 052: sieht gespeicherte Trainings, Punkte und Rangliste der eigenen Mannschaft.
-  player: new Set(['training.view']),
+  player: new Set(['training.view', 'matchspace.view']),
 }
 
 // Paket 051: jede Permission gehoert genau einem Modul oder dem Rahmen ('core'). requirePermission
@@ -120,7 +132,7 @@ export const rolePermissions: Readonly<Record<Role, ReadonlySet<Permission>>> = 
 // public.app_module (Migration 2026100602_app_modules.sql) und appModules in packages/domain --
 // dieses Paket haengt bewusst von keinem anderen ab, ein Test in apps/api haelt die Listen
 // deckungsgleich. Record<Permission, ...> erzwingt zur Kompilierzeit, dass keine Permission fehlt.
-export type PermissionModule = 'core' | 'social_media' | 'playerboard'
+export type PermissionModule = 'core' | 'social_media' | 'playerboard' | 'matchspace'
 export const permissionModule: Readonly<Record<Permission, PermissionModule>> = {
   'organization.manage': 'core',
   'department.manage': 'core',
@@ -144,6 +156,9 @@ export const permissionModule: Readonly<Record<Permission, PermissionModule>> = 
   'training.view': 'playerboard',
   'training.manage': 'playerboard',
   'playerboard.manage': 'playerboard',
+  'matchspace.view': 'matchspace',
+  'matchspace.manage': 'matchspace',
+  'matchspace.delete': 'matchspace',
 }
 
 export function hasPermission(roles: readonly Role[], permission: Permission): boolean {
