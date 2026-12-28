@@ -216,7 +216,6 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
   <div>
     <PageHeader title="Kader">
       Spieler der Mannschaft. Eine E-Mail-Adresse brauchst du nur für eine Einladung – die Mannschaft sieht Namen und Rückennummern, keine Adressen.
-      <template #actions><PlayerboardTeamPicker /></template>
     </PageHeader>
 
     <PlayerboardTeamEmpty v-if="!team" />

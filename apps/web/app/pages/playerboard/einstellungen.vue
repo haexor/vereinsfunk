@@ -161,7 +161,6 @@ const inputClass = 'focus-ring h-11 rounded-xl border border-[#dfe0d9] bg-white 
   <div>
     <PageHeader title="Einstellungen">
       Was der Verein vorgibt, gilt darunter. Abweichen kann eine Ebene nur, wenn die Ebene darüber es freigibt; Erlaubnisse lassen sich nach unten nur einschränken.
-      <template #actions><PlayerboardTeamPicker /></template>
     </PageHeader>
 
     <PlayerboardLevelTabs v-model="selectedScope" :levels="levels" />

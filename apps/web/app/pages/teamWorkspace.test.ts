@@ -53,7 +53,7 @@ describe('Mannschaft als Arbeitsbereich', () => {
   })
 
   it('zeigt im Umschalter waehlbare Mannschaften und im Kontomenue die eigene Rolle dort', () => {
-    expect(read('components/ScopeSwitcher.vue')).toContain('v-for="team in selectableTeams(department)"')
+    expect(read('components/ScopeSwitcher.vue')).toContain('v-for="team in selectableTeams(item, department)"')
     expect(read('layouts/default.vue')).toContain('activeDepartment.value?.roles[0] ?? activeTeamRoles.value[0]')
   })
 })

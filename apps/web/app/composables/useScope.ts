@@ -1,3 +1,4 @@
+import { hasPermission, type Role } from '@vereinsfunk/authorization'
 import { z } from 'zod'
 
 // Sowohl Nuxt-State als auch das Cookie koennen aus einem frueheren Client-Build oder einer
@@ -17,10 +18,15 @@ export function parseActiveScope(candidate: unknown): ActiveScope | null {
   return parsed.success ? parsed.data : null
 }
 
-// Als Arbeitsbereich waehlbar sind nur Mannschaften mit eigener Rolle. Wer eine Abteilung oder den
-// Verein verwaltet, sieht deren Mannschaften ueber den eigenen Bereich.
-export function selectableTeams<T extends { roles: readonly unknown[] }>(department: { teams: readonly T[] }): T[] {
-  return department.teams.filter((team) => team.roles.length > 0)
+// Als Arbeitsbereich waehlbar: die eigenen Mannschaften, und fuer die Leitung einer Abteilung oder
+// des Vereins alle darunter -- PlayerBoard arbeitet je Mannschaft (Plan 063). Leitung ist, wer
+// darueber die Trainings sehen darf; eine Nebenrolle wie Redaktion zaehlt nicht.
+export function selectableTeams<T extends { roles: readonly unknown[] }>(
+  organization: { organizationRoles: readonly unknown[] },
+  department: { roles: readonly unknown[]; teams: readonly T[] },
+): T[] {
+  const leads = hasPermission([...organization.organizationRoles, ...department.roles] as Role[], 'training.view')
+  return department.teams.filter((team) => leads || team.roles.length > 0)
 }
 
 /** Auswahlwert des Bereichsumschalters; Gegenstueck zu fromScopeSelection. */
@@ -47,13 +53,13 @@ export function withScope(path: string, scope: ActiveScope): string {
   return `${path}${path.includes('?') ? '&' : '?'}${query}`
 }
 
-export function findValidScope(scopes: readonly { organizationId: string; departments: readonly { id: string; teams: readonly { id: string; roles: readonly unknown[] }[] }[] }[], candidate: ActiveScope | null): ActiveScope | null {
+export function findValidScope(scopes: readonly ScopeCandidate[], candidate: ActiveScope | null): ActiveScope | null {
   if (!candidate) return null
   const organization = scopes.find((item) => item.organizationId === candidate.organizationId)
   if (!organization) return null
   const department = organization.departments.find((item) => item.id === candidate.departmentId)
   if (candidate.departmentId && !department) return null
-  if (candidate.teamId && !(department && selectableTeams(department).some((team) => team.id === candidate.teamId))) return null
+  if (candidate.teamId && !(department && selectableTeams(organization, department).some((team) => team.id === candidate.teamId))) return null
   return candidate
 }
 
@@ -76,7 +82,7 @@ export function defaultScope(scopes: readonly ScopeCandidate[]): ActiveScope | n
   const ownDepartment = organization.departments.find((item) => item.roles.length > 0)
   if (ownDepartment) return { organizationId, departmentId: ownDepartment.id, teamId: null }
   for (const department of organization.departments) {
-    const team = selectableTeams(department)[0]
+    const team = selectableTeams(organization, department)[0]
     if (team) return { organizationId, departmentId: department.id, teamId: team.id }
   }
   return club

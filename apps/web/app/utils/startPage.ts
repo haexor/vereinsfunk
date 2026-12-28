@@ -27,7 +27,7 @@ export function nearestGroup(
   const { organizationId } = organization
   const department = organization.departments.find((item) => item.id === target.departmentId)
   if (!department) return { name: organization.organizationName, scope: { organizationId, departmentId: null, teamId: null } }
-  const team = selectableTeams(department).find((item) => item.id === target.teamId)
+  const team = selectableTeams(organization, department).find((item) => item.id === target.teamId)
   return { name: team?.name ?? department.name, scope: { organizationId, departmentId: department.id, teamId: team?.id ?? null } }
 }
 

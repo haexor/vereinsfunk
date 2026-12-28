@@ -45,8 +45,24 @@ describe('useScope', () => {
     })
   })
 
-  it('offers only teams with an own role in the sidebar', () => {
-    expect(selectableTeams(SCOPES[0]!.departments[0]!).map((team) => team.id)).toEqual(['u13'])
+  it('offers a team member only the own team, the leadership every team below it', () => {
+    const club = SCOPES[0]!
+    const fussball = club.departments[0]!
+    expect(selectableTeams(club, fussball).map((team) => team.id)).toEqual(['u13'])
+    expect(selectableTeams(club, { ...fussball, roles: ['department_admin'] }).map((team) => team.id)).toEqual(['u13', 'u15'])
+    expect(selectableTeams({ organizationRoles: ['organization_owner'] }, fussball).map((team) => team.id)).toEqual(['u13', 'u15'])
+  })
+
+  it('does not count a side role such as contributor or social manager as leadership', () => {
+    const club = SCOPES[0]!
+    const fussball = club.departments[0]!
+    expect(selectableTeams(club, { ...fussball, roles: ['contributor'] }).map((team) => team.id)).toEqual(['u13'])
+    expect(selectableTeams({ organizationRoles: ['social_manager'] }, fussball).map((team) => team.id)).toEqual(['u13'])
+  })
+
+  it('lets the leadership work in a team without an own role in it', () => {
+    const team = { organizationId: 'verein-1', departmentId: 'fussball', teamId: 'u15' }
+    expect(findValidScope([{ ...SCOPES[0]!, organizationRoles: ['organization_owner'] }], team)).toEqual(team)
   })
 
   it.each([

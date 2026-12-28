@@ -1,5 +1,6 @@
-import { UuidSchema, type ScopeLevel } from '@vereinsfunk/contracts'
-import { resolveTeamSelection, teamsInScope, type PlayerboardTeamOption } from '../utils/playerboardTeams'
+import type { ScopeLevel } from '@vereinsfunk/contracts'
+import { playerboardTeams } from '../utils/playerboardTeams'
+import { fromScopeSelection } from './useScope'
 
 export interface PlayerboardLevel {
   scope: ScopeLevel
@@ -9,31 +10,26 @@ export interface PlayerboardLevel {
   permissionScope: { organizationId: string; departmentId?: string; teamId?: string }
 }
 
-// Paket 052, PR 3: die Mannschaft, an der die PlayerBoard-Seiten arbeiten. Abgeleitet aus dem
-// aktiven Arbeitsbereich (Verein oder Abteilung) und einer gemerkten Wahl -- app-weit geteilt,
-// damit Kader, Trainings, Kategorien und Einstellungen dieselbe Mannschaft zeigen.
+// Paket 052, PR 3; Plan 063: die Mannschaft, an der die PlayerBoard-Seiten arbeiten, ist der oben
+// gewaehlte Arbeitsbereich. Wer hier eine Mannschaft setzt, schaltet oben um.
 export async function usePlayerboardTeam() {
-  // Nuxt-Zustand vor dem ersten await (NUXT_E1001, siehe useScope()).
-  const selected = useState<string | null>('vf-playerboard-team', () => null)
-  const remembered = useCookie<string | null>('vf-playerboard-team', { default: () => null, sameSite: 'lax' })
+  // Beide Aufrufe vor dem ersten await (NUXT_E1001, siehe useScope()).
   const sessionPromise = useSession()
   const activeScopePromise = useActiveScope()
   const [session, { scope, organizationId, organization, organizationTimezone }] = await Promise.all([sessionPromise, activeScopePromise])
 
-  const rememberedTeamId = computed(() => {
-    const parsed = UuidSchema.safeParse(remembered.value)
-    return parsed.success ? parsed.data : null
-  })
-
-  const teams = computed<PlayerboardTeamOption[]>(() => teamsInScope(session.value?.scopes ?? [], scope.value))
+  // Alle waehlbaren des Vereins: fuer Links auf eine andere Mannschaft und den Vergleich.
+  const clubTeams = computed(() => playerboardTeams(session.value?.scopes ?? [], organizationId.value))
+  // Die zur Wahl stehen, wenn oben der Verein oder eine Abteilung steht.
+  const teams = computed(() => clubTeams.value.filter((item) => !scope.value?.departmentId || item.departmentId === scope.value.departmentId))
   const teamId = computed<string | null>({
-    get: () => resolveTeamSelection(teams.value, selected.value, rememberedTeamId.value),
+    get: () => scope.value?.teamId ?? null,
     set: (value) => {
-      selected.value = value
-      remembered.value = value
+      const next = value && organization.value ? fromScopeSelection(organization.value, `team:${value}`) : null
+      if (next) scope.value = next
     },
   })
-  const team = computed(() => teams.value.find((item) => item.id === teamId.value) ?? null)
+  const team = computed(() => clubTeams.value.find((item) => item.id === teamId.value) ?? null)
   // Rechte auf der gewaehlten Mannschaft -- Komfort, durchgesetzt wird in API und RLS.
   const permissionScope = computed(() =>
     team.value && organizationId.value ? { organizationId: organizationId.value, departmentId: team.value.departmentId, teamId: team.value.id } : null)
@@ -65,5 +61,5 @@ export async function usePlayerboardTeam() {
     return result
   })
 
-  return { teams, teamId, team, organizationId, organizationTimezone, permissionScope, canManage, levels }
+  return { teams, clubTeams, teamId, team, organizationId, organizationTimezone, permissionScope, canManage, levels }
 }

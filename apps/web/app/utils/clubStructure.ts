@@ -1,5 +1,5 @@
 import type { AppModule, GroupSizesResponse, PolicySetting, ScopeLevel, ScopeModules } from '@vereinsfunk/contracts'
-import { withScope } from '../composables/useScope'
+import { selectableTeams, withScope } from '../composables/useScope'
 import { appModuleOrder, appModuleRegistry, blockedByLabel, moduleToggleState, scopeModulesFor } from '../modules/registry'
 import { ApiRequestError } from './apiClient'
 
@@ -82,9 +82,9 @@ export function hasModule(entries: readonly ScopeModules[] | null, group: ClubGr
   return state?.modules.find((item) => item.module === module)?.enabled ?? true
 }
 
-/** Mitgliederliste dieser Gruppe. Eine Mannschaft ohne eigene Rolle ist nicht waehlbar (selectableTeams), dann die ihrer Abteilung. */
-export function peopleLink(group: ClubGroup, session: { departments: readonly { id: string; teams: readonly { id: string; roles: readonly unknown[] }[] }[] }): { to: string; label: string } {
-  const isSelectable = session.departments.some((department) => department.teams.some((team) => team.id === group.id && team.roles.length > 0))
+/** Mitgliederliste dieser Gruppe. Eine Mannschaft, die nicht waehlbar ist (selectableTeams), zeigt die ihrer Abteilung. */
+export function peopleLink(group: ClubGroup, session: { organizationRoles: readonly unknown[]; departments: readonly { id: string; roles: readonly unknown[]; teams: readonly { id: string; roles: readonly unknown[] }[] }[] }): { to: string; label: string } {
+  const isSelectable = session.departments.some((department) => selectableTeams(session, department).some((team) => team.id === group.id))
   const isDepartmentList = group.scope === 'team' && !isSelectable
   return {
     to: withScope('/mitglieder', { organizationId: group.organizationId, departmentId: group.departmentId, teamId: group.scope === 'team' && isSelectable ? group.id : null }),

@@ -63,11 +63,11 @@ describe('club structure', () => {
 
   it('opens the people of a group, for a team without an own role those of its department', () => {
     const [club, football, u13] = build()
-    const session = { departments: [{ id: 'football', teams: [{ id: 'u13', roles: [] as string[] }] }] }
+    const session = { organizationRoles: [] as string[], departments: [{ id: 'football', roles: [] as string[], teams: [{ id: 'u13', roles: [] as string[] }] }] }
     expect(peopleLink(club!, session)).toEqual({ to: '/mitglieder?verein=club&bereich=organization', label: 'Mitglieder ansehen' })
     expect(peopleLink(football!, session).to).toContain('bereich=department%3Afootball')
     expect(peopleLink(u13!, session)).toEqual({ to: '/mitglieder?verein=club&bereich=department%3Afootball', label: 'Mitglieder der Abteilung ansehen' })
-    expect(peopleLink(u13!, { departments: [{ id: 'football', teams: [{ id: 'u13', roles: ['team_manager'] }] }] })).toEqual({ to: '/mitglieder?verein=club&bereich=team%3Au13', label: 'Mitglieder ansehen' })
+    expect(peopleLink(u13!, { ...session, departments: [{ id: 'football', roles: [], teams: [{ id: 'u13', roles: ['team_manager'] }] }] })).toEqual({ to: '/mitglieder?verein=club&bereich=team%3Au13', label: 'Mitglieder ansehen' })
   })
 
   it('knows whether a module is active in this group', () => {

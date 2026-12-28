@@ -56,7 +56,7 @@ const selection = computed({
         <template v-for="department in item.departments" :key="department.id">
           <SelectItem :value="selectionValue(item.organizationId, `department:${department.id}`)">{{ department.name }} · {{ kindLabel('Abteilung', item) }}</SelectItem>
           <SelectItem
-            v-for="team in selectableTeams(department)"
+            v-for="team in selectableTeams(item, department)"
             :key="team.id"
             :value="selectionValue(item.organizationId, `team:${team.id}`)"
             >{{ team.name }} · {{ kindLabel('Mannschaft', item) }}</SelectItem

@@ -1,18 +1,36 @@
 <script setup lang="ts">
-import { Users } from '@lucide/vue'
+import { ChevronRight, Users } from '@lucide/vue'
 
-// Paket 052, PR 3: Hinweis, solange keine Mannschaft gewaehlt ist (oder es im Arbeitsbereich
-// keine gibt).
-const { teams } = await usePlayerboardTeam()
+// Plan 063: PlayerBoard zeigt immer eine Mannschaft. Steht oben der Verein oder eine Abteilung,
+// fragt die Seite und schaltet oben um; wer nur eine hat, wird nicht gefragt.
+const { teams, teamId } = await usePlayerboardTeam()
+// Erst im Browser: die Wahl haengt am Arbeitsbereich, und der kann wechseln, waehrend die Frage steht.
+onMounted(() => {
+  watch(teams, () => {
+    if (teams.value.length === 1) teamId.value = teams.value[0]!.id
+  }, { immediate: true })
+})
 </script>
 
 <template>
-  <section class="card">
+  <section v-if="teams.length === 0" class="card">
     <EmptyState :icon="Users">
-      <template v-if="teams.length === 0">
-        In diesem Arbeitsbereich gibt es keine Mannschaft, auf die du Zugriff hast. Wähle links eine andere Abteilung oder lege unter „Abteilungen“ eine Mannschaft an.
-      </template>
-      <template v-else>Wähle oben eine Mannschaft.</template>
+      In diesem Arbeitsbereich gibt es keine Mannschaft, auf die du Zugriff hast. Wähle oben eine andere Gruppe oder lege unter „Abteilungen“ eine Mannschaft an.
     </EmptyState>
+  </section>
+  <section v-else class="max-w-xl">
+    <h2 class="font-display text-lg font-bold">Welche Mannschaft?</h2>
+    <p class="mt-1 text-sm text-muted-foreground">PlayerBoard zeigt immer eine Mannschaft. Du kannst oben jederzeit wechseln.</p>
+    <ul class="card mt-4 divide-y divide-border">
+      <li v-for="item in teams" :key="item.id">
+        <button type="button" class="focus-ring flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left" @click="teamId = item.id">
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-semibold">{{ item.name }}</span>
+            <span class="block truncate text-sm text-muted-foreground">{{ item.departmentName }}</span>
+          </span>
+          <ChevronRight :size="18" class="text-muted-foreground" />
+        </button>
+      </li>
+    </ul>
   </section>
 </template>

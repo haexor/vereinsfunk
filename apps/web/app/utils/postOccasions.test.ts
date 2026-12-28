@@ -21,7 +21,7 @@ describe('postOccasions', () => {
 })
 
 describe('occasionLink', () => {
-  const club = { organizationId: 'verein', organizationName: 'SV', roles: [], departments: [{ id: 'fussball', name: 'Fußball', roles: [], teams: [{ id: 'u13', name: 'U13', roles: ['team_editor'] }] }] } as unknown as SessionScope
+  const club = { organizationId: 'verein', organizationName: 'SV', organizationRoles: [], departments: [{ id: 'fussball', name: 'Fußball', roles: [], teams: [{ id: 'u13', name: 'U13', roles: ['team_editor'] }] }] } as unknown as SessionScope
   const [match, announcement, event] = postOccasions([played], dates, 'Europe/Berlin')
   const all = () => true
 
