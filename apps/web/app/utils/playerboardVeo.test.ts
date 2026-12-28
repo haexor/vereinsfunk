@@ -1,6 +1,6 @@
 import type { PlayerboardVeoMatch } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
-import { categoryLabel, formatStatValue, matchDayLabel, matchOptionLabel, matchOutcome, ownTeamTotals, personIdLookup, PLAYER_STAT_ORDER, playerSeasonRows, scoreLabel, seasonRecord, statLabel, teamStatsByCategory, veoSeasonMatches } from './playerboardVeo'
+import { categoryLabel, formatStatValue, matchDayLabel, matchOutcome, openJerseys, ownTeamTotals, personIdLookup, PLAYER_STAT_ORDER, playerSeasonRows, scoreLabel, scoreToneClass, seasonRecord, statLabel, teamStatsByCategory, veoSeasonMatches } from './playerboardVeo'
 
 const stat = (teamAssociation: 'own' | 'opponent', statType: string, value: number, category = 'attacking') => ({ teamAssociation, statType, category, value })
 
@@ -108,14 +108,29 @@ describe('matchDayLabel', () => {
   })
 })
 
-describe('matchOptionLabel', () => {
-  const match = { kickoffAt: '2026-10-31T23:30:00.000Z', opponentName: 'SV Eiche', ownScore: 11, opponentScore: 0 }
+describe('openJerseys', () => {
+  const player = (jerseyNumber: number, playerId: string | null) => ({ jerseyNumber, playerId })
 
-  it('names date in the club time zone, opponent and result', () => {
-    expect(matchOptionLabel(match, 'Europe/Berlin')).toBe('01.11.2026 · SV Eiche · 11:0')
+  it('zaehlt jede offene Nummer einmal und nennt das erste Spiel mit einer', () => {
+    expect(openJerseys([
+      { fixtureId: 'a', players: [player(7, 'p1')] },
+      { fixtureId: 'b', players: [player(12, null), player(4, null)] },
+      { fixtureId: 'c', players: [player(12, null)] },
+    ])).toEqual({ count: 2, fixtureId: 'b' })
   })
 
-  it('stays readable without opponent and result', () => {
-    expect(matchOptionLabel({ ...match, opponentName: null, ownScore: null }, 'Europe/Berlin')).toBe('01.11.2026 · unbekannt · –')
+  // Ein geloeschter Spieler laesst seine Nummern mit matched_manually = true zurueck.
+  it('zaehlt auch von Hand gesetzte Nummern ohne Spieler als offen', () => {
+    const manual = { ...player(12, null), matchedManually: true }
+    expect(openJerseys([{ fixtureId: 'a', players: [manual] }])).toEqual({ count: 1, fixtureId: 'a' })
+  })
+})
+
+describe('scoreToneClass', () => {
+  it('faerbt Sieg, Niederlage und alles andere mit Tokens', () => {
+    expect(scoreToneClass({ ownScore: 3, opponentScore: 1 })).toBe('bg-success/15 text-success')
+    expect(scoreToneClass({ ownScore: 0, opponentScore: 2 })).toBe('bg-warning/15 text-warning')
+    expect(scoreToneClass({ ownScore: 2, opponentScore: 2 })).toBe('bg-muted text-ink')
+    expect(scoreToneClass({ ownScore: null, opponentScore: null })).toBe('bg-muted text-ink')
   })
 })

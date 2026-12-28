@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import type { PlayerboardVeoMatch } from '@vereinsfunk/contracts'
-import { matchDayLabel, matchOptionLabel, scoreLabel } from '../utils/playerboardVeo'
+import { matchDayLabel, scoreLabel } from '../utils/playerboardVeo'
 
-// Spielauswahl der PlayerBoard-Seiten "Spiele" und "Spielauswertung". large: die Auswahl ist
-// zugleich die Ueberschrift der Seite, Gegner und Tag stehen gross darin.
-const props = defineProps<{ matches: readonly PlayerboardVeoMatch[]; timezone: string; large?: boolean }>()
+// Spielauswahl der Spielseite: sie ist zugleich deren Ueberschrift, Gegner und Tag stehen gross darin.
+const props = defineProps<{ matches: readonly PlayerboardVeoMatch[]; timezone: string }>()
 const fixtureId = defineModel<string | null>({ required: true })
 // Ein Spiel ausserhalb der Liste (andere Mannschaft gewaehlt) zeigt den Platzhalter.
 const model = computed({
@@ -18,7 +17,6 @@ const opponent = (match: PlayerboardVeoMatch) => match.opponentName ?? 'unbekann
 <template>
   <Select v-model="model">
     <SelectTrigger
-      v-if="large"
       :aria-label="selected ? `Spiel auswählen, gewählt: gegen ${opponent(selected)}, ${matchDayLabel(selected, timezone)}` : 'Spiel auswählen'"
       class="min-h-20 min-w-0 rounded-2xl bg-card px-4 py-3 sm:px-5"
     >
@@ -27,16 +25,10 @@ const opponent = (match: PlayerboardVeoMatch) => match.opponentName ?? 'unbekann
         <span v-if="selected" class="mt-1 block text-sm font-semibold whitespace-normal text-muted-foreground sm:text-base">{{ matchDayLabel(selected, timezone) }}</span>
       </span>
     </SelectTrigger>
-    <SelectTrigger v-else aria-label="Spiel auswählen" class="h-11 w-full min-w-0 rounded-xl bg-card px-3 text-sm font-semibold sm:w-auto sm:min-w-80">
-      <SelectValue placeholder="Spiel auswählen" class="truncate" />
-    </SelectTrigger>
     <SelectContent>
-      <SelectItem v-for="match in matches" :key="match.fixtureId" :value="match.fixtureId" :text-value="large ? opponent(match) : undefined">
-        <template v-if="large">
-          <span class="block text-base font-bold text-ink">{{ opponent(match) }}</span>
-          <span class="block text-muted-foreground">{{ matchDayLabel(match, timezone) }} · {{ scoreLabel(match) }}</span>
-        </template>
-        <template v-else>{{ matchOptionLabel(match, timezone) }}</template>
+      <SelectItem v-for="match in matches" :key="match.fixtureId" :value="match.fixtureId" :text-value="opponent(match)">
+        <span class="block text-base font-bold text-ink">{{ opponent(match) }}</span>
+        <span class="block text-muted-foreground">{{ matchDayLabel(match, timezone) }} · {{ scoreLabel(match) }}</span>
       </SelectItem>
     </SelectContent>
   </Select>
