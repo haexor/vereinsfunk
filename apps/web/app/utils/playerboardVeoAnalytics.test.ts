@@ -78,4 +78,9 @@ describe('filterSummary', () => {
     expect(filterSummary({ ...base, mode: 'range' }).what).toBe('Alle Spiele')
     expect(filterSummary({ ...base, mode: 'selection' })).toEqual({ what: 'Letzte 10 Spiele', kinds: 'alle Spielarten' })
   })
+
+  it('uebergeht unmoegliche Daten aus der Adresse statt daran zu scheitern', () => {
+    expect(summary({ von: '2026-13-01' })).toEqual({ what: 'Letzte 10 Spiele', kinds: 'alle Spielarten' })
+    expect(summary({ von: '2026-02-31', bis: '2026-03-01' }).what).toBe('Bis 1.3.2026')
+  })
 })

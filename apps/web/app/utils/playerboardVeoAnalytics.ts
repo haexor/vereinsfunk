@@ -23,7 +23,12 @@ export interface AnalyticsFilterState {
 }
 
 const listOf = (value: unknown) => (typeof value === 'string' && value ? value.split(',').filter(Boolean) : [])
-const isDate = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+// Nur echte Tage: die Adresse kann von Hand geaendert sein, und "2026-13-01" liesse die Anzeige werfen.
+function isDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
+}
 
 /** Filter aus der URL-Query; Standard wie Veo: die letzten 10 Spiele aller Spielarten. */
 export function filterFromQuery(query: Record<string, unknown>): AnalyticsFilterState {
