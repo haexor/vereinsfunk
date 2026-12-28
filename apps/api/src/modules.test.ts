@@ -2,6 +2,7 @@ import { permissionModule, type PermissionModule } from '@vereinsfunk/authorizat
 import { AppModuleSchema } from '@vereinsfunk/contracts'
 import { appModules, type AppModule } from '@vereinsfunk/domain'
 import { describe, expect, it } from 'vitest'
+import { withoutUnoffered } from './moduleStatus.js'
 
 // Paket 051: die Modulliste steht in vier Paketen (plus SQL-Enum public.app_module), weil
 // authorization/domain/contracts bewusst nicht voneinander abhaengen. apps/api kennt alle drei und
@@ -19,5 +20,14 @@ describe('module lists', () => {
     for (const module of Object.values(permissionModule)) {
       if (module !== 'core') expect(appModules).toContain(module)
     }
+  })
+})
+
+describe('modules this server does not offer', () => {
+  it('takes them out of every plan, also out of none', () => {
+    const settings = { planModules: null, organization: null, departmentById: new Map(), teamById: new Map() }
+    expect(withoutUnoffered(settings, ['matchspace']).planModules).toEqual(['social_media', 'playerboard'])
+    expect(withoutUnoffered({ ...settings, planModules: ['matchspace'] }, ['matchspace']).planModules).toEqual([])
+    expect(withoutUnoffered(settings, []).planModules).toBeNull()
   })
 })

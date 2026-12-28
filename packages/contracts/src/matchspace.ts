@@ -8,7 +8,8 @@ export const MatchspaceIdSchema = z.string().regex(/^[A-Za-z0-9_-][A-Za-z0-9._-]
 
 export const MatchspaceAccessSchema = z.object({
   token: z.string().min(1),
-  expiresAt: z.iso.datetime(),
+  // Restlaufzeit ab Empfang: die Uhr des Geraets darf falsch gehen.
+  expiresInSeconds: z.number().int().positive(),
   baseUrl: z.url(),
 })
 

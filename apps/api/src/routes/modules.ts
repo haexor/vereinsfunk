@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { permissionScopeKey, type PermissionScope, type RoleProvider } from '../auth.js'
-import { loadOrganizationModuleSettings, moduleLayersFor, ownScopeLevelValue, parseBlockingPublications, type OrganizationModuleSettings } from '../moduleStatus.js'
+import { loadOrganizationModuleSettings, unofferedModules, withoutUnoffered, moduleLayersFor, ownScopeLevelValue, parseBlockingPublications, type OrganizationModuleSettings } from '../moduleStatus.js'
 import { parseSupabaseData } from '../supabase.js'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
@@ -145,8 +145,9 @@ export function registerModuleRoutes(app: FastifyInstance, context: ApiRouteCont
       loadOrganizationModuleSettings(service, params.id),
     ])
     if (!overview) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
+    const offered = withoutUnoffered(settings, unofferedModules(context.environment))
     return reply.code(200).send(overview.levels.map((level) =>
-      buildScopeModules(settings, level.scope, level.scopeId, level.name, level.departmentId, hasPermission(level.roles, POLICY_MANAGE_PERMISSION[level.scope]))))
+      buildScopeModules(offered, level.scope, level.scopeId, level.name, level.departmentId, hasPermission(level.roles, POLICY_MANAGE_PERMISSION[level.scope]))))
   })
 
   app.put('/v1/scope-modules', async (request, reply) => {
@@ -192,6 +193,6 @@ export function registerModuleRoutes(app: FastifyInstance, context: ApiRouteCont
       loadOrganizationModuleSettings(service, scope.organizationId),
     ])
     // canEdit ist hier immer true: requirePermission oben hat genau diese Ebene bestaetigt.
-    return reply.code(200).send(buildScopeModules(settings, input.scope, input.scopeId, name, scope.departmentId ?? null, true))
+    return reply.code(200).send(buildScopeModules(withoutUnoffered(settings, unofferedModules(context.environment)), input.scope, input.scopeId, name, scope.departmentId ?? null, true))
   })
 }

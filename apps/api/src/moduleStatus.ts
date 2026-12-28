@@ -1,5 +1,5 @@
 import { AppModuleSchema, ModuleBlockingPublicationSchema, type ModuleBlockingPublication, type ScopeLevel } from '@vereinsfunk/contracts'
-import { resolveEnabledModules, type AppModule, type ModuleLayers, type ResolvedModules } from '@vereinsfunk/domain'
+import { appModules, resolveEnabledModules, type AppModule, type ModuleLayers, type ResolvedModules } from '@vereinsfunk/domain'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import type { PermissionScope } from './auth.js'
@@ -84,6 +84,16 @@ export function moduleLayersFor(settings: OrganizationModuleSettings, scope: { d
   }
 }
 
+/** Nimmt Module, die dieser Server nicht anbietet (Matchspace ohne Dienst), aus jedem Tarif, auch aus keinem. */
+export function withoutUnoffered(settings: OrganizationModuleSettings, unoffered: readonly AppModule[]): OrganizationModuleSettings {
+  if (unoffered.length === 0) return settings
+  return { ...settings, planModules: (settings.planModules ?? appModules).filter((module) => !unoffered.includes(module)) }
+}
+
+export function unofferedModules(environment: { MATCHSPACE_URL?: string | undefined }): readonly AppModule[] {
+  return environment.MATCHSPACE_URL ? [] : ['matchspace']
+}
+
 export interface ModuleStatusProvider {
   /** Liefert aktive Module und die jeweils erste blockierende Ebene fuer den Scope. */
   modulesForScope(scope: PermissionScope): Promise<ResolvedModules>
@@ -94,7 +104,7 @@ export interface ModuleStatusProvider {
 // greifen. Aufgerufen wird erst, nachdem requirePermission die Rolle im Scope bestaetigt hat.
 export class SupabaseModuleStatusProvider implements ModuleStatusProvider {
   /** Uebernimmt die Service-Client-Fabrik fuer Modulabfragen nach erfolgreicher Rollenpruefung. */
-  constructor(private readonly forService: () => SupabaseClient) {}
+  constructor(private readonly forService: () => SupabaseClient, private readonly unoffered: readonly AppModule[] = []) {}
 
   /**
    * Schneidet die Modulauswahl aller Scope-Ebenen ueber den Service-Client.
@@ -108,7 +118,7 @@ export class SupabaseModuleStatusProvider implements ModuleStatusProvider {
       if (team.error) throw team.error
       departmentId = (team.data?.department_id as string | undefined) ?? null
     }
-    const settings = await loadOrganizationModuleSettings(client, scope.organizationId)
+    const settings = withoutUnoffered(await loadOrganizationModuleSettings(client, scope.organizationId), this.unoffered)
     return resolveEnabledModules(moduleLayersFor(settings, { departmentId, teamId: scope.teamId ?? null }))
   }
 }

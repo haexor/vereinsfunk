@@ -8,12 +8,17 @@ const EARLY = 60_000
 
 export function createMatchspaceFetch(getAccess: () => Promise<MatchspaceAccess>, fetchFn: typeof fetch = fetch, now: () => number = Date.now) {
   let pending: Promise<MatchspaceAccess> | null = null
-  let held: MatchspaceAccess | null = null
+  let held: { value: MatchspaceAccess; until: number } | null = null
 
   async function access(): Promise<MatchspaceAccess> {
-    if (held && Date.parse(held.expiresAt) - now() > EARLY) return held
+    if (held && held.until - now() > EARLY) return held.value
     // Gleichzeitige Aufrufe teilen sich eine Anfrage; nach einem Fehler fragt der naechste neu.
-    pending ??= getAccess().then((value) => (held = value)).finally(() => { pending = null })
+    pending ??= getAccess()
+      .then((value) => {
+        held = { value, until: now() + value.expiresInSeconds * 1000 }
+        return value
+      })
+      .finally(() => { pending = null })
     return pending
   }
 

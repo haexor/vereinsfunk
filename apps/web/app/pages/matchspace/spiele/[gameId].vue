@@ -30,6 +30,10 @@ async function load() {
     if (isLatest()) errorMessage.value = matchspaceErrorMessage(error)
   }
 }
+// Ein Spiel gehoert zu einer Mannschaft: wer oben eine andere waehlt, will deren Spiele.
+watch(() => team.value?.id, (now, before) => {
+  if (before && now && now !== before) void navigateTo('/matchspace/spiele')
+})
 onMounted(() => {
   watch([() => team.value?.id, gameId], load, { immediate: true })
 })
