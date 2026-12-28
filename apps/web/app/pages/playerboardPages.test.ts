@@ -77,7 +77,7 @@ describe('PlayerBoard-Seiten', () => {
   })
 
   it('zeigt unter "Saison" ohne Saisonanfang die Meldung statt der zuletzt geladenen Rangliste', () => {
-    const page = read('playerboard/rangliste.vue')
+    const page = read('playerboard/index.vue')
 
     expect(page.replace(/\s+/g, ' ')).toContain(
       "if (period.value === 'season' && seasonLoadError.value) { items.value = [] errorMessage.value = seasonLoadError.value return }",
@@ -93,7 +93,7 @@ describe('PlayerBoard-Seiten', () => {
   })
 
   it('teilt sich die Zeitraumwahl zwischen Rangliste und Spielen', () => {
-    for (const page of ['playerboard/rangliste.vue', 'playerboard/spiele/index.vue']) {
+    for (const page of ['playerboard/index.vue', 'playerboard/spiele/index.vue']) {
       const source = read(page)
       expect(source).toContain('<PlayerboardPeriodPicker v-model="period" :periods="periods" :season-from="seasonFrom"')
       expect(source).not.toContain('role="radiogroup"')

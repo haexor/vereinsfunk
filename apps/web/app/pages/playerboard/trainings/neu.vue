@@ -33,9 +33,7 @@ async function create() {
 
 <template>
   <div>
-    <PageHeader title="Training anlegen" back-to="/playerboard/trainings" back-label="Alle Trainings">
-      <template #actions><PlayerboardTeamPicker /></template>
-    </PageHeader>
+    <PageHeader title="Training anlegen" back-to="/playerboard/trainings" back-label="Alle Trainings" />
 
     <PlayerboardTeamEmpty v-if="!team" />
     <p v-else-if="!canManage" class="card p-6 text-sm text-[#6c756f]">Trainings legen die Trainer dieser Mannschaft an.</p>

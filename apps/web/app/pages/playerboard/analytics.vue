@@ -22,7 +22,7 @@ import { playerRowName, seasonShotsByPlayer, seasonTableRows } from '../../utils
 // Spieler-Schusskarte, Positions-Heatmap, Spielervergleich und Spielerkarte; ?ansicht=spieler.
 const route = useRoute()
 const router = useRouter()
-const { teams, team, teamId, organizationTimezone, canManage } = await usePlayerboardTeam()
+const { clubTeams, team, teamId, organizationTimezone, canManage } = await usePlayerboardTeam()
 const { loadSeason, loadPlayerSeason, loadTeamHeatmaps, loadViews, saveViews } = usePlayerboardVeoSeason()
 const { loadMatches } = usePlayerboardVeo()
 const api = useApiClient()
@@ -129,7 +129,7 @@ async function save(patch: Partial<PlayerboardVeoTeamViews>) {
 const ownLabel = computed(() => team.value?.name ?? 'Wir')
 const comparisonTeams = ref<{ id: string; name: string }[]>([])
 const comparisonRuns = useLatestRequest()
-watch([teams, teamId], async ([availableTeams, selectedTeamId]) => {
+watch([clubTeams, teamId], async ([availableTeams, selectedTeamId]) => {
   const isLatest = comparisonRuns.begin()
   if (!selectedTeamId) {
     comparisonTeams.value = []
@@ -227,9 +227,7 @@ const toggleClass = (active: boolean) => ['focus-ring min-h-11 rounded-xl border
 
 <template>
   <div>
-    <PageHeader title="Veo Analytics">
-      <template #actions><PlayerboardTeamPicker /></template>
-    </PageHeader>
+    <PageHeader title="Veo Analytics" />
 
     <PlayerboardTeamEmpty v-if="!team" />
     <template v-else>

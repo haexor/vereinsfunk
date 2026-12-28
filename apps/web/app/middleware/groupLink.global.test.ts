@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { withScope } from '../composables/useScope'
 
-const CLUB = { organizationId: 'nord', departments: [{ id: 'fussball', teams: [{ id: 'u13', roles: ['team_manager'] }] }] }
+const CLUB = { organizationId: 'nord', organizationRoles: [], departments: [{ id: 'fussball', roles: [], teams: [{ id: 'u13', roles: ['team_manager'] }] }] }
 const U13 = { organizationId: 'nord', departmentId: 'fussball', teamId: 'u13' }
 const START = { organizationId: 'sued', departmentId: null, teamId: null }
 

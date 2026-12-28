@@ -54,7 +54,7 @@ describe('areas', () => {
     ['/erstellen', 'social_media', 'Beiträge'],
     ['/personen/42', 'verein', 'Mitglieder'],
     ['/mitglieder/neu', 'verein', 'Mitglieder'],
-    ['/playerboard', 'playerboard', 'Übersicht'],
+    ['/playerboard', 'playerboard', 'Rangliste'],
     ['/playerboard/trainings/neu', 'playerboard', 'Trainings'],
     ['/playerboard/spiele/42', 'playerboard', 'Spiele'],
   ])('finds the most specific entry for %s', (path, area, item) => {
@@ -79,7 +79,7 @@ describe('areas', () => {
       Start: ['Start'],
       Verein: ['Kalender', 'Mitglieder', 'Abteilungen', 'Marke', 'Einstellungen'],
       'Social Media': ['Beiträge', 'Assistent', 'Auswertung', 'Einstellungen'],
-      PlayerBoard: ['Übersicht', 'Trainings', 'Rangliste', 'Kader', 'Spiele', 'Einstellungen'],
+      PlayerBoard: ['Rangliste', 'Trainings', 'Spiele', 'Kader', 'Einstellungen'],
     })
   })
 
@@ -87,7 +87,7 @@ describe('areas', () => {
     expect(areasFor({ team: ['player'] }, true)).toEqual({
       Start: ['Start'],
       Verein: ['Kalender'],
-      PlayerBoard: ['Übersicht', 'Trainings', 'Rangliste', 'Kader', 'Spiele'],
+      PlayerBoard: ['Rangliste', 'Trainings', 'Spiele', 'Kader'],
     })
   })
 

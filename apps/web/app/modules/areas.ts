@@ -76,11 +76,10 @@ export const areaDefinitions: readonly AreaDefinition[] = [
     },
   ]),
   moduleArea('playerboard', [
-    { label: 'Übersicht', pages: ['/playerboard'] },
+    { label: 'Rangliste', pages: ['/playerboard'] },
     { label: 'Trainings', pages: ['/playerboard/trainings'] },
-    { label: 'Rangliste', pages: ['/playerboard/rangliste'] },
-    { label: 'Kader', pages: ['/playerboard/kader'] },
     { label: 'Spiele', pages: ['/playerboard/spiele', '/playerboard/analytics'] },
+    { label: 'Kader', pages: ['/playerboard/kader'] },
     {
       label: 'Einstellungen',
       pages: ['/playerboard/kategorien', '/playerboard/veo', '/playerboard/einstellungen'],

@@ -49,3 +49,10 @@ Jedes Paket ist ein eigener PR mit Tests, Typecheck, Lint, Build, Browserdurchla
 
 - **Wechsel oben statt rechts:** Trainer mehrerer Mannschaften wechseln über die Auswahl oben, die dann auch für Verein und Social Media gilt. Vor Paket 1 zu prüfen: Kann jede Rolle mit `training.view` dort ihre Mannschaft wählen, auch Spieler?
 - **Punkte je Kategorie statt je Spieler:** passt, wenn Trainer eine Kategorie für alle nacheinander vergeben. Wer lieber Spieler für Spieler bewertet, muss zwischen den Kategorien wechseln.
+
+## Umsetzung Paket 1: Abweichungen
+
+- Oben waren bisher nur Mannschaften mit eigener Rolle wählbar. Wer eine Abteilung oder den Verein leitet, kann jetzt jede Mannschaft darunter wählen und hat dort die Rechte der höheren Ebene (`selectableTeams`, `anchorScopes`). Neue Rechte entstehen dadurch nicht. In großen Vereinen wird die Auswahl für die Leitung lang.
+- Damit ist die offene Frage aus den Risiken beantwortet: Spieler wählen oben ihre Mannschaft wie bisher.
+- Ein geöffnetes Training stellt oben seine Mannschaft ein; wer dann wechselt, landet in der Trainingsliste.
+- Bis Paket 4 zeigen Kategorien und Einstellungen nur die Ebenen bis zur oben gewählten.

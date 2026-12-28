@@ -14,7 +14,7 @@ import { matchPlayerRows, playerRowName, type VeoPlayerRow } from '../../../util
 definePageMeta({ key: 'playerboard-match' })
 
 const route = useRoute()
-const { teams, team, teamId, organizationTimezone } = await usePlayerboardTeam()
+const { clubTeams, team, teamId, organizationTimezone } = await usePlayerboardTeam()
 const { loadAnalysis, loadTracks } = usePlayerboardVeoAnalysis()
 const { loadMatches } = usePlayerboardVeo()
 const api = useApiClient()
@@ -22,7 +22,7 @@ const api = useApiClient()
 const fixtureId = computed(() => UuidSchema.safeParse(route.params.fixtureId).data ?? null)
 function applyRequestedTeam() {
   const requestedTeam = UuidSchema.safeParse(route.query.team).data
-  if (requestedTeam && teams.value.some((entry) => entry.id === requestedTeam)) teamId.value = requestedTeam
+  if (requestedTeam && clubTeams.value.some((entry) => entry.id === requestedTeam)) teamId.value = requestedTeam
 }
 applyRequestedTeam()
 // Auch beim Zurueckgehen zu einem Spiel einer anderen Mannschaft; steht vor dem Watcher, der laedt.
@@ -158,9 +158,7 @@ const READ_ME = {
 
 <template>
   <div>
-    <PageHeader title="Spiele" back-to="/playerboard/spiele" back-label="Alle Spiele">
-      <template #actions><PlayerboardTeamPicker /></template>
-    </PageHeader>
+    <PageHeader title="Spiele" back-to="/playerboard/spiele" back-label="Alle Spiele" />
     <div class="mb-5 flex flex-wrap items-stretch gap-3">
       <div class="flex w-full min-w-0 items-stretch gap-3 lg:w-auto lg:max-w-3xl lg:flex-1">
         <h2 v-if="matches.length" class="flex min-w-0 flex-1">

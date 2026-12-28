@@ -81,9 +81,7 @@ async function copyPublicLink(training: PlayerboardTraining) {
 
 <template>
   <div>
-    <PageHeader title="Trainings">
-      <template #actions><PlayerboardTeamPicker /></template>
-    </PageHeader>
+    <PageHeader title="Trainings" />
 
     <PlayerboardTeamEmpty v-if="!team" />
     <template v-else>

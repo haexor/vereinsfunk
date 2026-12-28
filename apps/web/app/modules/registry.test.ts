@@ -117,7 +117,7 @@ describe('module registry', () => {
     expect(approverSocialPages).toEqual(['Beiträge', 'Auswertung'])
     expect(playerSocialPages).toEqual([])
     expect(teamManagerSocialSettings).toEqual(['Bildstil', 'Bildkomposition', 'Stilprofile', 'Textbausteine'])
-    expect(playerboardPages).toEqual(['Übersicht', 'Rangliste', 'Spiele', 'Veo Analytics', 'Trainings', 'Kader'])
+    expect(playerboardPages).toEqual(['Rangliste', 'Trainings', 'Spiele', 'Veo Analytics', 'Kader'])
     expect(playerboardSettings).toEqual([])
   })
 })
@@ -435,5 +435,18 @@ describe('module availability per person', () => {
   it('shows PlayerBoard management only with playerboard.manage', () => {
     const management = appModuleRegistry.playerboard.managementNavigation
     expect(management.every((item) => item.permissions?.includes('playerboard.manage'))).toBe(true)
+  })
+})
+
+describe('gewaehlte Mannschaft ohne eigene Rolle darin', () => {
+  const membership = { organizationId: 'verein', organizationRoles: ['organization_owner' as const], departments: [{ id: 'fussball', roles: [], teams: [{ id: 'u15', roles: [] }] }] }
+  const active = { organizationId: 'verein', departmentId: 'fussball', teamId: 'u15' }
+
+  it('gilt fuer die Leitung darueber mit deren Rollen', () => {
+    expect(anchorScopes(membership, active)).toEqual([{ scope: 'team', scopeId: 'u15', roles: ['organization_owner'] }])
+  })
+
+  it('gilt nicht ohne eine Rolle darueber', () => {
+    expect(anchorScopes({ ...membership, organizationRoles: [] }, active)).toEqual([])
   })
 })

@@ -199,9 +199,7 @@ const secondaryButtonClass = 'focus-ring inline-flex min-h-11 items-center gap-2
 
 <template>
   <div>
-    <PageHeader title="Veo">
-      <template #actions><PlayerboardTeamPicker /></template>
-    </PageHeader>
+    <PageHeader title="Veo" />
 
     <PlayerboardTeamEmpty v-if="!team" />
     <p v-else-if="!canManagePlayerboard" class="card p-6 text-sm text-[#6c756f]">Veo verbinden dürfen nur Trainer dieser Mannschaft.</p>

@@ -153,7 +153,6 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-[#5b625d]'
   <div>
     <PageHeader title="Kategorien">
       Wofür es im Training Punkte gibt. Kategorien des Vereins und der Abteilung gelten für alle Mannschaften darunter; eine Mannschaft kann eigene ergänzen, wenn das oben erlaubt ist.
-      <template #actions><PlayerboardTeamPicker /></template>
     </PageHeader>
 
     <PlayerboardLevelTabs v-model="selectedScope" :levels="levels" />

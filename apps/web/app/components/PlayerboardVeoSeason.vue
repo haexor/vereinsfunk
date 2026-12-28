@@ -11,7 +11,7 @@ export interface VeoSeasonMatch {
   players: readonly PlayerStatRowInput[]
 }
 
-const props = defineProps<{ matches: VeoSeasonMatch[]; compact?: boolean }>()
+const props = defineProps<{ matches: VeoSeasonMatch[]}>()
 
 // Die Mannschaftswerte, die auf einen Blick etwas ueber die Saison sagen.
 const KEY_TEAM_STATS = ['football_shots_total', 'football_corner_total', 'football_save_total', 'football_foul_total']
@@ -35,7 +35,7 @@ const players = computed(() => playerSeasonRows(props.matches))
         <dd class="mt-1 font-display text-lg font-extrabold text-ink">{{ record.goalsFor }}:{{ record.goalsAgainst }}</dd>
         <dd class="text-[11px] text-[#6c756f]">eigene : gegnerische</dd>
       </div>
-      <div v-for="entry in compact ? [] : teamTotals.slice(0, 2)" :key="entry.statType" class="rounded-2xl bg-[#f7f8f4] p-3">
+      <div v-for="entry in teamTotals.slice(0, 2)" :key="entry.statType" class="rounded-2xl bg-[#f7f8f4] p-3">
         <dt class="text-[10px] font-bold uppercase tracking-[.08em] text-[#7b827d]">{{ statLabel(entry.statType) }}</dt>
         <dd class="mt-1 font-display text-lg font-extrabold text-ink">{{ formatStatValue(entry.statType, entry.value) }}</dd>
         <dd class="text-[11px] text-[#6c756f]">in der Saison</dd>

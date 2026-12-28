@@ -71,10 +71,10 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     key: 'playerboard',
     label: 'PlayerBoard',
     icon: Trophy,
-    // Paket 052: Uebersicht und Rangliste fuer alle (PR 4), Trainings und Kader fuer Trainer (PR 3).
+    // Paket 052: Rangliste fuer alle (PR 4), Trainings und Kader fuer Trainer (PR 3).
     navigation: [
-      { label: 'Übersicht', to: '/playerboard', permissions: ['training.view'] },
-      { label: 'Rangliste', to: '/playerboard/rangliste', permissions: ['training.view'] },
+      { label: 'Rangliste', to: '/playerboard', permissions: ['training.view'] },
+      { label: 'Trainings', to: '/playerboard/trainings', permissions: ['training.view'] },
       { label: 'Spiele', to: '/playerboard/spiele', permissions: ['training.view'] },
       // Spec 002: Nachbau von Veos Analytics Studio fuer die Saison der Mannschaft.
       {
@@ -82,7 +82,6 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
         to: '/playerboard/analytics',
         permissions: ['training.view'],
       },
-      { label: 'Trainings', to: '/playerboard/trainings', permissions: ['training.view'] },
       { label: 'Kader', to: '/playerboard/kader', permissions: ['training.view'] },
     ],
     managementNavigation: [
@@ -172,7 +171,8 @@ export interface AnchorScope {
 /**
  * Ankerebenen der Person im Arbeitsbereich: Verein (mit Vereinsrolle), Abteilungen mit eigener
  * Rolle (im Arbeitsbereich einer Abteilung auch ueber eine Vereinsrolle) und Mannschaften mit
- * eigener Rolle. Ist eine Mannschaft der Arbeitsbereich, zaehlt nur sie.
+ * eigener Rolle. Ist eine Mannschaft der Arbeitsbereich, zaehlt nur sie, fuer die Leitung darueber
+ * auch ohne eigene Rolle darin.
  */
 export function anchorScopes(
   membership: MembershipScopeLike | null,
@@ -197,7 +197,9 @@ export function anchorScopes(
     if (ownRoles.length > 0 && !active.teamId)
       anchors.push({ scope: 'department', scopeId: department.id, roles: departmentRoles })
     for (const team of department.teams) {
-      if (team.roles.length > 0 && (!active.teamId || team.id === active.teamId))
+      // Die Leitung darueber kann eine Mannschaft auch ohne eigene Rolle darin waehlen.
+      const isLedChoice = team.id === active.teamId && departmentRoles.length > 0
+      if (isLedChoice || (team.roles.length > 0 && (!active.teamId || team.id === active.teamId)))
         anchors.push({
           scope: 'team',
           scopeId: team.id,

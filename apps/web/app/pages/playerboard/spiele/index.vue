@@ -82,9 +82,7 @@ const unassignedCount = computed(() => new Set(matches.value.flatMap((match) => 
 
 <template>
   <div>
-    <PageHeader title="Spiele">
-      <template #actions><PlayerboardTeamPicker /></template>
-    </PageHeader>
+    <PageHeader title="Spiele" />
 
     <PlayerboardTeamEmpty v-if="!team" />
     <template v-else>
