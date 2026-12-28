@@ -29,6 +29,8 @@ export interface ResolvedPlayerboardSettings {
   publicSharingAllowed: boolean
   // true = ein Wert oberhalb der Zielebene bindet; ein eigener Wert hier waere wirkungslos.
   locked: { seasonStart: boolean; statsVisibility: boolean }
+  // Ebene, von der der wirksame Wert stammt; null, wenn keine einen gesetzt hat.
+  sources: { seasonStart: ScopeLevelName | null; statsVisibility: ScopeLevelName | null }
 }
 
 const levelOrder: readonly ScopeLevelName[] = ['organization', 'department', 'team']
@@ -42,8 +44,9 @@ function resolveReplaceable<T>(
   target: ScopeLevelName,
   field: PlayerboardReplaceableField,
   read: (level: PlayerboardSettingsLevel) => T | null,
-): { value: T | null; lockedAtTarget: boolean } {
+): { value: T | null; source: ScopeLevelName | null; lockedAtTarget: boolean } {
   let current: T | null = null
+  let source: ScopeLevelName | null = null
   let open = true
   let lockedAtTarget = false
   for (const levelName of levelOrder.slice(0, levelOrder.indexOf(target) + 1)) {
@@ -55,10 +58,13 @@ function resolveReplaceable<T>(
       continue
     }
     const own = read(level)
-    if (open && own !== null) current = own
+    if (open && own !== null) {
+      current = own
+      source = levelName
+    }
     open = current === null || (open && level.overridableFields.includes(field))
   }
-  return { value: current, lockedAtTarget }
+  return { value: current, source, lockedAtTarget }
 }
 
 /**
@@ -77,6 +83,7 @@ export function resolvePlayerboardSettings(path: PlayerboardSettingsPath, target
     teamCategoriesAllowed: !levels.some((level) => level.teamCategoriesAllowed === false),
     publicSharingAllowed: !levels.some((level) => level.publicSharingAllowed === false),
     locked: { seasonStart: seasonStart.lockedAtTarget, statsVisibility: statsVisibility.lockedAtTarget },
+    sources: { seasonStart: seasonStart.source, statsVisibility: statsVisibility.source },
   }
 }
 
