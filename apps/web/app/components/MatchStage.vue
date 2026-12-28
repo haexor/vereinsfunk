@@ -86,14 +86,15 @@ function toggleFullscreen() {
 }
 
 const onFullscreenChange = () => { if (!document.fullscreenElement) full.value = false }
-const onKeydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && full.value) toggleFullscreen() }
+// In der Einfangphase, also bevor ein offenes Menue sich schliesst: dessen Escape gehoert ihm.
+const onKeydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && full.value && !document.querySelector('[role="listbox"]')) toggleFullscreen() }
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange)
-  document.addEventListener('keydown', onKeydown)
+  document.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
-  document.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('keydown', onKeydown, true)
   if (full.value) toggleFullscreen()
 })
 </script>

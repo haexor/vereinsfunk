@@ -11,6 +11,11 @@ describe('Matchspace pages', () => {
     expect(stage).toContain("'fixed inset-0 z-50")
   })
 
+  it('leaves Escape to an open menu', () => {
+    expect(stage).toContain('document.querySelector(\'[role="listbox"]\')')
+    expect(stage).toContain("addEventListener('keydown', onKeydown, true)")
+  })
+
   it('returns to the games when another team is chosen on a game', () => {
     expect(read('./matchspace/spiele/[gameId].vue')).toContain("navigateTo('/matchspace/spiele')")
   })
