@@ -6,7 +6,7 @@ import {
   UuidSchema,
   type ScopeLevel,
 } from '@vereinsfunk/contracts'
-import { appModules, resolveEnabledModules } from '@vereinsfunk/domain'
+import { appModules, resolveEnabledModules, type AppModule } from '@vereinsfunk/domain'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -25,6 +25,7 @@ function buildScopeModules(
   name: string,
   departmentId: string | null,
   canEdit: boolean,
+  unavailable: readonly AppModule[],
 ) {
   const teamId = scope === 'team' ? scopeId : null
   const own = ownScopeLevelValue(settings, scope, scopeId)
@@ -34,6 +35,7 @@ function buildScopeModules(
     own: own ? [...own] : null,
     modules: appModules.map((module) => ({ module, enabled: enabled.includes(module), blockedBy: blockedBy[module] ?? null })),
     canEdit,
+    unavailable,
   })
 }
 
@@ -125,6 +127,8 @@ function parseDetail<T>(schema: z.ZodType<T>, details: string | undefined): T | 
 export function registerModuleRoutes(app: FastifyInstance, context: ApiRouteContext): void {
   const { requireAuth, requirePermission, supabaseClients, roleProvider } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
+  const { MATCHSPACE_URL, MATCHSPACE_SECRET } = context.environment
+  const unavailable: AppModule[] = MATCHSPACE_URL && MATCHSPACE_SECRET ? [] : ['matchspace']
 
   // Wie GET /v1/organizations/:id/policy-settings: jedes Mitglied sieht die Auswahl aller Ebenen
   // (policy_settings ist vereinsweit lesbar) und damit auch, welche Module in seinem Kontext aktiv
@@ -146,7 +150,7 @@ export function registerModuleRoutes(app: FastifyInstance, context: ApiRouteCont
     ])
     if (!overview) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     return reply.code(200).send(overview.levels.map((level) =>
-      buildScopeModules(settings, level.scope, level.scopeId, level.name, level.departmentId, hasPermission(level.roles, POLICY_MANAGE_PERMISSION[level.scope]))))
+      buildScopeModules(settings, level.scope, level.scopeId, level.name, level.departmentId, hasPermission(level.roles, POLICY_MANAGE_PERMISSION[level.scope]), unavailable)))
   })
 
   app.put('/v1/scope-modules', async (request, reply) => {
@@ -192,6 +196,6 @@ export function registerModuleRoutes(app: FastifyInstance, context: ApiRouteCont
       loadOrganizationModuleSettings(service, scope.organizationId),
     ])
     // canEdit ist hier immer true: requirePermission oben hat genau diese Ebene bestaetigt.
-    return reply.code(200).send(buildScopeModules(settings, input.scope, input.scopeId, name, scope.departmentId ?? null, true))
+    return reply.code(200).send(buildScopeModules(settings, input.scope, input.scopeId, name, scope.departmentId ?? null, true, unavailable))
   })
 }

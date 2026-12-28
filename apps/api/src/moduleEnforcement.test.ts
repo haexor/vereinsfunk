@@ -182,6 +182,21 @@ describe('module selection routes', () => {
     expect(body.every((entry) => entry.canEdit)).toBe(true)
   })
 
+  it.each([
+    ['is not set up', false, ['matchspace']],
+    ['is set up', true, []],
+  ])('names matchspace as unavailable only while its service %s', async (_label, configured, unavailable) => {
+    if (configured) {
+      vi.stubEnv('MATCHSPACE_URL', 'https://matchspace.example')
+      vi.stubEnv('MATCHSPACE_SECRET', 'm'.repeat(32))
+    }
+    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients() })
+    vi.unstubAllEnvs()
+    const token = await signAccessToken(USER_ID)
+    const response = await app.inject({ method: 'GET', url: `/v1/organizations/${ORGANIZATION_ID}/scope-modules`, headers: { authorization: `Bearer ${token}` } })
+    expect((response.json() as { unavailable: string[] }[]).map((entry) => entry.unavailable)).toEqual([unavailable, unavailable, unavailable])
+  })
+
   it('writes a selection, records an audit event and returns the updated level', async () => {
     const audit: Record<string, unknown>[] = []
     const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients({ audit }) })
