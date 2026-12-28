@@ -47,30 +47,31 @@ describe('inheritedSetting', () => {
 
   it('sagt, was ohne eigenen Wert gilt und von wem', () => {
     const team = { ...entry({ own: { seasonStart: '2026-09-01' } }), scopeId: '10000000-1200-4000-8000-000000000002' }
-    expect(inheritedSetting([organization, department, team], team, 'seasonStart')).toEqual({ value: '2026-07-01', source: 'department', locked: false })
+    expect(inheritedSetting([organization, department, team], team, 'seasonStart')).toEqual({ value: '2026-07-01', source: 'department', locked: false, lockedBy: null })
   })
 
   it('erkennt einen verbindlichen Wert', () => {
     const binding = { ...organization, own: { ...organization.own, overridableFields: [] } }
     const team = entry()
-    expect(inheritedSetting([binding, team], team, 'seasonStart')).toEqual({ value: '2026-08-01', source: 'organization', locked: true })
+    expect(inheritedSetting([binding, team], team, 'seasonStart')).toEqual({ value: '2026-08-01', source: 'organization', locked: true, lockedBy: 'organization' })
   })
 
   it('erbt auf Vereinsebene nichts', () => {
-    expect(inheritedSetting([organization], organization, 'seasonStart')).toEqual({ value: null, source: null, locked: false })
+    expect(inheritedSetting([organization], organization, 'seasonStart')).toEqual({ value: null, source: null, locked: false, lockedBy: null })
   })
 })
 
 describe('settingSentence', () => {
-  const base = { own: null, inherited: { value: '1. Juli', source: 'department' as const, locked: false }, fallback: 'Nicht festgelegt' }
+  const base = { own: null, inherited: { value: '1. Juli', source: 'department' as const, locked: false, lockedBy: null }, fallback: 'Nicht festgelegt' }
 
   it('nennt die Herkunft in ganzen Worten', () => {
     expect(settingSentence(base)).toBe('Wie in der Abteilung: 1. Juli')
     expect(settingSentence({ ...base, inherited: { ...base.inherited, source: 'organization' } })).toBe('Wie im Verein: 1. Juli')
-    expect(settingSentence({ ...base, inherited: { ...base.inherited, locked: true, source: 'organization' } })).toBe('Vom Verein festgelegt: 1. Juli')
-    expect(settingSentence({ ...base, inherited: { ...base.inherited, locked: true } })).toBe('Von der Abteilung festgelegt: 1. Juli')
+    expect(settingSentence({ ...base, inherited: { ...base.inherited, locked: true, source: 'organization', lockedBy: 'organization' } })).toBe('Vom Verein festgelegt: 1. Juli')
+    // Der Wert stammt vom Verein, gesperrt hat ihn die Abteilung: nur sie kann ihn freigeben.
+    expect(settingSentence({ ...base, inherited: { ...base.inherited, locked: true, source: 'organization', lockedBy: 'department' } })).toBe('Von der Abteilung festgelegt: 1. Juli')
     expect(settingSentence({ ...base, own: '1. August' })).toBe('Hier festgelegt: 1. August')
-    expect(settingSentence({ ...base, inherited: { value: null, source: null, locked: false } })).toBe('Nicht festgelegt')
+    expect(settingSentence({ ...base, inherited: { value: null, source: null, locked: false, lockedBy: null } })).toBe('Nicht festgelegt')
   })
 })
 

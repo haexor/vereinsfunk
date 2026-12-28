@@ -126,5 +126,13 @@ describe('resolvePlayerboardSettings: Herkunft', () => {
     }, 'department')
     expect(resolved.sources).toEqual({ seasonStart: 'organization', statsVisibility: null })
   })
-})
 
+  it('nennt die Ebene, die eine Abweichung nicht freigibt', () => {
+    const resolved = resolvePlayerboardSettings({
+      organization: level({ seasonStart: '2026-07-01', overridableFields: ['season_start'] }),
+      department: level(),
+      team: level(),
+    }, 'team')
+    expect(resolved.lockedBy).toEqual({ seasonStart: 'department', statsVisibility: null })
+  })
+})

@@ -120,6 +120,10 @@ const replaceable = computed(() => {
   ]
 })
 
+/** Ein halb getipptes Datum meldet ''; entfernt wird der Wert nur ueber „Zuruecksetzen“. */
+function setSeason(value: string) {
+  if (value && draft.value) draft.value.seasonStart = value
+}
 function setOwnSeason(enabled: boolean) {
   if (!draft.value) return
   draft.value.seasonStart = enabled ? (entry.value?.effective.seasonStart ?? `${new Date().getFullYear()}-08-01`) : null
@@ -218,7 +222,7 @@ const checkClass = 'flex min-h-11 cursor-pointer items-center gap-2 text-sm text
               <template v-if="row.isOwn">
                 <input
                   v-if="row.field === 'seasonStart'" :value="draft.seasonStart ?? ''" type="date" aria-label="Saisonbeginn" :class="inputClass"
-                  @input="draft.seasonStart = ($event.target as HTMLInputElement).value || null"
+                  @input="setSeason(($event.target as HTMLInputElement).value)"
                 />
                 <select v-else v-model="draft.statsVisibility" aria-label="Sichtbarkeit" :class="inputClass">
                   <option v-for="(label, value) in visibilityLabels" :key="value" :value="value">{{ label }}</option>
@@ -228,8 +232,8 @@ const checkClass = 'flex min-h-11 cursor-pointer items-center gap-2 text-sm text
               <button v-else type="button" :class="buttonClass" @click="setOwn(row.field, true)">{{ scope === 'organization' ? 'Festlegen' : 'Anders festlegen' }}</button>
             </template>
           </div>
-          <label v-if="scope !== 'team' && canEdit" :class="checkClass">
-            <input type="checkbox" class="h-5 w-5 shrink-0 accent-primary" :checked="draft.overridableFields.includes(row.release)" @change="toggleRelease(row.release, ($event.target as HTMLInputElement).checked)" />
+          <label v-if="scope !== 'team'" :class="checkClass">
+            <input type="checkbox" class="h-5 w-5 shrink-0 accent-primary" :checked="draft.overridableFields.includes(row.release)" :disabled="!canEdit" @change="toggleRelease(row.release, ($event.target as HTMLInputElement).checked)" />
             {{ row.releaseLabel }}
           </label>
         </li>

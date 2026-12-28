@@ -31,6 +31,20 @@ describe('PlayerBoard-Einstellungen', () => {
     expect(page).toContain(':aria-expanded="showPublic"')
   })
 
+  it('behaelt das Datumsfeld, waehrend jemand darin tippt', () => {
+    // Ein Datumsfeld meldet beim Loeschen eines Teils '' -- das darf den Wert nicht entfernen.
+    const page = read('./playerboard/einstellungen.vue')
+    expect(page).not.toContain('.value || null')
+    expect(page).toContain('@input="setSeason(')
+    expect(page).toContain('if (value && draft.value) draft.value.seasonStart = value')
+  })
+
+  it('zeigt die Freigaben auch, wenn man sie nicht aendern darf', () => {
+    const page = read('./playerboard/einstellungen.vue')
+    expect(page).toContain(`<label v-if="scope !== 'team'" :class="checkClass">`)
+    expect(page).toContain(':disabled="!canEdit" @change="toggleRelease(row.release')
+  })
+
   it('beginnt mit "Allgemein"', () => {
     const pages = ['kategorien', 'veo', 'einstellungen'].map((page) => ({ label: page, to: `/playerboard/${page}` }))
     expect(visibleAreas(pages)[0]!.menu[0]!.pages.map((page) => page.to)).toEqual([

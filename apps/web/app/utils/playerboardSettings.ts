@@ -32,6 +32,7 @@ export interface InheritedSetting<T> {
   value: T | null
   source: ScopeLevel | null
   locked: boolean
+  lockedBy: ScopeLevel | null
 }
 
 /** Loest ein Feld ueber die Ebenen oberhalb auf, als haette die Ebene selbst keinen Wert. */
@@ -54,6 +55,7 @@ export function inheritedSetting<Field extends 'seasonStart' | 'statsVisibility'
     value: (source ? resolved[field] : null) as NonNullable<PlayerboardSettingsValues[Field]> | null,
     source,
     locked: resolved.locked[field],
+    lockedBy: resolved.lockedBy[field],
   }
 }
 
@@ -61,7 +63,7 @@ export function inheritedSetting<Field extends 'seasonStart' | 'statsVisibility'
 export function settingSentence(setting: { own: string | null; inherited: InheritedSetting<string>; fallback: string }): string {
   const { own, inherited, fallback } = setting
   const fromClub = inherited.source === 'organization'
-  if (inherited.locked) return `${fromClub ? 'Vom Verein' : 'Von der Abteilung'} festgelegt: ${inherited.value}`
+  if (inherited.locked) return `${inherited.lockedBy === 'organization' ? 'Vom Verein' : 'Von der Abteilung'} festgelegt: ${inherited.value}`
   if (own !== null) return `Hier festgelegt: ${own}`
   return inherited.source ? `${fromClub ? 'Wie im Verein' : 'Wie in der Abteilung'}: ${inherited.value}` : fallback
 }
