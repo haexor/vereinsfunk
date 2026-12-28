@@ -43,3 +43,36 @@ describe('Kader', () => {
     expect(page()).toContain('Zur Person')
   })
 })
+
+// Befunde aus dem Review von PR 329.
+describe('Speichern nur, was gemeint ist', () => {
+  const entry = () => read('../components/PlayerboardPointEntry.vue')
+
+  it('schickt ein Formular nur ueber seinen Speichern-Knopf ab', () => {
+    // ShadcnButton setzt keinen type: in einem Formular schickt er es sonst ab.
+    for (const path of ['./playerboard/kader.vue', './playerboard/trainings/[id].vue']) {
+      for (const [form] of read(path).matchAll(/<form\b.*?<\/form>/g)) {
+        for (const [button] of form.matchAll(/<ShadcnButton\b(?:"[^"]*"|[^>"])*>/g)) expect(button, path).toMatch(/ type="(button|submit)"/)
+      }
+    }
+  })
+
+  it('behaelt die Adresse der Einladung im offenen Bearbeiten-Formular', () => {
+    expect(read('./playerboard/kader.vue')).toContain('if (openId.value === player.id) editForm.email = email')
+  })
+
+  it('wechselt nicht die Kategorie, solange ein Wert ungueltig ist', () => {
+    expect(entry()).toContain('@click="choose(item.id)"')
+    expect(entry()).toContain('if (hasInvalid.value) {')
+  })
+
+  it('gibt erst frei, wenn alle Werte gespeichert sind', () => {
+    expect(entry()).toContain('defineExpose({ saveAll })')
+    expect(read('./playerboard/trainings/[id].vue')).toContain('if (!(await pointEntry.value?.saveAll())) {')
+  })
+
+  it('haelt die untere Leiste nur dann ueber dem Hauptmenue, wenn es eines gibt', () => {
+    expect(entry()).toContain('bottom-[var(--menu-height,0px)]')
+    expect(read('../components/AppShell.vue')).toContain("'pb-16 lg:pb-0 [--menu-height:4rem]': areas.length > 1")
+  })
+})

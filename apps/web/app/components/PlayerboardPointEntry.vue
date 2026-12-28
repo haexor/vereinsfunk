@@ -21,6 +21,7 @@ const api = useApiClient()
 // Die gewaehlte Kategorie; faellt sie weg, gilt die erste.
 const chosenId = ref('')
 const category = computed(() => props.categories.find((item) => item.id === chosenId.value) ?? props.categories[0] ?? null)
+const inputError = ref('')
 const values = reactive<Record<PointKey, number | null>>({})
 const drafts = reactive<Record<PointKey, string>>({})
 const invalid = reactive<Record<PointKey, boolean>>({})
@@ -52,6 +53,30 @@ const queue = createPointSaveQueue({
     saveError.value = state === 'error' ? playerboardErrorMessage(error, 'Die Werte konnten nicht gespeichert werden. Prüfe die Verbindung.') : ''
   },
 })
+
+const hasInvalid = computed(() => Object.values(invalid).some(Boolean))
+const INVALID_HINT = 'Korrigiere zuerst den markierten Wert.'
+
+// Ein ungueltiger Wert ist nirgends gespeichert; seine Kategorie bleibt deshalb sichtbar.
+function choose(id: string) {
+  if (hasInvalid.value) {
+    inputError.value = INVALID_HINT
+    return
+  }
+  chosenId.value = id
+}
+watch(hasInvalid, (value) => { if (!value) inputError.value = '' })
+
+/** Sendet alles Offene; false, wenn ein Wert ungueltig oder nicht gespeichert ist. */
+async function saveAll(): Promise<boolean> {
+  if (hasInvalid.value) {
+    inputError.value = INVALID_HINT
+    return false
+  }
+  await queue.flush()
+  return !queue.hasUnsaved()
+}
+defineExpose({ saveAll })
 
 function valueOf(playerId: string, categoryId: string): number | null {
   return values[pointKey(playerId, categoryId)] ?? null
@@ -136,12 +161,13 @@ onBeforeUnmount(() => {
           :aria-checked="category.id === item.id"
           class="focus-ring min-h-11 rounded-xl border px-4 text-sm font-semibold text-ink"
           :class="category.id === item.id ? 'border-primary bg-primary/10' : 'border-border bg-card'"
-          @click="chosenId = item.id"
+          @click="choose(item.id)"
         >
           {{ item.name }}
         </button>
       </div>
       <p v-if="canEdit" class="mt-2 text-xs text-muted-foreground">Werte von {{ category.valueMin }} bis {{ category.valueMax }}</p>
+      <p v-if="inputError" class="mt-1 text-sm font-semibold text-destructive" role="alert">{{ inputError }}</p>
 
       <ul class="card mt-3 divide-y divide-border">
         <li v-for="player in players" :key="player.id" class="flex items-center gap-2 px-3 py-2" :data-testid="`points-${player.id}`">
@@ -188,7 +214,7 @@ onBeforeUnmount(() => {
     </template>
 
     <!-- Am Handy sitzt die Leiste ueber dem Hauptmenue. -->
-    <div v-if="canEdit" class="sticky bottom-16 z-10 -mx-1 mt-3 space-y-2 bg-oat/95 px-1 py-3 backdrop-blur lg:bottom-0">
+    <div v-if="canEdit" class="sticky bottom-[var(--menu-height,0px)] z-10 -mx-1 mt-3 space-y-2 bg-oat/95 px-1 py-3 backdrop-blur lg:bottom-0">
       <p class="flex min-h-5 items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground" role="status" aria-live="polite">
         <template v-if="saveState === 'saving'"><LoaderCircle :size="14" class="animate-spin" />Wird gespeichert …</template>
         <template v-else-if="saveState === 'pending'">Änderungen werden gleich gespeichert</template>

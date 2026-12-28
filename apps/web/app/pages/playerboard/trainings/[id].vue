@@ -107,7 +107,16 @@ async function saveHead() {
   if (saved) editing.value = false
 }
 
+const pointEntry = useTemplateRef<{ saveAll: () => Promise<boolean> }>('pointEntry')
+
 async function setStatus(status: 'draft' | 'saved') {
+  // Die Mannschaft soll nichts sehen, dem noch Werte fehlen.
+  if (status === 'saved') {
+    if (!(await pointEntry.value?.saveAll())) {
+      actionError.value = 'Noch nicht alle Werte sind gespeichert. Das Training bleibt ein Entwurf.'
+      return
+    }
+  }
   await patch({ status }, status === 'saved' ? 'Das Training konnte nicht abgeschlossen werden.' : 'Das Training konnte nicht geöffnet werden.')
 }
 
@@ -161,11 +170,11 @@ const formattedDate = computed(() => (detail.value ? dateFormat.format(new Date(
           <p v-if="actionError" class="text-sm font-semibold text-destructive" role="alert">{{ actionError }}</p>
           <div class="flex flex-wrap gap-2">
             <ShadcnButton type="submit" class="min-h-11" :disabled="saving">Speichern</ShadcnButton>
-            <ShadcnButton variant="outline" class="min-h-11" @click="editing = false">Abbrechen</ShadcnButton>
-            <ShadcnButton v-if="detail.training.status === 'saved'" variant="outline" class="min-h-11" :disabled="saving" @click="setStatus('draft')">
+            <ShadcnButton type="button" variant="outline" class="min-h-11" @click="editing = false">Abbrechen</ShadcnButton>
+            <ShadcnButton type="button" v-if="detail.training.status === 'saved'" variant="outline" class="min-h-11" :disabled="saving" @click="setStatus('draft')">
               <RotateCcw :size="15" /> Wieder als Entwurf
             </ShadcnButton>
-            <ShadcnButton variant="ghost" class="ml-auto min-h-11 text-destructive" :disabled="saving" @click="remove">
+            <ShadcnButton type="button" variant="ghost" class="ml-auto min-h-11 text-destructive" :disabled="saving" @click="remove">
               <Trash2 :size="15" /> Löschen
             </ShadcnButton>
           </div>
@@ -173,6 +182,7 @@ const formattedDate = computed(() => (detail.value ? dateFormat.format(new Date(
       </div>
 
       <PlayerboardPointEntry
+        ref="pointEntry"
         :training-id="detail.training.id"
         :players="activePlayers"
         :categories="effectiveCategories"

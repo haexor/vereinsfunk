@@ -209,7 +209,11 @@ async function sendInvite(player: PlayerboardPlayer) {
     notice.value = response?.emailDelivered === false
       ? `Die Einladung für ${player.firstName} ist angelegt, die E-Mail konnte aber nicht zugestellt werden. Du kannst sie auf der Seite der Person noch einmal senden.`
       : `Einladung an ${email || player.email} verschickt.`
-    if (email && email !== player.email) replacePlayer({ ...player, email })
+    if (email && email !== player.email) {
+      replacePlayer({ ...player, email })
+      // Das Formular darunter bleibt offen und darf die neue Adresse nicht wieder leeren.
+      if (openId.value === player.id) editForm.email = email
+    }
     invitingId.value = null
   } catch (error) {
     actionError.value = playerboardErrorMessage(error, 'Die Einladung konnte nicht verschickt werden.')
@@ -270,7 +274,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
               <ShadcnButton type="submit" class="min-h-11" :disabled="creating">
                 <UserPlus :size="15" /> {{ creating ? 'Wird angelegt …' : 'Hinzufügen' }}
               </ShadcnButton>
-              <ShadcnButton variant="outline" class="min-h-11" @click="adding = false">Fertig</ShadcnButton>
+              <ShadcnButton type="button" variant="outline" class="min-h-11" @click="adding = false">Fertig</ShadcnButton>
             </div>
           </form>
         </section>
@@ -317,7 +321,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
                       <input v-model="inviteEmail" type="email" required autocomplete="off" :class="inputClass" />
                     </label>
                     <ShadcnButton type="submit" class="min-h-11" :disabled="busyId !== null">Einladung senden</ShadcnButton>
-                    <ShadcnButton variant="outline" class="min-h-11" @click="invitingId = null">Abbrechen</ShadcnButton>
+                    <ShadcnButton type="button" variant="outline" class="min-h-11" @click="invitingId = null">Abbrechen</ShadcnButton>
                   </form>
 
                   <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="saveEdit(player)">
@@ -332,8 +336,8 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
                     </label>
                     <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
                       <ShadcnButton type="submit" class="min-h-11" :disabled="busyId !== null">Speichern</ShadcnButton>
-                      <ShadcnButton variant="outline" class="min-h-11" @click="openId = null">Abbrechen</ShadcnButton>
-                      <ShadcnButton variant="ghost" class="ml-auto min-h-11 text-destructive" :disabled="busyId !== null" @click="removePlayer(player)">
+                      <ShadcnButton type="button" variant="outline" class="min-h-11" @click="openId = null">Abbrechen</ShadcnButton>
+                      <ShadcnButton type="button" variant="ghost" class="ml-auto min-h-11 text-destructive" :disabled="busyId !== null" @click="removePlayer(player)">
                         <Trash2 :size="15" /> Aus dem Kader entfernen
                       </ShadcnButton>
                     </div>
