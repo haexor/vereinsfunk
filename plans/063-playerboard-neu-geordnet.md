@@ -63,3 +63,10 @@ Jedes Paket ist ein eigener PR mit Tests, Typecheck, Lint, Build, Browserdurchla
 - Unter den Kategorien steht für Trainer der Wertebereich, weil Werte auch getippt werden können.
 - Die Summe je Spieler und Training entfällt wie im Entwurf; Summen zeigt die Rangliste.
 - „Löschen“ und „Wieder als Entwurf“ eines Trainings stehen unter „Bearbeiten“.
+
+## Umsetzung Paket 3: Abweichungen
+
+- Die Wahl „Saison / Gesamt“ bleibt über der Liste, obwohl der Entwurf sie nicht zeigt.
+- Die Saison-Tabelle je Spieler entfällt auf „Alle Spiele“; die Werte stehen in der Saison-Auswertung unter „Spieler“.
+- Zugeordnet wird auf der Seite des Spiels unter „Spieler“. Bewusst nicht zugeordnete Nummern zählen nicht als offen.
+- Die Spielkarte mit allen Werten zeigt nur noch die öffentliche Mannschaftsseite.

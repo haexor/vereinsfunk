@@ -3,7 +3,7 @@ import { PlayerboardPlayerSchema, UuidSchema, type PlayerboardPlayer, type Playe
 import { DEFAULT_MATCH_PLAYER_COLUMNS } from '@vereinsfunk/domain'
 import { ApiRequestError } from '../../../utils/apiClient'
 import { playerboardErrorMessage } from '../../../utils/playerboardErrors'
-import { matchDayLabel, matchOutcome, scoreLabel } from '../../../utils/playerboardVeo'
+import { matchDayLabel, scoreLabel, scoreToneClass } from '../../../utils/playerboardVeo'
 import { availabilityHint, isPartAvailable, periodOptions } from '../../../utils/playerboardVeoAnalysis'
 import { matchPlayerRows, playerRowName, type VeoPlayerRow } from '../../../utils/playerboardVeoPlayers'
 
@@ -14,7 +14,7 @@ import { matchPlayerRows, playerRowName, type VeoPlayerRow } from '../../../util
 definePageMeta({ key: 'playerboard-match' })
 
 const route = useRoute()
-const { clubTeams, team, teamId, organizationTimezone } = await usePlayerboardTeam()
+const { clubTeams, team, teamId, organizationTimezone, canManage } = await usePlayerboardTeam()
 const { loadAnalysis, loadTracks } = usePlayerboardVeoAnalysis()
 const { loadMatches } = usePlayerboardVeo()
 const api = useApiClient()
@@ -32,9 +32,10 @@ const analysis = ref<PlayerboardVeoMatchAnalysis | null>(null)
 const notFound = ref(false)
 const errorMessage = ref('')
 const loadRuns = useLatestRequest()
-async function load() {
+/** keep: nach einer Zuordnung bleibt die Seite stehen, bis die neuen Werte da sind. */
+async function load(keep = false) {
   const isLatest = loadRuns.begin()
-  analysis.value = null
+  if (!keep) analysis.value = null
   notFound.value = false
   errorMessage.value = ''
   if (!teamId.value || !fixtureId.value) {
@@ -54,8 +55,8 @@ watch([teamId, fixtureId], () => { void load() })
 
 // Alle Spiele der Mannschaft fuer die Auswahl im Kopf. Faellt sie aus, bleibt der Weg ueber die Liste.
 const matches = ref<PlayerboardVeoMatch[]>([])
-async function loadMatchOptions() {
-  matches.value = []
+async function loadMatchOptions(keep = false) {
+  if (!keep) matches.value = []
   if (!teamId.value) return
   const requested = teamId.value
   try {
@@ -74,7 +75,8 @@ const selectedFixtureId = computed<string | null>({
 })
 // Aus der Liste, damit das Ergebnis beim Wechsel sofort zur Auswahl passt; ohne Liste aus der Auswertung.
 const shownMatch = computed(() => matches.value.find((match) => match.fixtureId === fixtureId.value) ?? analysis.value)
-const outcome = computed(() => (shownMatch.value ? matchOutcome(shownMatch.value) : null))
+// Zuordnungen kennt nur die Liste; die Auswertung nennt je Nummer bloss den Namen.
+const matchPlayers = computed(() => matches.value.find((match) => match.fixtureId === fixtureId.value)?.players ?? [])
 
 // Kader fuer Position und eigene Zeile in der Spielertabelle. Ohne Kader (Fehler, fehlendes Recht)
 // zeigt die Tabelle die Werte trotzdem, die Spielerkarte nimmt dann Veos Rueckfall-Kacheln.
@@ -95,7 +97,7 @@ watch(teamId, () => { void loadRoster() })
 
 type Tab = 'team' | 'players' | 'events'
 const tabs: { id: Tab; label: string }[] = [{ id: 'team', label: 'Mannschaft' }, { id: 'players', label: 'Spieler' }, { id: 'events', label: 'Ereignisse' }]
-const tab = ref<Tab>('team')
+const tab = ref<Tab>(route.query.ansicht === 'spieler' ? 'players' : 'team')
 function onTabKeydown(event: KeyboardEvent, index: number) {
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
   event.preventDefault()
@@ -118,7 +120,7 @@ const playerPeriod = ref<number | null>(null)
 const playerRows = computed(() => matchPlayerRows(analysis.value?.players ?? [], roster.value, playerPeriod.value))
 const selectedKey = ref<string | null>(null)
 const selectedRow = computed<VeoPlayerRow | null>(() => playerRows.value.find((row) => row.key === selectedKey.value) ?? null)
-watch(analysis, () => { selectedKey.value = null; playerPeriod.value = null })
+watch([teamId, fixtureId], () => { selectedKey.value = null; playerPeriod.value = null })
 const playerPeriodLabel = computed(() => periodOptions(analysis.value?.periods ?? []).find((option) => option.value === playerPeriod.value)?.label ?? 'Ganzes Spiel')
 
 const hint = (part: PlayerboardVeoAnalysisPart) => (analysis.value ? availabilityHint(analysis.value.availability, part) : null)
@@ -143,6 +145,12 @@ const tracksLoader = () => {
   return tracksRequest.promise
 }
 
+/** Nach einer Zuordnung aendern sich Namen in Auswahl, Tabelle und Karten. */
+async function refresh() {
+  tracksRequest = null
+  await Promise.all([load(true), loadMatchOptions(true)])
+}
+
 // "So liest du ..." je Grafik (FR-004), nach Veos Erklaertexten.
 const READ_ME = {
   stats: 'Die Balken zeigen, wie sich ein Wert zwischen beiden Mannschaften verteilt; die Heimmannschaft steht links. Der kleinere Wert ist abgeschwächt. Bei den Ballbesitz-Minuten steht in der Mitte die Zeit, in der keine Mannschaft den Ball hatte.',
@@ -162,7 +170,7 @@ const READ_ME = {
     <div class="mb-5 flex flex-wrap items-stretch gap-3">
       <div class="flex w-full min-w-0 items-stretch gap-3 lg:w-auto lg:max-w-3xl lg:flex-1">
         <h2 v-if="matches.length" class="flex min-w-0 flex-1">
-          <PlayerboardMatchPicker v-model="selectedFixtureId" :matches="matches" :timezone="organizationTimezone" large />
+          <PlayerboardMatchPicker v-model="selectedFixtureId" :matches="matches" :timezone="organizationTimezone" />
         </h2>
         <div v-else class="min-w-0 flex-1 self-center">
           <h2 class="font-display text-3xl font-extrabold tracking-[-.045em] text-ink">{{ shownMatch ? `gegen ${shownMatch.opponentName ?? 'unbekannt'}` : 'Spielauswertung' }}</h2>
@@ -171,20 +179,20 @@ const READ_ME = {
         <p
           v-if="shownMatch"
           class="flex shrink-0 items-center rounded-2xl px-4 font-display text-4xl font-extrabold tabular-nums sm:px-7 sm:text-6xl"
-          :class="outcome === 'win' ? 'bg-[#e4f1e7] text-forest' : outcome === 'loss' ? 'bg-[#fbeee6] text-[#9a3b12]' : 'bg-[#eef1ea] text-ink'"
+          :class="scoreToneClass(shownMatch)"
         ><span class="sr-only">Ergebnis </span>{{ scoreLabel(shownMatch) }}</p>
       </div>
-      <a v-if="analysis?.veoUrl" :href="analysis.veoUrl" target="_blank" rel="noopener" class="focus-ring inline-flex min-h-11 items-center self-center rounded-xl border border-[#dfe0d9] bg-white px-4 text-sm font-semibold text-ink">In Veo öffnen ↗</a>
+      <a v-if="analysis?.veoUrl" :href="analysis.veoUrl" target="_blank" rel="noopener" class="focus-ring inline-flex min-h-11 items-center self-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-ink">In Veo öffnen ↗</a>
     </div>
 
     <PlayerboardTeamEmpty v-if="!team" />
-    <div v-else-if="notFound" class="card p-6 text-sm text-[#6c756f]">
+    <div v-else-if="notFound" class="card p-6 text-sm text-muted-foreground">
       <p>Dieses Spiel gibt es für {{ ownLabel }} nicht, oder du darfst seine Auswertung nicht sehen.</p>
       <NuxtLink to="/playerboard/spiele" class="mt-2 inline-flex min-h-11 items-center font-semibold text-forest underline">Zu den Spielen</NuxtLink>
     </div>
-    <p v-else-if="errorMessage" class="text-sm text-amber-800" role="alert">{{ errorMessage }}</p>
+    <p v-else-if="errorMessage" class="text-sm text-warning" role="alert">{{ errorMessage }}</p>
     <template v-else-if="analysis">
-      <p v-if="statusNote" class="mb-4 rounded-xl bg-[#f7f8f4] p-3 text-sm text-[#5b625d]">{{ statusNote }}</p>
+      <p v-if="statusNote" class="mb-4 rounded-xl bg-muted p-3 text-sm text-muted-foreground">{{ statusNote }}</p>
 
       <div class="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Ansicht">
         <button
@@ -197,7 +205,7 @@ const READ_ME = {
           :aria-controls="`veo-analysis-panel-${entry.id}`"
           :tabindex="tab === entry.id ? 0 : -1"
           class="focus-ring min-h-11 rounded-xl border px-4 text-sm"
-          :class="tab === entry.id ? 'border-primary bg-primary/10 text-ink' : 'border-[#dfe0d9] bg-white text-ink'"
+          :class="tab === entry.id ? 'border-primary bg-primary/10 text-ink' : 'border-input bg-white text-ink'"
           @click="tab = entry.id"
           @keydown="onTabKeydown($event, index)"
         >{{ entry.label }}</button>
@@ -228,6 +236,10 @@ const READ_ME = {
       </div>
 
       <div v-else-if="tab === 'players'" id="veo-analysis-panel-players" role="tabpanel" aria-labelledby="veo-analysis-tab-players">
+        <PlayerboardVeoAssignments
+          v-if="canManage && fixtureId && roster.length && matchPlayers.length"
+          :key="fixtureId" :fixture-id="fixtureId" :players="matchPlayers" :roster="roster" class="mb-4" @assigned="refresh"
+        />
         <template v-if="analysis.players.length">
           <PlayerboardVeoPanelFilters v-model:period="playerPeriod" :periods="analysis.periods" :own-label="ownLabel" :opponent-label="opponentLabel" :with-team="false" />
           <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
@@ -252,10 +264,10 @@ const READ_ME = {
                 </template>
               </PlayerboardVeoPlayerCard>
             </div>
-            <p v-else class="hidden rounded-2xl border border-dashed border-[#dfe0d9] p-4 text-sm text-[#6c756f] lg:block">Wähle einen Spieler, um seine Karte zu sehen.</p>
+            <p v-else class="hidden rounded-2xl border border-dashed border-input p-4 text-sm text-muted-foreground lg:block">Wähle einen Spieler, um seine Karte zu sehen.</p>
           </div>
         </template>
-        <p v-else class="text-sm text-[#6c756f]">Veo hat zu diesem Spiel keine Spielerwerte geliefert.</p>
+        <p v-else class="text-sm text-muted-foreground">Veo hat zu diesem Spiel keine Spielerwerte geliefert.</p>
       </div>
 
       <div v-else id="veo-analysis-panel-events" role="tabpanel" aria-labelledby="veo-analysis-tab-events">

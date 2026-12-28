@@ -117,7 +117,7 @@ describe('module registry', () => {
     expect(approverSocialPages).toEqual(['Beiträge', 'Auswertung'])
     expect(playerSocialPages).toEqual([])
     expect(teamManagerSocialSettings).toEqual(['Bildstil', 'Bildkomposition', 'Stilprofile', 'Textbausteine'])
-    expect(playerboardPages).toEqual(['Rangliste', 'Trainings', 'Spiele', 'Veo Analytics', 'Kader'])
+    expect(playerboardPages).toEqual(['Rangliste', 'Trainings', 'Alle Spiele', 'Saison-Auswertung', 'Kader'])
     expect(playerboardSettings).toEqual([])
   })
 })

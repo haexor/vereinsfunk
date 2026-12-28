@@ -48,6 +48,20 @@ export function filterToQuery(state: AnalyticsFilterState): Record<string, strin
   return query
 }
 
+const filterDay = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const dayOf = (date: string) => filterDay.format(new Date(`${date}T00:00:00Z`))
+
+/** Der Filter in Worten, fuer die zugeklappte Zeile; eine leere Auswahl laedt die letzten Spiele. */
+export function filterSummary(state: AnalyticsFilterState): { what: string; kinds: string } {
+  const count = state.fixtureIds.length
+  if (state.mode === 'selection' && count) return { what: `${count} ${count === 1 ? 'ausgewähltes Spiel' : 'ausgewählte Spiele'}`, kinds: '' }
+  const kinds = state.kinds.length ? state.kinds.map((kind) => KIND_LABELS[kind] ?? kind).join(', ') : 'alle Spielarten'
+  if (state.mode !== 'range') return { what: `Letzte ${state.last} Spiele`, kinds }
+  const { from, to } = state
+  const what = from && to ? `${dayOf(from)} – ${dayOf(to)}` : from ? `Ab ${dayOf(from)}` : to ? `Bis ${dayOf(to)}` : 'Alle Spiele'
+  return { what, kinds }
+}
+
 /** Filter fuer die API; eine Auswahl gilt allein. */
 export function seasonFilter(state: AnalyticsFilterState): VeoSeasonFilter {
   if (state.mode === 'selection' && state.fixtureIds.length) return { fixtureIds: state.fixtureIds }
