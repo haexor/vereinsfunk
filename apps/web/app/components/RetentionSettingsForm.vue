@@ -1,24 +1,38 @@
 <script setup lang="ts">
-defineProps<{
-  saving: boolean
-  error: string
-}>()
+defineProps<{ saving: boolean }>()
 const draft = defineModel<{ rawMediaDays: number; derivativeEnabled: boolean; derivativeDays: number; auditEventDays: number; consentEvidenceYears: number; statusEventDays: number }>('draft', { required: true })
 const emit = defineEmits<{ save: [] }>()
+
+const field = 'focus-ring mt-1 block min-h-11 w-full rounded-xl border border-border bg-card px-3 font-normal'
+const hint = 'mt-1 block font-normal text-muted-foreground'
 </script>
 
 <template>
-  <section class="card mb-6 p-6">
-    <h2 class="mb-1 font-display text-base font-bold">Aufbewahrungsfristen</h2>
-    <p class="mb-4 text-[11px] text-[#7b827d]">Diese Fristen setzt der Löschlauf durch — nicht der Vorsatz, sie einzuhalten.</p>
-    <div class="grid gap-4 sm:grid-cols-2">
-      <label><span class="mb-1 block text-xs font-semibold">Rohmedien (Tage)</span><input v-model.number="draft.rawMediaDays" type="number" min="7" max="730" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /><span class="mt-1 block text-[10px] text-[#9aa096]">7 bis 730 Tage.</span></label>
-      <label><span class="mb-1 block text-xs font-semibold">Audit-Ereignisse (Tage)</span><input v-model.number="draft.auditEventDays" type="number" min="365" max="3650" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /><span class="mt-1 block text-[10px] text-[#9aa096]">365 bis 3650 Tage. Ereignisse zu Einwilligungen und Widerrufen sind ausgenommen und folgen der Nachweisfrist rechts.</span></label>
-      <label><span class="mb-1 block text-xs font-semibold">Nachweisfrist für Einwilligungen (Jahre)</span><input v-model.number="draft.consentEvidenceYears" type="number" min="1" max="30" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /><span class="mt-1 block text-[10px] text-[#9aa096]">1 bis 30 Jahre, gerechnet ab Ende der Gültigkeit einer Einwilligung.</span></label>
-      <label><span class="mb-1 block text-xs font-semibold">Statushistorie für die Auswertung (Tage)</span><input v-model.number="draft.statusEventDays" type="number" min="90" max="3650" class="focus-ring w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /><span class="mt-1 block text-[10px] text-[#9aa096]">90 bis 3650 Tage. Erfasst, wann ein Beitrag welchen Status durchlaufen hat — Grundlage für Durchlaufzeiten in der Auswertung.</span></label>
-      <div><label class="flex items-center gap-2"><input v-model="draft.derivativeEnabled" type="checkbox" /> <span class="text-xs font-semibold">Abgeleitete Medien automatisch löschen</span></label><input v-if="draft.derivativeEnabled" v-model.number="draft.derivativeDays" type="number" min="30" max="3650" class="focus-ring mt-2 w-full rounded-lg border border-[#dfe0d9] p-2 text-sm" /><span class="mt-1 block text-[10px] text-[#9aa096]">Standardmäßig deaktiviert: Zuschnitte und Re-Encodes werden in veröffentlichten Beiträgen weiterverwendet und sollen nicht versehentlich verschwinden. Nur Rohmedien haben eine Pflichtfrist, weil sie die sensibleren Originale sind — ob abgeleitete Medien überhaupt automatisch gelöscht werden, ist eine bewusste Vereinsentscheidung (30 bis 3650 Tage, falls aktiviert).</span></div>
+  <form class="card grid gap-5 p-6" @submit.prevent="emit('save')">
+    <h2 class="font-display text-lg font-bold">Wie lange etwas bleibt</h2>
+    <label class="text-sm font-bold">Hochgeladene Fotos und Videos, in Tagen
+      <input v-model.number="draft.rawMediaDays" type="number" min="7" max="730" required :class="field" />
+      <span :class="hint">7 bis 730.</span>
+    </label>
+    <label class="text-sm font-bold">Nachweise zu Einwilligungen, in Jahren
+      <input v-model.number="draft.consentEvidenceYears" type="number" min="1" max="30" required :class="field" />
+      <span :class="hint">1 bis 30, gerechnet ab dem Ende der Einwilligung.</span>
+    </label>
+    <label class="text-sm font-bold">Änderungsprotokoll, in Tagen
+      <input v-model.number="draft.auditEventDays" type="number" min="365" max="3650" required :class="field" />
+      <span :class="hint">365 bis 3650. Einträge zu Einwilligungen folgen der Nachweisfrist.</span>
+    </label>
+    <label class="text-sm font-bold">Verlauf der Beiträge, in Tagen
+      <input v-model.number="draft.statusEventDays" type="number" min="90" max="3650" required :class="field" />
+      <span :class="hint">90 bis 3650. Braucht die Auswertung für Durchlaufzeiten.</span>
+    </label>
+    <div>
+      <label class="flex min-h-11 items-center gap-3 text-sm font-bold"><input v-model="draft.derivativeEnabled" type="checkbox" class="h-5 w-5" /> Auch zugeschnittene Fassungen löschen</label>
+      <span class="block text-sm text-muted-foreground">Veröffentlichte Beiträge verwenden sie weiter. Deshalb ist das aus, bis ihr es einschaltet.</span>
+      <label v-if="draft.derivativeEnabled" class="mt-3 block text-sm font-bold">Nach wie vielen Tagen
+        <input v-model.number="draft.derivativeDays" type="number" min="30" max="3650" required :class="field" />
+      </label>
     </div>
-    <p v-if="error" class="mt-3 text-xs text-amber-800">{{ error }}</p>
-    <button type="button" :disabled="saving" class="focus-ring mt-4 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60" @click="emit('save')">{{ saving ? 'Wird gespeichert …' : 'Speichern' }}</button>
-  </section>
+    <ShadcnButton type="submit" class="min-h-11 justify-self-start" :disabled="saving">Speichern</ShadcnButton>
+  </form>
 </template>

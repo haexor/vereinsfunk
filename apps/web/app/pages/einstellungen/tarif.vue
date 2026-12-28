@@ -39,6 +39,7 @@ const summary = ref<SubscriptionSummary | null>(null)
 const plans = ref<SubscriptionPlan[]>([])
 const storageBreakdown = ref<StorageUsageResponse | null>(null)
 const selectedPlanKey = ref('')
+const showPlans = ref(false)
 
 // Der eigene Tarif kann ein individueller sein, der in der Liste der waehlbaren fehlt.
 const ownModules = computed(() => {
@@ -70,6 +71,7 @@ const { reload, ready } = useScopedLoad(() => (canView.value ? organizationId.va
     plans.value = plansResponse
     storageBreakdown.value = storageResponse
     selectedPlanKey.value = summaryResponse.plan.key
+    showPlans.value = false
   } catch {
     if (isLatest()) errorMessage.value = 'Der Tarif konnte nicht geladen werden.'
   } finally {
@@ -77,6 +79,22 @@ const { reload, ready } = useScopedLoad(() => (canView.value ? organizationId.va
   }
 })
 await ready
+
+async function choosePlan(plan: SubscriptionPlan) {
+  if (!(await confirmAction({ title: `Zu „${plan.displayName}“ wechseln?`, description: `${formatPlanPrice(plan.monthlyPriceCents, plan.currency)} im Monat, mit den Modulen: ${moduleLabels(plan.includedModules)}.`, action: 'Wechseln' }))) return
+  selectedPlanKey.value = plan.key
+  await changePlan()
+}
+
+/** Was ein Tarif erlaubt, in einem Satz je Grenze. */
+const planLines = (plan: SubscriptionPlan) => [
+  `Module: ${moduleLabels(plan.includedModules)}`,
+  `Speicher: ${plan.storageBytes === null ? 'unbegrenzt' : formatBytes(plan.storageBytes)}`,
+  ...(['own_upload', 'ai_image', 'ai_video'] as const).map((origin) =>
+    `${MEDIA_ORIGIN_LABELS[origin]}${MEDIA_ORIGIN_AVAILABLE[origin] ? '' : ' (bald)'}: ${plan.contentLimits.find((limit) => limit.mediaOrigin === origin)?.maxPerMonth ?? 'unbegrenzt'} im Monat`),
+]
+
+const STORAGE_SOURCES = [['ownUploads', 'Eigene Beiträge'], ['renderedMedia', 'Gerenderte Medien'], ['brandAssets', 'Marke'], ['trainingPhotos', 'Trainingsfotos']] as const
 
 async function changePlan() {
   if (!canChangePlan.value || !organizationId.value || !summary.value || selectedPlanKey.value === summary.value.plan.key) return
@@ -98,96 +116,54 @@ async function changePlan() {
 
 <template>
   <div>
-    <PageHeader title="Tarif">
-      Speicher und Beitragskontingente eures Vereins, und was der jeweilige Tarif davon erlaubt.
-    </PageHeader>
+    <PageHeader title="Einstellungen">Euer Tarif und was ihr davon schon nutzt.</PageHeader>
 
-    <div v-if="loading" class="p-8 text-center text-xs text-[#7b827d]">Wird geladen …</div>
-    <p v-else-if="!canView" class="text-sm text-amber-800">Nur die Vereinsleitung kann den Tarif einsehen.</p>
-    <p v-else-if="errorMessage" class="text-sm text-amber-800">{{ errorMessage }}</p>
-    <template v-else-if="summary">
-      <section class="card mb-6 p-6">
-        <h2 class="mb-1 font-display text-base font-bold">{{ summary.plan.displayName }}</h2>
-        <p class="mb-4 text-sm text-[#727a75]">{{ formatPlanPrice(summary.plan.monthlyPriceCents, summary.plan.currency) }} / Monat</p>
-        <p v-if="moduleEntries" class="mb-4 text-sm"><span class="font-semibold">Module:</span> {{ ownModules }}</p>
-        <p v-if="summary.isStorageOverridden || summary.isStructureOverridden" class="mb-4 text-xs text-amber-800">
-          Für euren Verein gelten individuell angepasste Grenzen.
-        </p>
+    <p v-if="loading" class="card p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
+    <p v-else-if="!canView" class="card p-8 text-center text-sm text-muted-foreground">Den Tarif sieht nur die Vereinsleitung.</p>
+    <p v-else-if="errorMessage" role="alert" class="card p-5 text-sm text-destructive">{{ errorMessage }}</p>
+    <div v-else-if="summary" class="grid max-w-3xl gap-5">
+      <section class="card p-6" aria-labelledby="plan-heading">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="plan-heading" class="font-display text-lg font-bold">{{ summary.plan.displayName }}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">{{ formatPlanPrice(summary.plan.monthlyPriceCents, summary.plan.currency) }} im Monat<template v-if="moduleEntries">, mit: {{ ownModules }}</template></p>
+          </div>
+          <ShadcnButton variant="outline" class="min-h-11" :aria-expanded="showPlans" @click="showPlans = !showPlans">{{ showPlans ? 'Schließen' : canChangePlan ? 'Tarif wechseln' : 'Tarife vergleichen' }}</ShadcnButton>
+        </div>
+        <p v-if="summary.isStorageOverridden || summary.isStructureOverridden" class="mt-3 text-sm font-semibold text-warning">Für euren Verein gelten eigene Grenzen.</p>
+        <p v-if="actionError" role="alert" class="mt-3 text-sm text-destructive">{{ actionError }}</p>
+        <ul v-if="showPlans" class="mt-5 grid gap-3 sm:grid-cols-3">
+          <li v-for="plan in plans" :key="plan.key" class="flex flex-col gap-2 rounded-2xl border border-border p-4" :class="plan.key === summary.plan.key ? 'bg-muted' : ''">
+            <h3 class="font-bold">{{ plan.displayName }}</h3>
+            <p class="font-display text-lg font-bold">{{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}</p>
+            <ul class="flex-1 text-sm text-muted-foreground"><li v-for="line in planLines(plan)" :key="line">{{ line }}</li></ul>
+            <p v-if="plan.key === summary.plan.key" class="min-h-11 text-sm font-semibold">Euer Tarif</p>
+            <ShadcnButton v-else-if="canChangePlan" class="min-h-11" :disabled="saving" @click="choosePlan(plan)">Auswählen</ShadcnButton>
+          </li>
+        </ul>
+      </section>
 
+      <section class="card p-6" aria-labelledby="usage-heading">
+        <h2 id="usage-heading" class="font-display text-lg font-bold">Verbrauch</h2>
+        <p class="mb-4 mt-1 text-sm text-muted-foreground">Beiträge, KI-Bilder und KI-Videos zählen je Monat.</p>
         <div class="space-y-3">
           <UsageBar label="Speicher" :used="summary.usage.storageBytes" :max="summary.limits.storageBytes" :format-value="formatBytes" />
-          <UsageBar
-            v-for="quota in summary.contentQuotas"
-            :key="quota.mediaOrigin"
-            :label="`${MEDIA_ORIGIN_LABELS[quota.mediaOrigin]} · diesen Monat`"
-            :used="quota.used"
-            :max="quota.maxPerMonth"
-            :format-value="formatQuota"
-          />
+          <UsageBar v-for="quota in summary.contentQuotas" :key="quota.mediaOrigin" :label="MEDIA_ORIGIN_LABELS[quota.mediaOrigin]" :used="quota.used" :max="quota.maxPerMonth" :format-value="formatQuota" />
           <UsageBar label="Mannschaften" :used="summary.usage.teams" :max="summary.limits.maxTeams" :format-value="formatQuota" />
           <UsageBar label="Abteilungen" :used="summary.usage.departments" :max="summary.limits.maxDepartments" :format-value="formatQuota" />
         </div>
-
-        <p v-if="summary.contentQuotas.some((quota) => quota.mediaOrigin === 'ai_video' && quota.maxDurationSeconds !== null)" class="mt-3 text-xs text-[#727a75]">
+        <p v-if="summary.contentQuotas.some((quota) => quota.mediaOrigin === 'ai_video' && quota.maxDurationSeconds !== null)" class="mt-3 text-sm text-muted-foreground">
           KI-Videos bis {{ summary.contentQuotas.find((quota) => quota.mediaOrigin === 'ai_video')?.maxDurationSeconds }} Sekunden Länge.
         </p>
+        <details v-if="storageBreakdown" class="mt-4">
+          <summary class="focus-ring min-h-11 cursor-pointer text-sm font-semibold">Wofür der Speicher draufgeht</summary>
+          <dl class="mt-2 divide-y divide-border text-sm">
+            <div v-for="[key, label] in STORAGE_SOURCES" :key="key" class="flex justify-between gap-4 py-2"><dt>{{ label }}</dt><dd class="font-semibold">{{ formatBytes(storageBreakdown.breakdown[key]) }}</dd></div>
+          </dl>
+        </details>
       </section>
 
-      <section v-if="storageBreakdown" class="card mb-6 p-6">
-        <h2 class="mb-4 font-display text-base font-bold">Speicher nach Quelle</h2>
-        <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div><dt class="text-xs text-[#727a75]">Eigene Beiträge</dt><dd class="mt-1 font-display text-lg font-bold">{{ formatBytes(storageBreakdown.breakdown.ownUploads) }}</dd></div>
-          <div><dt class="text-xs text-[#727a75]">Gerenderte Medien</dt><dd class="mt-1 font-display text-lg font-bold">{{ formatBytes(storageBreakdown.breakdown.renderedMedia) }}</dd></div>
-          <div><dt class="text-xs text-[#727a75]">Vereinsmarke</dt><dd class="mt-1 font-display text-lg font-bold">{{ formatBytes(storageBreakdown.breakdown.brandAssets) }}</dd></div>
-          <div><dt class="text-xs text-[#727a75]">Trainingsfotos</dt><dd class="mt-1 font-display text-lg font-bold">{{ formatBytes(storageBreakdown.breakdown.trainingPhotos) }}</dd></div>
-        </dl>
-      </section>
-
-      <section v-if="canChangePlan" class="card mb-6 p-6">
-        <h2 class="mb-4 font-display text-base font-bold">Tarif wechseln</h2>
-        <form class="flex flex-wrap items-end gap-3" @submit.prevent="changePlan">
-          <label class="text-xs font-semibold text-[#5c655f]">Neuer Tarif
-            <Select v-model="selectedPlanKey">
-              <SelectTrigger class="mt-1 rounded-xl px-4 py-2.5 text-sm font-normal"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem v-for="plan in plans" :key="plan.key" :value="plan.key">{{ plan.displayName }} · {{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}</SelectItem>
-              </SelectContent>
-            </Select>
-          </label>
-          <button type="submit" :disabled="saving || selectedPlanKey === summary.plan.key" class="focus-ring rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white disabled:opacity-60">
-            Wechseln
-          </button>
-        </form>
-        <p v-if="actionError" class="mt-3 text-sm text-amber-800">{{ actionError }}</p>
-      </section>
-
-      <section class="card overflow-x-auto p-6">
-        <h2 class="mb-4 font-display text-base font-bold">Tarifvergleich</h2>
-        <table class="w-full min-w-[520px] text-left text-xs">
-          <thead>
-            <tr class="text-[#7b827d]">
-              <th class="pb-2 pr-4 font-semibold">Tarif</th>
-              <th class="pb-2 pr-4 font-semibold">Preis</th>
-              <th class="pb-2 pr-4 font-semibold">Module</th>
-              <th class="pb-2 pr-4 font-semibold">Speicher</th>
-              <th v-for="origin in (['own_upload', 'ai_image', 'ai_video'] as const)" :key="origin" class="pb-2 pr-4 font-semibold">
-                {{ MEDIA_ORIGIN_LABELS[origin] }}<span v-if="!MEDIA_ORIGIN_AVAILABLE[origin]" class="ml-1 font-normal text-[#9aa096]">(bald)</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="plan in plans" :key="plan.key" class="border-t border-[#e9ebe4]" :class="{ 'font-semibold': plan.key === summary.plan.key }">
-              <td class="py-2 pr-4">{{ plan.displayName }}</td>
-              <td class="py-2 pr-4">{{ formatPlanPrice(plan.monthlyPriceCents, plan.currency) }}</td>
-              <td class="py-2 pr-4">{{ moduleLabels(plan.includedModules) }}</td>
-              <td class="py-2 pr-4">{{ formatBytes(plan.storageBytes) }}</td>
-              <td v-for="origin in (['own_upload', 'ai_image', 'ai_video'] as const)" :key="origin" class="py-2 pr-4">
-                {{ plan.contentLimits.find((limit) => limit.mediaOrigin === origin)?.maxPerMonth ?? 'unbegrenzt' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
-    </template>
+      <p class="text-sm text-muted-foreground">Welche Abteilung welches Modul nutzt, steht auf ihrer Seite unter <NuxtLink to="/struktur" class="focus-ring font-semibold underline">Abteilungen</NuxtLink>.</p>
+    </div>
   </div>
 </template>

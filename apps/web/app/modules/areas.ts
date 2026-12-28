@@ -62,7 +62,7 @@ export const areaDefinitions: readonly AreaDefinition[] = [
       { label: 'Marke', pages: ['/marke'] },
       {
         label: 'Einstellungen',
-        pages: ['/einstellungen/tarif', '/einstellungen/datenquellen', '/einstellungen/recht', '/datenschutz/anfragen'],
+        pages: ['/einstellungen/tarif', '/einstellungen/datenquellen', '/einstellungen/impressum', '/einstellungen/datenschutz'],
       },
     ],
   },

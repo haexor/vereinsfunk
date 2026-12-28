@@ -6,7 +6,7 @@ const source = readFileSync(new URL('./LegalOrganizationProfileForm.vue', import
 describe('responsible person', () => {
   it('comes first, because the start page links here for it', () => {
     expect(source.indexOf('Verantwortliche Ansprechperson')).toBeGreaterThan(0)
-    expect(source.indexOf('Verantwortliche Ansprechperson')).toBeLessThan(source.indexOf('sm:grid-cols-2'))
+    expect(source.indexOf('Verantwortliche Ansprechperson')).toBeLessThan(source.indexOf('Name des Vereins'))
   })
 
   it('says that the task stays open without a person and offers the own name', () => {

@@ -7,11 +7,7 @@ const page = (path: string) => readFileSync(join(import.meta.dirname, path), 'ut
 // Ablaeufe ohne Seiten-Mount nur im Quelltext festzuhalten, dieselbe Bauart wie organizationSwitch.test.ts.
 describe('Formularzustand beim Bereichswechsel', () => {
   it('leert die gewaehlte Person beim Vereinswechsel', () => {
-    expect(page('datenschutz/anfragen.vue')).toContain("watch(organizationId, () => { createForm.directoryPersonId = '' })")
-  })
-
-  it('zieht die automatisch gefuellte Bezeichnung einer Betroffenenanfrage nach, eigene Eingaben nicht', () => {
-    expect(page('datenschutz/anfragen.vue')).toContain('(createForm.subjectLabel && createForm.subjectLabel !== autoFilledLabel)) return')
+    expect(page('einstellungen/datenschutz/anfragen/neu.vue')).toContain("watch(organizationId, () => { form.personId = NOT_LISTED })")
   })
 
   it('zeigt im Assistenten keine Uebersicht oder Meldung des vorigen Bereichs', () => {

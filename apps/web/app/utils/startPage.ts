@@ -59,7 +59,7 @@ export function setupTasks(
     ...(state.hasLogo || state.completedSteps.includes('branding') ? [] : [task('branding', 'Logo und Farben festlegen', '/marke')]),
     ...(state.hasResponsiblePerson || state.completedSteps.includes('responsible_person')
       ? []
-      : [task('responsible_person', 'Verantwortliche Ansprechperson bestätigen', '/einstellungen/recht')]),
+      : [task('responsible_person', 'Verantwortliche Ansprechperson bestätigen', '/einstellungen/impressum')]),
   ]
 }
 
