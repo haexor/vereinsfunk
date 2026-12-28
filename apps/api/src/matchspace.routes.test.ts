@@ -34,11 +34,11 @@ describe('Matchspace access token', () => {
   it('signs a ten minute token for the team in the format the service checks', async () => {
     const response = await access()
     expect(response.statusCode).toBe(200)
-    const body = response.json() as { token: string; expiresAt: string; baseUrl: string }
+    const body = response.json() as { token: string; expiresInSeconds: number; baseUrl: string }
     const [payload, signature] = body.token.split('.') as [string, string]
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { team: string; exp: number }
     expect(claims.team).toBe(TEAM_ID)
-    expect(claims.exp * 1000).toBe(Date.parse(body.expiresAt))
+    expect(body.expiresInSeconds).toBe(600)
     expect(claims.exp - Date.now() / 1000).toBeGreaterThan(590)
     expect(signature).toBe(createHmac('sha256', SECRET).update(payload).digest('base64url'))
     expect(body.baseUrl).toBe('https://matchspace.example')

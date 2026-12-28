@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { abortingWith, createMatchspaceFetch } from './matchspaceAccess'
 
-const access = (token: string, expiresAt: number) => ({ token, expiresAt: new Date(expiresAt).toISOString(), baseUrl: 'https://matchspace.example' })
+const access = (token: string) => ({ token, expiresInSeconds: 600, baseUrl: 'https://matchspace.example' })
 
 function setup() {
   let time = 0
   let issued = 0
-  const getAccess = vi.fn(async () => access(`t${++issued}`, time + 600_000))
+  const getAccess = vi.fn(async () => access(`t${++issued}`))
   const fetchFn = vi.fn<typeof fetch>(async () => new Response())
   const client = createMatchspaceFetch(getAccess, fetchFn, () => time)
   const sent = (call: number) => new Headers(fetchFn.mock.calls[call]![1]!.headers)
@@ -27,6 +27,18 @@ describe('createMatchspaceFetch', () => {
     pass(541_000)
     await client.fetch('c')
     expect(sent(2).get('Authorization')).toBe('Bearer t2')
+  })
+
+  it('counts the lifetime from receipt, whatever the clock of the device says', async () => {
+    const { client, getAccess, pass } = setup()
+    pass(-3_600_000)
+    await client.fetch('a')
+    pass(539_000)
+    await client.fetch('b')
+    expect(getAccess).toHaveBeenCalledTimes(1)
+    pass(2_000)
+    await client.fetch('c')
+    expect(getAccess).toHaveBeenCalledTimes(2)
   })
 
   it('asks again after a failed request for a token', async () => {
