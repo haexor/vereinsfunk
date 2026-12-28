@@ -4,9 +4,8 @@ import { PlayerboardPointEntrySchema, type PlayerboardCategory, type Playerboard
 import { playerboardErrorMessage } from '../utils/playerboardErrors'
 import { createPointSaveQueue, parsePointInput, pointKey, stepPoint, type PointKey, type PointSaveState } from '../utils/playerboardPoints'
 
-// Paket 052, PR 3: Punkteeingabe am Platzrand (Plan: >= 44 px Touchziele, 360 px Breite). Statt
-// der breiten Tabelle aus playerboard je Spieler eine Karte mit -/Wert/+ je Kategorie. Aenderungen
-// sammeln sich kurz und gehen gemeinsam an PUT .../points (alles oder nichts); scheitert das
+// Paket 052, PR 3: Punkteeingabe am Platzrand (Plan: >= 44 px Touchziele, 360 px Breite). Plan 063: oben eine
+// Kategorie waehlen, darunter je Spieler eine Zeile mit -/Wert/+. Aenderungen sammeln sich kurz und gehen gemeinsam an PUT .../points (alles oder nichts); scheitert das
 // Speichern, bleiben sie offen und lassen sich erneut senden.
 const props = defineProps<{
   trainingId: string
@@ -19,6 +18,10 @@ const props = defineProps<{
 }>()
 
 const api = useApiClient()
+// Die gewaehlte Kategorie; faellt sie weg, gilt die erste.
+const chosenId = ref('')
+const category = computed(() => props.categories.find((item) => item.id === chosenId.value) ?? props.categories[0] ?? null)
+const inputError = ref('')
 const values = reactive<Record<PointKey, number | null>>({})
 const drafts = reactive<Record<PointKey, string>>({})
 const invalid = reactive<Record<PointKey, boolean>>({})
@@ -50,6 +53,30 @@ const queue = createPointSaveQueue({
     saveError.value = state === 'error' ? playerboardErrorMessage(error, 'Die Werte konnten nicht gespeichert werden. Prüfe die Verbindung.') : ''
   },
 })
+
+const hasInvalid = computed(() => Object.values(invalid).some(Boolean))
+const INVALID_HINT = 'Korrigiere zuerst den markierten Wert.'
+
+// Ein ungueltiger Wert ist nirgends gespeichert; seine Kategorie bleibt deshalb sichtbar.
+function choose(id: string) {
+  if (hasInvalid.value) {
+    inputError.value = INVALID_HINT
+    return
+  }
+  chosenId.value = id
+}
+watch(hasInvalid, (value) => { if (!value) inputError.value = '' })
+
+/** Sendet alles Offene; false, wenn ein Wert ungueltig oder nicht gespeichert ist. */
+async function saveAll(): Promise<boolean> {
+  if (hasInvalid.value) {
+    inputError.value = INVALID_HINT
+    return false
+  }
+  await queue.flush()
+  return !queue.hasUnsaved()
+}
+defineExpose({ saveAll })
 
 function valueOf(playerId: string, categoryId: string): number | null {
   return values[pointKey(playerId, categoryId)] ?? null
@@ -89,10 +116,6 @@ function displayValue(player: PlayerboardPlayer, category: PlayerboardCategory):
   return value === null || value === undefined ? '' : String(value)
 }
 
-function totalOf(player: PlayerboardPlayer): number {
-  return props.categories.reduce((sum, category) => sum + (valueOf(player.id, category.id) ?? 0), 0)
-}
-
 function jersey(player: PlayerboardPlayer): string {
   return player.jerseyNumber === null ? '–' : String(player.jerseyNumber)
 }
@@ -121,48 +144,42 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section aria-labelledby="points-heading">
-    <div class="sticky top-16 z-10 -mx-1 mb-3 flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-xl bg-oat/95 px-1 py-2 backdrop-blur lg:top-0">
-      <h2 id="points-heading" class="font-display text-lg font-bold text-ink">Punkte</h2>
-      <p v-if="canEdit" class="flex items-center gap-1.5 text-xs font-semibold" role="status" aria-live="polite">
-        <template v-if="saveState === 'saving'"><LoaderCircle :size="14" class="animate-spin text-[#6c756f]" /><span class="text-[#6c756f]">Wird gespeichert …</span></template>
-        <template v-else-if="saveState === 'pending'"><span class="text-[#6c756f]">Änderungen werden gleich gespeichert</span></template>
-        <template v-else-if="saveState === 'saved'"><Check :size="14" class="text-forest" /><span class="text-forest">Alle Werte gespeichert</span></template>
-        <template v-else-if="saveState === 'error'">
-          <CloudOff :size="14" class="text-amber-700" /><span class="text-amber-800">{{ saveError }}</span>
-          <button type="button" class="focus-ring ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 text-amber-900" @click="queue.flush()">
-            <RotateCw :size="14" /> Erneut senden
-          </button>
-        </template>
-      </p>
-    </div>
-
-    <p v-if="categories.length === 0" class="card p-5 text-sm text-[#6c756f]">
-      Für diese Mannschaft gilt noch keine Kategorie. Lege unter „Kategorien“ eine an, zum Beispiel „Einsatz“ oder „Technik“.
+  <section aria-label="Punkte">
+    <p v-if="!category" class="card p-5 text-sm text-muted-foreground">
+      Für diese Mannschaft gilt noch keine Kategorie.
+      <template v-if="canEdit"> Lege unter „Einstellungen“ eine an, zum Beispiel „Einsatz“ oder „Technik“.</template>
     </p>
-    <p v-else-if="players.length === 0" class="card p-5 text-sm text-[#6c756f]">Im Kader steht noch kein aktiver Spieler.</p>
+    <p v-else-if="players.length === 0" class="card p-5 text-sm text-muted-foreground">Im Kader steht noch kein aktiver Spieler.</p>
 
-    <ul v-else class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      <li v-for="player in players" :key="player.id" class="card p-3 sm:p-4" :data-testid="`points-${player.id}`">
-        <div class="mb-2 flex items-center gap-2">
-          <span class="grid h-9 min-w-9 shrink-0 place-items-center rounded-lg bg-[#eef1ea] px-1 text-xs font-bold text-forest">{{ jersey(player) }}</span>
+    <template v-else>
+      <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Kategorie">
+        <button
+          v-for="item in categories"
+          :key="item.id"
+          type="button"
+          role="radio"
+          :aria-checked="category.id === item.id"
+          class="focus-ring min-h-11 rounded-xl border px-4 text-sm font-semibold text-ink"
+          :class="category.id === item.id ? 'border-primary bg-primary/10' : 'border-border bg-card'"
+          @click="choose(item.id)"
+        >
+          {{ item.name }}
+        </button>
+      </div>
+      <p v-if="canEdit" class="mt-2 text-xs text-muted-foreground">Werte von {{ category.valueMin }} bis {{ category.valueMax }}</p>
+      <p v-if="inputError" class="mt-1 text-sm font-semibold text-destructive" role="alert">{{ inputError }}</p>
+
+      <ul class="card mt-3 divide-y divide-border">
+        <li v-for="player in players" :key="player.id" class="flex items-center gap-2 px-3 py-2" :data-testid="`points-${player.id}`">
+          <span class="grid h-8 min-w-8 shrink-0 place-items-center rounded-full bg-muted px-1 text-xs font-bold text-ink">{{ jersey(player) }}</span>
           <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink"><PersonLink :person-id="player.directoryPersonId">{{ player.firstName }} {{ player.lastName }}</PersonLink></span>
-          <span v-if="missingConsent?.has(player.id)" class="text-amber-700" title="Keine Einwilligung für öffentliche Fotos">
+          <span v-if="missingConsent?.has(player.id)" class="shrink-0 text-warning" title="Keine Einwilligung für öffentliche Fotos">
             <CameraOff :size="16" aria-hidden="true" /><span class="sr-only">Keine Einwilligung für öffentliche Fotos</span>
-          </span>
-          <span class="shrink-0 rounded-full bg-[#e4f1e7] px-2 py-0.5 text-xs font-bold text-forest" :aria-label="`Summe ${totalOf(player)}`">Σ {{ totalOf(player) }}</span>
-        </div>
-
-        <div class="divide-y divide-[#ecece5]">
-        <div v-for="category in categories" :key="category.id" class="flex items-center gap-2 py-1.5">
-          <span class="min-w-0 flex-1">
-            <span class="block truncate text-[13px] font-medium text-ink">{{ category.name }}</span>
-            <span class="block text-[10px] text-[#9aa096]">{{ category.valueMin }}–{{ category.valueMax }}</span>
           </span>
           <template v-if="canEdit">
             <button
               type="button"
-              class="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#dfe0d9] bg-white text-ink active:bg-[#eef1ea] disabled:opacity-40"
+              class="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-ink active:bg-muted disabled:opacity-40"
               :disabled="valueOf(player.id, category.id) === category.valueMin"
               :aria-label="`${player.firstName} ${player.lastName}, ${category.name} verringern`"
               @click="step(player, category, -1)"
@@ -174,15 +191,16 @@ onBeforeUnmount(() => {
               type="text"
               inputmode="numeric"
               autocomplete="off"
+              placeholder="–"
               :aria-label="`${player.firstName} ${player.lastName}, ${category.name}`"
               :aria-invalid="invalid[pointKey(player.id, category.id)] === true"
-              class="focus-ring h-11 w-14 shrink-0 rounded-xl border bg-white text-center text-base font-bold text-ink"
-              :class="invalid[pointKey(player.id, category.id)] ? 'border-amber-500 bg-amber-50' : 'border-[#dfe0d9]'"
+              class="focus-ring h-11 w-12 shrink-0 rounded-xl border bg-transparent text-center text-xl font-bold text-ink"
+              :class="invalid[pointKey(player.id, category.id)] ? 'border-destructive' : 'border-transparent'"
               @input="onInput(player, category, ($event.target as HTMLInputElement).value)"
             />
             <button
               type="button"
-              class="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#dfe0d9] bg-white text-ink active:bg-[#eef1ea] disabled:opacity-40"
+              class="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-ink active:bg-muted disabled:opacity-40"
               :disabled="valueOf(player.id, category.id) === category.valueMax"
               :aria-label="`${player.firstName} ${player.lastName}, ${category.name} erhöhen`"
               @click="step(player, category, 1)"
@@ -190,10 +208,23 @@ onBeforeUnmount(() => {
               <Plus :size="18" />
             </button>
           </template>
-          <span v-else class="w-12 text-right text-sm font-bold text-ink">{{ valueOf(player.id, category.id) ?? '–' }}</span>
-        </div>
-        </div>
-      </li>
-    </ul>
+          <span v-else class="w-12 text-right text-xl font-bold text-ink">{{ valueOf(player.id, category.id) ?? '–' }}</span>
+        </li>
+      </ul>
+    </template>
+
+    <!-- Am Handy sitzt die Leiste ueber dem Hauptmenue. -->
+    <div v-if="canEdit" class="sticky bottom-[var(--menu-height,0px)] z-10 -mx-1 mt-3 space-y-2 bg-oat/95 px-1 py-3 backdrop-blur lg:bottom-0">
+      <p class="flex min-h-5 items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground" role="status" aria-live="polite">
+        <template v-if="saveState === 'saving'"><LoaderCircle :size="14" class="animate-spin" />Wird gespeichert …</template>
+        <template v-else-if="saveState === 'pending'">Änderungen werden gleich gespeichert</template>
+        <template v-else-if="saveState === 'saved'"><Check :size="14" class="text-success" />Alles gespeichert</template>
+        <template v-else-if="saveState === 'error'">
+          <CloudOff :size="14" class="text-destructive" /><span class="text-destructive">{{ saveError }}</span>
+          <ShadcnButton variant="outline" class="min-h-11" @click="queue.flush()"><RotateCw :size="14" /> Erneut senden</ShadcnButton>
+        </template>
+      </p>
+      <slot name="action" />
+    </div>
   </section>
 </template>

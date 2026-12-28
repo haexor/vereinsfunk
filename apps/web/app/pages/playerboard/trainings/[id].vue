@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircle2, Pencil, RotateCcw, Trash2 } from '@lucide/vue'
+import { RotateCcw, Trash2 } from '@lucide/vue'
 import {
   PlayerboardCategorySchema,
   PlayerboardPhotoConsentSchema,
@@ -107,7 +107,16 @@ async function saveHead() {
   if (saved) editing.value = false
 }
 
+const pointEntry = useTemplateRef<{ saveAll: () => Promise<boolean> }>('pointEntry')
+
 async function setStatus(status: 'draft' | 'saved') {
+  // Die Mannschaft soll nichts sehen, dem noch Werte fehlen.
+  if (status === 'saved') {
+    if (!(await pointEntry.value?.saveAll())) {
+      actionError.value = 'Noch nicht alle Werte sind gespeichert. Das Training bleibt ein Entwurf.'
+      return
+    }
+  }
   await patch({ status }, status === 'saved' ? 'Das Training konnte nicht abgeschlossen werden.' : 'Das Training konnte nicht geöffnet werden.')
 }
 
@@ -131,62 +140,63 @@ const formattedDate = computed(() => (detail.value ? dateFormat.format(new Date(
 <template>
   <div>
     <PageHeader :title="formattedDate || 'Training'" back-to="/playerboard/trainings" back-label="Alle Trainings">
-      <template v-if="detail?.training.title">{{ detail.training.title }}</template>
-      <template v-if="detail" #actions>
-        <span v-if="detail.training.status === 'draft'" class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Entwurf – nur für Trainer sichtbar</span>
-        <span v-else class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-forest">Abgeschlossen – für die Mannschaft sichtbar</span>
+      <template v-if="detail">
+        <template v-if="detail.training.title">{{ detail.training.title }} · </template>
+        {{ detail.training.status === 'draft' ? 'Entwurf, nur Trainer sehen ihn' : 'Freigegeben, die Mannschaft sieht es' }}
+      </template>
+      <template v-if="detail && canManage && !editing" #actions>
+        <ShadcnButton variant="outline" class="min-h-11" @click="startEdit">Bearbeiten</ShadcnButton>
       </template>
     </PageHeader>
 
-    <p v-if="loadError" class="card p-6 text-sm text-amber-800">{{ loadError }}</p>
+    <p v-if="loadError" class="card p-6 text-sm text-destructive">{{ loadError }}</p>
     <template v-else-if="detail">
       <div class="mb-6 space-y-4 empty:hidden">
-        <p v-if="detail.training.note && !editing" class="whitespace-pre-line rounded-xl bg-white/70 p-3 text-sm text-[#435047]">{{ detail.training.note }}</p>
+        <p v-if="detail.training.note && !editing" class="whitespace-pre-line rounded-xl bg-card p-3 text-sm text-ink">{{ detail.training.note }}</p>
 
-        <div v-if="canManage && !editing" class="flex flex-wrap gap-2">
-          <button v-if="detail.training.status === 'draft'" type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-white disabled:opacity-60" :disabled="saving" @click="setStatus('saved')">
-            <CheckCircle2 :size="15" /> Abschließen und für die Mannschaft freigeben
-          </button>
-          <button v-else type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#dfe0d9] bg-white px-4 text-xs font-semibold text-ink disabled:opacity-60" :disabled="saving" @click="setStatus('draft')">
-            <RotateCcw :size="15" /> Wieder als Entwurf
-          </button>
-          <button type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#dfe0d9] bg-white px-4 text-xs font-semibold text-ink" @click="startEdit">
-            <Pencil :size="15" /> Bearbeiten
-          </button>
-          <button type="button" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#dfe0d9] bg-white px-4 text-xs font-semibold text-[#8a4b3c] disabled:opacity-60" :disabled="saving" @click="remove">
-            <Trash2 :size="15" /> Löschen
-          </button>
-        </div>
-
-        <form v-if="editing" class="card mt-4 grid gap-3 p-4" @submit.prevent="saveHead">
-          <label class="grid gap-1.5 text-xs font-semibold text-[#5b625d]">
+        <form v-if="editing" class="card grid gap-3 p-4" @submit.prevent="saveHead">
+          <label class="grid gap-1.5 text-xs font-semibold text-muted-foreground">
             Datum
-            <input v-model="form.trainingDate" type="date" required :max="today" class="focus-ring h-11 rounded-xl border border-[#dfe0d9] px-3 text-sm text-ink" />
+            <input v-model="form.trainingDate" type="date" required :max="today" class="focus-ring h-11 rounded-xl border border-border bg-card px-3 text-sm text-ink" />
           </label>
-          <label class="grid gap-1.5 text-xs font-semibold text-[#5b625d]">
+          <label class="grid gap-1.5 text-xs font-semibold text-muted-foreground">
             Titel
-            <input v-model="form.title" maxlength="120" class="focus-ring h-11 rounded-xl border border-[#dfe0d9] px-3 text-sm text-ink" />
+            <input v-model="form.title" maxlength="120" class="focus-ring h-11 rounded-xl border border-border bg-card px-3 text-sm text-ink" />
           </label>
-          <label class="grid gap-1.5 text-xs font-semibold text-[#5b625d]">
+          <label class="grid gap-1.5 text-xs font-semibold text-muted-foreground">
             Notiz
-            <textarea v-model="form.note" maxlength="2000" rows="3" class="focus-ring rounded-xl border border-[#dfe0d9] p-3 text-sm text-ink" />
+            <textarea v-model="form.note" maxlength="2000" rows="3" class="focus-ring rounded-xl border border-border bg-card p-3 text-sm text-ink" />
           </label>
+          <p v-if="actionError" class="text-sm font-semibold text-destructive" role="alert">{{ actionError }}</p>
           <div class="flex flex-wrap gap-2">
-            <button type="submit" class="focus-ring min-h-11 rounded-xl bg-primary px-5 text-xs font-bold text-white disabled:opacity-60" :disabled="saving">Speichern</button>
-            <button type="button" class="focus-ring min-h-11 rounded-xl border border-[#dfe0d9] px-5 text-xs font-semibold text-ink" @click="editing = false">Abbrechen</button>
+            <ShadcnButton type="submit" class="min-h-11" :disabled="saving">Speichern</ShadcnButton>
+            <ShadcnButton type="button" variant="outline" class="min-h-11" @click="editing = false">Abbrechen</ShadcnButton>
+            <ShadcnButton type="button" v-if="detail.training.status === 'saved'" variant="outline" class="min-h-11" :disabled="saving" @click="setStatus('draft')">
+              <RotateCcw :size="15" /> Wieder als Entwurf
+            </ShadcnButton>
+            <ShadcnButton type="button" variant="ghost" class="ml-auto min-h-11 text-destructive" :disabled="saving" @click="remove">
+              <Trash2 :size="15" /> Löschen
+            </ShadcnButton>
           </div>
         </form>
-        <p v-if="actionError" class="mt-3 text-sm font-semibold text-amber-800" role="alert">{{ actionError }}</p>
       </div>
 
       <PlayerboardPointEntry
+        ref="pointEntry"
         :training-id="detail.training.id"
         :players="activePlayers"
         :categories="effectiveCategories"
         :entries="detail.entries"
         :can-edit="canManage"
         :missing-consent="missingConsent"
-      />
+      >
+        <template #action>
+          <p v-if="actionError && !editing" class="text-center text-sm font-semibold text-destructive" role="alert">{{ actionError }}</p>
+          <ShadcnButton v-if="detail.training.status === 'draft'" class="min-h-11 w-full" :disabled="saving" @click="setStatus('saved')">
+            Für die Mannschaft freigeben
+          </ShadcnButton>
+        </template>
+      </PlayerboardPointEntry>
 
       <!-- Foto-Reviews muessen auch bereits zugeordnete, inzwischen inaktive Personen erneut
            anbieten koennen; sonst wuerde ein erneutes Speichern ihre Zuordnung entfernen. -->

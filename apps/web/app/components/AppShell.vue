@@ -28,7 +28,7 @@ provide(shellAreasKey, computed(() => props.areas))
     which differs from the first client render and causes Vue hydration mismatches.
   -->
   <ClientOnly>
-    <div class="min-h-screen bg-oat lg:flex lg:h-screen lg:overflow-hidden" :class="{ 'pb-16 lg:pb-0': areas.length > 1 }">
+    <div class="min-h-screen bg-oat lg:flex lg:h-screen lg:overflow-hidden" :class="{ 'pb-16 lg:pb-0 [--menu-height:4rem]': areas.length > 1 }">
       <!-- Hauptleiste: links, auf dem Telefon unten. Mit nur einem Bereich gibt es dort nichts zu wechseln. -->
       <div
         class="fixed inset-x-0 bottom-0 z-30 h-16 border-t border-border bg-card text-ink lg:static lg:border-t-0 lg:flex lg:h-screen lg:w-28 lg:shrink-0 lg:flex-col lg:overflow-y-auto"
