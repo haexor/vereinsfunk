@@ -56,3 +56,10 @@ Jedes Paket ist ein eigener PR mit Tests, Typecheck, Lint, Build, Browserdurchla
 - Damit ist die offene Frage aus den Risiken beantwortet: Spieler wählen oben ihre Mannschaft wie bisher.
 - Ein geöffnetes Training stellt oben seine Mannschaft ein; wer dann wechselt, landet in der Trainingsliste.
 - Bis Paket 4 zeigen Kategorien und Einstellungen nur die Ebenen bis zur oben gewählten.
+
+## Umsetzung Paket 2: Abweichungen
+
+- Der Kader zeigt „hat ein Konto“ oder „noch kein Konto“. „Einladung offen“ aus dem Entwurf kennt die Schnittstelle nicht.
+- Unter den Kategorien steht für Trainer der Wertebereich, weil Werte auch getippt werden können.
+- Die Summe je Spieler und Training entfällt wie im Entwurf; Summen zeigt die Rangliste.
+- „Löschen“ und „Wieder als Entwurf“ eines Trainings stehen unter „Bearbeiten“.
