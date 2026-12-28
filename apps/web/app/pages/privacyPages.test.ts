@@ -40,3 +40,13 @@ describe('Meldungen nach einem Vereinswechsel', () => {
     expect(read('./einstellungen/datenschutz/verarbeitungen.vue')).toContain('} catch {\n    if (organizationId.value !== id) return')
   })
 })
+
+describe('Getippte Eingaben', () => {
+  it('schliesst nur das Formular der gespeicherten Verarbeitung', () => {
+    expect(read('./einstellungen/datenschutz/verarbeitungen.vue')).toContain("if (editing.value === (method === 'POST' ? 'new' : saved.id)) editing.value = null")
+  })
+
+  it('behaelt eine noch nicht gespeicherte Verlaengerung bei anderen Aenderungen', () => {
+    expect(read('./einstellungen/datenschutz/anfragen/[id].vue')).toContain('if (body.extendedUntil === undefined && unsavedExtension) Object.assign(extend, draft)')
+  })
+})

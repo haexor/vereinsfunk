@@ -40,7 +40,7 @@ async function send(path: string, method: 'POST' | 'PATCH', body: unknown) {
     const saved = await api.request(path, { method, body: body as Record<string, unknown> }, ProcessingRecordSchema)
     if (organizationId.value !== id) return
     records.value = method === 'POST' ? [...records.value, saved] : records.value.map((item) => (item.id === saved.id ? saved : item))
-    editing.value = null
+    if (editing.value === (method === 'POST' ? 'new' : saved.id)) editing.value = null
   } catch {
     if (organizationId.value !== id) return
     errorMessage.value = 'Das konnte nicht gespeichert werden.'

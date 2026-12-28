@@ -81,7 +81,10 @@ async function run(action: (current: DataSubjectRequest, isCurrent: () => boolea
 const update = (body: UpdateDataSubjectRequestRequest, done: string) => run(async (current, isCurrent) => {
   const updated = await api.request(`/v1/data-subject-requests/${current.id}`, { method: 'PATCH', body: withDraftNote(body, note.value, current.resolutionNote) }, DataSubjectRequestSchema)
   if (!isCurrent()) return
+  const draft = { ...extend }
+  const unsavedExtension = draft.until !== (current.extendedUntil ?? '') || draft.reason !== (current.extensionReason ?? '')
   show(updated)
+  if (body.extendedUntil === undefined && unsavedExtension) Object.assign(extend, draft)
   message.value = done
 }, 'Die Änderung konnte nicht gespeichert werden.')
 
