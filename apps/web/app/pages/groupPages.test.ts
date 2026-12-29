@@ -21,6 +21,12 @@ describe('Abteilungen', () => {
     expect(overview).toContain('canAddTeam(')
   })
 
+  // Ohne diesen Weg liesse sich die Marke einer Abteilung nur ueber die Gruppenwahl oben finden.
+  it('fuehrt von der Seite einer Gruppe zu ihrer Marke', () => {
+    expect(page).toContain("withScope('/marke', target)")
+    expect(page).toContain("useCan('brand.manage'")
+  })
+
   it('fragt vor dem Loeschen und bleibt bei einem Fehler auf der Seite', () => {
     const remove = page.slice(page.indexOf('async function remove('))
     expect(remove.indexOf('if (!(await confirmAction(')).toBeLessThan(remove.indexOf("method: 'DELETE'"))
