@@ -91,8 +91,8 @@ Schlüssel nicht zusammen, schlägt der Lauf in Hatchet fehl.
 1. In Meta for Developers eine Vereinsfunk-App anlegen und die beiden exakten Callback-URLs
    registrieren:
 
-   - `https://vereinsfunk-api.haex.space/v1/channels/connect/instagram/callback`
-   - `https://vereinsfunk-api.haex.space/v1/channels/connect/facebook/callback`
+   - `https://api.playerboard.de/v1/channels/connect/instagram/callback`
+   - `https://api.playerboard.de/v1/channels/connect/facebook/callback`
 
 2. In `inventory/haex.space.yml` setzen:
 
@@ -100,7 +100,7 @@ Schlüssel nicht zusammen, schlägt der Lauf in Hatchet fehl.
    vereinsfunk:
      publishing:
        mode: live
-       providers: meta
+       provider: meta
    ```
 
 3. Rolle ausrollen, API-Gesundheit prüfen und unter **Plattform-Administration → Einstellungen →
@@ -119,5 +119,5 @@ Twitter/X und LinkedIn nutzen dieselbe Laufzeitkonfiguration wie Meta -- Client-
 werden ebenfalls unter **Plattform-Administration → Einstellungen → Social-Media-Provider**
 hinterlegt, nicht per Deployment injiziert. Aktuell sind echte Twitter/X- und LinkedIn-Adapter
 nicht implementiert; `PUBLISHING_MODE=live` verweigert diese Provider daher beim Start. Ein
-`providers: meta,twitter,linkedin`-Eintrag für diese beiden darf erst mit einem getesteten
+`provider: meta,twitter,linkedin`-Eintrag für diese beiden darf erst mit einem getesteten
 Adapter-Release aktiviert werden.
