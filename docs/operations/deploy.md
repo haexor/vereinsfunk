@@ -4,6 +4,22 @@ Plan 036: `apps/api` und `apps/worker` wenden `supabase/migrations` seit diesem 
 bei jedem eigenen Prozessstart -- nicht mehr manuell per `supabase db push` von einem
 Entwicklerrechner aus.
 
+## Produktion (haex.space)
+
+| Dienst | Adresse bzw. Container |
+| --- | --- |
+| Web | `https://playerboard.de` (`vereinsfunk-web`) |
+| API | `https://api.playerboard.de` (`vereinsfunk-api`) |
+| Worker | `vereinsfunk-worker` |
+| Supabase, selbst gehostet | `https://sb.playerboard.de` (`vereinsfunk-supabase-*`) |
+
+Konfiguration: `~/Projekte/ansible` (separates Repository), Rollen `vereinsfunk-supabase` und
+`vereinsfunk`, `inventory/haex.space.yml`.
+
+**Vor jedem Playbook-Lauf** das Ansible-Repository aktualisieren (`git pull --ff-only`). Ein Lauf
+von einem veralteten Stand kann abgebaute Dienste wieder starten, die dann dieselbe Domain
+beanspruchen wie Vereinsfunk.
+
 ## Warum am Prozessstart, nicht in Ansible
 
 `.github/workflows/images.yml` baut bei jedem Merge auf `main` neue Images. Watchtower auf
@@ -38,37 +54,32 @@ erneut nach `main` mergen -- **nicht** den Boot-Hook umgehen oder den Container 
 
 ## DATABASE_URL
 
-Direkte Postgres-Verbindung (nicht die PostgREST-URL aus `SUPABASE_URL`), mit vollen
+Direkte Postgres-Verbindung (nicht die PostgREST-URL aus `SUPABASE_URL`), mit
 Schema-Änderungsrechten -- das einzige Credential in diesem Projekt, das nicht über
 `service_role`/PostgREST läuft. Lokal: `supabase status` zeigt den Wert (siehe `.env.example`).
-Produktiv: Supabase Dashboard → Project Settings → Database → Connection string →
-**Session pooler** (Port 5432), nicht "Transaction pooler" (6543, für DDL/Advisory-Locks
-ungeeignet) -- die direkte Verbindung (`db.<ref>.supabase.co`) braucht IPv6 und ist von
-IPv4-only-Umgebungen aus nicht erreichbar.
 
-Verwaltet in `~/Projekte/ansible` (separates Repository), Rolle `vereinsfunk`,
-`secrets/<host>.yml` unter `vereinsfunk.database_url` -- siehe dortige
-`roles/vereinsfunk/defaults/main.yml` für den bisherigen manuellen Weg, den dieser Plan ablöst.
+Produktiv verbinden sich API und Worker als `postgres` über das interne Netz mit
+`vereinsfunk-supabase-db:5432`. Die Rolle `vereinsfunk` baut die URL aus
+`vereinsfunk_supabase.postgres_password` in `secrets/<host>.yml`. Nur Hosts ohne
+`vereinsfunk.supabase.internal_network` verwenden stattdessen `vereinsfunk.supabase_db_url`.
 
-## Bei Kompromittierungsverdacht: `DATABASE_URL` rotieren
+## Bei Kompromittierungsverdacht: Datenbankpasswort rotieren
 
 Anders als `SUPABASE_SERVICE_ROLE_KEY` (PostgREST/RLS-Bypass) ist `DATABASE_URL` eine echte
-Postgres-Rolle mit vollem Schema-Schreibzugriff -- der größte Blast-Radius eines einzelnen
+Postgres-Rolle mit Schema-Schreibzugriff -- der größte Blast-Radius eines einzelnen
 Credentials in diesem Projekt (Entscheidung 3,
-`plans/036-migrationen-beim-container-start-automatisieren.md`). Bei Verdacht auf
-Kompromittierung von `vereinsfunk-api` oder `vereinsfunk-worker`:
+`plans/036-migrationen-beim-container-start-automatisieren.md`).
 
-1. Supabase Dashboard -> Project Settings -> Database -> **Reset database password**. Invalidiert
-   sofort jede bestehende Direktverbindung mit dem alten Passwort (Session-Pooler eingeschlossen);
-   `SUPABASE_SERVICE_ROLE_KEY`/PostgREST bleiben davon unberührt, das ist ein separates Credential.
-2. Neues Passwort in `~/Projekte/ansible`, `secrets/<host>.yml` unter
-   `vereinsfunk.supabase_db_url` eintragen.
-3. Playbook erneut gegen den betroffenen Host laufen lassen -- das rendert `DATABASE_URL` neu und
-   startet `vereinsfunk-api`/`-worker` dabei automatisch neu (`recreate: always` im Docker-Pfad,
-   `state: restarted` im Quadlet-Pfad), kein manueller Zusatzschritt nötig.
+Die Dienste der selbst gehosteten Supabase teilen sich dieses Passwort. Ein neuer Wert in den
+Secrets allein ändert es in der bestehenden Datenbank nicht. Dieser Ablauf ist nicht erprobt:
+
+1. In der Datenbank für jede Rolle aus
+   `roles/vereinsfunk-supabase/files/db/roles.sql` (Ansible-Repository) das neue Passwort mit
+   `ALTER USER ... WITH PASSWORD` setzen.
+2. `vereinsfunk_supabase.postgres_password` in `secrets/<host>.yml` eintragen.
+3. Das Playbook mit den Rollen `vereinsfunk-supabase` und `vereinsfunk` ausführen.
 4. `docker logs vereinsfunk-api`/`-worker` prüfen: "applying pending database migrations" ->
-   "database migrations applied" bestätigt, dass der Boot-Hook mit dem neuen Credential
-   durchläuft.
+   "database migrations applied" bestätigt die Verbindung mit dem neuen Passwort.
 
 ## Client-IP hinter Traefik: `TRUST_PROXY_HOPS`
 
@@ -84,40 +95,6 @@ vorangestellte Einträge zählen nicht. Steht ein weiterer Proxy davor (z. B. ei
 diesen Hop erhöhen. Lokal und in Tests bleibt der Standard `0` (Header wird ignoriert), denn ohne
 vorgeschalteten Proxy könnte sonst jeder Client seine Adresse frei wählen.
 
-## Meta OAuth aktivieren
+## Meta aktivieren
 
-Die Verbindung von Instagram-Professional-Konten und Facebook-Seiten wird von der
-API über eine zentrale Meta-App hergestellt, nicht durch Zugangsdaten eines Vereins.
-Die Ansible-Rolle `vereinsfunk` reicht die App-Zugangsdaten nur an den API-Container
-weiter; weder Nuxt noch der Worker erhalten sie.
-
-1. In `~/Projekte/ansible/secrets/haex.space.yml` unter `secrets.vereinsfunk`
-   `meta_app_id` und `meta_app_secret` aus *Meta for Developers → App settings →
-   Basic* eintragen. Diese Datei ist ein Secret-Store und darf nicht ins App-Repository.
-2. In `inventory/haex.space.yml` diese Werte setzen. Die Rolle erzeugt daraus beide
-   API-Variablen und reicht sie zusammen mit `META_APP_ID`, `META_APP_SECRET` und
-   `META_GRAPH_VERSION` ausschließlich an den API-Container weiter:
-
-   ```yaml
-   domain_name: haex.space
-   vereinsfunk:
-     api:
-       sub_domain_name: vereinsfunk-api
-     publishing:
-       provider: meta
-       meta_graph_version: v21.0
-   ```
-
-   Das ergibt `META_OAUTH_REDIRECT_URL=https://vereinsfunk-api.haex.space` und
-   `API_PUBLIC_BASE_URL=https://vereinsfunk-api.haex.space`. `META_GRAPH_VERSION`
-   kann weggelassen werden; die API verwendet dann `v21.0` als Standard.
-3. In der Meta-App beide **Valid OAuth Redirect URIs** eintragen:
-   `https://vereinsfunk-api.haex.space/v1/channels/connect/instagram/callback`
-   und
-   `https://vereinsfunk-api.haex.space/v1/channels/connect/facebook/callback`.
-4. Die Rolle ausrollen:
-   `ansible-playbook -i inventory/haex.space.yml haex.space.play.yml --tags vereinsfunk`.
-
-Die API startet fail-closed, falls bei `PUBLISHING_PROVIDER=meta` eine dieser
-Pflichtangaben fehlt. Der Meta-App-Secret gehört ausschließlich in den Secret-Store,
-nie in `.env.example`, Inventories oder Browser-Konfiguration.
+Siehe [publishing.md](publishing.md#meta-aktivieren).
