@@ -113,7 +113,7 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
   const variables = computed(() => brandVariables(colors.value))
   useHead({
     htmlAttrs: { style: variables },
-    link: [{ rel: 'icon', href: activeLogoUrl }],
+    link: [{ rel: 'icon', href: computed(() => activeLogoUrl.value ?? '/favicon.svg') }],
   })
   if (!import.meta.server) {
     watch(variables, (values) => {
