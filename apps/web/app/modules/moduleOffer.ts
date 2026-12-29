@@ -3,10 +3,16 @@ import type { ModuleAvailability } from './registry'
 
 // Plan 059, PR 5: was eine Person ueber ein Modul erfaehrt, das hier nicht laeuft -- ohne Netz und ohne Vue.
 
+/** Module ohne eingerichteten Dienst: nirgends zeigen und nirgends anbieten. */
+export function unavailableModules(entries: readonly ScopeModules[] | null): AppModule[] {
+  return entries?.flatMap((entry) => entry.unavailable ?? []) ?? []
+}
+
 /** Module, die der Tarif des Vereins nicht enthaelt; leer, solange die Modulliste unbekannt ist. */
 export function modulesOutsidePlan(entries: readonly ScopeModules[] | null): AppModule[] {
   const organization = entries?.find((entry) => entry.scope === 'organization')
-  return organization?.modules.filter((state) => state.blockedBy === 'plan').map((state) => state.module) ?? []
+  const unavailable = unavailableModules(entries)
+  return organization?.modules.filter((state) => state.blockedBy === 'plan' && !unavailable.includes(state.module)).map((state) => state.module) ?? []
 }
 
 export type ModuleOffer =

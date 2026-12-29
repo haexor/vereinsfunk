@@ -107,7 +107,7 @@ export function groupErrorMessage(error: unknown, fallback: string): string {
 
 /** Die Module einer Gruppe: an oder aus, hier schaltbar, und sonst warum nicht. */
 export function moduleRows(entry: ScopeModules) {
-  return appModuleOrder.map((module) => {
+  return appModuleOrder.filter((module) => !entry.unavailable?.includes(module)).map((module) => {
     const state = moduleToggleState(entry, module)
     const blockedBy = entry.modules.find((item) => item.module === module)?.blockedBy ?? null
     return {

@@ -11,7 +11,7 @@ import {
   type SubscriptionSummary,
 } from '@vereinsfunk/contracts'
 import { appModuleOrder, appModuleRegistry } from '../../modules/registry'
-import { modulesOutsidePlan } from '../../modules/moduleOffer'
+import { modulesOutsidePlan, unavailableModules } from '../../modules/moduleOffer'
 import { ApiRequestError } from '../../utils/apiClient'
 import { formatPlanPrice, MEDIA_ORIGIN_LABELS } from '../../utils/planLimits'
 
@@ -43,7 +43,7 @@ const showPlans = ref(false)
 
 // Der eigene Tarif kann ein individueller sein, der in der Liste der waehlbaren fehlt.
 const ownModules = computed(() => {
-  const missing = modulesOutsidePlan(moduleEntries.value)
+  const missing = [...modulesOutsidePlan(moduleEntries.value), ...unavailableModules(moduleEntries.value)]
   return moduleLabels(appModuleOrder.filter((module) => !missing.includes(module)))
 })
 

@@ -79,7 +79,7 @@ Nach dem Entwurf unverändert.
 **Wiederverwendet**: Layout `default`, `PageHeader`, `ListRow`, `EmptyState`, `ShadcnButton`, `ShadcnSlider`, `Select*`,
 `ShadcnSwitch`, Symbole aus `@lucide/vue`
 
-**Erweitert**: Mannschaftswahl (`PlayerboardTeamEmpty`) wird zur gemeinsamen Komponente `ModuleTeamChoice`
+**Erweitert**: Mannschaftswahl (bisher nur im PlayerBoard) wird zur gemeinsamen Komponente `ModuleTeamChoice`
 
 **Neu**: `MatchStage` (3D-Fläche mit Leiste: Abspielen, Zeitleiste, Tempo, Kamera, Spieler, Schalter, Vollbild). Nichts
 Vorhandenes zeigt eine 3D-Fläche. Zeile in `DESIGN.md`, Abschnitt 4.

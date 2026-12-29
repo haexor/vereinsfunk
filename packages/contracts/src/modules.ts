@@ -34,6 +34,9 @@ export const ScopeModulesSchema = z.object({
   own: ModuleSelectionSchema,
   modules: z.array(ModuleStateSchema),
   canEdit: z.boolean(),
+  // specs/007: Module, deren Dienst auf diesem Server nicht eingerichtet ist. Die Oberflaeche zeigt
+  // sie nirgends; die Auswahl der Ebenen bleibt davon unberuehrt.
+  unavailable: z.array(AppModuleSchema).optional(),
 })
 
 export const UpdateScopeModulesRequestSchema = z.object({

@@ -8,6 +8,7 @@ import {
 } from '@vereinsfunk/authorization'
 import type { AppModule, ModuleBlockSource, ScopeLevel, ScopeModules } from '@vereinsfunk/contracts'
 import type { Component } from 'vue'
+import { unavailableModules } from './moduleOffer'
 
 // Paket 051, PR 3: die Oberflaeche als Rahmen. Jedes Modul bringt seine Navigation und seine
 // Routen mit; die Shell zeigt nur, was im aktiven Arbeitsbereich wirksam ist. Gespiegelt zu
@@ -252,7 +253,7 @@ export function moduleAvailability(
   module: AppModule,
 ): { state: ModuleAvailability; explanation: ScopeModules | null } {
   const permitted = anchors.filter((anchor) => hasModulePermission(anchor.roles, module))
-  if (permitted.length === 0) return { state: 'no_access', explanation: null }
+  if (permitted.length === 0 || unavailableModules(entries).includes(module)) return { state: 'no_access', explanation: null }
   if (permitted.some((anchor) => moduleActiveAt(entries, anchor, module)))
     return { state: 'visible', explanation: null }
   const first = permitted[0]!
