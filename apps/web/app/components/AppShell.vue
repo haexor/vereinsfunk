@@ -35,12 +35,12 @@ provide(shellAreasKey, computed(() => props.areas))
         :class="[surfaceClass, { 'hidden lg:flex': areas.length < 2 }]"
       >
         <div v-if="$slots.logo" class="hidden justify-center pt-4 lg:flex"><slot name="logo" /></div>
-        <nav aria-label="Bereiche" class="flex h-full gap-1 p-1.5 lg:h-auto lg:flex-col lg:gap-2 lg:p-2 lg:pt-5">
+        <nav aria-label="Bereiche" class="flex h-full gap-0.5 p-1 lg:h-auto lg:flex-col lg:gap-2 lg:p-2 lg:pt-5">
           <NuxtLink
             v-for="area in areas"
             :key="area.key"
             :to="area.to"
-            class="focus-ring flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 text-xs font-semibold transition lg:min-h-16 lg:flex-none lg:gap-1"
+            class="focus-ring flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border text-[11px] font-semibold transition lg:px-1 lg:text-xs lg:min-h-16 lg:flex-none lg:gap-1"
             :class="area.key === activeArea?.key ? 'border-current/30 bg-brand text-on-brand lg:bg-brand-accent lg:text-on-brand-accent' : 'border-transparent hover:bg-current/10'"
             :aria-current="area.key === activeArea?.key ? 'true' : undefined"
           >
@@ -48,7 +48,7 @@ provide(shellAreasKey, computed(() => props.areas))
               <component :is="area.icon" :size="21" />
               <LockKeyhole v-if="area.locked" :size="13" :stroke-width="2.5" class="absolute -right-3.5 -top-1.5" aria-hidden="true" />
             </span>
-            <span class="max-w-full truncate">{{ area.label }}<span v-if="area.locked" class="sr-only">, nicht im Tarif</span></span>
+            <span class="max-w-full text-center leading-tight">{{ area.label }}<span v-if="area.locked" class="sr-only">, nicht im Tarif</span></span>
           </NuxtLink>
         </nav>
       </div>

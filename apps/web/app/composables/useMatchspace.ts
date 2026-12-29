@@ -5,6 +5,7 @@ import {
   type MatchspaceGame,
   type MatchspaceGameSummary,
 } from '@vereinsfunk/contracts'
+import { ApiRequestError } from '../utils/apiClient'
 import { createMatchspaceFetch } from '../utils/matchspaceAccess'
 
 // specs/007: Spiele und Dateien kommen direkt vom Matchspace-Dienst; die API stellt nur die Marke aus.
@@ -18,7 +19,7 @@ export function useMatchspace() {
 
     async function get(path: string): Promise<unknown> {
       const response = await client.fetch(`${baseUrl}${path}`)
-      if (!response.ok) throw new Error(`matchspace ${path}: ${response.status}`)
+      if (!response.ok) throw new ApiRequestError(response.status === 404 ? 'matchspace_missing' : 'matchspace_error', response.status)
       return response.json()
     }
 

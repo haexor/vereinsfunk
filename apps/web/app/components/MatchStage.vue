@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PhotorealMode, PhotorealScene, PhotorealState, Viewer } from '@matchspace/viewer'
-import { Maximize, Pause, Play } from '@lucide/vue'
+import { Maximize, Minimize, Pause, Play } from '@lucide/vue'
 import { abortingWith } from '../utils/matchspaceAccess'
 import { playerLabels } from '../utils/matchspaceText'
 
@@ -16,7 +16,6 @@ const MODES: { value: PhotorealMode; label: string }[] = [
 ]
 const SPEEDS = [{ value: '0.25', label: '¼' }, { value: '0.5', label: '½' }, { value: '1', label: 'normal' }]
 
-const stage = useTemplateRef<HTMLElement>('stage')
 const host = useTemplateRef<HTMLElement>('host')
 const viewer = shallowRef<Viewer | null>(null)
 const scene = shallowRef<PhotorealScene | null>(null)
@@ -76,15 +75,33 @@ function selectPlayer(value: unknown) {
   if (index >= 0 && state.mode !== 'fp') view.setMode('follow')
 }
 
+// Gross wird die Ansicht in der Seite selbst: so bleiben die Menues sichtbar, die an <body> haengen, und
+// es geht auch ohne Vollbild-API (iPhone). Wo es sie gibt, verschwinden zusaetzlich die Browserleisten.
+const full = ref(false)
+
 function toggleFullscreen() {
-  if (document.fullscreenElement) void document.exitFullscreen()
-  else void stage.value?.requestFullscreen?.()
+  full.value = !full.value
+  if (full.value) void document.documentElement.requestFullscreen?.().catch(() => {})
+  else if (document.fullscreenElement) void document.exitFullscreen()
 }
+
+const onFullscreenChange = () => { if (!document.fullscreenElement) full.value = false }
+// In der Einfangphase, also bevor ein offenes Menue sich schliesst: dessen Escape gehoert ihm.
+const onKeydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && full.value && !document.querySelector('[role="listbox"]')) toggleFullscreen() }
+onMounted(() => {
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+  document.addEventListener('keydown', onKeydown, true)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  document.removeEventListener('keydown', onKeydown, true)
+  if (full.value) toggleFullscreen()
+})
 </script>
 
 <template>
-  <div ref="stage" class="flex flex-col gap-3 [&:fullscreen]:bg-oat [&:fullscreen]:p-3">
-    <div class="relative aspect-[4/3] min-h-0 overflow-hidden rounded-2xl bg-ink sm:aspect-video sm:max-h-[60dvh] sm:w-full [:fullscreen>&]:max-h-none [:fullscreen>&]:flex-1">
+  <div class="flex flex-col gap-3" :class="full && 'fixed inset-0 z-50 overflow-y-auto bg-oat p-3'">
+    <div class="relative min-h-0 overflow-hidden rounded-2xl bg-ink" :class="full ? 'min-h-[50dvh] flex-1' : 'aspect-[4/3] sm:aspect-video sm:max-h-[60dvh] sm:w-full'">
       <div ref="host" class="absolute inset-0 touch-none [&_canvas]:block" />
       <p v-if="failed" role="alert" class="absolute inset-x-4 top-4 rounded-xl bg-card p-4 text-sm text-destructive">
         {{ failed === 'webgl' ? 'Dieser Browser kann die 3D-Ansicht nicht zeigen. Versuche es mit einem aktuellen Browser oder einem anderen Gerät.' : 'Die Szene konnte nicht geladen werden. Lade die Seite neu.' }}
@@ -107,7 +124,7 @@ function toggleFullscreen() {
           @update:model-value="(value: number[] | undefined) => value && viewer?.view.setTime(value[0]!)"
         />
         <span class="shrink-0 text-xs tabular-nums text-muted-foreground">{{ seconds(frame) }} von {{ seconds(scene.frames - 1) }}</span>
-        <ShadcnButton size="icon" variant="outline" aria-label="Vollbild" @click="toggleFullscreen"><Maximize :size="18" /></ShadcnButton>
+        <ShadcnButton size="icon" variant="outline" :aria-label="full ? 'Verkleinern' : 'Vollbild'" @click="toggleFullscreen"><component :is="full ? Minimize : Maximize" :size="18" /></ShadcnButton>
       </div>
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">

@@ -6,6 +6,7 @@ export function matchspaceErrorMessage(error: unknown): string {
   const code = error instanceof ApiRequestError ? error.code : ''
   if (code === 'module_disabled') return 'Matchspace ist hier nicht aktiviert.'
   if (code === 'not_found') return 'Auf die Spiele dieser Mannschaft hast du keinen Zugriff.'
+  if (code === 'matchspace_missing') return 'Dieses Spiel gibt es für diese Mannschaft nicht.'
   return 'Die Spiele sind gerade nicht erreichbar. Lade die Seite in ein paar Minuten neu.'
 }
 

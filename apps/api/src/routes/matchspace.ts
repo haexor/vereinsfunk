@@ -33,6 +33,6 @@ export function registerMatchspaceRoutes(app: FastifyInstance, context: ApiRoute
     if (!baseUrl || !secret) return reply.code(503).send({ error: 'matchspace_unavailable', correlationId: request.id })
     const expires = Math.floor(Date.now() / 1000) + ACCESS_SECONDS
     reply.header('Cache-Control', 'no-store')
-    return MatchspaceAccessSchema.parse({ token: signAccess(teamId, expires, secret), expiresAt: new Date(expires * 1000).toISOString(), baseUrl })
+    return MatchspaceAccessSchema.parse({ token: signAccess(teamId, expires, secret), expiresInSeconds: ACCESS_SECONDS, baseUrl })
   })
 }
