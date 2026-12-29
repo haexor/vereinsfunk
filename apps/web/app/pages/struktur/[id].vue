@@ -110,7 +110,7 @@ async function remove() {
       </div>
       <div v-else-if="people || brandLink || canManage" class="flex flex-wrap gap-2">
         <NuxtLink v-if="people" :to="people.to" class="focus-ring inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white">{{ people.label }}</NuxtLink>
-        <ShadcnButton v-if="brandLink" as-child variant="outline" class="min-h-11"><NuxtLink :to="brandLink">Marke ändern</NuxtLink></ShadcnButton>
+        <ShadcnButton v-if="brandLink" as-child variant="outline" class="min-h-11"><NuxtLink :to="brandLink">Marke</NuxtLink></ShadcnButton>
         <template v-if="canManage && group.scope !== 'organization'">
           <ShadcnButton variant="outline" class="min-h-11" :disabled="busy" @click="renaming = true; message = ''; errorMessage = ''">Umbenennen</ShadcnButton>
           <ShadcnButton variant="outline" class="min-h-11" :disabled="busy" @click="toggleArchived">{{ group.isArchived ? 'Wiederherstellen' : 'Archivieren' }}</ShadcnButton>
