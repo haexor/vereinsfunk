@@ -103,11 +103,18 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
   }))
   // undefined: laedt noch, '': kein Logo oder nicht ladbar.
   const logoUrl = computed(() => (brand.value.logoPath ? logoUrls.value[brand.value.logoPath] : ''))
+  const activeLogoUrl = computed(() => {
+    const logoPath = loadedBrand.value?.logoPath
+    return logoPath ? logoUrls.value[logoPath] || undefined : undefined
+  })
 
   // Der Head liefert die Variablen vom Server und raeumt sie beim Verlassen der Shell ab. Im Browser
   // schreibt er aber erst nach dem Rendern -- ein paar Bilder lang stuende sonst die alte Farbe da.
   const variables = computed(() => brandVariables(colors.value))
-  useHead({ htmlAttrs: { style: variables } })
+  useHead({
+    htmlAttrs: { style: variables },
+    link: [{ rel: 'icon', href: computed(() => activeLogoUrl.value ?? '/favicon.svg') }],
+  })
   if (!import.meta.server) {
     watch(variables, (values) => {
       for (const [name, value] of Object.entries(values)) document.documentElement.style.setProperty(name, value)
