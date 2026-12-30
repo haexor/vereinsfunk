@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Grant, Role } from '@vereinsfunk/authorization'
 import { describe, expect, it } from 'vitest'
 import type { PermissionScope } from './auth.js'
-import { DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, signAccessToken, startApp } from './testSupport.js'
+import { assigned, assignmentsOf, DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, signAccessToken, startApp } from './testSupport.js'
 
 const id = (n: number) => `62000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const OTHER_TEAM = id(700)
@@ -49,6 +49,9 @@ async function call(path: string, setup: Setup) {
     teams: [{ id: TEAM_ID, organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }, { id: OTHER_TEAM, organization_id: ORGANIZATION_ID, department_id: OTHER_DEPARTMENT }],
     organization_memberships: [], department_memberships: [], team_memberships: [], profiles: [], consent_records: [], consent_requests: [], invitations: [], ...setup.service,
   }
+  const people = (setup.people ?? []).map(assigned)
+  service.directory_people = (service.directory_people ?? []).map(assigned)
+  service.directory_person_assignments = assignmentsOf(people)
   const read = (source: Record<string, Row[]>) => (name: string) => {
     if (!source[name]) throw new Error(`unexpected table: ${name}`)
     if (name === setup.failing) return { ...table([]), select: () => { throw new Error('database down') } }
@@ -56,7 +59,7 @@ async function call(path: string, setup: Setup) {
   }
   const app = await startApp({
     supabaseClients: {
-      forUser: () => ({ from: read({ directory_people: setup.people ?? [] }) }) as unknown as SupabaseClient,
+      forUser: () => ({ from: read({ directory_people: people }) }) as unknown as SupabaseClient,
       forService: () => ({ from: read(service) }) as unknown as SupabaseClient,
     },
     roleProvider: { rolesForScope: async (_auth, scope) => (setup.rolesAt ?? manager)(scope) },
@@ -109,7 +112,7 @@ describe('GET /v1/organizations/:id/people', () => {
     })
 
     expect(body.items).toEqual([{
-      personId: id(1), accountId: account, name: 'Sam Köhler', departmentId: DEPARTMENT_ID, teamId: TEAM_ID, hasAccess: true, hasLeft: false, invited: false, accessExpired: false,
+      personId: id(1), accountId: account, name: 'Sam Köhler', groups: [{ departmentId: DEPARTMENT_ID, teamId: TEAM_ID }], hasAccess: true, hasLeft: false, invited: false, accessExpired: false,
       roles: [{ scope: 'team', scopeId: TEAM_ID, role: 'team_manager' }], consent: 'missing',
     }])
   })

@@ -14,6 +14,7 @@ import { z } from 'zod'
 import {
   ALLOWED_EVIDENCE_MIME,
   computeConsentRecordStatus,
+  assignmentsOfDirectoryPerson,
   computeConsentValidity,
   currentOrganizationConsentText,
   DEFAULT_CONSENT_TEXT_VERSION,
@@ -30,6 +31,8 @@ import {
 } from './shared.js'
 import { isAnyMemberOfOrganization, resolveDirectoryScope, toPermissionScope } from '../services/scopeAuthorization.js'
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
+import type { PermissionScope } from '../auth.js'
+import { departmentScopesOfPerson, departmentsOfPerson, loadAssignments, type AssignmentRow } from '../services/personGroups.js'
 
 function sameConsentScope(left: ConsentScope, right: ConsentScope): boolean {
   const sameSet = (a: readonly string[] | null, b: readonly string[] | null): boolean => {
@@ -48,7 +51,7 @@ function sameConsentScope(left: ConsentScope, right: ConsentScope): boolean {
 }
 
 export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteContext): void {
-  const { requireAuth, requirePermission, requirePermissionAnyOf, supabaseClients } = context
+  const { requireAuth, requirePermission, requirePermissionInAnyScope, supabaseClients } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
 
   app.get('/v1/organizations/:id/consent-text', async (request, reply) => {
@@ -116,9 +119,10 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     if (evidence && !ALLOWED_EVIDENCE_MIME.has(evidence.mimetype)) return reply.code(400).send({ error: 'invalid_file_type', correlationId: request.id })
 
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    let departmentId: string | null = fields.departmentId ?? null
+    const departmentId: string | null = fields.departmentId ?? null
+    let assignments: AssignmentRow[] = []
     if (fields.directoryPersonId) {
-      const person = await client.from('directory_people').select('organization_id, department_id, is_minor').eq('id', fields.directoryPersonId).maybeSingle()
+      const person = await client.from('directory_people').select('organization_id, is_minor').eq('id', fields.directoryPersonId).maybeSingle()
       if (person.error) throw person.error
       if (!person.data || person.data.organization_id !== fields.organizationId) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
       // Vertrauen gilt der Person, nicht dem Risiko fuer Dritte (plans/README.md) -- eine
@@ -127,7 +131,7 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       if (person.data.is_minor && fields.signerRole !== 'guardian') {
         return reply.code(400).send({ error: 'guardian_required_for_minor', correlationId: request.id })
       }
-      departmentId = person.data.department_id as string | null
+      assignments = await loadAssignments(supabaseClients.forService(), fields.directoryPersonId)
     } else if (departmentId) {
       // Wie resolveInvitationScope/resolveDirectoryScope an anderer Stelle: departmentId kommt
       // hier ungeprueft vom Aufrufer und darf nicht ohne Verifikation gegen organizationId in den
@@ -136,10 +140,11 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       const resolved = await resolveDirectoryScope(supabaseClients.forService(), fields.organizationId, departmentId, null)
       if (!resolved) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     }
-    const scope = toPermissionScope(fields.organizationId, departmentId)
-    if (!(await requirePermission(request, reply, 'consent.manage', scope))) return
+    const scopes = fields.directoryPersonId ? departmentScopesOfPerson(fields.organizationId, assignments) : [toPermissionScope(fields.organizationId, departmentId)]
+    if (!(await requirePermissionInAnyScope(request, reply, ['consent.manage'], scopes))) return
 
-    const validity = await computeConsentValidity(client, fields.organizationId, departmentId, fields.signedAt)
+    const departmentIds = fields.directoryPersonId ? departmentsOfPerson(assignments) : departmentId ? [departmentId] : []
+    const validity = await computeConsentValidity(client, fields.organizationId, departmentIds, fields.signedAt)
 
     const service = supabaseClients.forService()
     const consentId = randomUUID()
@@ -207,25 +212,24 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     // Resolve an explicitly requested person before authorizing. Otherwise a caller with post.edit
     // in department A could authorize against A while reading consents for a person in department B.
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    let effectiveDepartmentId = query.departmentId
+    let personScopes: PermissionScope[] | null = null
     if (query.directoryPersonId) {
-      const person = await client.from('directory_people').select('organization_id, department_id').eq('id', query.directoryPersonId).maybeSingle()
-      if (person.error) throw person.error
-      if (!person.data || person.data.organization_id !== query.organizationId || (query.departmentId !== undefined && person.data.department_id !== query.departmentId)) {
+      const assignments = await assignmentsOfDirectoryPerson(client, supabaseClients.forService(), query.organizationId, query.directoryPersonId)
+      if (assignments === 'not_found' || (query.departmentId !== undefined && !departmentsOfPerson(assignments).includes(query.departmentId))) {
         return reply.code(404).send({ error: 'directory_person_not_found', correlationId: request.id })
       }
-      effectiveDepartmentId = person.data.department_id
+      personScopes = query.departmentId ? [toPermissionScope(query.organizationId, query.departmentId)] : departmentScopesOfPerson(query.organizationId, assignments)
     }
     // Im Bereich einer Mannschaft nur die Einwilligungen ihrer eigenen Personen, nicht die der Abteilung.
     const scope = query.teamId
       ? await resolveDirectoryScope(supabaseClients.forService(), query.organizationId, query.departmentId ?? null, query.teamId)
-      : toPermissionScope(query.organizationId, effectiveDepartmentId)
+      : toPermissionScope(query.organizationId, query.departmentId)
     if (scope === null) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     // Plan 045, PR 0 Schritt 3: zusaetzlich zu consent.manage (Vereinsverwaltung) auch post.edit --
     // wer beim Markieren einer Gesichtsregion eine bestehende Einwilligung verknuepfen darf
     // (foto-anhaengende Autor:innen), muss dieselbe Liste einsehen koennen, nicht nur eine
     // Vereinsverwaltung. Betreiberentscheidung, 2026-08-18.
-    if (!(await requirePermissionAnyOf(request, reply, ['consent.manage', 'post.edit'], scope))) return
+    if (!(await requirePermissionInAnyScope(request, reply, ['consent.manage', 'post.edit'], query.teamId ? [scope] : personScopes ?? [scope]))) return
 
     const service = supabaseClients.forService()
     let directoryPersonIds: string[] | null = null
@@ -233,8 +237,9 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       directoryPersonIds = [query.directoryPersonId]
     } else if (query.departmentId) {
       const people = await fetchAllRows<{ id: string }>((from, to) => {
-        const inDepartment = service.from('directory_people').select('id').eq('organization_id', query.organizationId).eq('department_id', query.departmentId!)
-        return (query.teamId ? inDepartment.eq('team_id', query.teamId) : inDepartment).order('id', { ascending: true }).range(from, to)
+        const columns: string = 'id, chosen:directory_person_assignments!inner(id)'
+        const inDepartment = service.from('directory_people').select(columns).eq('organization_id', query.organizationId).eq('chosen.department_id', query.departmentId!)
+        return (query.teamId ? inDepartment.eq('chosen.team_id', query.teamId) : inDepartment).order('id', { ascending: true }).range(from, to) as never
       })
       directoryPersonIds = people.map((person) => person.id)
       if (directoryPersonIds.length === 0) return reply.code(200).send([])
@@ -264,7 +269,7 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const loaded = await loadConsentRecordForScope(supabaseClients.forService(), params)
     if (loaded === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'consent.manage', loaded.scope))) return
+    if (!(await requirePermissionInAnyScope(request, reply, ['consent.manage'], loaded.scopes))) return
     return reply.code(200).send(mapConsentRecordRow(loaded.row, new Date()))
   })
 
@@ -277,7 +282,7 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     const service = supabaseClients.forService()
     const loaded = await loadConsentRecordForScope(service, params)
     if (loaded === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'consent.manage', loaded.scope))) return
+    if (!(await requirePermissionInAnyScope(request, reply, ['consent.manage'], loaded.scopes))) return
     const evidence = await service.from('consent_records').select('evidence_bucket, evidence_path').eq('id', params.id).single()
     if (evidence.error) throw evidence.error
     // Ohne hochgeladene Datei oder nach Ablauf der Nachweisfrist (retention.ts) ist evidence_path NULL;
@@ -296,7 +301,7 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     const service = supabaseClients.forService()
     const loaded = await loadConsentRecordForScope(service, params)
     if (loaded === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'consent.manage', loaded.scope))) return
+    if (!(await requirePermissionInAnyScope(request, reply, ['consent.manage'], loaded.scopes))) return
     if (loaded.row.revoked_at !== null) return reply.code(409).send({ error: 'already_revoked', correlationId: request.id })
 
     // .is('revoked_at', null) macht Pruefung und Schreibvorgang atomar -- der vorige Read-Check
@@ -329,7 +334,7 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     const service = supabaseClients.forService()
     const loaded = await loadConsentRecordForScope(service, params)
     if (loaded === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'consent.manage', loaded.scope))) return
+    if (!(await requirePermissionInAnyScope(request, reply, ['consent.manage'], loaded.scopes))) return
     if (loaded.row.superseded_by !== null) return reply.code(409).send({ error: 'already_superseded', correlationId: request.id })
     // Eine widerrufene Einwilligung bleibt widerrufen: die Nachfolgerin truege keinen revoked_at
     // und machte den Widerruf stillschweigend rueckgaengig ("Widerruf gewinnt immer", Plan 015).
@@ -345,7 +350,7 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       }
     }
 
-    const validity = await computeConsentValidity(client, loaded.row.organization_id, loaded.scope.departmentId ?? null, input.signedAt)
+    const validity = await computeConsentValidity(client, loaded.row.organization_id, loaded.departmentIds, input.signedAt)
     const evidenceOfOriginal = await service.from('consent_records').select('evidence_bucket, evidence_path').eq('id', params.id).single()
     if (evidenceOfOriginal.error) throw evidenceOfOriginal.error
 

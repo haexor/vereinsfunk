@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Grant, Role } from '@vereinsfunk/authorization'
 import { describe, expect, it } from 'vitest'
 import type { PermissionScope } from './auth.js'
-import { DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, signAccessToken, startApp } from './testSupport.js'
+import { assigned, assignmentsOf, DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, signAccessToken, startApp } from './testSupport.js'
 
 const id = (n: number) => `64000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const PERSON = id(1)
@@ -52,13 +52,16 @@ async function get(url: string, setup: Setup = {}) {
     organization_memberships: [], department_memberships: [], team_memberships: [], invitations: [], policy_settings: [], member_review_trust: [], directory_people: setup.people ?? [person()], profiles: [{ id: ACCOUNT, display_name: 'sammy' }],
     consent_records: [], consent_requests: [], ...setup.service,
   }
+  const people = (service.directory_people ?? []).map(assigned)
+  service.directory_people = people
+  service.directory_person_assignments = assignmentsOf(people)
   const read = (source: Record<string, Row[]>) => (name: string) => {
     if (!source[name]) throw new Error(`unexpected table: ${name}`)
     return table(source[name])
   }
   const app = await startApp({
     supabaseClients: {
-      forUser: () => ({ from: read({ directory_people: setup.people ?? [person()] }) }) as unknown as SupabaseClient,
+      forUser: () => ({ from: read({ directory_people: (setup.people ?? [person()]).map(assigned) }) }) as unknown as SupabaseClient,
       forService: () => ({ from: read(service), auth: { admin: { getUserById: async () => ({ data: { user: { email: setup.email ?? 'sam@example.org' } }, error: null }) } } }) as unknown as SupabaseClient,
     },
     roleProvider: { rolesForScope: async (_auth, scope) => (setup.rolesAt ?? admin)(scope) },

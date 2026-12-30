@@ -8,7 +8,8 @@ import { CONSENT_REQUEST_SELECT, mapConsentRequestRow, type ConsentRequestRow } 
 import { CONSENT_PERMISSIONS, type PeopleListContext } from './peopleList.js'
 import { loadPersonAccess } from './personAccess.js'
 import { isLive, personConsent } from './personConsent.js'
-import { resolveRolesForScopes, toPermissionScope } from './scopeAuthorization.js'
+import { loadAssignments, scopesOfPerson } from './personGroups.js'
+import { resolveRolesForScopes } from './scopeAuthorization.js'
 
 /**
  * Angaben, Zugang und Einwilligung einer Person. Ob sie sichtbar ist, entscheidet allein RLS mit dem Nutzer-Client;
@@ -26,10 +27,16 @@ export async function loadPersonRecord(
   const person = mapDirectoryPersonRow(found.data)
 
   const access = await loadPersonAccess(context, auth, person.organizationId, { personId: person.id, accountId: person.profileId })
-  const scope = toPermissionScope(person.organizationId, person.departmentId, person.teamId)
-  const roles = (await resolveRolesForScopes(roleProvider, auth, [scope])).get(permissionScopeKey(scope)) ?? []
-  const granted = CONSENT_PERMISSIONS.filter((permission) => hasPermission(roles, permission))
-  if (granted.length === 0 || (await findDisabledModule(moduleStatusProvider, granted, scope)) !== null) return PersonRecordSchema.parse({ person, access, consent: null })
+  const assignments = await loadAssignments(service, person.id)
+  const hasOtherAssignments = assignments.length > person.assignments.length
+  const scopes = scopesOfPerson(person.organizationId, assignments)
+  const rolesByScope = await resolveRolesForScopes(roleProvider, auth, scopes)
+  // Jede Gruppe der Person zaehlt: das Recht in einer genuegt.
+  const granted = (await Promise.all(scopes.map(async (scope) => {
+    const permissions = CONSENT_PERMISSIONS.filter((permission) => hasPermission(rolesByScope.get(permissionScopeKey(scope)) ?? [], permission))
+    return permissions.length > 0 && (await findDisabledModule(moduleStatusProvider, permissions, scope)) === null ? permissions : []
+  }))).flat()
+  if (granted.length === 0) return PersonRecordSchema.parse({ person, hasOtherAssignments, access, consent: null })
   const canManage = granted.includes('consent.manage')
 
   const [records, requests] = await Promise.all([
@@ -47,6 +54,7 @@ export async function loadPersonRecord(
 
   return PersonRecordSchema.parse({
     person,
+    hasOtherAssignments,
     access,
     consent: {
       state,

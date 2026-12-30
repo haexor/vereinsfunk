@@ -1,4 +1,5 @@
 import { BRAND_LOCKABLE_FIELDS, type BrandLockableField } from '@vereinsfunk/domain'
+import { ASSIGNMENT_EMBED, type AssignmentRow } from './services/personGroups.js'
 import {
   ClubEventSchema,
   DirectoryPersonSchema,
@@ -422,8 +423,7 @@ export function mapDirectoryPersonRow(row: Record<string, unknown>) {
   return DirectoryPersonSchema.parse({
     id: row.id,
     organizationId: row.organization_id,
-    departmentId: row.department_id,
-    teamId: row.team_id,
+    assignments: (row.assignments as AssignmentRow[] | null | undefined ?? []).map((assignment) => ({ id: assignment.id, departmentId: assignment.department_id, teamId: assignment.team_id })),
     firstName: row.first_name,
     lastName: row.last_name,
     birthYear: row.birth_year,
@@ -469,6 +469,6 @@ export const SYNC_RUN_COLUMNS =
 export const SYNC_CONFLICT_COLUMNS =
   'id, organization_id, sync_run_id, source_id, domain, external_id, local_id, label, field, current_value, incoming_value, kind, resolution, resolved_at, created_at'
 export const DIRECTORY_PERSON_COLUMNS =
-  'id, organization_id, department_id, team_id, first_name, last_name, birth_year, is_minor, status, left_at, joined_at, email, profile_id, became_adult_at, source_id, created_at'
+  `id, organization_id, first_name, last_name, birth_year, is_minor, status, left_at, joined_at, email, profile_id, became_adult_at, source_id, created_at, ${ASSIGNMENT_EMBED}`
 export const MEDIA_ASSET_SUMMARY_COLUMNS =
   'id, organization_id, department_id, bucket_id, object_path, mime_type, byte_size, width, height, duration_ms, created_by, created_at, people_reviewed_at'

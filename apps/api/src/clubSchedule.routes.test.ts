@@ -109,13 +109,13 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
     it('creates a new team via dry-run and apply: name, resolved department, ageGroup/competition pass through', async () => {
       const csv = 'Name,Abteilung,Altersklasse,Liga\r\nErste Mannschaft,Fußball,Herren,Kreisliga A\r\n'
       const fieldMapping = { Name: 'name', Abteilung: 'departmentName', Altersklasse: 'ageGroup', Liga: 'competition' }
-      let capturedInsertRows: Record<string, unknown>[] = []
+      const capturedInsertRows: Record<string, unknown>[] = []
 
       const buildClients = (): SupabaseClientFactory => ({
         forUser: () => sourceOnlyUserClient(integrationSource({ department_id: null, enabled_domains: ['teams'], field_mapping: fieldMapping })),
         forService: () =>
           syncServiceClient({
-            teams: { ...chain({ data: [], error: null }), insert: (rows: Record<string, unknown>[]) => { capturedInsertRows = rows; return chain({ data: null, error: null }) } },
+            teams: { ...chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { capturedInsertRows.push(...[row].flat()); return chain({ data: { id: '19000000-3000-4000-8000-000000000001' }, error: null }) } },
             departments: chain({ data: [{ id: DEPARTMENT_ID, name: 'Fußball' }], error: null }),
           }),
       })
@@ -299,12 +299,12 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
     it('writes a mapped leave date and turns a German date into an invalid_record conflict', async () => {
       const csv = 'Vorname,Nachname,Status,Austritt\r\nAnna,Beck,left,2026-06-30\r\nTom,Meyer,active,15.03.2019\r\n'
       const fieldMapping = { Vorname: 'firstName', Nachname: 'lastName', Status: 'status', Austritt: 'leftAt' }
-      let capturedInsertRows: Record<string, unknown>[] = []
+      const capturedInsertRows: Record<string, unknown>[] = []
       const clients: SupabaseClientFactory = {
         forUser: () => sourceOnlyUserClient(integrationSource({ department_id: null, enabled_domains: ['people'], field_mapping: fieldMapping })),
         forService: () =>
           syncServiceClient({
-            directory_people: { ...chain({ data: [], error: null }), insert: (rows: Record<string, unknown>[]) => { capturedInsertRows = rows; return chain({ data: null, error: null }) } },
+            directory_people: { ...chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { capturedInsertRows.push(...[row].flat()); return chain({ data: { id: '19000000-3000-4000-8000-000000000001' }, error: null }) } },
             departments: chain({ data: [], error: null }),
             teams: chain({ data: [], error: null }),
           }),
@@ -345,12 +345,12 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
     it('resolves a known teamReference to teamId/isHome and creates a fixture on apply', async () => {
       const csv = 'Mannschaft,Gegner,Heimspiel,Anstoss,Ort\r\nErste Mannschaft,SV Gegner,true,2026-08-20T18:00:00+02:00,Sportplatz Nord\r\n'
       const fieldMapping = { Mannschaft: 'teamReference', Gegner: 'opponentName', Heimspiel: 'isHome', Anstoss: 'kickoffAt', Ort: 'venueName' }
-      let capturedInsertRows: Record<string, unknown>[] = []
+      const capturedInsertRows: Record<string, unknown>[] = []
       const clients: SupabaseClientFactory = {
         forUser: () => sourceOnlyUserClient(integrationSource({ department_id: DEPARTMENT_ID, enabled_domains: ['fixtures'], field_mapping: fieldMapping })),
         forService: () =>
           syncServiceClient({
-            fixtures: { ...chain({ data: [], error: null }), insert: (rows: Record<string, unknown>[]) => { capturedInsertRows = rows; return chain({ data: null, error: null }) } },
+            fixtures: { ...chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { capturedInsertRows.push(...[row].flat()); return chain({ data: { id: '19000000-3000-4000-8000-000000000001' }, error: null }) } },
             teams: chain({ data: [{ id: TEAM_ID, name: 'Erste Mannschaft' }], error: null }),
           }),
       }
@@ -371,12 +371,12 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
     it('stores a floating kickoff (no Z, no TZID) in the club time zone and unconfirmed, not as confirmed UTC', async () => {
       const csv = 'Mannschaft,Gegner,Anstoss\r\nErste Mannschaft,SV Gegner,20261115T150000\r\n'
       const fieldMapping = { Mannschaft: 'teamReference', Gegner: 'opponentName', Anstoss: 'kickoffAt' }
-      let capturedInsertRows: Record<string, unknown>[] = []
+      const capturedInsertRows: Record<string, unknown>[] = []
       const clients: SupabaseClientFactory = {
         forUser: () => sourceOnlyUserClient(integrationSource({ department_id: DEPARTMENT_ID, enabled_domains: ['fixtures'], field_mapping: fieldMapping })),
         forService: () =>
           syncServiceClient({
-            fixtures: { ...chain({ data: [], error: null }), insert: (rows: Record<string, unknown>[]) => { capturedInsertRows = rows; return chain({ data: null, error: null }) } },
+            fixtures: { ...chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { capturedInsertRows.push(...[row].flat()); return chain({ data: { id: '19000000-3000-4000-8000-000000000001' }, error: null }) } },
             teams: chain({ data: [{ id: TEAM_ID, name: 'Erste Mannschaft' }], error: null }),
           }),
       }
@@ -487,12 +487,12 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
     it('creates a department-scoped club event on apply', async () => {
       const csv = 'Titel,Beginn,Kategorie,Ort\r\nSommerfest,2026-09-01T16:00:00+02:00,festival,Vereinsheim\r\n'
       const fieldMapping = { Titel: 'title', Beginn: 'startsAt', Kategorie: 'category', Ort: 'locationName' }
-      let capturedInsertRows: Record<string, unknown>[] = []
+      const capturedInsertRows: Record<string, unknown>[] = []
       const clients: SupabaseClientFactory = {
         forUser: () => sourceOnlyUserClient(integrationSource({ department_id: DEPARTMENT_ID, enabled_domains: ['events'], field_mapping: fieldMapping })),
         forService: () =>
           syncServiceClient({
-            club_events: { ...chain({ data: [], error: null }), insert: (rows: Record<string, unknown>[]) => { capturedInsertRows = rows; return chain({ data: null, error: null }) } },
+            club_events: { ...chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { capturedInsertRows.push(...[row].flat()); return chain({ data: { id: '19000000-3000-4000-8000-000000000001' }, error: null }) } },
           }),
       }
       const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
@@ -511,12 +511,12 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
     it('creates an organization-wide club event (department_id null) from a source without a department', async () => {
       const csv = 'Titel,Beginn,Kategorie,Ort\r\nJahreshauptversammlung,2026-10-01T18:00:00+02:00,general_meeting,Vereinsheim\r\n'
       const fieldMapping = { Titel: 'title', Beginn: 'startsAt', Kategorie: 'category', Ort: 'locationName' }
-      let capturedInsertRows: Record<string, unknown>[] = []
+      const capturedInsertRows: Record<string, unknown>[] = []
       const clients: SupabaseClientFactory = {
         forUser: () => sourceOnlyUserClient(integrationSource({ department_id: null, enabled_domains: ['events'], field_mapping: fieldMapping })),
         forService: () =>
           syncServiceClient({
-            club_events: { ...chain({ data: [], error: null }), insert: (rows: Record<string, unknown>[]) => { capturedInsertRows = rows; return chain({ data: null, error: null }) } },
+            club_events: { ...chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { capturedInsertRows.push(...[row].flat()); return chain({ data: { id: '19000000-3000-4000-8000-000000000001' }, error: null }) } },
           }),
       }
       const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })

@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { EmailMessage } from '../email.js'
 import type { PermissionScope } from '../auth.js'
 import { CONSENT_RECORD_SELECT, type ConsentRecordRow } from '../routes/shared.js'
-import { toPermissionScope } from './scopeAuthorization.js'
+import { departmentScopesOfPerson, departmentsOfPerson, loadAssignments, type AssignmentRow } from './personGroups.js'
 
 // Alles, was die Einwilligungsverwaltung an reiner Logik und an Ladefunktionen braucht -- geteilt
 // von routes/consent.ts (angemeldete Verwaltung) und routes/consentPublic.ts (die oeffentlichen
@@ -221,15 +221,15 @@ export async function currentOrganizationConsentText(
   return { id: latest.data.id as string, body: latest.data.body as string, createdAt: latest.data.created_at as string }
 }
 
-// Herkunft eines directoryPersonId fuer den Rechtescope pruefen: gehoert die Person ueberhaupt
-// zum angegebenen organizationId, und in welcher Abteilung steht sie (fuer requirePermission).
-export async function departmentOfDirectoryPerson(
-  client: SupabaseClient, organizationId: string, directoryPersonId: string,
-): Promise<string | null | 'not_found'> {
-  const person = await client.from('directory_people').select('organization_id, department_id').eq('id', directoryPersonId).maybeSingle()
+// Fuer eine Anfrage, die sich auf eine Person bezieht: Gehoert sie zum angegebenen Verein, und in
+// welchen Gruppen steht sie (fuer die Rechtepruefung).
+export async function assignmentsOfDirectoryPerson(
+  client: SupabaseClient, service: SupabaseClient, organizationId: string, directoryPersonId: string,
+): Promise<AssignmentRow[] | 'not_found'> {
+  const person = await client.from('directory_people').select('organization_id').eq('id', directoryPersonId).maybeSingle()
   if (person.error) throw person.error
   if (!person.data || person.data.organization_id !== organizationId) return 'not_found'
-  return person.data.department_id as string | null
+  return loadAssignments(service, directoryPersonId)
 }
 
 // Abteilung faellt auf Verein zurueck, wenn sie selbst keine Frist gesetzt hat (Plan 015:
@@ -254,9 +254,12 @@ async function resolveConsentValidityMonths(
 // fuer Registratur, Abloesung und digitale Zustimmung, sonst blieben die beiden letzten trotz
 // Richtlinie unbefristet gueltig.
 export async function computeConsentValidity(
-  client: SupabaseClient, organizationId: string, departmentId: string | null, signedAt: string,
+  client: SupabaseClient, organizationId: string, departmentIds: readonly string[], signedAt: string,
 ): Promise<{ validFrom: string; validUntil: string | null }> {
-  const validityMonths = await resolveConsentValidityMonths(client, organizationId, departmentId)
+  // Bei mehreren Abteilungen zaehlt die kuerzeste Frist (specs/010, research.md R5).
+  const months = await Promise.all((departmentIds.length > 0 ? departmentIds : [null]).map((id) => resolveConsentValidityMonths(client, organizationId, id)))
+  const set = months.filter((value): value is number => value !== null)
+  const validityMonths = set.length > 0 ? Math.min(...set) : null
   return { validFrom: `${signedAt}T00:00:00.000Z`, validUntil: validityMonths === null ? null : addMonthsToIsoDate(signedAt, validityMonths) }
 }
 
@@ -267,18 +270,13 @@ export async function computeConsentValidity(
 // Abloesung scheiterten trotz consent.manage. Dasselbe Muster wie GET /v1/consents.
 export async function loadConsentRecordForScope(
   service: SupabaseClient, params: { id: string },
-): Promise<{ row: ConsentRecordRow; scope: PermissionScope } | 'not_found'> {
+): Promise<{ row: ConsentRecordRow; scopes: PermissionScope[]; departmentIds: string[] } | 'not_found'> {
   const existing = await service.from('consent_records').select(CONSENT_RECORD_SELECT).eq('id', params.id).maybeSingle()
   if (existing.error) throw existing.error
   if (!existing.data) return 'not_found'
   const row = existing.data as ConsentRecordRow
-  let departmentId: string | null = null
-  if (row.directory_person_id) {
-    const person = await service.from('directory_people').select('department_id').eq('id', row.directory_person_id).maybeSingle()
-    if (person.error) throw person.error
-    departmentId = (person.data?.department_id as string | null) ?? null
-  }
-  return { row, scope: toPermissionScope(row.organization_id, departmentId) }
+  const assignments = row.directory_person_id ? await loadAssignments(service, row.directory_person_id) : []
+  return { row, scopes: departmentScopesOfPerson(row.organization_id, assignments), departmentIds: departmentsOfPerson(assignments) }
 }
 
 // Der Widerrufslink haengt an der Zeile, fuer die er ausgestellt wurde (revocation_token_hash ist

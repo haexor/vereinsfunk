@@ -7,6 +7,7 @@ import { toGrant } from '../grants.js'
 import { fetchAllRows } from '../supabase.js'
 import { ACCESS_PERMISSIONS, loadGroupRights, mayManageInvitation, type Group } from './groupRights.js'
 import type { PeopleListContext } from './peopleList.js'
+import { ASSIGNMENT_EMBED, groupsOfPerson, type AssignmentRow } from './personGroups.js'
 import { isSameGroup, rolesOfLinkedPerson, type LinkedPerson } from './sharedAccount.js'
 import { membershipCapabilities, POLICY_MANAGE_PERMISSION, scopeLevelOf } from './scopeAuthorization.js'
 
@@ -61,9 +62,10 @@ export async function loadPersonAccess(
   // Mit der Service Role: Das Geschwisterkind kann in einer Gruppe stehen, die der Anfragende nicht sieht.
   const loadLinkedPeople = async (): Promise<LinkedPerson[]> => {
     if (accountId === null || personId === null) return []
-    const rows = await service.from('directory_people').select('id, department_id, team_id, status').eq('organization_id', organizationId).eq('profile_id', accountId)
+    const rows = await service.from('directory_people').select(`id, status, ${ASSIGNMENT_EMBED}`).eq('organization_id', organizationId).eq('profile_id', accountId)
     if (rows.error) throw rows.error
-    return rows.data.map((row) => ({ id: row.id, ...groupOf(row), hasLeft: row.status === 'left' }))
+    return (rows.data as unknown as { id: string; status: string; assignments: AssignmentRow[] | null }[])
+      .map((row) => ({ id: row.id, groups: groupsOfPerson(row.assignments ?? []), hasLeft: row.status === 'left' }))
   }
   const [isInviteBlocked, invitations, trust, linked, ...memberships] = await Promise.all([
     loadInviteBlocks(service, organizationId),

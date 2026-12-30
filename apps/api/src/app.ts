@@ -57,6 +57,7 @@ import { registerMediaRoutes } from './routes/media.js'
 import { registerContentSignatureBlockRoutes } from './routes/contentSignatureBlocks.js'
 import { registerDataSubjectRoutes } from './routes/dataSubjects.js'
 import { registerDirectoryRoutes } from './routes/directory.js'
+import { registerPersonAssignmentRoutes } from './routes/personAssignments.js'
 import { registerImageStyleRoutes } from './routes/imageStyle.js'
 import { registerImageStyleWorkshopRoutes } from './routes/imageStyleWorkshop.js'
 import { registerImageStyleRenderRoutes } from './routes/imageStyleRender.js'
@@ -318,7 +319,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       return (configured ?? deploymentAgentResponder).respond(input)
     },
   }
-  const { requireAuth, requirePermission, requirePermissionAnyOf, requirePlatformAdmin } =
+  const { requireAuth, requirePermission, requirePermissionAnyOf, requirePermissionInAnyScope, requirePlatformAdmin } =
     createAuthGuards(environment, roleProvider, platformAdminProvider, moduleStatusProvider)
 
   // Paket 025: ein MetaPublisher braucht das entschluesselte Token GENAU dieser Social-Connection
@@ -368,6 +369,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     requireAuth,
     requirePermission,
     requirePermissionAnyOf,
+    requirePermissionInAnyScope,
     requirePlatformAdmin,
     createPublisherForConnection,
     ...(options.textGenerator ? { textGenerator: options.textGenerator } : {}),
@@ -455,6 +457,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerCalendarEntryRoutes(app, context)
 
   registerDirectoryRoutes(app, context)
+  registerPersonAssignmentRoutes(app, context)
 
   registerConsentRoutes(app, context)
   registerConsentRequestRoutes(app, context)

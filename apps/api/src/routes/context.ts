@@ -51,6 +51,12 @@ export interface ApiRouteGuards {
     permissions: readonly Permission[],
     scope: PermissionScope,
   ): Promise<boolean>
+  requirePermissionInAnyScope(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    permissions: readonly Permission[],
+    scopes: readonly PermissionScope[],
+  ): Promise<PermissionScope | null>
   requirePlatformAdmin(request: FastifyRequest, reply: FastifyReply): Promise<boolean>
 }
 

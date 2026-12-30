@@ -12,7 +12,8 @@ import { z } from 'zod'
 import { DIRECTORY_PERSON_COLUMNS, mapDirectoryPersonRow } from '../apiMappers.js'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
-import { isAnyMemberOfOrganization, resolveDirectoryScope, toPermissionScope } from '../services/scopeAuthorization.js'
+import { loadAssignments, scopesOfPerson } from '../services/personGroups.js'
+import { isAnyMemberOfOrganization, resolveDirectoryScope } from '../services/scopeAuthorization.js'
 import { fetchAllRows } from '../supabase.js'
 
 /**
@@ -29,7 +30,7 @@ function resolveIsMinor(requested: boolean | undefined, birthYear: number | null
 }
 
 export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteContext): void {
-  const { requireAuth, requirePermission, supabaseClients } = context
+  const { requireAuth, requirePermission, requirePermissionInAnyScope, supabaseClients } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
 
   // --- Paket 014: Mitgliederverzeichnis ------------------------------------------------------
@@ -47,16 +48,18 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
       })
       .parse(request.query)
     const client = supabaseClients.forUser(request.auth!.accessToken)
+    const columns: string = query.departmentId || query.teamId ? `${DIRECTORY_PERSON_COLUMNS}, chosen:directory_person_assignments!inner(id)` : DIRECTORY_PERSON_COLUMNS
     const visible = await fetchAllRows<Record<string, unknown>>((from, to) => {
       let builder = client
         .from('directory_people')
-        .select(DIRECTORY_PERSON_COLUMNS)
+        // chosen filtert die Personen, assignments liefert trotzdem alle sichtbaren Zuordnungen.
+        .select(columns)
         .eq('organization_id', params.id)
-      if (query.departmentId) builder = builder.eq('department_id', query.departmentId)
-      if (query.teamId) builder = builder.eq('team_id', query.teamId)
+      if (query.departmentId) builder = builder.eq('chosen.department_id', query.departmentId)
+      if (query.teamId) builder = builder.eq('chosen.team_id', query.teamId)
       if (query.status) builder = builder.eq('status', query.status)
       if (query.isMinor !== undefined) builder = builder.eq('is_minor', query.isMinor)
-      return builder.order('last_name').order('first_name').order('id').range(from, to)
+      return builder.order('last_name').order('first_name').order('id').range(from, to) as never
     })
     return reply.code(200).send(visible.map(mapDirectoryPersonRow))
   })
@@ -76,11 +79,19 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     const referenceYear = new Date().getFullYear()
     const isMinor = resolveIsMinor(input.isMinor, input.birthYear ?? null, referenceYear)
     const status = input.status ?? 'active'
-    const insert = await supabaseClients
-      .forService()
+    const service = supabaseClients.forService()
+    // Hinweis statt Verbot: Zwei Kinder koennen gleich heissen. Die Antwort verraet nichts ueber die vorhandene Person.
+    if (input.birthYear != null && !input.allowDuplicate) {
+      const literal = (value: string) => value.replace(/[\\%_]/g, '\\$&')
+      const same = await service.from('directory_people').select('id').eq('organization_id', params.id)
+        .eq('birth_year', input.birthYear).ilike('first_name', literal(input.firstName)).ilike('last_name', literal(input.lastName)).limit(1)
+      if (same.error) throw same.error
+      if (same.data.length > 0) return reply.code(409).send({ error: 'person_exists', correlationId: request.id })
+    }
+    const insert = await service
       .from('directory_people')
       .insert({
-        organization_id: params.id, department_id: input.departmentId ?? null, team_id: input.teamId ?? null,
+        organization_id: params.id,
         first_name: input.firstName, last_name: input.lastName, birth_year: input.birthYear ?? null,
         is_minor: isMinor, status, joined_at: input.joinedAt ?? null,
         email: input.email ?? null, profile_id: input.profileId ?? null,
@@ -88,11 +99,23 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
       .select(DIRECTORY_PERSON_COLUMNS)
       .single()
     if (insert.error) throw insert.error
+    let created: Record<string, unknown> = insert.data
+    if (input.departmentId) {
+      const assignment = await service.from('directory_person_assignments')
+        .insert({ organization_id: params.id, person_id: insert.data.id as string, department_id: input.departmentId, team_id: input.teamId ?? null })
+        .select('id, department_id, team_id').single()
+      if (assignment.error) {
+        // Ohne Zuordnung saehe die anlegende Trainerin die Person nicht und legte sie erneut an.
+        await service.from('directory_people').delete().eq('id', insert.data.id as string)
+        throw assignment.error
+      }
+      created = { ...created, assignments: [assignment.data] }
+    }
     await recordAuditEvent(request, {
       organizationId: params.id, action: 'directory_person.created', entityType: 'directory_people', entityId: insert.data.id as string,
       metadata: { departmentId: input.departmentId ?? null, teamId: input.teamId ?? null },
     })
-    return reply.code(201).send(mapDirectoryPersonRow(insert.data))
+    return reply.code(201).send(mapDirectoryPersonRow(created))
   })
 
   app.patch('/v1/directory-people/:id', async (request, reply) => {
@@ -100,18 +123,18 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const input = UpdateDirectoryPersonRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const existing = await client.from('directory_people').select('organization_id, department_id, team_id, birth_year, is_minor, profile_id').eq('id', params.id).maybeSingle()
+    const existing = await client.from('directory_people').select('organization_id, first_name, last_name, birth_year, is_minor, profile_id, source_id, external_id').eq('id', params.id).maybeSingle()
     if (existing.error) throw existing.error
     if (!existing.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    const currentScope = toPermissionScope(existing.data.organization_id as string, existing.data.department_id as string | null, existing.data.team_id as string | null)
-    if (!(await requirePermission(request, reply, 'directory.read', currentScope))) return
-
-    if (input.departmentId !== undefined || input.teamId !== undefined) {
-      const targetDepartmentId = input.departmentId !== undefined ? input.departmentId : (existing.data.department_id as string | null)
-      const targetTeamId = input.teamId !== undefined ? input.teamId : (existing.data.team_id as string | null)
-      const resolved = await resolveDirectoryScope(supabaseClients.forService(), existing.data.organization_id as string, targetDepartmentId, targetTeamId)
-      if (resolved === null) return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
-      if (!(await requirePermission(request, reply, 'directory.read', resolved))) return
+    const assignments = await loadAssignments(supabaseClients.forService(), params.id)
+    if (!(await requirePermissionInAnyScope(request, reply, ['directory.read'], scopesOfPerson(existing.data.organization_id as string, assignments)))) return
+    // Ohne externe ID besteht die Importidentitaet aus Name und Geburtsjahr. Eine Aenderung wuerde
+    // beim naechsten Import eine zweite Person erzeugen.
+    const identityChanged = (input.firstName !== undefined && input.firstName !== existing.data.first_name)
+      || (input.lastName !== undefined && input.lastName !== existing.data.last_name)
+      || (input.birthYear !== undefined && input.birthYear !== existing.data.birth_year)
+    if (identityChanged && existing.data.source_id && !existing.data.external_id) {
+      return reply.code(409).send({ error: 'import_identity_required', correlationId: request.id })
     }
     // Abgelaufene Aufgaben zaehlen mit: Das Konto steht weiter in der Mitgliederliste, und Verbinden gibt keinen Zugang.
     if (input.profileId && !(await isAnyMemberOfOrganization(client, input.profileId, existing.data.organization_id as string, { includesExpired: true }))) {
@@ -131,8 +154,6 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     const update: Record<string, unknown> = {}
     if (input.firstName !== undefined) update.first_name = input.firstName
     if (input.lastName !== undefined) update.last_name = input.lastName
-    if (input.departmentId !== undefined) update.department_id = input.departmentId
-    if (input.teamId !== undefined) update.team_id = input.teamId
     if (input.birthYear !== undefined) update.birth_year = input.birthYear
     if (input.status !== undefined) update.status = input.status
     if (input.leftAt !== undefined) update.left_at = input.leftAt
@@ -155,7 +176,7 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
     // von planSync verglichenen Felder muss deshalb selbst source_updated_at auf jetzt setzen,
     // sonst gewinnt beim naechsten Sync-Lauf stillschweigend wieder die (aeltere) Quelle gegen die
     // gerade erst korrigierten Daten (beim adversarialen Review gefunden).
-    const touchesSyncedField = ['first_name', 'last_name', 'birth_year', 'email', 'department_id', 'team_id', 'status'].some((field) => field in update)
+    const touchesSyncedField = ['first_name', 'last_name', 'birth_year', 'email', 'status'].some((field) => field in update)
     if (touchesSyncedField) update.source_updated_at = new Date().toISOString()
 
     const result = await supabaseClients
