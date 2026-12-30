@@ -1,8 +1,9 @@
-import { hasPermission, permissionModule, type Permission, type PermissionModule, type Role } from '@vereinsfunk/authorization'
+import { hasPermission, permissionModule, type Permission, type PermissionModule, type Grant } from '@vereinsfunk/authorization'
 import type { ApiEnvironment } from '@vereinsfunk/config'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { createRemoteJWKSet, customFetch, jwtVerify, type FetchImplementation, type JWTVerifyGetKey } from 'jose'
+import { GRANT_COLUMNS, toGrant, type GrantRow } from './grants.js'
 import type { ModuleStatusProvider } from './moduleStatus.js'
 import { createUserClient, fetchAllRowsForIds, notExpiredFilter } from './supabase.js'
 
@@ -20,7 +21,7 @@ export interface PermissionScope {
 }
 
 export interface RoleProvider {
-  rolesForScope(auth: { userId: string; accessToken: string }, scope: PermissionScope): Promise<readonly Role[]>
+  rolesForScope(auth: { userId: string; accessToken: string }, scope: PermissionScope): Promise<readonly Grant[]>
   // Optional: ein Aufrufer mit mehreren Scopes derselben Anfrage (z. B. GET /v1/organizations/:id/members
   // ueber alle Abteilungen/Teams) kann damit die drei Mitgliedschaftstabellen gebuendelt statt
   // einmal je Scope aufloesen.
@@ -29,7 +30,7 @@ export interface RoleProvider {
   rolesForScopes?(
     auth: { userId: string; accessToken: string },
     scopes: readonly PermissionScope[],
-  ): Promise<ReadonlyMap<string, readonly Role[]>>
+  ): Promise<ReadonlyMap<string, readonly Grant[]>>
 }
 
 // Stabiler Schluessel je Scope, u. a. fuer rolesByScopeKey (routes/members.ts) und die Map, die
@@ -72,40 +73,40 @@ export class SupabaseRoleProvider implements RoleProvider {
     private readonly clientFactory: (environment: ApiEnvironment, accessToken: string) => SupabaseClient = createUserClient,
   ) {}
 
-  async rolesForScope(auth: { userId: string; accessToken: string }, scope: PermissionScope): Promise<readonly Role[]> {
+  async rolesForScope(auth: { userId: string; accessToken: string }, scope: PermissionScope): Promise<readonly Grant[]> {
     const client = this.clientFactory(this.environment, auth.accessToken)
     const notExpired = notExpiredFilter()
-    const roles: Role[] = []
+    const roles: Grant[] = []
 
     const organizationRoles = await client
       .from('organization_memberships')
-      .select('role')
+      .select(GRANT_COLUMNS)
       .eq('organization_id', scope.organizationId)
       .eq('user_id', auth.userId)
       .or(notExpired)
     if (organizationRoles.error) throw organizationRoles.error
-    roles.push(...organizationRoles.data.map((row) => row.role as Role))
+    roles.push(...organizationRoles.data.map(toGrant))
 
     if (scope.departmentId) {
       const departmentRoles = await client
         .from('department_memberships')
-        .select('role')
+        .select(GRANT_COLUMNS)
         .eq('department_id', scope.departmentId)
         .eq('user_id', auth.userId)
         .or(notExpired)
       if (departmentRoles.error) throw departmentRoles.error
-      roles.push(...departmentRoles.data.map((row) => row.role as Role))
+      roles.push(...departmentRoles.data.map(toGrant))
     }
 
     if (scope.teamId) {
       const teamRoles = await client
         .from('team_memberships')
-        .select('role')
+        .select(GRANT_COLUMNS)
         .eq('team_id', scope.teamId)
         .eq('user_id', auth.userId)
         .or(notExpired)
       if (teamRoles.error) throw teamRoles.error
-      roles.push(...teamRoles.data.map((row) => row.role as Role))
+      roles.push(...teamRoles.data.map(toGrant))
     }
 
     return roles
@@ -118,7 +119,7 @@ export class SupabaseRoleProvider implements RoleProvider {
   async rolesForScopes(
     auth: { userId: string; accessToken: string },
     scopes: readonly PermissionScope[],
-  ): Promise<ReadonlyMap<string, readonly Role[]>> {
+  ): Promise<ReadonlyMap<string, readonly Grant[]>> {
     const client = this.clientFactory(this.environment, auth.accessToken)
     const notExpired = notExpiredFilter()
     const organizationIds = Array.from(new Set(scopes.map((scope) => scope.organizationId)))
@@ -126,14 +127,14 @@ export class SupabaseRoleProvider implements RoleProvider {
     const teamIds = Array.from(new Set(scopes.flatMap((scope) => (scope.teamId ? [scope.teamId] : []))))
 
     const [organizationRows, departmentRows, teamRows] = await Promise.all([
-      fetchAllRowsForIds<{ organization_id: string; role: string }>(organizationIds, (batch, from, to) =>
-        client.from('organization_memberships').select('organization_id, role').in('organization_id', batch).eq('user_id', auth.userId).or(notExpired).order('id', { ascending: true }).range(from, to),
+      fetchAllRowsForIds<{ organization_id: string } & GrantRow>(organizationIds, (batch, from, to) =>
+        client.from('organization_memberships').select(`organization_id, ${GRANT_COLUMNS}`).in('organization_id', batch).eq('user_id', auth.userId).or(notExpired).order('id', { ascending: true }).range(from, to),
       ),
-      fetchAllRowsForIds<{ department_id: string; role: string }>(departmentIds, (batch, from, to) =>
-        client.from('department_memberships').select('department_id, role').in('department_id', batch).eq('user_id', auth.userId).or(notExpired).order('id', { ascending: true }).range(from, to),
+      fetchAllRowsForIds<{ department_id: string } & GrantRow>(departmentIds, (batch, from, to) =>
+        client.from('department_memberships').select(`department_id, ${GRANT_COLUMNS}`).in('department_id', batch).eq('user_id', auth.userId).or(notExpired).order('id', { ascending: true }).range(from, to),
       ),
-      fetchAllRowsForIds<{ team_id: string; role: string }>(teamIds, (batch, from, to) =>
-        client.from('team_memberships').select('team_id, role').in('team_id', batch).eq('user_id', auth.userId).or(notExpired).order('id', { ascending: true }).range(from, to),
+      fetchAllRowsForIds<{ team_id: string } & GrantRow>(teamIds, (batch, from, to) =>
+        client.from('team_memberships').select(`team_id, ${GRANT_COLUMNS}`).in('team_id', batch).eq('user_id', auth.userId).or(notExpired).order('id', { ascending: true }).range(from, to),
       ),
     ])
 
@@ -141,7 +142,7 @@ export class SupabaseRoleProvider implements RoleProvider {
     const rolesByDepartmentId = groupRolesBy(departmentRows, (row) => row.department_id)
     const rolesByTeamId = groupRolesBy(teamRows, (row) => row.team_id)
 
-    const result = new Map<string, readonly Role[]>()
+    const result = new Map<string, readonly Grant[]>()
     for (const scope of scopes) {
       result.set(permissionScopeKey(scope), [
         ...(rolesByOrganizationId.get(scope.organizationId) ?? []),
@@ -153,13 +154,13 @@ export class SupabaseRoleProvider implements RoleProvider {
   }
 }
 
-function groupRolesBy<T extends { role: unknown }>(rows: readonly T[], keyOf: (row: T) => string): Map<string, Role[]> {
-  const grouped = new Map<string, Role[]>()
+function groupRolesBy<T extends GrantRow>(rows: readonly T[], keyOf: (row: T) => string): Map<string, Grant[]> {
+  const grouped = new Map<string, Grant[]>()
   for (const row of rows) {
     const key = keyOf(row)
     const list = grouped.get(key)
-    if (list) list.push(row.role as Role)
-    else grouped.set(key, [row.role as Role])
+    if (list) list.push(toGrant(row))
+    else grouped.set(key, [toGrant(row)])
   }
   return grouped
 }

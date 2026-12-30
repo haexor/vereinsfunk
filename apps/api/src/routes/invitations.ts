@@ -9,6 +9,7 @@ import { createInvitation, InvitationCreationError } from '../services/invitatio
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
 import { resolveInvitationScope, toPermissionScope } from '../services/scopeAuthorization.js'
+import type { PermissionScope } from '../auth.js'
 
 /** Erstellt den Auth-Callback zur Vereinseinladung mit dem URL-kodierten Einladungstoken. */
 function invitationUrls(webBaseUrl: string, rawToken: string): { accept: string } {
@@ -16,17 +17,24 @@ function invitationUrls(webBaseUrl: string, rawToken: string): { accept: string 
 }
 
 export function registerInvitationRoutes(app: FastifyInstance, context: ApiRouteContext): void {
-  const { requireAuth, requirePermission, supabaseClients, roleProvider, environment } = context
+  const { requireAuth, requirePermissionAnyOf, supabaseClients, roleProvider, environment } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
 
   /**
-   * Laedt eine offene Einladung und prueft member.invite in ihrem Scope. Sendet 404 bzw. die
-   * Ablehnung von requirePermission und liefert dann null.
+   * Einladungen verwaltet member.invite; in der eigenen Mannschaft reicht fuer Spieler player.invite
+   * (specs/008). Ohne role (Liste) zaehlt jede Mannschaft, die Zeilen filtert dann die RLS.
+   */
+  const mayManageInvitations = (request: FastifyRequest, reply: FastifyReply, scope: PermissionScope, role?: string) =>
+    requirePermissionAnyOf(request, reply, scope.teamId && (role === undefined || role === 'player') ? ['member.invite', 'player.invite'] : ['member.invite'], scope)
+
+  /**
+   * Laedt eine offene Einladung und prueft das Recht in ihrem Scope. Sendet 404 bzw. die
+   * Ablehnung und liefert dann null.
    */
   async function loadOpenInvitation(request: FastifyRequest, reply: FastifyReply, client: SupabaseClient, invitationId: string) {
     const existing = await client
       .from('invitations')
-      .select('organization_id, department_id, team_id, email, send_count, accepted_at, revoked_at')
+      .select('organization_id, department_id, team_id, email, role, send_count, accepted_at, revoked_at')
       .eq('id', invitationId)
       .maybeSingle()
     if (existing.error) throw existing.error
@@ -43,7 +51,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
       existing.data.department_id as string | null,
       existing.data.team_id as string | null,
     )
-    if (!(await requirePermission(request, reply, 'member.invite', scope))) return null
+    if (!(await mayManageInvitations(request, reply, scope, existing.data.role as string))) return null
     return { scope, email: existing.data.email as string, sendCount: existing.data.send_count as number }
   }
 
@@ -70,7 +78,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
       teamId: query.teamId ?? null,
     })
     if (!resolved) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    if (!(await requirePermission(request, reply, 'member.invite', resolved.scope))) return
+    if (!(await mayManageInvitations(request, reply, resolved.scope))) return
     let invitationsQuery = client
       .from('invitations')
       .select(INVITATION_COLUMNS)
@@ -91,7 +99,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
     const resolved = await resolveInvitationScope(supabaseClients.forService(), input)
     if (!resolved) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const { scope } = resolved
-    if (!(await requirePermission(request, reply, 'member.invite', scope))) return
+    if (!(await mayManageInvitations(request, reply, scope, input.role))) return
     const roles = await roleProvider.rolesForScope(request.auth!, scope)
     if (!canAssignRole(roles, input.role)) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
     try {

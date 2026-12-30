@@ -1,4 +1,4 @@
-import { hasPermission, type Permission, type Role } from '@vereinsfunk/authorization'
+import { hasPermission, type Permission, type Grant } from '@vereinsfunk/authorization'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { permissionScopeKey, type PermissionScope, type RoleProvider } from '../auth.js'
 import { fetchAllRows } from '../supabase.js'
@@ -8,11 +8,17 @@ import { resolveRolesForScopes, toPermissionScope } from './scopeAuthorization.j
 export const ACCESS_PERMISSIONS: readonly Permission[] = ['member.invite', 'member.remove']
 
 export interface Group { departmentId: string | null; teamId: string | null }
+
+/** Einladungen verwaltet member.invite; in der eigenen Mannschaft reicht fuer Spieler player.invite (specs/008). */
+export function mayManageInvitation(permitted: GroupRights['permitted'], group: Group, role: string): boolean {
+  const needed: Permission[] = group.teamId && role === 'player' ? ['member.invite', 'player.invite'] : ['member.invite']
+  return permitted(group, needed).length > 0
+}
 export interface GroupRights {
   /** Der Verein selbst, jede Abteilung, jede Mannschaft. */
   groups: readonly Group[]
   scopeOf: (group: Group) => PermissionScope
-  rolesAt: (group: Group) => readonly Role[]
+  rolesAt: (group: Group) => readonly Grant[]
   /** Welche dieser Rechte die anfragende Person in der Gruppe hat. */
   permitted: (group: Group, permissions: readonly Permission[]) => Permission[]
 }

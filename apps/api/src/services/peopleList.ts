@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { findDisabledModule, permissionScopeKey, type RoleProvider } from '../auth.js'
 import type { ModuleStatusProvider } from '../moduleStatus.js'
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
-import { ACCESS_PERMISSIONS, loadGroupRights, type Group, type GroupRights } from './groupRights.js'
+import { ACCESS_PERMISSIONS, loadGroupRights, mayManageInvitation, type Group, type GroupRights } from './groupRights.js'
 import { loadOpenInvitations } from './personAccess.js'
 import { rolesOfLinkedPerson, type LinkedPerson } from './sharedAccount.js'
 import { scopeLevelOf } from './scopeAuthorization.js'
@@ -73,7 +73,7 @@ async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'clie
     loadMemberships(service, organizationId),
     loadOpenInvitations(service, organizationId),
   ])
-  const visibleInvitations = invitations.filter((row) => permitted(row.group, ['member.invite']).length > 0)
+  const visibleInvitations = invitations.filter((row) => mayManageInvitation(permitted, row.group, row.invitation.role))
   const invited = new Set(visibleInvitations.map((row) => row.personId))
   // Wer ausgetreten ist, steht nicht in der Liste; die Einladung gilt trotzdem noch und muss auffindbar bleiben.
   const personIds = new Set<string | null>(people.filter((person) => person.status !== 'left').map((person) => person.id))

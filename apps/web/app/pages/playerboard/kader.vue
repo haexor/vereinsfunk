@@ -10,7 +10,7 @@ import { playerboardErrorMessage } from '../../utils/playerboardErrors'
 // sobald eine Adresse da ist. Beim Entfernen werden vorhandene Punktestaende mit geloescht.
 const api = useApiClient()
 const { team, teamId, organizationId, permissionScope, canManage } = await usePlayerboardTeam()
-const canInvite = computed(() => (permissionScope.value ? useCan('member.invite', permissionScope.value) : false))
+const canInvite = computed(() => (permissionScope.value ? useCan('member.invite', permissionScope.value) || useCan('player.invite', permissionScope.value) : false))
 const canReadDirectory = computed(() => (permissionScope.value ? useCan('directory.read', permissionScope.value) : false))
 
 const players = ref<PlayerboardPlayer[]>([])

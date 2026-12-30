@@ -3,13 +3,14 @@ import { AccountRecordSchema, PersonAccessSchema, rolesForScopeLevel, type Accou
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { INVITATION_COLUMNS, mapInvitationRow } from '../apiMappers.js'
 import { findDisabledModule } from '../auth.js'
+import { toGrant } from '../grants.js'
 import { fetchAllRows } from '../supabase.js'
-import { ACCESS_PERMISSIONS, loadGroupRights, type Group } from './groupRights.js'
+import { ACCESS_PERMISSIONS, loadGroupRights, mayManageInvitation, type Group } from './groupRights.js'
 import type { PeopleListContext } from './peopleList.js'
 import { isSameGroup, rolesOfLinkedPerson, type LinkedPerson } from './sharedAccount.js'
 import { membershipCapabilities, POLICY_MANAGE_PERMISSION, scopeLevelOf } from './scopeAuthorization.js'
 
-type MembershipRow = { id: string; role: Role; expires_at: string | null; department_id?: string; team_id?: string }
+type MembershipRow = { id: string; role: Role; expires_at: string | null; department_id?: string; team_id?: string; added_permissions?: string[]; removed_permissions?: string[] }
 type InvitationRow = Record<string, unknown> & { department_id: string | null; team_id: string | null; directory_person_id: string | null }
 
 const groupOf = (row: { department_id?: string | null; team_id?: string | null }): Group => ({ departmentId: row.department_id ?? null, teamId: row.team_id ?? null })
@@ -43,7 +44,8 @@ export async function loadPersonAccess(
   { personId, accountId }: { personId: string | null; accountId: string | null },
 ): Promise<PersonAccess | null> {
   const { groups, scopeOf, rolesAt, permitted } = await loadGroupRights(service, roleProvider, auth, organizationId)
-  if (!groups.some((group) => permitted(group, ACCESS_PERMISSIONS).length > 0)) return null
+  const invitesPlayers = (group: Group) => group.teamId !== null && permitted(group, ['player.invite']).length > 0
+  if (!groups.some((group) => permitted(group, ACCESS_PERMISSIONS).length > 0 || invitesPlayers(group))) return null
 
   const loadRoles = async (table: string, columns: string): Promise<MembershipRow[]> => {
     if (accountId === null) return []
@@ -68,9 +70,9 @@ export async function loadPersonAccess(
     personId === null ? [] : loadOpenInvitations(service, organizationId),
     loadTrust(),
     loadLinkedPeople(),
-    loadRoles('organization_memberships', 'id, role, expires_at'),
-    loadRoles('department_memberships', 'id, role, expires_at, department_id'),
-    loadRoles('team_memberships', 'id, role, expires_at, department_id, team_id'),
+    loadRoles('organization_memberships', 'id, role, expires_at, added_permissions, removed_permissions'),
+    loadRoles('department_memberships', 'id, role, expires_at, department_id, added_permissions, removed_permissions'),
+    loadRoles('team_memberships', 'id, role, expires_at, department_id, team_id, added_permissions, removed_permissions'),
   ])
   const held = memberships.flat().map((row) => ({ ...row, group: groupOf(row) }))
   const place = (group: Group) => ({ scope: scopeLevelOf(group), scopeId: group.teamId ?? group.departmentId ?? organizationId })
@@ -91,12 +93,15 @@ export async function loadPersonAccess(
     // Neben Geschwistern zaehlt bei einer ausgetretenen Person nur, was ihr selbst gehoert (wie in der Liste).
     hasAccess: (person?.hasLeft ? own : held).some(isValid),
     roles: visible.map((row) => {
-      const capabilities = membershipCapabilities(rolesAt(row.group), row.role)
-      return { membershipId: row.id, ...place(row.group), role: row.role, expiresAt: row.expires_at, ...capabilities, changeableTo: capabilities.canChangeRole ? assignable(row.group) : [] }
+      const capabilities = membershipCapabilities(rolesAt(row.group), toGrant(row))
+      return { membershipId: row.id, ...place(row.group), role: row.role, expiresAt: row.expires_at, added: row.added_permissions ?? [], removed: row.removed_permissions ?? [], ...capabilities, changeableTo: capabilities.canChangeRole ? assignable(row.group) : [] }
     }),
-    invitations: invitations.filter((row) => row.personId === personId && permitted(row.group, ['member.invite']).length > 0).map((row) => row.invitation),
-    grantable: groups.filter((group) => permitted(group, ['member.invite']).length > 0 && !isInviteBlocked(group))
-      .map((group) => ({ ...place(group), roles: assignable(group) })).filter((entry) => entry.roles.length > 0),
+    invitations: invitations.filter((row) => row.personId === personId && mayManageInvitation(permitted, row.group, row.invitation.role)).map((row) => row.invitation),
+    // Ohne Konto laesst sich mit player.invite eine Spieler-Einladung verschicken; ein bestehendes
+    // Konto direkt zuzuordnen braucht member.invite.
+    grantable: groups.filter((group) => (permitted(group, ['member.invite']).length > 0 || (accountId === null && invitesPlayers(group))) && !isInviteBlocked(group))
+      .map((group) => ({ ...place(group), roles: assignable(group).filter((role) => permitted(group, ['member.invite']).length > 0 || role === 'player') }))
+      .filter((entry) => entry.roles.length > 0),
     trust: trustGroups.flat().map((group) => {
       const row = trust.find((entry) => isSameGroup(groupOf(entry), group))
       return { ...place(group), record: row ? { submitAllowed: row.submit_allowed, reviewRequirement: row.review_requirement, reason: row.reason, expiresAt: row.expires_at } : null }

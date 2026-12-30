@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Role } from '@vereinsfunk/authorization'
+import type { Grant, Role } from '@vereinsfunk/authorization'
 import { describe, expect, it } from 'vitest'
 import type { PermissionScope } from './auth.js'
 import { DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, signAccessToken, startApp } from './testSupport.js'
@@ -37,9 +37,10 @@ function table(rows: Row[]) {
   return builder
 }
 
-interface Setup { people?: Row[]; service?: Record<string, Row[]>; rolesAt?: (scope: PermissionScope) => Role[]; modules?: string[]; failing?: string }
+interface Setup { people?: Row[]; service?: Record<string, Row[]>; rolesAt?: (scope: PermissionScope) => Grant[]; modules?: string[]; failing?: string }
 const manager = (): Role[] => ['organization_admin']
-const coach = (scope: PermissionScope): Role[] => (scope.teamId === TEAM_ID ? ['team_manager'] : [])
+/** Trainer, die zugleich Mannschaftsadmin sind (so uebernimmt die Migration den Bestand). */
+const coach = (scope: PermissionScope): Grant[] => (scope.teamId === TEAM_ID ? [{ role: 'team_manager', added: ['member.invite', 'member.remove'], removed: [] }] : [])
 
 async function call(path: string, setup: Setup) {
   // Was RLS der Person zeigt, steht in people; alles andere liest die API mit Service-Rechten.

@@ -1,4 +1,4 @@
-import { hasPermission, type Permission, type Role } from '@vereinsfunk/authorization'
+import { hasPermission, type Permission, type Grant } from '@vereinsfunk/authorization'
 import type { SessionState } from './useSession.js'
 
 export interface PermissionScope {
@@ -14,7 +14,7 @@ export function useCan(permission: Permission, scope: PermissionScope): boolean 
   const organization = session.value?.scopes.find((item) => item.organizationId === scope.organizationId)
   if (!organization) return false
 
-  const roles: Role[] = [...organization.organizationRoles]
+  const roles: Grant[] = [...organization.organizationRoles]
   const department = scope.departmentId ? organization.departments.find((item) => item.id === scope.departmentId) : undefined
   if (department) roles.push(...department.roles)
   if (scope.teamId && department) {

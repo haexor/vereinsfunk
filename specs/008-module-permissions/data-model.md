@@ -34,3 +34,7 @@ Die heutigen Rollen; `team_manager` ohne `member.invite` und `member.remove`. An
 ## Audit
 
 Aktion `membership.permissions_changed` mit Mitgliedschaft, betroffener Person, Bereich, Zusätzen und Abzügen vorher und nachher.
+
+## Trainer ohne Mitgliederverwaltung
+
+Mit `player.invite` funktionieren die bisherigen Wege zu Spieler-Einladungen weiter: `create_invitation`, `resend_invitation`, `email_has_membership` und die Einladungsrichtlinien; in der API Kader, Personenseite und Einladungsliste. `connect_person_account` verbindet für sie nur Konten mit Spieler-Mitgliedschaft in der eigenen Mannschaft.

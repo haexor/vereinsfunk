@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { roleOf } from '@vereinsfunk/authorization'
 const route = useRoute()
 const session = await useSession()
 const { scope, organization: activeOrganization } = await useActiveScope()
@@ -21,8 +22,8 @@ const activeGroupName = computed(() =>
     ?? '',
 )
 const topRoleLabel = computed(() => {
-  const role = activeOrganization.value?.organizationRoles[0] ?? activeDepartment.value?.roles[0] ?? activeTeamRoles.value[0]
-  return role ? (roleLabels[role] ?? role) : ''
+  const grant = activeOrganization.value?.organizationRoles[0] ?? activeDepartment.value?.roles[0] ?? activeTeamRoles.value[0]
+  return grant ? (roleLabels[roleOf(grant)] ?? roleOf(grant)) : ''
 })
 
 const { areas, activeArea, activeItem } = useShellNavigation(scope, scopeModules)

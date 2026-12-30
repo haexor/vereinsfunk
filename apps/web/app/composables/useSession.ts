@@ -1,17 +1,17 @@
 import { isAuthSessionMissingError } from '@supabase/supabase-js'
-import type { Role } from '@vereinsfunk/authorization'
+import type { Grant } from '@vereinsfunk/authorization'
 import { MembershipScopesSchema, PlatformAdminStatusSchema } from '@vereinsfunk/contracts'
 
 export interface SessionTeam {
   id: string
   name: string
-  roles: readonly Role[]
+  roles: readonly Grant[]
 }
 
 export interface SessionDepartment {
   id: string
   name: string
-  roles: readonly Role[]
+  roles: readonly Grant[]
   teams: readonly SessionTeam[]
 }
 
@@ -19,7 +19,7 @@ export interface SessionScope {
   organizationId: string
   organizationName: string
   organizationTimezone: string
-  organizationRoles: readonly Role[]
+  organizationRoles: readonly Grant[]
   departments: readonly SessionDepartment[]
 }
 

@@ -33,8 +33,8 @@ insert into public.organization_memberships (organization_id, user_id, role) val
 insert into public.department_memberships (organization_id, department_id, user_id, role) values
   ('60000000-1000-4000-8000-000000000001', '60000000-1100-4000-8000-000000000001', '60000000-0000-4000-8000-000000000002', 'department_admin'),
   ('60000000-1000-4000-8000-000000000001', '60000000-1100-4000-8000-000000000002', '60000000-0000-4000-8000-000000000003', 'department_admin');
-insert into public.team_memberships (organization_id, department_id, team_id, user_id, role) values
-  ('60000000-1000-4000-8000-000000000001', '60000000-1100-4000-8000-000000000001', '60000000-1200-4000-8000-000000000001', '60000000-0000-4000-8000-000000000004', 'team_manager');
+insert into public.team_memberships (organization_id, department_id, team_id, user_id, role, added_permissions) values
+  ('60000000-1000-4000-8000-000000000001', '60000000-1100-4000-8000-000000000001', '60000000-1200-4000-8000-000000000001', '60000000-0000-4000-8000-000000000004', 'team_manager', array['member.invite','member.remove']);
 
 -- 1: a department_admin in Fussball cannot create a membership in Handball.
 set local role authenticated;
@@ -310,12 +310,12 @@ select is(
   1, 'the organization_owner row still exists -- organization_admin could not remove it'
 );
 select ok(
-  not authz.can_remove_role('60000000-1000-4000-8000-000000000001', null, null, 'organization_owner'),
-  'can_remove_role directly confirms organization_admin cannot remove organization_owner (rank 90 <= 100 is false)'
+  not authz.can_remove_role('60000000-1000-4000-8000-000000000001', null, null, 'organization_owner', '{}', '{}'),
+  'can_remove_role directly confirms organization_admin cannot remove organization_owner (who holds billing.manage)'
 );
 select ok(
-  authz.can_remove_role('60000000-1000-4000-8000-000000000001', null, null, 'organization_admin'),
-  'can_remove_role confirms organization_admin can remove a peer organization_admin (rank 90 <= 90)'
+  authz.can_remove_role('60000000-1000-4000-8000-000000000001', null, null, 'organization_admin', '{}', '{}'),
+  'can_remove_role confirms organization_admin can remove a peer organization_admin'
 );
 
 -- 33-37: create_invitation() -- permission check, happy path, blocked by a still-open invitation,

@@ -25,6 +25,9 @@ export const MemberRoleEntrySchema = z.object({
   canChangeRole: z.boolean(),
   canRemove: z.boolean(),
   canSetExpiry: z.boolean(),
+  // specs/008: einzelne Zusaetze und Abzuege zur Rolle.
+  added: z.array(z.string()).optional(),
+  removed: z.array(z.string()).optional(),
 }).superRefine((value, context) => {
   // organization_owner ist nie durch AssignableRoleSchema/rolesForScopeLevel abgedeckt (nicht
   // vergebbar), taucht in einer Mitgliederliste fuer scope: 'organization' aber lesend auf --
@@ -97,17 +100,28 @@ export type CreateInvitationRequest = z.infer<typeof CreateInvitationRequestSche
 export type AcceptInvitationRequest = z.infer<typeof AcceptInvitationRequestSchema>
 export type AcceptInvitationResponse = z.infer<typeof AcceptInvitationResponseSchema>
 
+// PATCH /v1/memberships/:scope/:membershipId/permissions. Die inhaltlichen Regeln (bekannte Rechte,
+// Admin-Paar, billing.manage) prueft die Datenbank.
+const PermissionListSchema = z.array(z.string().min(1)).max(100)
+export const UpdateMembershipPermissionsRequestSchema = z.object({
+  added: PermissionListSchema,
+  removed: PermissionListSchema,
+  expected: z.object({ added: PermissionListSchema, removed: PermissionListSchema }),
+})
+
 // Mitgliedschafts-Scopes einer Person (authz.membership_scopes()), Grundlage von useSession().
 const RoleNameSchema = z.string().min(1)
+// specs/008: unveraenderte Zuteilungen als Rollenname, angepasste mit Zusaetzen und Abzuegen.
+const GrantSchema = z.union([RoleNameSchema, z.object({ role: RoleNameSchema, added: z.array(z.string()), removed: z.array(z.string()) })])
 export const MembershipTeamScopeSchema = z.object({
-  id: UuidSchema, name: z.string().min(1), roles: z.array(RoleNameSchema),
+  id: UuidSchema, name: z.string().min(1), roles: z.array(GrantSchema),
 })
 export const MembershipDepartmentScopeSchema = z.object({
-  id: UuidSchema, name: z.string().min(1), roles: z.array(RoleNameSchema), teams: z.array(MembershipTeamScopeSchema),
+  id: UuidSchema, name: z.string().min(1), roles: z.array(GrantSchema), teams: z.array(MembershipTeamScopeSchema),
 })
 export const MembershipScopeSchema = z.object({
   organizationId: UuidSchema, organizationName: z.string().min(1), organizationTimezone: z.string().min(1),
-  organizationRoles: z.array(RoleNameSchema), departments: z.array(MembershipDepartmentScopeSchema),
+  organizationRoles: z.array(GrantSchema), departments: z.array(MembershipDepartmentScopeSchema),
 })
 export const MembershipScopesSchema = z.array(MembershipScopeSchema)
 export type MembershipScope = z.infer<typeof MembershipScopeSchema>
