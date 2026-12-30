@@ -28,7 +28,7 @@ Ein Verein bucht einzelne Module oder Bundles und bestimmt selbst, wer was darf,
 - Der Rahmen gilt je Modul, nicht je einzelnem Recht. Wie heute erbt eine Ebene ohne eigene Auswahl alle Module von oben.
 - Entzug wirkt sofort bis zur Person. Zuteilungen darunter bleiben gespeichert und gelten wieder, wenn das Modul zurückkommt.
 - Vereins- und Abteilungsadmins dürfen in ihrem Bereich auch direkt an Personen vergeben, etwa an einen Kassenwart ohne Mannschaft.
-- Rechte vergeben dürfen nur Vereins-, Abteilungs- und Mannschaftsadmins.
+- Rechte vergeben dürfen nur Vereins-, Abteilungs- und Mannschaftsadmins. Die einzige Ausnahme ist die Vorlage „Spieler“ beim Anlegen eines Spielerkontos.
 - **Mannschaftsadmin ist eine eigene Rolle.** Ein Trainer ist es nicht automatisch.
 
 ### Rechte und Vorlagen
@@ -46,9 +46,11 @@ Ein Verein bucht einzelne Module oder Bundles und bestimmt selbst, wer was darf,
 
 - Jeder Spieler bekommt ein eigenes Konto. Trainer, Abteilungsadmins und Vereinsadmins legen es an, Mannschaftsadmins ebenso. Die Eltern richten nichts ein.
 - Die Erlaubnis der Eltern steht im Vertrag mit dem Verein. Die App holt sie nicht gesondert ein; sie speichert beim Konto, dass sie vorliegt, wer das bestätigt hat und wann.
-- Entfällt die Erlaubnis, sperrt ein Admin das Konto.
+- Die Erlaubnis betrifft Minderjährige. Entfällt sie, sperrt ein Admin das Konto.
 - Das Anlegen ist ein eigenes Recht. Admins haben es in ihrem Bereich, Trainer über die Vorlage „Trainer“. Beim Anlegen wird die Vorlage „Spieler“ vergeben, und auch hier nur, soweit die anlegende Person deren Rechte selbst hat. Trainer können sonst nichts vergeben.
 - Kinder ohne E-Mail-Adresse melden sich mit einem einmaligen QR-Code an, den die anlegende Person erzeugt. Danach bleibt das Gerät angemeldet.
+- Den QR-Code gibt es nur für Konten ohne E-Mail-Adresse. Er gilt einmal und nur kurz. Ein neuer Code meldet alle früheren Geräte ab, und jede Ausstellung wird mit ausstellender Person auditiert. Ein Admin kann die Geräte eines Kontos jederzeit abmelden.
+- **Restrisiko:** Wer den Code erzeugt, kann sich selbst damit als das Kind anmelden. Vor dem Messenger ist zu klären, wie das verhindert oder für das Kind sichtbar wird.
 
 ### Buchung
 
@@ -65,9 +67,10 @@ Ein Verein bucht einzelne Module oder Bundles und bestimmt selbst, wer was darf,
 
 ## Übernahme des Bestands
 
-Niemand verliert durch die Umstellung ein Recht oder bekommt eines dazu.
+Niemand verliert durch die Umstellung ein Recht. Neu dazu kommt nur das Anlegen von Spielerkonten.
 
 - Heutige Rollen werden zu Vorlagen mit denselben Rechten.
+- `organization_owner` und `organization_admin` werden zusätzlich Vereinsadmin, `department_admin` zusätzlich Abteilungsadmin.
 - `team_manager` wird zu „Trainer“ plus Mannschaftsadmin. Wer nur Trainer sein soll, dem nimmt der Verein die Admin-Rolle danach weg.
 
 ## Reihenfolge
@@ -85,4 +88,5 @@ Die geführte Einrichtung und die neuen Farben bekommen einen eigenen Plan. Neue
 
 - Wie kommt ein Kind nach Gerätewechsel wieder hinein? Vorgesehen ist ein neuer QR-Code vom Trainer oder Admin.
 - Wie bestätigt ein neuer Verein, dass seine Verträge die Erlaubnis enthalten?
+- Wie wird verhindert, dass jemand mit einem QR-Code unbemerkt das Konto eines Kindes nutzt? Spätestens vor dem Messenger zu entscheiden.
 - Preise und Bundles.
