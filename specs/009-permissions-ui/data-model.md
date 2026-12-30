@@ -1,0 +1,16 @@
+# Datenmodell
+
+Keine Änderung an der Datenbank. Neu ist nur eine abgeleitete Sicht:
+
+**Rechtestand einer Zuteilung**
+
+| Feld | Bedeutung |
+|---|---|
+| `admin.on` | wirksam sind `member.invite` und `member.remove` |
+| `permissions[].inTemplate` | die Vorlage enthält das Recht |
+| `permissions[].on` | wirksam in dieser Zuteilung |
+| `permissions[].lockedBecause` | `null`, `owner`, `foreign_rights`, `not_held` oder `module_off` |
+
+`locked` gilt in dieser Reihenfolge: Inhaber; die Zuteilung enthält Rechte, die der Handelnde nicht hat; das Modul ist in der Gruppe nicht aktiv; der Handelnde hat das Recht selbst nicht.
+
+`withPermission(grant, p, on)`: einschalten nimmt `p` aus `removed` und ergänzt es in `added`, wenn die Vorlage es nicht enthält; ausschalten nimmt es aus `added` und ergänzt `removed`, wenn die Vorlage es enthält. Der Admin-Schalter wendet das auf beide Rechte an.
