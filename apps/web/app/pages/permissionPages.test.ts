@@ -23,6 +23,14 @@ describe('Rechte vergeben (specs/009)', () => {
     expect(list).toContain('?scope=${level}')
   })
 
+  it('verlaesst die Zuteilung beim Gruppenwechsel', () => {
+    expect(page).toContain("watch(() => [organizationId.value, departmentId.value, teamId.value].join('|')")
+  })
+
+  it('bietet den Link jedem an, der die Rechte sehen darf', () => {
+    expect(row).toContain('v-if="entry.canViewRights"')
+  })
+
   it('leitet in den Schaltern kein Recht selbst her', () => {
     for (const source of [page, switches]) expect(source).not.toMatch(/useCan|canAssignRole|canRemoveRole|hasPermission/)
     expect(switches).toContain('v-if="!item.isLocked"')

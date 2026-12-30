@@ -119,7 +119,7 @@ async function remove() {
         </template>
       </div>
       <div v-if="!editing" class="flex flex-wrap gap-2">
-        <NuxtLink v-if="entry.canChangeRole || entry.canRemove" :to="`/mitglieder/rechte/${entry.membershipId}?scope=${entry.scope}`" class="focus-ring inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold underline">Rechte</NuxtLink>
+        <NuxtLink v-if="entry.canViewRights" :to="`/mitglieder/rechte/${entry.membershipId}?scope=${entry.scope}`" class="focus-ring inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold underline">Rechte</NuxtLink>
         <ShadcnButton v-if="canEdit" type="button" variant="outline" class="min-h-11" :disabled="busy" @click="edit">Ändern</ShadcnButton>
         <ShadcnButton v-if="entry.canRemove" type="button" variant="ghost" class="min-h-11" :disabled="busy" @click="remove">Entziehen</ShadcnButton>
       </div>

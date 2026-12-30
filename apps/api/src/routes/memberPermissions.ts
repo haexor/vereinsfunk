@@ -10,6 +10,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { membershipTableFor } from '../apiMappers.js'
 import { createMembershipLoader } from '../services/membership.js'
+import { notExpiredFilter, parseSupabaseData } from '../supabase.js'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
 
@@ -41,7 +42,7 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
     const column = level === 'organization' ? 'organization_id' : level === 'department' ? 'department_id' : 'team_id'
     const [profile, own, modules] = await Promise.all([
       client.from('profiles').select('display_name').eq('id', userId).maybeSingle(),
-      client.from(membershipTableFor(level)).select('expires_at').eq(column, scopeId).eq('user_id', userId),
+      client.from(membershipTableFor(level)).select('id').eq(column, scopeId).eq('user_id', userId).neq('id', membershipId).or(notExpiredFilter()),
       moduleStatusProvider.modulesForScope(scope),
     ])
     if (profile.error) throw profile.error
@@ -62,7 +63,7 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
       membershipId, scope: level, scopeId, userId,
       displayName: (profile.data?.display_name as string | undefined) ?? 'Unbekannt',
       role, added: membership.added, removed: membership.removed,
-      otherAssignments: (own.data ?? []).filter((row) => !row.expires_at || new Date(row.expires_at as string) > new Date()).length > 1,
+      otherAssignments: parseSupabaseData(z.array(z.object({ id: UuidSchema })), own.data).length > 0,
       admin: { on: adminPermissions.every((permission) => held.has(permission)), lockedBecause: lockFor(adminPermissions) },
       permissions: permissions
         .filter((permission) => !NOT_ASSIGNABLE.includes(permission) && (ONLY_AT[permission]?.includes(level) ?? true))

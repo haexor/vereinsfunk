@@ -25,6 +25,7 @@ export const MemberRoleEntrySchema = z.object({
   canChangeRole: z.boolean(),
   canRemove: z.boolean(),
   canSetExpiry: z.boolean(),
+  canViewRights: z.boolean().optional(),
   // specs/008: einzelne Zusaetze und Abzuege zur Rolle.
   added: z.array(z.string()).optional(),
   removed: z.array(z.string()).optional(),
