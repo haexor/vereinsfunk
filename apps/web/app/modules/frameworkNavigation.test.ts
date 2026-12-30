@@ -1,4 +1,4 @@
-import type { Role } from '@vereinsfunk/authorization'
+import type { Grant } from '@vereinsfunk/authorization'
 import { describe, expect, it } from 'vitest'
 import { frameworkNavigation, visibleFrameworkNavigation } from './frameworkNavigation'
 import { anchorScopes, canUsePermission, canUsePermissionAtScope, type MembershipScopeLike } from './registry'
@@ -8,7 +8,7 @@ const DEPT = '10000000-1100-4000-8000-000000000001'
 const TEAM = '10000000-1200-4000-8000-000000000001'
 
 /** Sichtbare Eintraege fuer Rollen auf Verein, Abteilung oder Mannschaft im gewaehlten Arbeitsbereich. */
-function labelsFor(roles: { organization?: Role[]; department?: Role[]; team?: Role[] }, options: { inDepartment?: boolean; inTeam?: boolean; socialMedia?: boolean } = {}) {
+function labelsFor(roles: { organization?: Grant[]; department?: Grant[]; team?: Grant[] }, options: { inDepartment?: boolean; inTeam?: boolean; socialMedia?: boolean } = {}) {
   const membership: MembershipScopeLike = {
     organizationId: ORG,
     organizationRoles: roles.organization ?? [],
@@ -38,9 +38,14 @@ describe('framework navigation', () => {
     expect(labelsFor({ team: ['team_manager'] })).toEqual(['Mitglieder'])
   })
 
+  it('shows the rights page to a team admin and not to a plain coach', () => {
+    expect(labelsFor({ team: [{ role: 'team_manager', added: ['member.invite', 'member.remove'], removed: [] }] })).toContain('Rechte')
+    expect(labelsFor({ team: ['team_manager'] })).not.toContain('Rechte')
+  })
+
   it('shows a department admin the pages of the department', () => {
     expect(labelsFor({ department: ['department_admin'] })).toEqual([
-      'Abteilungen', 'Mitglieder', 'Datenquellen', 'Richtlinien',
+      'Abteilungen', 'Mitglieder', 'Rechte', 'Datenquellen', 'Richtlinien',
     ])
   })
 

@@ -65,6 +65,7 @@ import { registerLlmProviderRoutes } from './routes/llmProviders.routes.js'
 import { registerVisionProviderComparisonRoutes } from './routes/visionProviderComparisons.routes.js'
 import { registerInvitationRoutes } from './routes/invitations.js'
 import { serializeRequest } from './requestLog.js'
+import { registerMemberPermissionRoutes } from './routes/memberPermissions.js'
 import { registerMemberRoutes } from './routes/members.js'
 import { registerPhotoLayoutRoutes } from './routes/photoLayout.js'
 import { registerOrganizationRoutes } from './routes/organization.js'
@@ -421,6 +422,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   registerStructureRoutes(app, context)
   registerMemberRoutes(app, context)
+  registerMemberPermissionRoutes(app, context)
   registerInvitationRoutes(app, context)
   registerPolicyRoutes(app, context)
   registerPolicyRuleRoutes(app, context)

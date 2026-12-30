@@ -2,71 +2,30 @@ import {
   CreateMembershipRequestSchema,
   MemberRoleEntrySchema,
   MemberSchema,
-  RoleSchema,
   rolesForScopeLevel,
   ScopeLevelSchema,
   UpdateMembershipExpiryRequestSchema,
-  UpdateMembershipPermissionsRequestSchema,
   UpdateMembershipRequestSchema,
   UuidSchema,
   type ScopeLevel,
 } from '@vereinsfunk/contracts'
-import { canAssignRole, canRemoveRole, permissions, type Permission, type Role } from '@vereinsfunk/authorization'
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { canAssignRole, canRemoveRole, type Role } from '@vereinsfunk/authorization'
+import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { membershipTableFor } from '../apiMappers.js'
-import { GRANT_COLUMNS, toGrant, type GrantRow } from '../grants.js'
+import { toGrant, type GrantRow } from '../grants.js'
 import type { PermissionScope } from '../auth.js'
-import { fetchAllRows, fetchAllRowsForIds, parseSupabaseData } from '../supabase.js'
+import { createMembershipLoader } from '../services/membership.js'
+import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
-import { membershipCapabilities, resolveMembershipScope, resolveRolesForScopes, toPermissionScope } from '../services/scopeAuthorization.js'
-
-// Jede Mitgliedschaftstabelle traegt nur die Scope-Spalten ihrer Ebene: organization_memberships
-// hat weder department_id noch team_id, department_memberships kein team_id. Eine gemeinsame
-// Spaltenliste liess PostgREST fuer Vereins- und Abteilungsmitgliedschaften mit 42703 scheitern.
-const MEMBERSHIP_COLUMNS: Readonly<Record<ScopeLevel, string>> = {
-  organization: `organization_id, user_id, ${GRANT_COLUMNS}`,
-  department: `organization_id, department_id, user_id, ${GRANT_COLUMNS}`,
-  team: `organization_id, department_id, team_id, user_id, ${GRANT_COLUMNS}`,
-}
-const MembershipRowSchema = z.object({
-  organization_id: UuidSchema,
-  department_id: UuidSchema.nullish(),
-  team_id: UuidSchema.nullish(),
-  user_id: UuidSchema,
-  role: RoleSchema,
-  added_permissions: z.array(z.string()).optional(),
-  removed_permissions: z.array(z.string()).optional(),
-})
+import { membershipCapabilities, resolveMembershipScope, resolveRolesForScopes } from '../services/scopeAuthorization.js'
 
 export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteContext): void {
   const { requireAuth, requirePermission, supabaseClients, roleProvider } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
 
-  /**
-   * Laedt eine Mitgliedschaft der angefragten Ebene, prueft permission in ihrem Scope und liefert
-   * zusaetzlich die Rollen des Anfragenden dort. Sendet 404 bzw. die Ablehnung von
-   * requirePermission und liefert dann null.
-   */
-  async function loadMembership(
-    request: FastifyRequest, reply: FastifyReply, client: SupabaseClient, level: ScopeLevel, membershipId: string,
-    permission: 'member.invite' | 'member.remove',
-  ) {
-    const existing = await client.from(membershipTableFor(level)).select(MEMBERSHIP_COLUMNS[level]).eq('id', membershipId).maybeSingle()
-    if (existing.error) throw existing.error
-    if (!existing.data) {
-      reply.code(404).send({ error: 'not_found', correlationId: request.id })
-      return null
-    }
-    const row = parseSupabaseData(MembershipRowSchema, existing.data)
-    const scope = toPermissionScope(row.organization_id, row.department_id, row.team_id)
-    if (!(await requirePermission(request, reply, permission, scope))) return null
-    const roles = await roleProvider.rolesForScope(request.auth!, scope)
-    const scopeId = level === 'organization' ? row.organization_id : level === 'department' ? row.department_id! : row.team_id!
-    return { scope, scopeId, userId: row.user_id, role: row.role, grant: toGrant(row), roles }
-  }
+  const loadMembership = createMembershipLoader(context)
 
   app.get('/v1/organizations/:id/members', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
@@ -275,53 +234,6 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
         ...capabilities,
       }),
     )
-  })
-
-  // specs/008: einzelne Rechte dazugeben oder abziehen. Die Datenbankfunktion wiederholt alle
-  // Pruefungen und vergleicht die erwarteten alten Werte.
-  app.patch('/v1/memberships/:scope/:membershipId/permissions', async (request, reply) => {
-    if (!(await requireAuth(request, reply))) return
-    const params = z.object({ scope: ScopeLevelSchema, membershipId: UuidSchema }).parse(request.params)
-    const input = UpdateMembershipPermissionsRequestSchema.parse(request.body)
-    const client = supabaseClients.forUser(request.auth!.accessToken)
-    const membership = await loadMembership(request, reply, client, params.scope, params.membershipId, 'member.invite')
-    if (!membership) return
-    const { scope, scopeId, roles } = membership
-    // Ein unbekanntes Recht hat niemand; ohne diese Pruefung hiesse die Antwort faelschlich 403.
-    if ([...input.added, ...input.removed].some((permission) => !(permissions as readonly string[]).includes(permission))) {
-      return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
-    }
-    const target = { role: membership.role as Role, added: input.added as Permission[], removed: input.removed as Permission[] }
-    if (!canRemoveRole(roles, membership.grant) || !canRemoveRole(roles, target)) {
-      return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
-    }
-    const rpc = await client.rpc('set_membership_permissions', {
-      target_scope: params.scope,
-      target_membership_id: params.membershipId,
-      new_added: input.added,
-      new_removed: input.removed,
-      expected_added: input.expected.added,
-      expected_removed: input.expected.removed,
-    })
-    if (rpc.error) {
-      if (rpc.error.message.includes('not_found')) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-      if (rpc.error.message.includes('insufficient_permission')) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
-      if (rpc.error.message.includes('invalid_adjustment')) return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
-      if (rpc.error.message.includes('conflict')) return reply.code(409).send({ error: 'conflict', correlationId: request.id })
-      throw rpc.error
-    }
-    const result = rpc.data as { membershipId: string; userId: string; added: string[]; removed: string[]; previousAdded: string[]; previousRemoved: string[] }
-    await recordAuditEvent(request, {
-      organizationId: scope.organizationId,
-      action: 'membership.permissions_changed',
-      entityType: membershipTableFor(params.scope),
-      entityId: result.membershipId,
-      metadata: {
-        userId: result.userId, scope: params.scope, scopeId,
-        added: result.added, removed: result.removed, previousAdded: result.previousAdded, previousRemoved: result.previousRemoved,
-      },
-    })
-    return reply.code(200).send({ membershipId: result.membershipId, added: result.added, removed: result.removed })
   })
 
   app.delete('/v1/memberships/:id', async (request, reply) => {
