@@ -57,7 +57,7 @@ function trainerDataOf(person: PersonRow | undefined) {
 
 /** Registriert Kaderabfrage, Spielerpflege und Einladungen mit Scope- und Berechtigungspruefung. */
 export function registerPlayerboardPlayerRoutes(app: FastifyInstance, context: ApiRouteContext): void {
-  const { requireAuth, requirePermission, supabaseClients, roleProvider, environment } = context
+  const { requireAuth, requirePermission, requirePermissionAnyOf, supabaseClients, roleProvider, environment } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
 
   /**
@@ -247,7 +247,7 @@ export function registerPlayerboardPlayerRoutes(app: FastifyInstance, context: A
     const player = await loadPlayer(request, reply, params.id)
     if (!player) return
     if (!(await requirePermission(request, reply, 'training.manage', player.scope))) return
-    if (!(await requirePermission(request, reply, 'member.invite', player.scope))) return
+    if (!(await requirePermissionAnyOf(request, reply, ['member.invite', 'player.invite'], player.scope))) return
 
     const service = supabaseClients.forService()
     const person = await service.from('directory_people').select('email, profile_id').eq('id', player.directoryPersonId).single()

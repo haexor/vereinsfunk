@@ -3,6 +3,7 @@ import { resolveReviewers, type MembershipRecord, type ReviewerRef as DomainRevi
 import type { ScopeLevel } from '@vereinsfunk/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ownPolicyRuleRow, type PolicyRuleRows } from './policyRules.js'
+import { GRANT_COLUMNS, toGrant, type GrantRow } from '../grants.js'
 import { fetchAllRows, notExpiredFilter } from '../supabase.js'
 
 // Wer darf eine Freigabestufe entscheiden -- die Aufloesung von Rollen und benannten Prueferinnen
@@ -19,10 +20,6 @@ import { fetchAllRows, notExpiredFilter } from '../supabase.js'
 // meldete einen empty_reviewer_pool-Blocker (422) fuer eine Konfiguration, die tatsaechlich
 // erfuellbar ist -- der Normalfall in einem kleinen Verein, in dem nur die Vereinsleitung
 // freigibt (beim eigenen Review dieses Pakets gefunden).
-export const ORG_ROLES_WITH_APPROVE = (['organization_owner', 'organization_admin', 'social_manager', 'billing_admin', 'organization_viewer'] as const).filter((role) => hasPermission([role], 'post.approve'))
-export const DEPARTMENT_ROLES_WITH_APPROVE = (['department_admin', 'editor', 'approver', 'contributor', 'viewer'] as const).filter((role) => hasPermission([role], 'post.approve'))
-export const TEAM_ROLES_WITH_APPROVE = (['team_manager', 'contributor', 'viewer'] as const).filter((role) => hasPermission([role], 'post.approve'))
-
 export async function membersWithApprovePermission(
   client: SupabaseClient, organizationId: string, scope: ScopeLevel, departmentId: string | null, teamId: string | null,
 ): Promise<string[]> {
@@ -30,26 +27,24 @@ export async function membersWithApprovePermission(
   // Ueber fetchAllRows wie GET /v1/organizations/:id/members: max_rows=1000 wuerde den
   // Prueferkreis eines grossen Vereins still abschneiden und einzelne Berechtigte aus dem
   // eingefrorenen reviewer_snapshot fallen lassen.
+  // Gefiltert wird nach den wirksamen Rechten, nicht nach Rollennamen (specs/008).
+  const columns = `user_id, ${GRANT_COLUMNS}`
+  type Row = { user_id: string } & GrantRow
   const pages = [
-    ...(ORG_ROLES_WITH_APPROVE.length > 0
-      ? [fetchAllRows<{ user_id: string }>((from, to) =>
-          client.from('organization_memberships').select('user_id').eq('organization_id', organizationId).in('role', ORG_ROLES_WITH_APPROVE).or(notExpired).order('id', { ascending: true }).range(from, to),
-        )]
+    fetchAllRows<Row>((from, to) =>
+      client.from('organization_memberships').select(columns).eq('organization_id', organizationId).or(notExpired).order('id', { ascending: true }).range(from, to) as never),
+    ...(scope !== 'organization'
+      ? [fetchAllRows<Row>((from, to) =>
+          client.from('department_memberships').select(columns).eq('organization_id', organizationId).eq('department_id', departmentId!).or(notExpired).order('id', { ascending: true }).range(from, to) as never)]
       : []),
-    ...(scope !== 'organization' && DEPARTMENT_ROLES_WITH_APPROVE.length > 0
-      ? [fetchAllRows<{ user_id: string }>((from, to) =>
-          client.from('department_memberships').select('user_id').eq('organization_id', organizationId).eq('department_id', departmentId!).in('role', DEPARTMENT_ROLES_WITH_APPROVE).or(notExpired).order('id', { ascending: true }).range(from, to),
-        )]
-      : []),
-    ...(scope === 'team' && TEAM_ROLES_WITH_APPROVE.length > 0
-      ? [fetchAllRows<{ user_id: string }>((from, to) =>
-          client.from('team_memberships').select('user_id').eq('organization_id', organizationId).eq('team_id', teamId!).in('role', TEAM_ROLES_WITH_APPROVE).or(notExpired).order('id', { ascending: true }).range(from, to),
-        )]
+    ...(scope === 'team'
+      ? [fetchAllRows<Row>((from, to) =>
+          client.from('team_memberships').select(columns).eq('organization_id', organizationId).eq('team_id', teamId!).or(notExpired).order('id', { ascending: true }).range(from, to) as never)]
       : []),
   ]
   const userIds = new Set<string>()
   for (const rows of await Promise.all(pages)) {
-    for (const row of rows) userIds.add(row.user_id)
+    for (const row of rows) if (hasPermission([toGrant(row)], 'post.approve')) userIds.add(row.user_id)
   }
   return Array.from(userIds)
 }
@@ -94,20 +89,21 @@ export async function fetchAllMemberships(client: SupabaseClient, organizationId
   // fetchAllRows aus demselben Grund wie in membersWithApprovePermission: eine benannte Rolle
   // duerfte in einem grossen Verein nicht daran scheitern, dass die Mitgliederseite abgeschnitten ist.
   const [orgRows, deptRows, teamRows] = await Promise.all([
-    fetchAllRows<{ user_id: string; role: string }>((from, to) =>
-      client.from('organization_memberships').select('user_id, role').eq('organization_id', organizationId).or(notExpired).order('id', { ascending: true }).range(from, to),
+    fetchAllRows<{ user_id: string; role: string; removed_permissions?: string[] }>((from, to) =>
+      client.from('organization_memberships').select('user_id, role, removed_permissions').eq('organization_id', organizationId).or(notExpired).order('id', { ascending: true }).range(from, to),
     ),
-    fetchAllRows<{ user_id: string; role: string; department_id: string }>((from, to) =>
-      client.from('department_memberships').select('user_id, role, department_id').eq('organization_id', organizationId).or(notExpired).order('id', { ascending: true }).range(from, to),
+    fetchAllRows<{ user_id: string; role: string; department_id: string; removed_permissions?: string[] }>((from, to) =>
+      client.from('department_memberships').select('user_id, role, department_id, removed_permissions').eq('organization_id', organizationId).or(notExpired).order('id', { ascending: true }).range(from, to),
     ),
-    fetchAllRows<{ user_id: string; role: string; team_id: string; department_id: string }>((from, to) =>
-      client.from('team_memberships').select('user_id, role, team_id, department_id').eq('organization_id', organizationId).or(notExpired).order('id', { ascending: true }).range(from, to),
+    fetchAllRows<{ user_id: string; role: string; team_id: string; department_id: string; removed_permissions?: string[] }>((from, to) =>
+      client.from('team_memberships').select('user_id, role, team_id, department_id, removed_permissions').eq('organization_id', organizationId).or(notExpired).order('id', { ascending: true }).range(from, to),
     ),
   ])
+  const mayReview = (row: { removed_permissions?: string[] }) => !row.removed_permissions?.includes('post.approve')
   return [
-    ...orgRows.map((row) => ({ userId: row.user_id, scope: 'organization' as const, role: row.role })),
-    ...deptRows.map((row) => ({ userId: row.user_id, scope: 'department' as const, departmentId: row.department_id, role: row.role })),
-    ...teamRows.map((row) => ({ userId: row.user_id, scope: 'team' as const, departmentId: row.department_id, teamId: row.team_id, role: row.role })),
+    ...orgRows.filter(mayReview).map((row) => ({ userId: row.user_id, scope: 'organization' as const, role: row.role })),
+    ...deptRows.filter(mayReview).map((row) => ({ userId: row.user_id, scope: 'department' as const, departmentId: row.department_id, role: row.role })),
+    ...teamRows.filter(mayReview).map((row) => ({ userId: row.user_id, scope: 'team' as const, departmentId: row.department_id, teamId: row.team_id, role: row.role })),
   ]
 }
 

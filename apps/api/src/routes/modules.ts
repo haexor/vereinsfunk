@@ -1,4 +1,4 @@
-import { hasPermission, type Role } from '@vereinsfunk/authorization'
+import { hasPermission, type Grant } from '@vereinsfunk/authorization'
 import {
   AppModuleSchema,
   ScopeModulesSchema,
@@ -48,7 +48,7 @@ export interface OrganizationLevel {
   departmentSlug: string | null
   teamId: string | null
   /** Rollen des Anfragenden auf genau dieser Ebene (samt uebergeordneter Ebenen). */
-  roles: readonly Role[]
+  roles: readonly Grant[]
 }
 
 const OrganizationRowSchema = z.object({ name: z.string(), slug: z.string() })

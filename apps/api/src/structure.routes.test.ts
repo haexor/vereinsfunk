@@ -851,9 +851,9 @@ describe('structure, memberships and invitations', () => {
   // team_id -- PostgREST antwortet darauf mit 42703, die Routen mit 500. Der Fake lehnt deshalb
   // jede Spalte ab, die die jeweilige Tabelle nicht hat.
   const membershipTableColumns: Record<string, string[]> = {
-    organization_memberships: ['id', 'organization_id', 'user_id', 'role', 'expires_at'],
-    department_memberships: ['id', 'organization_id', 'department_id', 'user_id', 'role', 'expires_at'],
-    team_memberships: ['id', 'organization_id', 'department_id', 'team_id', 'user_id', 'role', 'expires_at'],
+    organization_memberships: ['id', 'organization_id', 'user_id', 'role', 'expires_at', 'added_permissions', 'removed_permissions'],
+    department_memberships: ['id', 'organization_id', 'department_id', 'user_id', 'role', 'expires_at', 'added_permissions', 'removed_permissions'],
+    team_memberships: ['id', 'organization_id', 'department_id', 'team_id', 'user_id', 'role', 'expires_at', 'added_permissions', 'removed_permissions'],
   }
   const membershipLevels = [
     { scope: 'organization', table: 'organization_memberships', scopeId: ORGANIZATION_ID, row: { organization_id: ORGANIZATION_ID, role: 'organization_viewer' } },
@@ -862,7 +862,7 @@ describe('structure, memberships and invitations', () => {
   ] as const
 
   it.each(membershipLevels)('reads only the columns of $table when setting a membership expiry', async ({ scope, table, scopeId, row }) => {
-    const stored: Record<string, unknown> = { id: MEMBERSHIP_ID, user_id: '10000000-0000-4000-8000-000000000099', expires_at: null, ...row }
+    const stored: Record<string, unknown> = { id: MEMBERSHIP_ID, user_id: '10000000-0000-4000-8000-000000000099', expires_at: null, added_permissions: [], removed_permissions: [], ...row }
     const clients: SupabaseClientFactory = {
       forUser: () =>
         ({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAssignRole, canRemoveRole, hasPermission, permissionModule, permissions } from './index.js'
+import { canAssignRole, canRemoveRole, hasPermission, permissionModule, permissions, type Grant } from './index.js'
 
 describe('authorization', () => {
   it('lets editors edit but not approve', () => {
@@ -42,12 +42,12 @@ describe('canAssignRole', () => {
     expect(canAssignRole(['organization_owner'], 'organization_owner')).toBe(false)
   })
 
-  it('lets organization_admin assign roles at or below its own rank', () => {
+  it('lets organization_admin assign roles it covers', () => {
     expect(canAssignRole(['organization_admin'], 'department_admin')).toBe(true)
     expect(canAssignRole(['organization_admin'], 'team_manager')).toBe(true)
   })
 
-  it('blocks organization_admin from assigning a role more powerful than its own', () => {
+  it('never lets organization_admin assign organization_owner', () => {
     expect(canAssignRole(['organization_admin'], 'organization_owner')).toBe(false)
   })
 
@@ -59,7 +59,7 @@ describe('canAssignRole', () => {
     expect(canAssignRole(['department_admin'], 'organization_admin')).toBe(false)
   })
 
-  it('blocks a team_manager from assigning anything above its own rank', () => {
+  it('blocks a team_manager from assigning permissions it lacks', () => {
     expect(canAssignRole(['team_manager'], 'department_admin')).toBe(false)
     expect(canAssignRole(['team_manager'], 'contributor')).toBe(true)
   })
@@ -68,7 +68,7 @@ describe('canAssignRole', () => {
     expect(canAssignRole([], 'viewer')).toBe(false)
   })
 
-  it('blocks organization_admin from assigning billing_admin, whose billing.manage it lacks despite the lower rank', () => {
+  it('blocks organization_admin from assigning billing_admin, whose billing.manage it lacks', () => {
     expect(canAssignRole(['organization_admin'], 'billing_admin')).toBe(false)
     expect(canAssignRole(['organization_owner'], 'billing_admin')).toBe(true)
   })
@@ -85,10 +85,8 @@ describe('canAssignRole', () => {
 })
 
 describe('canRemoveRole', () => {
-  // Regression: an earlier version only checked rank on assignment, never on removal/demotion --
-  // an organization_admin (rank 90) could remove or demote an organization_owner (rank 100) as
-  // long as at least one other owner remained, since nothing compared the actor's rank against
-  // the target's CURRENT role.
+  // Regression: an earlier version checked only assignment, never removal/demotion -- an
+  // organization_admin could remove or demote an organization_owner as long as another owner remained.
   it('blocks organization_admin from removing an organization_owner', () => {
     expect(canRemoveRole(['organization_admin'], 'organization_owner')).toBe(false)
   })
@@ -105,7 +103,7 @@ describe('canRemoveRole', () => {
     expect(canRemoveRole(['department_admin'], 'organization_admin')).toBe(false)
   })
 
-  it('lets a department_admin remove a lower-ranked department member', () => {
+  it('lets a department_admin remove a department member it covers', () => {
     expect(canRemoveRole(['department_admin'], 'editor')).toBe(true)
   })
 
@@ -160,7 +158,7 @@ describe('Paket 052: PlayerBoard roles', () => {
     expect(permissionModule['playerboard.manage']).toBe('playerboard')
   })
 
-  it('ranks player like viewer, so a team_manager may invite players but a player nobody', () => {
+  it('lets a team_manager assign players but a player nobody', () => {
     expect(canAssignRole(['team_manager'], 'player')).toBe(true)
     expect(canAssignRole(['player'], 'team_manager')).toBe(false)
   })
@@ -171,5 +169,43 @@ describe('Plan 062: Trainer tragen Spiele und Termine ihrer Mannschaft ein', () 
     for (const permission of ['fixture.manage', 'event.manage'] as const) expect(hasPermission(['team_manager'], permission)).toBe(true)
     for (const permission of ['integration.manage', 'team.manage', 'department.manage'] as const) expect(hasPermission(['team_manager'], permission)).toBe(false)
     expect(hasPermission(['contributor'], 'fixture.manage')).toBe(false)
+  })
+})
+
+describe('specs/008: Zuteilungen mit Zusaetzen und Abzuegen', () => {
+  const teamAdmin: Grant = { role: 'team_manager', added: ['member.invite', 'member.remove'], removed: [] }
+
+  it('combines template, additions and removals', () => {
+    const grant: Grant = { role: 'player', added: ['training.manage'], removed: ['matchspace.view'] }
+    expect(hasPermission([grant], 'training.manage')).toBe(true)
+    expect(hasPermission([grant], 'training.view')).toBe(true)
+    expect(hasPermission([grant], 'matchspace.view')).toBe(false)
+  })
+
+  it('keeps a permission that a second assignment grants', () => {
+    expect(hasPermission([{ role: 'player', added: [], removed: ['training.view'] }, 'team_manager'], 'training.view')).toBe(true)
+  })
+
+  it('lets a trainer invite players without administering members', () => {
+    expect(hasPermission(['team_manager'], 'player.invite')).toBe(true)
+    expect(hasPermission(['team_manager'], 'member.invite')).toBe(false)
+    expect(hasPermission(['team_manager'], 'member.remove')).toBe(false)
+    expect(hasPermission([teamAdmin], 'member.invite')).toBe(true)
+  })
+
+  it('protects an assignment whose additions the actor lacks', () => {
+    const player: Grant = { role: 'player', added: ['post.approve'], removed: [] }
+    expect(canRemoveRole([teamAdmin], 'player')).toBe(true)
+    expect(canRemoveRole([teamAdmin], player)).toBe(false)
+  })
+
+  it('counts removals on both sides', () => {
+    const reduced: Grant = { role: 'team_manager', added: [], removed: ['matchspace.delete'] }
+    expect(canAssignRole([reduced], 'team_manager')).toBe(false)
+    expect(canRemoveRole([reduced], reduced)).toBe(true)
+  })
+
+  it('lets organization_admin remove billing_admin', () => {
+    expect(canRemoveRole(['organization_admin'], 'billing_admin')).toBe(true)
   })
 })

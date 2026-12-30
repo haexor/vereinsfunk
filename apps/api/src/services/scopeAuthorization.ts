@@ -1,5 +1,5 @@
 import type { ScopeLevel } from '@vereinsfunk/contracts'
-import { canRemoveRole, hasPermission, type Permission, type Role } from '@vereinsfunk/authorization'
+import { canRemoveRole, hasPermission, type Permission, type Grant } from '@vereinsfunk/authorization'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { permissionScopeKey, type PermissionScope, type RoleProvider } from '../auth.js'
 import { notExpiredFilter } from '../supabase.js'
@@ -43,7 +43,7 @@ export async function resolveRolesForScopes(
   roleProvider: RoleProvider,
   auth: { userId: string; accessToken: string },
   scopes: readonly PermissionScope[],
-): Promise<ReadonlyMap<string, readonly Role[]>> {
+): Promise<ReadonlyMap<string, readonly Grant[]>> {
   if (roleProvider.rolesForScopes) return roleProvider.rolesForScopes(auth, scopes)
   const entries = await Promise.all(scopes.map(async (scope) => [permissionScopeKey(scope), await roleProvider.rolesForScope(auth, scope)] as const))
   return new Map(entries)
@@ -105,8 +105,8 @@ export const POLICY_MANAGE_PERMISSION: Record<ScopeLevel, Permission> = {
 // Welche Aktionen der ANFRAGENDE auf einer Mitgliedschaftszeile ausfuehren darf. Die Antwort traegt
 // die Rechte mit, statt das Frontend sie zweitens herleiten zu lassen (Paket 023) -- viermal
 // wortgleich in routes/members.ts, deshalb hier einmal.
-export function membershipCapabilities(actorRoles: readonly Role[], targetRole: Role) {
-  const canRemoveTarget = canRemoveRole(actorRoles, targetRole)
+export function membershipCapabilities(actorRoles: readonly Grant[], target: Grant) {
+  const canRemoveTarget = canRemoveRole(actorRoles, target)
   return {
     canChangeRole: hasPermission(actorRoles, 'member.invite') && canRemoveTarget,
     canSetExpiry: hasPermission(actorRoles, 'member.invite') && canRemoveTarget,

@@ -1,4 +1,4 @@
-import { hasPermission, type Role } from '@vereinsfunk/authorization'
+import { hasPermission, type Grant } from '@vereinsfunk/authorization'
 import { z } from 'zod'
 
 // Sowohl Nuxt-State als auch das Cookie koennen aus einem frueheren Client-Build oder einer
@@ -25,7 +25,7 @@ export function selectableTeams<T extends { roles: readonly unknown[] }>(
   organization: { organizationRoles: readonly unknown[] },
   department: { roles: readonly unknown[]; teams: readonly T[] },
 ): T[] {
-  const leads = hasPermission([...organization.organizationRoles, ...department.roles] as Role[], 'training.view')
+  const leads = hasPermission([...organization.organizationRoles, ...department.roles] as Grant[], 'training.view')
   return department.teams.filter((team) => leads || team.roles.length > 0)
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { roleOf } from '@vereinsfunk/authorization'
 import { ProfileSchema, type Profile } from '@vereinsfunk/contracts'
 
 const api = useApiClient()
@@ -57,10 +58,10 @@ const membershipGroups = computed(() =>
     organizationId: scopeEntry.organizationId,
     organizationName: scopeEntry.organizationName,
     badges: [
-      ...scopeEntry.organizationRoles.map((role) => ({ key: `org-${role}`, text: roleLabels[role] ?? role })),
+      ...scopeEntry.organizationRoles.map(roleOf).map((role) => ({ key: `org-${role}`, text: roleLabels[role] ?? role })),
       ...scopeEntry.departments.flatMap((department) => [
-        ...department.roles.map((role) => ({ key: `dept-${department.id}-${role}`, text: `${roleLabels[role] ?? role} · ${department.name}` })),
-        ...department.teams.flatMap((team) => team.roles.map((role) => ({ key: `team-${team.id}-${role}`, text: `${roleLabels[role] ?? role} · ${department.name} · ${team.name}` }))),
+        ...department.roles.map(roleOf).map((role) => ({ key: `dept-${department.id}-${role}`, text: `${roleLabels[role] ?? role} · ${department.name}` })),
+        ...department.teams.flatMap((team) => team.roles.map(roleOf).map((role) => ({ key: `team-${team.id}-${role}`, text: `${roleLabels[role] ?? role} · ${department.name} · ${team.name}` }))),
       ]),
     ],
   })),

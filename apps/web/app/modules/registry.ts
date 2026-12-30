@@ -4,7 +4,7 @@ import {
   permissionModule,
   permissions,
   type Permission,
-  type Role,
+  type Grant,
 } from '@vereinsfunk/authorization'
 import type { AppModule, ModuleBlockSource, ScopeLevel, ScopeModules } from '@vereinsfunk/contracts'
 import type { Component } from 'vue'
@@ -162,11 +162,11 @@ export function scopeModulesFor(
 // Was die Auswertung aus der Sitzung braucht (SessionScope aus useSession()).
 export interface MembershipScopeLike {
   organizationId: string
-  organizationRoles: readonly Role[]
+  organizationRoles: readonly Grant[]
   departments: readonly {
     id: string
-    roles: readonly Role[]
-    teams: readonly { id: string; roles: readonly Role[] }[]
+    roles: readonly Grant[]
+    teams: readonly { id: string; roles: readonly Grant[] }[]
   }[]
 }
 
@@ -175,7 +175,7 @@ export interface MembershipScopeLike {
 export interface AnchorScope {
   scope: ScopeLevel
   scopeId: string
-  roles: readonly Role[]
+  roles: readonly Grant[]
 }
 
 /**
@@ -221,7 +221,7 @@ export function anchorScopes(
 }
 
 /** Hat eine der Rollen ein Recht, das zu diesem Modul gehoert? */
-function hasModulePermission(roles: readonly Role[], module: AppModule): boolean {
+function hasModulePermission(roles: readonly Grant[], module: AppModule): boolean {
   return permissions.some(
     (permission) => permissionModule[permission] === module && hasPermission(roles, permission),
   )

@@ -6,15 +6,17 @@ import {
   rolesForScopeLevel,
   ScopeLevelSchema,
   UpdateMembershipExpiryRequestSchema,
+  UpdateMembershipPermissionsRequestSchema,
   UpdateMembershipRequestSchema,
   UuidSchema,
   type ScopeLevel,
 } from '@vereinsfunk/contracts'
-import { canAssignRole, canRemoveRole, type Role } from '@vereinsfunk/authorization'
+import { canAssignRole, canRemoveRole, type Permission, type Role } from '@vereinsfunk/authorization'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { membershipTableFor } from '../apiMappers.js'
+import { GRANT_COLUMNS, toGrant, type GrantRow } from '../grants.js'
 import type { PermissionScope } from '../auth.js'
 import { fetchAllRows, fetchAllRowsForIds, parseSupabaseData } from '../supabase.js'
 import type { ApiRouteContext } from './context.js'
@@ -25,9 +27,9 @@ import { membershipCapabilities, resolveMembershipScope, resolveRolesForScopes, 
 // hat weder department_id noch team_id, department_memberships kein team_id. Eine gemeinsame
 // Spaltenliste liess PostgREST fuer Vereins- und Abteilungsmitgliedschaften mit 42703 scheitern.
 const MEMBERSHIP_COLUMNS: Readonly<Record<ScopeLevel, string>> = {
-  organization: 'organization_id, user_id, role',
-  department: 'organization_id, department_id, user_id, role',
-  team: 'organization_id, department_id, team_id, user_id, role',
+  organization: `organization_id, user_id, ${GRANT_COLUMNS}`,
+  department: `organization_id, department_id, user_id, ${GRANT_COLUMNS}`,
+  team: `organization_id, department_id, team_id, user_id, ${GRANT_COLUMNS}`,
 }
 const MembershipRowSchema = z.object({
   organization_id: UuidSchema,
@@ -35,6 +37,8 @@ const MembershipRowSchema = z.object({
   team_id: UuidSchema.nullish(),
   user_id: UuidSchema,
   role: RoleSchema,
+  added_permissions: z.array(z.string()).optional(),
+  removed_permissions: z.array(z.string()).optional(),
 })
 
 export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteContext): void {
@@ -61,7 +65,7 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
     if (!(await requirePermission(request, reply, permission, scope))) return null
     const roles = await roleProvider.rolesForScope(request.auth!, scope)
     const scopeId = level === 'organization' ? row.organization_id : level === 'department' ? row.department_id! : row.team_id!
-    return { scope, scopeId, userId: row.user_id, role: row.role, roles }
+    return { scope, scopeId, userId: row.user_id, role: row.role, grant: toGrant(row), roles }
   }
 
   app.get('/v1/organizations/:id/members', async (request, reply) => {
@@ -69,14 +73,14 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
     const params = z.object({ id: UuidSchema }).parse(request.params)
     const client = supabaseClients.forUser(request.auth!.accessToken)
     const [orgRows, deptRows, teamRows] = await Promise.all([
-      fetchAllRows<{ id: string; user_id: string; role: string; expires_at: string | null }>((from, to) =>
-        client.from('organization_memberships').select('id, user_id, role, expires_at').eq('organization_id', params.id).order('id', { ascending: true }).range(from, to),
+      fetchAllRows<{ id: string; user_id: string; expires_at: string | null } & GrantRow>((from, to) =>
+        client.from('organization_memberships').select('id, user_id, role, expires_at, added_permissions, removed_permissions').eq('organization_id', params.id).order('id', { ascending: true }).range(from, to),
       ),
-      fetchAllRows<{ id: string; user_id: string; role: string; expires_at: string | null; department_id: string }>((from, to) =>
-        client.from('department_memberships').select('id, user_id, role, expires_at, department_id').eq('organization_id', params.id).order('id', { ascending: true }).range(from, to),
+      fetchAllRows<{ id: string; user_id: string; expires_at: string | null; department_id: string } & GrantRow>((from, to) =>
+        client.from('department_memberships').select('id, user_id, role, expires_at, department_id, added_permissions, removed_permissions').eq('organization_id', params.id).order('id', { ascending: true }).range(from, to),
       ),
-      fetchAllRows<{ id: string; user_id: string; role: string; expires_at: string | null; team_id: string; department_id: string }>((from, to) =>
-        client.from('team_memberships').select('id, user_id, role, expires_at, team_id, department_id').eq('organization_id', params.id).order('id', { ascending: true }).range(from, to),
+      fetchAllRows<{ id: string; user_id: string; expires_at: string | null; team_id: string; department_id: string } & GrantRow>((from, to) =>
+        client.from('team_memberships').select('id, user_id, role, expires_at, team_id, department_id, added_permissions, removed_permissions').eq('organization_id', params.id).order('id', { ascending: true }).range(from, to),
       ),
     ])
 
@@ -105,8 +109,8 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
       ...Array.from(uniqueTeams.entries()).map(([teamId, departmentId]) => ({ organizationId: params.id, departmentId, teamId })),
     ]
     const rolesByScopeKey = await resolveRolesForScopes(roleProvider, request.auth!, scopes)
-    function capabilitiesFor(scope: ScopeLevel, scopeId: string, role: string) {
-      return membershipCapabilities(rolesByScopeKey.get(scope === 'organization' ? 'organization' : `${scope}:${scopeId}`) ?? [], role as Role)
+    function capabilitiesFor(scope: ScopeLevel, scopeId: string, row: GrantRow) {
+      return membershipCapabilities(rolesByScopeKey.get(scope === 'organization' ? 'organization' : `${scope}:${scopeId}`) ?? [], toGrant(row))
     }
 
     const membersById = new Map<string, { userId: string; displayName: string; roles: unknown[] }>()
@@ -116,13 +120,13 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
       else membersById.set(userId, { userId, displayName: displayNameById.get(userId) ?? 'Unbekannt', roles: [entry] })
     }
     for (const row of orgRows) {
-      addRole(row.user_id, { membershipId: row.id, scope: 'organization', scopeId: params.id, role: row.role, expiresAt: row.expires_at, ...capabilitiesFor('organization', params.id, row.role) })
+      addRole(row.user_id, { membershipId: row.id, scope: 'organization', scopeId: params.id, role: row.role, expiresAt: row.expires_at, added: row.added_permissions ?? [], removed: row.removed_permissions ?? [], ...capabilitiesFor('organization', params.id, row) })
     }
     for (const row of deptRows) {
-      addRole(row.user_id, { membershipId: row.id, scope: 'department', scopeId: row.department_id, role: row.role, expiresAt: row.expires_at, ...capabilitiesFor('department', row.department_id, row.role) })
+      addRole(row.user_id, { membershipId: row.id, scope: 'department', scopeId: row.department_id, role: row.role, expiresAt: row.expires_at, added: row.added_permissions ?? [], removed: row.removed_permissions ?? [], ...capabilitiesFor('department', row.department_id, row) })
     }
     for (const row of teamRows) {
-      addRole(row.user_id, { membershipId: row.id, scope: 'team', scopeId: row.team_id, role: row.role, expiresAt: row.expires_at, ...capabilitiesFor('team', row.team_id, row.role) })
+      addRole(row.user_id, { membershipId: row.id, scope: 'team', scopeId: row.team_id, role: row.role, expiresAt: row.expires_at, added: row.added_permissions ?? [], removed: row.removed_permissions ?? [], ...capabilitiesFor('team', row.team_id, row) })
     }
 
     return reply.code(200).send(Array.from(membersById.values()).map((member) => MemberSchema.parse(member)))
@@ -196,13 +200,13 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
     // AKTUELLE Rolle koennte z. B. ein organization_admin einen organization_owner degradieren,
     // obwohl canAssignRole eine Neuzuweisung von organization_owner korrekt verweigert (beim
     // Rechte-Review dieses Pakets gefunden).
-    if (!canRemoveRole(roles, membership.role)) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
+    if (!canRemoveRole(roles, membership.grant)) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
     if (!canAssignRole(roles, input.role)) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
     // Delete+Insert als zwei getrennte PostgREST-Aufrufe war nicht atomar: ein fehlschlagender
     // Insert liess die bereits geloeschte alte Mitgliedschaft verloren zurueck, ein durch RLS
     // still gefiltertes Delete fuehrte zu zwei gleichzeitigen Mitgliedschaften (beim
     // Vertraege-Review dieses Pakets gefunden). change_membership_role fuehrt beide Schritte in
-    // einer Transaktion aus und wiederholt dieselben Berechtigungs-/Rang-Checks server-seitig.
+    // einer Transaktion aus und wiederholt dieselben Berechtigungs-Checks server-seitig.
     const rpc = await client.rpc('change_membership_role', {
       target_scope: query.scope,
       target_membership_id: params.id,
@@ -242,9 +246,9 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
     const membership = await loadMembership(request, reply, client, query.scope, params.id, 'member.invite')
     if (!membership) return
     const { scope, scopeId, roles } = membership
-    // Rang-Check gegen die AKTUELLE Rolle: wer die Zeile nicht entfernen duerfte, darf sie auch
+    // Check gegen die AKTUELLE Zuteilung: wer die Zeile nicht entfernen duerfte, darf sie auch
     // nicht befristen. Dieselben drei Capability-Felder gehen danach in die Antwort.
-    const capabilities = membershipCapabilities(roles, membership.role)
+    const capabilities = membershipCapabilities(roles, membership.grant)
     if (!capabilities.canSetExpiry) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
     const rpc = await client.rpc('set_membership_expiry', {
       target_scope: query.scope,
@@ -273,6 +277,49 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
     )
   })
 
+  // specs/008: einzelne Rechte dazugeben oder abziehen. Die Datenbankfunktion wiederholt alle
+  // Pruefungen und vergleicht die erwarteten alten Werte.
+  app.patch('/v1/memberships/:scope/:membershipId/permissions', async (request, reply) => {
+    if (!(await requireAuth(request, reply))) return
+    const params = z.object({ scope: ScopeLevelSchema, membershipId: UuidSchema }).parse(request.params)
+    const input = UpdateMembershipPermissionsRequestSchema.parse(request.body)
+    const client = supabaseClients.forUser(request.auth!.accessToken)
+    const membership = await loadMembership(request, reply, client, params.scope, params.membershipId, 'member.invite')
+    if (!membership) return
+    const { scope, scopeId, roles } = membership
+    const target = { role: membership.role as Role, added: input.added as Permission[], removed: input.removed as Permission[] }
+    if (!canRemoveRole(roles, membership.grant) || !canRemoveRole(roles, target)) {
+      return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
+    }
+    const rpc = await client.rpc('set_membership_permissions', {
+      target_scope: params.scope,
+      target_membership_id: params.membershipId,
+      new_added: input.added,
+      new_removed: input.removed,
+      expected_added: input.expected.added,
+      expected_removed: input.expected.removed,
+    })
+    if (rpc.error) {
+      if (rpc.error.message.includes('not_found')) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
+      if (rpc.error.message.includes('insufficient_permission')) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
+      if (rpc.error.message.includes('invalid_adjustment')) return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
+      if (rpc.error.message.includes('conflict')) return reply.code(409).send({ error: 'conflict', correlationId: request.id })
+      throw rpc.error
+    }
+    const result = rpc.data as { membershipId: string; userId: string; added: string[]; removed: string[]; previousAdded: string[]; previousRemoved: string[] }
+    await recordAuditEvent(request, {
+      organizationId: scope.organizationId,
+      action: 'membership.permissions_changed',
+      entityType: membershipTableFor(params.scope),
+      entityId: result.membershipId,
+      metadata: {
+        userId: result.userId, scope: params.scope, scopeId,
+        added: result.added, removed: result.removed, previousAdded: result.previousAdded, previousRemoved: result.previousRemoved,
+      },
+    })
+    return reply.code(200).send({ membershipId: result.membershipId, added: result.added, removed: result.removed })
+  })
+
   app.delete('/v1/memberships/:id', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ id: UuidSchema }).parse(request.params)
@@ -282,9 +329,9 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
     const membership = await loadMembership(request, reply, client, query.scope, params.id, 'member.remove')
     if (!membership) return
     const { scope, roles } = membership
-    // Siehe PATCH oben: derselbe Rang-gegen-aktuelle-Rolle-Check, sonst kann ein Akteur mit
+    // Siehe PATCH oben: derselbe Check gegen die aktuelle Zuteilung, sonst kann ein Akteur mit
     // member.remove jemanden entfernen, der maechtiger ist als er selbst.
-    if (!canRemoveRole(roles, membership.role)) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
+    if (!canRemoveRole(roles, membership.grant)) return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
     // Die verantwortliche Person muss nur ihre Organisationsmitgliedschaft behalten (Paket 009) --
     // dieser Guard darf ein Verlassen/Entfernen aus einem Team oder einer Abteilung nicht
     // blockieren, nur den Austritt aus dem Verein selbst (beim Vertraege-Review gefunden).
