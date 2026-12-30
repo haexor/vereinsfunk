@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(3);
+select plan(4);
 
 set local role postgres;
 
@@ -18,6 +18,11 @@ select results_eq(
   $$select media_origin, max_per_month from public.subscription_plan_content_limits where plan_key = 'free' order by media_origin$$,
   $$values ('ai_image'::text, null::integer), ('ai_video', null), ('own_upload', null)$$,
   'the free plan has no monthly content quota'
+);
+
+select is(
+  (select included_modules from public.subscription_plans where key = 'premium'),
+  enum_range(null::public.app_module), 'the premium plan includes every module'
 );
 
 select * from finish();
