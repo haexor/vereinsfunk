@@ -17,8 +17,10 @@ insert into public.departments (id, organization_id, name, slug) values
 -- decision='consented' die referenzielle Integritaet (consent_record_id) tatsaechlich erfuellt --
 -- genau der Fall, den die neue Funktion fuer eine Bildkomposition ermoeglichen soll (Widerruf muss
 -- weiterhin ueber die NEU angelegte Zeile wirken, siehe Migrationskommentar).
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, is_minor, status) values
-  ('49500000-1300-4000-8000-000000000001', '49500000-1000-4000-8000-000000000001', '49500000-1100-4000-8000-000000000001', 'Max', 'Schmidt', false, 'active');
+insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
+  ('49500000-1300-4000-8000-000000000001', '49500000-1000-4000-8000-000000000001', 'Max', 'Schmidt', false, 'active');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('49500000-1000-4000-8000-000000000001', '49500000-1300-4000-8000-000000000001', '49500000-1100-4000-8000-000000000001', null);
 insert into public.consent_records (id, organization_id, directory_person_id, pseudonymous_subject_ref, scope, signer_role, guardian_confirmed, signed_at, evidence_path, created_by) values
   ('49500000-1400-4000-8000-000000000001', '49500000-1000-4000-8000-000000000001', '49500000-1300-4000-8000-000000000001', '49500000-1300-4000-8000-000000000001', 'Fotos fuer Social Media', 'self', false, current_date, 'organizations/49500000-1000-4000-8000-000000000001/consents/49500000-1400-4000-8000-000000000001/nachweis', '49500000-0000-4000-8000-000000000001');
 

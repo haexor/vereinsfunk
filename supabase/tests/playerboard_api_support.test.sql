@@ -31,7 +31,8 @@ select isnt(
 );
 set local role postgres;
 select results_eq(
-  $$select first_name, team_id, is_minor, email from public.directory_people where organization_id = '52100000-1000-4000-8000-000000000001'$$,
+  $$select person.first_name, a.team_id, person.is_minor, person.email from public.directory_people person
+      join public.directory_person_assignments a on a.person_id = person.id where person.organization_id = '52100000-1000-4000-8000-000000000001'$$,
   $$values ('Mia'::text, '52100000-1200-4000-8000-000000000001'::uuid, true, 'mia@example.local'::text)$$,
   'the directory person lands in the team, trimmed and with a normalized e-mail'
 );
