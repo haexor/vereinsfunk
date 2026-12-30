@@ -58,6 +58,10 @@ describe('PATCH /v1/memberships/:scope/:membershipId/permissions', () => {
     expect(calls).toEqual([])
   })
 
+  it('rejects an unknown permission as invalid', async () => {
+    expect((await patch([teamAdmin], change(['nonsense.permission']))).statusCode).toBe(400)
+  })
+
   it('refuses a coach who is not an admin', async () => {
     expect((await patch(['team_manager'], change(['training.manage']))).statusCode).toBe(403)
   })
@@ -86,7 +90,9 @@ describe('invitations with player.invite', () => {
   }
 
   it('lets a coach invite a player', async () => {
-    expect((await invite('player')).statusCode).not.toBe(403)
+    // Der Fake meldet "Adresse ist schon Mitglied": so weit kommt nur, wer die Rechtepruefung besteht.
+    const response = await invite('player')
+    expect(response.statusCode).toBe(409)
   })
 
   it('does not let a coach invite anyone else', async () => {

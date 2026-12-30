@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(46);
 
 -- specs/008-module-permissions: Rolle als Vorlage mit Zusaetzen und Abzuegen.
 set local role postgres;
@@ -162,6 +162,22 @@ insert into public.posts (id, organization_id, department_id, status, created_by
 insert into public.post_versions (id, organization_id, post_id, version_number, source_facts_snapshot, effective_config_snapshot, created_by_type, created_by_user_id) values
   ('c8000000-3000-4000-8000-000000000001', 'c8000000-1000-4000-8000-000000000001', 'c8000000-2000-4000-8000-000000000001', 1, '{}', '{}', 'user', 'c8000000-0000-4000-8000-000000000009');
 select ok((select 'c8000000-0000-4000-8000-000000000023'::uuid = any(reviewer_user_ids) and not 'c8000000-0000-4000-8000-000000000008'::uuid = any(reviewer_user_ids) from authz.resolve_review_route('c8000000-3000-4000-8000-000000000001') where scope = 'department'), 'the reviewer pool follows the effective permissions');
+
+-- Abrechnung und fremde Vereine.
+set local role postgres;
+insert into public.organization_memberships (organization_id, user_id, role) values ('c8000000-1000-4000-8000-000000000001', 'c8000000-0000-4000-8000-000000000024', 'billing_admin');
+insert into public.organizations (id, name, slug) values ('c8000000-9000-4000-8000-000000000001', 'PGTAP Fremd', 'pgtap-rechte-fremd');
+insert into public.organization_memberships (organization_id, user_id, role) values ('c8000000-9000-4000-8000-000000000001', 'c8000000-0000-4000-8000-000000000021', 'organization_viewer');
+create temp table billing_ids as
+  select 'abrechnung' as name, id from public.organization_memberships where user_id = 'c8000000-0000-4000-8000-000000000024'
+  union all select 'fremd', id from public.organization_memberships where organization_id = 'c8000000-9000-4000-8000-000000000001';
+grant select on billing_ids to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'c8000000-0000-4000-8000-000000000001', true);
+select throws_ok($$select public.set_membership_permissions('organization', (select id from billing_ids where name = 'abrechnung'), '{}', array['billing.manage'], '{}', '{}')$$, 'P0001', 'invalid_adjustment', 'billing.manage cannot be removed individually');
+select throws_ok($$select public.set_membership_permissions('organization', (select id from billing_ids where name = 'abrechnung'), '{}', '{}', null, null)$$, 'P0001', 'conflict', 'missing expectations are a conflict');
+select throws_ok($$select public.set_membership_permissions('organization', (select id from billing_ids where name = 'fremd'), array['post.create'], '{}', '{}', '{}')$$, 'P0001', 'insufficient_permission', 'another club cannot be changed');
+select results_eq($$with gone as (delete from public.organization_memberships where id = (select id from billing_ids where name = 'fremd') returning 1) select count(*)::integer from gone$$, array[0], 'nor removed');
 
 select * from finish();
 rollback;

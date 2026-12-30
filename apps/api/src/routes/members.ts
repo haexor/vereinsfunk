@@ -11,7 +11,7 @@ import {
   UuidSchema,
   type ScopeLevel,
 } from '@vereinsfunk/contracts'
-import { canAssignRole, canRemoveRole, type Permission, type Role } from '@vereinsfunk/authorization'
+import { canAssignRole, canRemoveRole, permissions, type Permission, type Role } from '@vereinsfunk/authorization'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
@@ -287,6 +287,10 @@ export function registerMemberRoutes(app: FastifyInstance, context: ApiRouteCont
     const membership = await loadMembership(request, reply, client, params.scope, params.membershipId, 'member.invite')
     if (!membership) return
     const { scope, scopeId, roles } = membership
+    // Ein unbekanntes Recht hat niemand; ohne diese Pruefung hiesse die Antwort faelschlich 403.
+    if ([...input.added, ...input.removed].some((permission) => !(permissions as readonly string[]).includes(permission))) {
+      return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
+    }
     const target = { role: membership.role as Role, added: input.added as Permission[], removed: input.removed as Permission[] }
     if (!canRemoveRole(roles, membership.grant) || !canRemoveRole(roles, target)) {
       return reply.code(403).send({ error: 'forbidden', correlationId: request.id })

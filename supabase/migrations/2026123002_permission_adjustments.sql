@@ -38,7 +38,9 @@ create or replace function authz.valid_adjustments(role text, added text[], remo
 language sql immutable set search_path = pg_catalog as $$
   select added <@ authz.role_permissions('organization_owner')
      and removed <@ authz.role_permissions('organization_owner')
-     and not ('billing.manage' = any(added))
+     -- FR-011: Abrechnung haengt allein an der Rolle. Ein Abzug waere fuer jemanden ohne das Recht
+     -- wieder aufhebbar und damit eine Vergabe.
+     and not ('billing.manage' = any(added || removed))
      and not (added && removed)
      and ('member.invite' = any(added)) = ('member.remove' = any(added))
      and ('member.invite' = any(removed)) = ('member.remove' = any(removed))
@@ -954,8 +956,8 @@ begin
   if not authz.valid_adjustments(member.role, new_added, new_removed) then
     raise exception 'invalid_adjustment';
   end if;
-  if not (member.added_permissions <@ expected_added and expected_added <@ member.added_permissions
-      and member.removed_permissions <@ expected_removed and expected_removed <@ member.removed_permissions) then
+  if not coalesce(member.added_permissions <@ expected_added and expected_added <@ member.added_permissions
+      and member.removed_permissions <@ expected_removed and expected_removed <@ member.removed_permissions, false) then
     raise exception 'conflict';
   end if;
 
