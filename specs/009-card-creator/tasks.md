@@ -6,19 +6,19 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 
 ## Phase 1: Setup
 
-- [ ] T001 ADR `docs/adr/ADR-016-card-creator.md`: SVG-Renderer, Zugriff nur über die API, Freistellen im Browser (research.md)
+- [X] T001 ADR `docs/adr/ADR-016-card-creator.md`: SVG-Renderer, Zugriff nur über die API, Freistellen im Browser (research.md)
 - [ ] T002 [P] Skill `.claude/skills/card-design/SKILL.md` und Verweis `.agents/skills/card-design/SKILL.md`: Maße, Zonen, Farbregeln, keine Anlehnung an EA oder Kartendatenbanken, Prüfung am gerenderten PNG (eigener PR, Mensch merged)
-- [ ] T003 Paket `packages/card-renderer` anlegen (`package.json`, `tsconfig.json`, Einbindung wie `packages/svg-safe`)
+- [X] T003 Paket `packages/card-renderer` anlegen (`package.json`, `tsconfig.json`, Einbindung wie `packages/svg-safe`)
 
 ## Phase 2: Grundlage (blockiert alle Stories)
 
-- [ ] T004 [P] Test `packages/contracts/src/cards.test.ts` für `CardContent` (data-model.md: `name` 1–40, `attributes` sechs Ganzzahlen 1–99, `occasionLine` höchstens 40, `roleTitle` und `since` nur `coach`/`staff`)
-- [ ] T005 `packages/contracts/src/cards.ts`: `CardTypeSchema`, `CardContentSchema`, Positionsliste; Export in `index.ts`
-- [ ] T006 [P] Test `packages/card-renderer/src/rating.test.ts`: Gewichte aus research.md, Stufen bis 64 / 65–74 / ab 75
-- [ ] T007 `packages/card-renderer/src/rating.ts`: `suggestRating`, `cardTier`, Wertebezeichnungen Feld und Tor
-- [ ] T008 [P] Test `packages/card-renderer/src/renderCard.test.ts`: XML-Escaping, lange Namen werden gestaucht, kein externer Verweis im SVG, Platzhalter ohne Foto
-- [ ] T009 `packages/card-renderer/src/renderCard.ts` und `layout.ts`: SVG 1000 × 1400 mit Zonen nach Skill; Eingabe Inhalt, Farben, Wappen, Foto, Schrift als Data-URL
-- [ ] T010 [US3] `packages/card-renderer/src/designs/`: Bronze, Silber, Gold, `new_signing`, `man_of_match`, `top_scorer`, `jubilee`, `season_end`, `coach`, `staff`; Probeblatt-Skript `scripts/card-samples.mjs`
+- [X] T004 [P] Test `packages/contracts/src/cards.test.ts` für `CardContent` (data-model.md: `name` 1–40, `attributes` sechs Ganzzahlen 1–99, `occasionLine` höchstens 40, `roleTitle` und `since` nur `coach`/`staff`)
+- [X] T005 `packages/contracts/src/cards.ts`: `CardTypeSchema`, `CardContentSchema`, Positionsliste; Export in `index.ts`
+- [X] T006 [P] Test `packages/card-renderer/src/rating.test.ts`: Gewichte aus research.md, Stufen bis 64 / 65–74 / ab 75
+- [X] T007 `packages/card-renderer/src/rating.ts`: `suggestRating`, `cardTier`, Wertebezeichnungen Feld und Tor
+- [X] T008 [P] Test `packages/card-renderer/src/renderCard.test.ts`: XML-Escaping, lange Namen werden gestaucht, kein externer Verweis im SVG, Platzhalter ohne Foto
+- [X] T009 `packages/card-renderer/src/renderCard.ts` und `layout.ts`: SVG 1000 × 1400 mit Zonen nach Skill; Eingabe Inhalt, Farben, Wappen, Foto, Schrift als Data-URL
+- [X] T010 [US3] `packages/card-renderer/src/designs/`: Bronze, Silber, Gold, `new_signing`, `man_of_match`, `top_scorer`, `jubilee`, `season_end`, `coach`, `staff`; Probeblatt ueber `src/samples.test.ts`
 - [ ] T011 Probeblatt als PNG prüfen und dem Betreiber zeigen, bevor Phase 3 beginnt
 
 ## Phase 3: US1 – Spielerkarte erstellen (P1, MVP)
