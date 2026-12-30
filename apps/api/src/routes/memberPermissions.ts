@@ -20,6 +20,8 @@ const ONLY_AT: Readonly<Partial<Record<Permission, readonly ScopeLevel[]>>> = {
   'organization.manage': ['organization'],
   'department.manage': ['organization', 'department'],
   'integration.manage': ['organization', 'department'],
+  // Kanaele gehoeren dem Verein oder einer Abteilung.
+  'social_account.manage': ['organization', 'department'],
 }
 
 export function registerMemberPermissionRoutes(app: FastifyInstance, context: ApiRouteContext): void {
@@ -39,7 +41,7 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
     const column = level === 'organization' ? 'organization_id' : level === 'department' ? 'department_id' : 'team_id'
     const [profile, own, modules] = await Promise.all([
       client.from('profiles').select('display_name').eq('id', userId).maybeSingle(),
-      client.from(membershipTableFor(level)).select('id').eq(column, scopeId).eq('user_id', userId),
+      client.from(membershipTableFor(level)).select('expires_at').eq(column, scopeId).eq('user_id', userId),
       moduleStatusProvider.modulesForScope(scope),
     ])
     if (profile.error) throw profile.error
@@ -60,7 +62,7 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
       membershipId, scope: level, scopeId, userId,
       displayName: (profile.data?.display_name as string | undefined) ?? 'Unbekannt',
       role, added: membership.added, removed: membership.removed,
-      otherAssignments: (own.data?.length ?? 0) > 1,
+      otherAssignments: (own.data ?? []).filter((row) => !row.expires_at || new Date(row.expires_at as string) > new Date()).length > 1,
       admin: { on: adminPermissions.every((permission) => held.has(permission)), lockedBecause: lockFor(adminPermissions) },
       permissions: permissions
         .filter((permission) => !NOT_ASSIGNABLE.includes(permission) && (ONLY_AT[permission]?.includes(level) ?? true))
