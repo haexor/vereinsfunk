@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DirectoryPersonSchema } from '@vereinsfunk/contracts'
+import { ApiRequestError } from '../../utils/apiClient'
 import { fromScopeSelection, toScopeSelection } from '../../composables/useScope'
 import { groupsForNewPerson } from '../../utils/peopleList'
 
@@ -15,6 +16,9 @@ const email = ref('')
 const saving = ref(false)
 const saveError = ref('')
 const added = ref('')
+// Name der Person, die es mit diesem Geburtsjahr schon gibt; wer weiter tippt, fragt neu.
+const duplicate = ref('')
+watch([organizationId, firstName, lastName, birthYear], () => { duplicate.value = '' })
 
 const groups = computed(() => organization.value ? groupsForNewPerson(organization.value, (target) => useCan('directory.read', target)) : [])
 const group = ref('')
@@ -26,7 +30,7 @@ watch([scope, groups], () => {
 const saves = useLatestRequest()
 watch(organizationId, () => { saves.begin(); saving.value = false; added.value = ''; saveError.value = '' })
 
-async function addPerson() {
+async function addPerson(allowDuplicate = false) {
   const target = organization.value && fromScopeSelection(organization.value, group.value)
   if (!target) return
   const name = `${firstName.value.trim()} ${lastName.value.trim()}`
@@ -34,19 +38,24 @@ async function addPerson() {
   saving.value = true
   saveError.value = ''
   added.value = ''
+  duplicate.value = ''
   try {
     await api.request(`/v1/organizations/${target.organizationId}/directory-people`, {
       method: 'POST',
       body: {
         firstName: firstName.value.trim(), lastName: lastName.value.trim(), departmentId: target.departmentId, teamId: target.teamId,
         ...(birthYear.value ? { birthYear: Number(birthYear.value) } : { isMinor: isMinor.value }), ...(email.value.trim() ? { email: email.value.trim() } : {}),
+        ...(allowDuplicate ? { allowDuplicate } : {}),
       },
     }, DirectoryPersonSchema)
     if (!isLatest()) return
     added.value = `${name} ist hinzugefügt.`
     firstName.value = ''; lastName.value = ''; birthYear.value = ''; email.value = ''
-  } catch {
-    if (isLatest()) saveError.value = `${name} konnte nicht hinzugefügt werden. Bitte versuche es erneut.`
+  } catch (error) {
+    if (isLatest()) {
+      if (error instanceof ApiRequestError && error.code === 'person_exists') duplicate.value = name
+      else saveError.value = `${name} konnte nicht hinzugefügt werden. Bitte versuche es erneut.`
+    }
   } finally {
     if (isLatest()) saving.value = false
   }
@@ -60,7 +69,7 @@ async function addPerson() {
     </PageHeader>
 
     <EmptyState v-if="!groups.length" class="card">Hier darfst du keine Personen hinzufügen. Das kann die Leitung von Verein, Abteilung oder Mannschaft.</EmptyState>
-    <form v-else class="card max-w-2xl p-6" @submit.prevent="addPerson">
+    <form v-else class="card max-w-2xl p-6" @submit.prevent="addPerson()">
       <fieldset :disabled="saving" class="grid gap-4 sm:grid-cols-2 [&_[data-slot=input-group]]:h-11">
         <UiInput v-model="firstName" label="Vorname" required maxlength="80" autocomplete="off" />
         <UiInput v-model="lastName" label="Nachname" required maxlength="80" autocomplete="off" />
@@ -78,6 +87,10 @@ async function addPerson() {
         </label>
       </fieldset>
       <p v-if="saveError" role="alert" class="mt-4 text-sm text-destructive">{{ saveError }}</p>
+      <div v-if="duplicate" role="alert" class="mt-4 text-sm">
+        <p><strong>{{ duplicate }}</strong> mit diesem Geburtsjahr gibt es im Verein schon. Ist es dieselbe Person, leg sie nicht noch einmal an: Die Leitung der Abteilung oder des Vereins kann sie deiner Mannschaft zuordnen.</p>
+        <ShadcnButton type="button" variant="outline" class="mt-2 min-h-11" :disabled="saving" @click="addPerson(true)">Trotzdem anlegen</ShadcnButton>
+      </div>
       <p role="status" class="text-sm text-success" :class="added ? 'mt-4' : ''">{{ added }}</p>
       <ShadcnButton type="submit" class="mt-5 min-h-11" :disabled="saving || !firstName.trim() || !lastName.trim()">{{ saving ? 'Wird hinzugefügt …' : 'Hinzufügen' }}</ShadcnButton>
     </form>

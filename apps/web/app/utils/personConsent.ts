@@ -66,11 +66,11 @@ export function consentSummary({ state, record, openRequest }: PersonConsent, pe
  * Verein selbst, was auf dem Formular steht; neben eine digitale Einwilligung kommt ein eigenes Formular, ebenso
  * wenn noch die Eltern unterschrieben haben und die Person inzwischen erwachsen ist.
  */
-export function consentActions(consent: PersonConsent, person: Pick<DirectoryPerson, 'departmentId' | 'isMinor'>): ConsentAction[] {
+export function consentActions(consent: PersonConsent, person: Pick<DirectoryPerson, 'assignments' | 'isMinor'>): ConsentAction[] {
   // Eine Anfrage gehoert der Abteilung der Person; ohne sie lehnt die API ab.
   return actionsOf(consent, person.isMinor)
     .flatMap((action): ConsentAction[] => (action === 'request' && consent.openRequest ? ['resend', 'request'] : [action]))
-    .filter((action) => action !== 'request' || person.departmentId !== null)
+    .filter((action) => action !== 'request' || person.assignments.length > 0)
 }
 
 function actionsOf({ state, record, canManage }: PersonConsent, isMinor: boolean): ConsentAction[] {

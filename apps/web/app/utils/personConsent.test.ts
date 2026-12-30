@@ -10,7 +10,7 @@ const stored = (over: Partial<Stored> = {}): Stored => ({
   scopeStructured: { purposes: ['social_media'], platforms: ['instagram'], mediaKinds: ['photo', 'video'], contexts: ['training'], namingAllowed: true, departmentIds: null }, ...over,
 })
 const consent = (over: Partial<Consent> = {}): Consent => ({ state: 'missing', record: null, liveRecordIds: [], openRequest: null, canManage: true, ...over })
-const child = { id: 'person-1', organizationId: 'org-1', departmentId: 'dep-1', isMinor: true, email: 'kind@example.org' }
+const child = { id: 'person-1', organizationId: 'org-1', assignments: [{ id: 'a-1', departmentId: 'dep-1', teamId: null }], isMinor: true, email: 'kind@example.org' }
 const adult = { ...child, isMinor: false, email: 'jo@example.org' }
 const values = (over: Partial<ConsentFormValues> = {}): ConsentFormValues => ({
   purposes: ['website'], mediaKinds: ['photo'], namingAllowed: false, signedAt: '2026-11-01', guardianConfirmed: true, recipientEmail: '', file: null, ...over,
@@ -81,7 +81,7 @@ describe('consentActions', () => {
 
   // Die Anfrage gehoert der Abteilung der Person; ohne sie lehnt die API ab.
   it('does not offer an email without a department', () => {
-    expect(consentActions(consent(), { ...child, departmentId: null })).toEqual(['paper'])
+    expect(consentActions(consent(), { ...child, assignments: [] })).toEqual(['paper'])
   })
 })
 

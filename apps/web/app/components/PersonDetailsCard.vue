@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { DirectoryPersonSchema, type DirectoryPerson, type DirectoryPersonStatus } from '@vereinsfunk/contracts'
-import { fromScopeSelection, toScopeSelection } from '../composables/useScope'
-import type { SessionScope } from '../composables/useSession'
 import { ApiRequestError } from '../utils/apiClient'
-import { groupsForNewPerson } from '../utils/peopleList'
 
-// organization: der oben gewaehlte Verein; null, wenn die Person zu einem anderen gehoert.
-const props = defineProps<{ person: DirectoryPerson; organization: SessionScope | null }>()
+const props = defineProps<{ person: DirectoryPerson }>()
 const emit = defineEmits<{ changed: [] }>()
 const api = useApiClient()
 
@@ -15,15 +11,17 @@ const STATUS_OPTIONS: readonly { value: DirectoryPersonStatus; label: string }[]
 ]
 // Reine Tage ohne Uhrzeit: In UTC gelesen und ausgegeben bleibt es derselbe Tag.
 const day = (value: string) => new Date(value).toLocaleDateString('de-DE', { timeZone: 'UTC' })
-const groupOf = (person: DirectoryPerson) => toScopeSelection({ organizationId: person.organizationId, departmentId: person.departmentId, teamId: person.teamId })
-const groups = computed(() => (props.organization ? groupsForNewPerson(props.organization, (target) => useCan('directory.read', target)) : []))
+// Wer das Verzeichnis einer Gruppe der Person sieht, darf ihre Angaben aendern. Die Gruppen stehen in PersonGroupsCard.
+const canEdit = computed(() => {
+  const { organizationId, assignments } = props.person
+  return [{ organizationId }, ...assignments.map(({ departmentId, teamId }) => ({ organizationId, departmentId, teamId: teamId ?? undefined }))]
+    .some((scope) => useCan('directory.read', scope))
+})
 const rows = computed(() => {
-  const { person, organization } = props
-  const group = organization && groupsForNewPerson(organization, () => true).find((item) => item.value === groupOf(person))?.label
+  const { person } = props
   return [
     { label: 'Geburtsjahr', value: person.birthYear ? String(person.birthYear) : 'nicht eingetragen' },
     { label: 'E-Mail', value: person.email ?? 'nicht eingetragen' },
-    ...(group ? [{ label: 'Gehört zu', value: group }] : []),
     ...(person.joinedAt ? [{ label: 'Dabei seit', value: day(person.joinedAt) }] : []),
     ...(person.leftAt ? [{ label: 'Ausgetreten am', value: day(person.leftAt) }] : []),
   ]
@@ -33,7 +31,7 @@ const startForm = () => {
   const { person } = props
   return {
     firstName: person.firstName, lastName: person.lastName, birthYear: person.birthYear ? String(person.birthYear) : '', isMinor: person.isMinor, email: person.email ?? '',
-    group: groupOf(person), status: person.status, joinedAt: person.joinedAt ?? '', leftAt: person.leftAt ?? '',
+    status: person.status, joinedAt: person.joinedAt ?? '', leftAt: person.leftAt ?? '',
   }
 }
 const editing = ref(false)
@@ -50,15 +48,13 @@ function edit() {
 }
 
 async function save() {
-  const target = props.organization && fromScopeSelection(props.organization, form.value.group)
-  if (!target) return
   saving.value = true
   saveError.value = ''
   try {
     await api.request(`/v1/directory-people/${props.person.id}`, {
       method: 'PATCH',
       body: {
-        firstName: form.value.firstName.trim(), lastName: form.value.lastName.trim(), departmentId: target.departmentId, teamId: target.teamId,
+        firstName: form.value.firstName.trim(), lastName: form.value.lastName.trim(),
         birthYear: form.value.birthYear ? Number(form.value.birthYear) : null, ...(form.value.birthYear ? {} : { isMinor: form.value.isMinor }),
         email: form.value.email.trim() || null, status: form.value.status, joinedAt: form.value.joinedAt || null, leftAt: showsLeftAt.value ? form.value.leftAt || null : null,
       },
@@ -86,12 +82,6 @@ async function save() {
         <label v-if="!form.birthYear" class="flex min-h-11 items-center gap-2 text-sm"><input v-model="form.isMinor" type="checkbox" class="focus-ring h-4 w-4 accent-primary" /> Unter 18 Jahre</label>
       </div>
       <UiInput v-model="form.email" label="E-Mail" type="email" maxlength="254" autocomplete="off" />
-      <label><span class="mb-1 block text-sm font-semibold">Gehört zu</span>
-        <Select v-model="form.group">
-          <SelectTrigger class="min-h-11"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem v-for="item in groups" :key="item.value" :value="item.value">{{ item.label }}</SelectItem></SelectContent>
-        </Select>
-      </label>
       <label><span class="mb-1 block text-sm font-semibold">Status</span>
         <Select v-model="form.status">
           <SelectTrigger class="min-h-11"><SelectValue /></SelectTrigger>
@@ -114,7 +104,7 @@ async function save() {
       <dl class="mt-3 grid gap-3 text-sm">
         <div v-for="row in rows" :key="row.label"><dt class="text-xs text-muted-foreground">{{ row.label }}</dt><dd class="break-words font-semibold">{{ row.value }}</dd></div>
       </dl>
-      <ShadcnButton v-if="groups.length" type="button" variant="outline" class="mt-4 min-h-11" @click="edit">Bearbeiten</ShadcnButton>
+      <ShadcnButton v-if="canEdit" type="button" variant="outline" class="mt-4 min-h-11" @click="edit">Bearbeiten</ShadcnButton>
     </template>
   </section>
 </template>

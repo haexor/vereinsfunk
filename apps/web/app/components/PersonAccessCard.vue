@@ -10,6 +10,11 @@ const props = defineProps<{ access: PersonAccess; accountId: string | null; pers
 const emit = defineEmits<{ changed: [] }>()
 const api = useApiClient()
 
+// Die Einladung beginnt bei der ersten Mannschaft, sonst bei der ersten Abteilung.
+const ownGroupId = computed(() => {
+  const assignments = props.person?.assignments ?? []
+  return assignments.find((item) => item.teamId)?.teamId ?? assignments[0]?.departmentId ?? null
+})
 const hasLeft = computed(() => props.person?.status === 'left')
 const summary = computed(() => accessSummary(props.access, { hasAccount: props.accountId !== null, hasLeft: hasLeft.value }))
 // Ist schon eine Einladung offen, ist erst sie dran.
@@ -77,7 +82,7 @@ async function disconnect() {
     <p role="status" class="text-sm text-success" :class="notice ? 'mt-4' : ''">{{ notice }}</p>
     <AccessGrantForm
       v-if="granting" class="mt-5 border-t border-border pt-5" :grantable="access.grantable" :organization-id="organizationId" :organization="organization" :account-id="accountId"
-      :person-id="person?.id ?? null" :own-group-id="person?.teamId ?? person?.departmentId ?? null" :email="person?.email ?? null" @done="finishGranting" @cancel="granting = false"
+      :person-id="person?.id ?? null" :own-group-id="ownGroupId" :email="person?.email ?? null" @done="finishGranting" @cancel="granting = false"
     />
     <div v-else-if="canGrant || (person && accountId)" class="mt-4 flex flex-wrap gap-2">
       <ShadcnButton v-if="canGrant" type="button" variant="outline" class="min-h-11" @click="startGranting">{{ accountId ? 'Aufgabe hinzufügen' : 'Zugang geben' }}</ShadcnButton>

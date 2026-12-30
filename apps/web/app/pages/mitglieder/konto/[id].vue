@@ -37,8 +37,10 @@ await ready
 
 // Zwei Personen koennen gleich heissen: Gruppe und Geburtsjahr unterscheiden sie.
 function detailOf(person: DirectoryPerson): string {
-  const scope = person.teamId ? 'team' : person.departmentId ? 'department' : 'organization'
-  return [placeLabel(organization.value, scope, person.teamId ?? person.departmentId ?? person.organizationId), person.birthYear ? `Jahrgang ${person.birthYear}` : null].filter(Boolean).join(', ')
+  const places = person.assignments.length
+    ? person.assignments.map(({ departmentId, teamId }) => placeLabel(organization.value, teamId ? 'team' : 'department', teamId ?? departmentId))
+    : [placeLabel(organization.value, 'organization', person.organizationId)]
+  return [...places, person.birthYear ? `Jahrgang ${person.birthYear}` : null].filter(Boolean).join(', ')
 }
 
 const chosenId = ref('')
