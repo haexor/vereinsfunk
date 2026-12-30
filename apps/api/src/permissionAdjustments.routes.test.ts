@@ -147,14 +147,17 @@ describe('membersWithApprovePermission', () => {
 })
 
 describe('GET /v1/memberships/:scope/:membershipId/permissions', () => {
-  function clients(row: Record<string, unknown> | null, own: { expires_at: string | null }[] = [{ expires_at: null }]): SupabaseClientFactory {
+  function clients(row: Record<string, unknown> | null, others: { id: string }[] = [], filters: string[] = []): SupabaseClientFactory {
     const full = row && { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, user_id: PLAYER_ID, role: 'player', added_permissions: [], removed_permissions: [], ...row }
     return {
       forUser: () => ({
         from: (table: string) => ({
           select: (columns: string) => {
             if (table === 'profiles') return { eq: () => ({ maybeSingle: async () => ({ data: { display_name: 'Sam Koch' }, error: null }) }) }
-            if (columns === 'expires_at') return { eq: () => ({ eq: async () => ({ data: own, error: null }) }) }
+            if (columns === 'id') return { eq: () => ({ eq: () => ({ neq: (column: string, value: string) => ({ or: async (filter: string) => {
+              filters.push(`${column}!=${value}`, filter.split('.gt.')[0]!)
+              return { data: others, error: null }
+            } }) }) }) }
             return { eq: () => ({ maybeSingle: async () => ({ data: full, error: null }) }) }
           },
         }),
@@ -162,8 +165,8 @@ describe('GET /v1/memberships/:scope/:membershipId/permissions', () => {
       forService: () => serviceClientCapturingAudit([]),
     }
   }
-  async function get(grants: Grant[], row: Record<string, unknown> | null = {}, enabled: ('playerboard' | 'matchspace' | 'social_media')[] = ['playerboard', 'matchspace', 'social_media'], own?: { expires_at: string | null }[]) {
-    const app = await startApp({ roleProvider: roles(grants), supabaseClients: clients(row, own), moduleStatusProvider: { modulesForScope: async () => ({ enabled, blockedBy: {} }) } })
+  async function get(grants: Grant[], row: Record<string, unknown> | null = {}, enabled: ('playerboard' | 'matchspace' | 'social_media')[] = ['playerboard', 'matchspace', 'social_media'], others?: { id: string }[], filters?: string[]) {
+    const app = await startApp({ roleProvider: roles(grants), supabaseClients: clients(row, others, filters), moduleStatusProvider: { modulesForScope: async () => ({ enabled, blockedBy: {} }) } })
     return app.inject({ method: 'GET', url: `/v1/memberships/team/${MEMBERSHIP_ID}/permissions`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
   }
   const lockOf = (body: { permissions: { permission: string; lockedBecause: string | null }[] }, permission: string) =>
@@ -181,10 +184,12 @@ describe('GET /v1/memberships/:scope/:membershipId/permissions', () => {
     for (const permission of ['billing.manage', 'member.invite', 'member.remove', 'organization.manage', 'department.manage', 'integration.manage', 'social_account.manage']) expect(listed).not.toContain(permission)
   })
 
-  it('counts only assignments that still apply', async () => {
+  it('reports further assignments, leaving out the shown and the expired ones', async () => {
+    const filters: string[] = []
     const enabled = ['playerboard' as const]
-    expect((await get([teamAdmin], {}, enabled, [{ expires_at: null }, { expires_at: '2000-01-01T00:00:00+00:00' }])).json().otherAssignments).toBe(false)
-    expect((await get([teamAdmin], {}, enabled, [{ expires_at: null }, { expires_at: '2999-01-01T00:00:00+00:00' }])).json().otherAssignments).toBe(true)
+    expect((await get([teamAdmin], {}, enabled, [], filters)).json().otherAssignments).toBe(false)
+    expect(filters).toEqual([`id!=${MEMBERSHIP_ID}`, 'expires_at.is.null,expires_at'])
+    expect((await get([teamAdmin], {}, enabled, [{ id: PLAYER_ID }])).json().otherAssignments).toBe(true)
   })
 
   it('locks the permissions of a module that is off', async () => {

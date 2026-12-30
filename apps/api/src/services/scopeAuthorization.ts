@@ -111,6 +111,8 @@ export function membershipCapabilities(actorRoles: readonly Grant[], target: Gra
     canChangeRole: hasPermission(actorRoles, 'member.invite') && canRemoveTarget,
     canSetExpiry: hasPermission(actorRoles, 'member.invite') && canRemoveTarget,
     canRemove: hasPermission(actorRoles, 'member.remove') && canRemoveTarget,
+    // specs/009: Die Rechte ansehen darf jeder Admin, auch wenn alles gesperrt ist.
+    canViewRights: hasPermission(actorRoles, 'member.invite'),
   }
 }
 

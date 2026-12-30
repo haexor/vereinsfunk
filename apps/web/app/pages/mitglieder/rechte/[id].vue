@@ -9,6 +9,10 @@ const route = useRoute()
 const router = useRouter()
 const api = useApiClient()
 const session = await useSession()
+const { organizationId, departmentId, teamId } = await useActiveScope()
+// Wer oben die Gruppe wechselt, will nicht weiter an der alten schalten. Der erste Aufruf von einer
+// Person aus darf eine andere Gruppe zeigen.
+watch(() => [organizationId.value, departmentId.value, teamId.value].join('|'), () => { void router.push('/mitglieder/rechte') })
 
 const data = ref<MembershipPermissions | null>(null)
 const loadError = ref('')
