@@ -16,6 +16,7 @@ watch(() => [organizationId.value, departmentId.value, teamId.value].join('|'), 
 
 const data = ref<MembershipPermissions | null>(null)
 const loadError = ref('')
+const isForbidden = ref(false)
 const errorMessage = ref('')
 const busy = ref(false)
 
@@ -23,13 +24,15 @@ const path = () => `/v1/memberships/${ScopeLevelSchema.catch('team').parse(route
 
 const { reload, ready } = useScopedLoad(() => path(), async (url, isLatest) => {
   loadError.value = ''
+  isForbidden.value = false
   try {
     const response = await api.request(url, {}, MembershipPermissionsSchema)
     if (isLatest()) data.value = response
   } catch (error) {
     if (!isLatest()) return
     data.value = null
-    loadError.value = error instanceof ApiRequestError && error.code === 'forbidden'
+    isForbidden.value = error instanceof ApiRequestError && error.code === 'forbidden'
+    loadError.value = isForbidden.value
       ? 'Du darfst diese Rechte nicht sehen.'
       : 'Die Rechte konnten nicht geladen werden. Vielleicht gibt es die Zuteilung nicht mehr.'
   }
@@ -58,7 +61,7 @@ async function change(permissions: Permission[], isOn: boolean) {
   await reload()
   busy.value = false
   // Nur wer die Seite jetzt nicht mehr lesen darf, war nirgendwo sonst Admin.
-  if (isOwnAdmin && !data.value) await router.push('/mitglieder/rechte')
+  if (isOwnAdmin && isForbidden.value) await router.push('/mitglieder/rechte')
 }
 </script>
 

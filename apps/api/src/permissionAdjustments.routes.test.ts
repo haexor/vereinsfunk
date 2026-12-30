@@ -192,6 +192,11 @@ describe('GET /v1/memberships/:scope/:membershipId/permissions', () => {
     expect((await get([teamAdmin], {}, enabled, [{ id: PLAYER_ID }])).json().otherAssignments).toBe(true)
   })
 
+  it('keeps a right listed that is already set although it has no effect at this level', async () => {
+    const body = (await get([teamAdmin], { added_permissions: ['social_account.manage'] })).json()
+    expect(body.permissions.map((entry: { permission: string }) => entry.permission)).toContain('social_account.manage')
+  })
+
   it('locks the permissions of a module that is off', async () => {
     const body = (await get([teamAdmin], {}, [])).json()
     expect(lockOf(body, 'training.view')).toBe('module_off')
