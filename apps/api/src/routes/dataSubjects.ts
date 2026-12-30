@@ -139,7 +139,7 @@ export function registerDataSubjectRoutes(app: FastifyInstance, context: ApiRout
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ personId: UuidSchema }).parse(request.params)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const person = await client.from('directory_people').select('organization_id, department_id, team_id, first_name, last_name, birth_year, is_minor, status, joined_at, left_at, email').eq('id', params.personId).maybeSingle()
+    const person = await client.from('directory_people').select('organization_id, first_name, last_name, birth_year, is_minor, status, joined_at, left_at, email').eq('id', params.personId).maybeSingle()
     if (person.error) throw person.error
     if (!person.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const organizationId = person.data.organization_id as string

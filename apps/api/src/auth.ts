@@ -6,6 +6,7 @@ import { createRemoteJWKSet, customFetch, jwtVerify, type FetchImplementation, t
 import { GRANT_COLUMNS, toGrant, type GrantRow } from './grants.js'
 import type { ModuleStatusProvider } from './moduleStatus.js'
 import { createUserClient, fetchAllRowsForIds, notExpiredFilter } from './supabase.js'
+import type { AppModule } from '@vereinsfunk/domain'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -299,6 +300,30 @@ export function createAuthGuards(
     return requireModulesOf(request, reply, granted, scope)
   }
 
+  /** Ein Recht in irgendeinem der Bereiche, etwa den Gruppen einer Person. Liefert den passenden, sonst null nach 403. */
+  const requirePermissionInAnyScope = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    permissions: readonly Permission[],
+    scopes: readonly PermissionScope[],
+  ): Promise<PermissionScope | null> => {
+    if (!request.auth) {
+      reply.code(401).send({ error: 'unauthorized', correlationId: request.id })
+      return null
+    }
+    let disabledModule: AppModule | null = null
+    for (const scope of scopes) {
+      const roles = await roleProvider.rolesForScope(request.auth, scope)
+      const granted = permissions.filter((permission) => hasPermission(roles, permission))
+      if (granted.length === 0) continue
+      const disabled = await findDisabledModule(moduleStatusProvider, granted, scope)
+      if (!disabled) return scope
+      disabledModule = disabled
+    }
+    reply.code(403).send(disabledModule ? { error: 'module_disabled', module: disabledModule, correlationId: request.id } : { error: 'forbidden', correlationId: request.id })
+    return null
+  }
+
   const requirePlatformAdmin = async (request: FastifyRequest, reply: FastifyReply): Promise<boolean> => {
     if (!request.auth) {
       reply.code(401).send({ error: 'unauthorized', correlationId: request.id })
@@ -313,5 +338,5 @@ export function createAuthGuards(
     return true
   }
 
-  return { requireAuth, requirePermission, requirePermissionAnyOf, requirePlatformAdmin }
+  return { requireAuth, requirePermission, requirePermissionAnyOf, requirePermissionInAnyScope, requirePlatformAdmin }
 }

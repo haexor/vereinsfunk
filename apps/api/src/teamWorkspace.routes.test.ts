@@ -172,7 +172,7 @@ describe('consents of a team', () => {
   it('reads only the people of the team', async () => {
     const { statusCode, filters } = await list(teamIds)
     expect(statusCode).toBe(200)
-    expect(filters).toContainEqual(['directory_people', 'team_id', TEAM_ID])
+    expect(filters).toContainEqual(['directory_people', 'chosen.team_id', TEAM_ID])
   })
 
   it('refuses the department, another team, a foreign team and a person beside the team', async () => {

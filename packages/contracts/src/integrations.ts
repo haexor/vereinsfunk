@@ -112,11 +112,16 @@ export const SyncSourceResponseSchema = z.object({
 const IsoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 export const DirectoryPersonStatusSchema = z.enum(['active', 'inactive', 'left', 'unknown'])
+/** Eine Person kann mehreren Gruppen zugeordnet sein (specs/010). */
+export const PersonGroupSchema = z.object({ departmentId: UuidSchema, teamId: UuidSchema.nullable() })
+export const PersonAssignmentSchema = PersonGroupSchema.extend({ id: UuidSchema })
+export const CreatePersonAssignmentRequestSchema = z.strictObject(PersonGroupSchema.shape)
+
 export const DirectoryPersonSchema = z.object({
   id: UuidSchema,
   organizationId: UuidSchema,
-  departmentId: UuidSchema.nullable(),
-  teamId: UuidSchema.nullable(),
+  // Nur die Zuordnungen, die die anfragende Person sehen darf.
+  assignments: z.array(PersonAssignmentSchema),
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   birthYear: z.int().min(1900).max(2100).nullable(),
@@ -134,8 +139,6 @@ export const DirectoryPersonSchema = z.object({
 })
 
 const DirectoryPersonFieldsSchema = z.object({
-  departmentId: UuidSchema.nullable().optional(),
-  teamId: UuidSchema.nullable().optional(),
   birthYear: z.int().min(1900).max(2100).nullable().optional(),
   isMinor: z.boolean().optional(),
   status: DirectoryPersonStatusSchema.optional(),
@@ -144,6 +147,11 @@ const DirectoryPersonFieldsSchema = z.object({
   profileId: UuidSchema.nullable().optional(),
 })
 export const CreateDirectoryPersonRequestSchema = DirectoryPersonFieldsSchema.extend({
+  // Die erste Zuordnung.
+  departmentId: UuidSchema.nullable().optional(),
+  teamId: UuidSchema.nullable().optional(),
+  // Trotz gleichnamiger Person mit gleichem Geburtsjahr anlegen.
+  allowDuplicate: z.boolean().optional(),
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
 }).superRefine(requireDepartmentForTeam)
@@ -151,7 +159,7 @@ export const UpdateDirectoryPersonRequestSchema = DirectoryPersonFieldsSchema.ex
   firstName: z.string().trim().min(1).max(80).optional(),
   lastName: z.string().trim().min(1).max(80).optional(),
   leftAt: IsoDateSchema.nullable().optional(),
-}).refine((value) => Object.keys(value).length > 0, { message: 'at least one field must be provided' })
+}).strict().refine((value) => Object.keys(value).length > 0, { message: 'at least one field must be provided' })
 
 // Eigenes Profil (Paket 014, Abschnitt "Personenstammdaten: zwei Datensatzarten, nicht eine"):
 // Selbstbedienung, keine Vereinsdaten -- die Vereinszugehoerigkeit bleibt reine Anzeige.
@@ -179,6 +187,8 @@ export type IntegrationSyncConflict = z.infer<typeof IntegrationSyncConflictSche
 export type ResolveSyncConflictRequest = z.infer<typeof ResolveSyncConflictRequestSchema>
 export type SyncSourceResponse = z.infer<typeof SyncSourceResponseSchema>
 export type DirectoryPersonStatus = z.infer<typeof DirectoryPersonStatusSchema>
+export type PersonGroup = z.infer<typeof PersonGroupSchema>
+export type PersonAssignment = z.infer<typeof PersonAssignmentSchema>
 export type DirectoryPerson = z.infer<typeof DirectoryPersonSchema>
 export type CreateDirectoryPersonRequest = z.infer<typeof CreateDirectoryPersonRequestSchema>
 export type UpdateDirectoryPersonRequest = z.infer<typeof UpdateDirectoryPersonRequestSchema>

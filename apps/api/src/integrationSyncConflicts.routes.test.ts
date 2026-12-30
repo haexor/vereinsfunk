@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, chain, organizationManagerRoleProvider, signAccessToken, startApp } from './testSupport.js'
+import { assigned, DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, chain, organizationManagerRoleProvider, signAccessToken, startApp } from './testSupport.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const SOURCE_ID = '19000000-2000-4000-8000-000000000011'
@@ -35,6 +35,7 @@ async function runSync(input: {
 }) {
   const { domain, mode = 'apply', departmentId = DEPARTMENT_ID } = input
   const inserted: Row[] = []
+  const assignments: Row[] = []
   const updates: Row[] = []
   const conflictWrites: unknown[] = []
   const fingerprints: unknown[] = []
@@ -44,11 +45,12 @@ async function runSync(input: {
     from: (table: string) => {
       if (table === domainTable) {
         return {
-          ...chain({ data: input.existing ?? [], error: null }),
-          insert: (rows: Row[]) => { inserted.push(...rows); return chain({ data: null, error: null }) },
+          ...chain({ data: domain === 'people' ? (input.existing ?? []).map(assigned) : input.existing ?? [], error: null }),
+          insert: (rows: Row | Row[]) => { inserted.push(...[rows].flat()); return chain({ data: { id: '19000000-3000-4000-8000-000000000001' }, error: null }) },
           update: (patch: Row) => { updates.push(patch); return chain({ data: null, error: null }) },
         }
       }
+      if (table === 'directory_person_assignments') return { delete: () => chain({ data: null, error: null }), insert: (row: Row) => { assignments.push(row); return chain({ data: null, error: null }) } }
       if (table === 'teams') return filteringTable(input.teams ?? [])
       if (table === 'departments') return filteringTable(input.departments ?? [{ id: DEPARTMENT_ID, name: 'Fußball', archived_at: null }])
       if (table === 'organizations') return chain({ data: { timezone: 'Europe/Berlin' }, error: null })
@@ -104,7 +106,7 @@ async function runSync(input: {
   })
   expect(response.statusCode).toBe(200)
   const body = response.json() as { run: Row; conflicts: Row[] }
-  return { ...body, inserted, updates, conflictWrites, fingerprints }
+  return { ...body, inserted, assignments, updates, conflictWrites, fingerprints }
 }
 
 function personRow(overrides: Row = {}): Row {
@@ -167,7 +169,7 @@ describe('Sync: archivierte Struktur ist kein Ziel', () => {
 
   it('assigns people and fixtures to the active team of the same name', async () => {
     const people = await runSync({ domain: 'people', mapping: personMapping, csv: 'Nr,Vorname,Nachname,Abteilung,Mannschaft\r\next-1,Anna,Beck,Fußball,U13', teams })
-    expect(people.inserted).toEqual([expect.objectContaining({ team_id: TEAM_ID })])
+    expect(people.assignments).toEqual([expect.objectContaining({ team_id: TEAM_ID, source_id: SOURCE_ID })])
     const fixtures = await runSync({ domain: 'fixtures', mapping: fixtureMapping, csv: 'Nr,Gegner,Mannschaft\r\next-1,SV Gegner,U13', teams })
     expect(fixtures.inserted).toEqual([expect.objectContaining({ team_id: TEAM_ID })])
   })
@@ -187,7 +189,7 @@ describe('Personen-Sync: abteilungsgebundene Quelle ohne Abteilungsspalte', () =
   it('resolves the team inside the department of the source', async () => {
     const result = await runSync({ domain: 'people', mapping: personMapping, csv: 'Nr,Vorname,Nachname,Mannschaft\r\next-1,Anna,Beck,U13', teams })
     expect(result.conflicts).toEqual([])
-    expect(result.inserted).toEqual([expect.objectContaining({ department_id: DEPARTMENT_ID, team_id: TEAM_ID })])
+    expect(result.assignments).toEqual([expect.objectContaining({ department_id: DEPARTMENT_ID, team_id: TEAM_ID, source_id: SOURCE_ID })])
   })
 
   it('keeps reporting the team of an organization-wide source, where the department stays open', async () => {

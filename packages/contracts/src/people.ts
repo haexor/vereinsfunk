@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ConsentRecordSchema, ConsentRequestSchema, ConsentScopeSchema } from './consent.js'
-import { DirectoryPersonSchema } from './integrations.js'
+import { DirectoryPersonSchema, PersonGroupSchema } from './integrations.js'
 import { InvitationSchema, MemberRoleEntrySchema } from './memberships.js'
 import { MemberReviewTrustSchema } from './policy.js'
 import { UuidSchema } from './primitives.js'
@@ -28,8 +28,7 @@ export const PersonListItemSchema = z.object({
   personId: UuidSchema.nullable(),
   accountId: UuidSchema.nullable(),
   name: z.string().min(1),
-  departmentId: UuidSchema.nullable(),
-  teamId: UuidSchema.nullable(),
+  groups: z.array(PersonGroupSchema),
   hasAccess: z.boolean(),
   hasLeft: z.boolean(),
   // Offene Einladung, die die anfragende Person sehen darf.
@@ -84,6 +83,8 @@ export const ConnectPersonAccountRequestSchema = z.object({ email: z.string().tr
 /** Eine Person mit Zugang und dem Stand ihrer Einwilligung. Wer sie nicht sehen darf, bekommt dieselbe Antwort wie bei einer unbekannten. */
 export const PersonRecordSchema = z.object({
   person: DirectoryPersonSchema,
+  // Die Person steht auch in Gruppen, die die anfragende Person nicht sieht.
+  hasOtherAssignments: z.boolean(),
   // null: kein Recht, den Stand zu sehen.
   consent: z.object({
     state: PersonConsentStateSchema,

@@ -4,11 +4,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { RoleProvider } from './auth.js'
 
 const PERSON_ID = '14000000-3000-4000-8000-000000000021'
+const ASSIGNMENT_ID = '14000000-3000-4000-8000-000000000041'
 const teamManagerRoleProvider: RoleProvider = { async rolesForScope(_auth, scope) { return scope.teamId === TEAM_ID ? ['team_manager'] : [] } }
 
 function personRow(overrides: Record<string, unknown> = {}) {
   return {
-    id: PERSON_ID, organization_id: ORGANIZATION_ID, department_id: null, team_id: null, first_name: 'Mia', last_name: 'Muster', birth_year: null, is_minor: false,
+    id: PERSON_ID, organization_id: ORGANIZATION_ID, first_name: 'Mia', last_name: 'Muster', birth_year: null, is_minor: false,
     status: 'active', left_at: null, joined_at: null, email: null, profile_id: null, became_adult_at: null, source_id: null, created_at: '2026-08-01T00:00:00Z', ...overrides,
   }
 }
@@ -19,6 +20,10 @@ async function send(input: { method: 'POST' | 'PATCH'; payload: Record<string, u
   const service = {
     from: (table: string) => {
       if (table === 'directory_people') return { insert: write, update: write, select: () => chain({ data: input.taken ? [{ id: 'other' }] : [], error: null }) }
+      if (table === 'directory_person_assignments') return {
+        select: () => chain({ data: input.stored?.department_id ? [{ id: ASSIGNMENT_ID, department_id: input.stored.department_id, team_id: input.stored.team_id ?? null }] : [], error: null }),
+        insert: (row: Record<string, unknown>) => chain({ data: { id: ASSIGNMENT_ID, ...row }, error: null }),
+      }
       if (table === 'teams') return chain({ data: input.team === undefined ? { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, name: 'U13' } : input.team, error: null })
       return { insert: async () => ({ error: null }) }
     },
@@ -53,10 +58,10 @@ describe('PATCH /v1/directory-people/:id -- Minderjaehrigkeit', () => {
 describe('Verzeichnis mit reiner Mannschaftsrolle', () => {
   const target = { departmentId: DEPARTMENT_ID, teamId: TEAM_ID }
 
-  it('creates and moves a person in the own team although RLS hides the team row', async () => {
+  it('creates and changes a person in the own team although RLS hides the team row', async () => {
     const created = await send({ method: 'POST', payload: { firstName: 'Mia', lastName: 'Muster', ...target }, roleProvider: teamManagerRoleProvider })
     expect(created.statusCode).toBe(201)
-    const patched = await send({ method: 'PATCH', payload: target, stored: { department_id: DEPARTMENT_ID, team_id: TEAM_ID }, roleProvider: teamManagerRoleProvider })
+    const patched = await send({ method: 'PATCH', payload: { lastName: 'Neu' }, stored: { department_id: DEPARTMENT_ID, team_id: TEAM_ID }, roleProvider: teamManagerRoleProvider })
     expect(patched.statusCode).toBe(200)
   })
 
@@ -99,5 +104,19 @@ describe('PATCH /v1/directory-people/:id -- Konto verbinden', () => {
     const result = await send({ method: 'PATCH', payload: { profileId: null }, stored: { profile_id: ACCOUNT } })
     expect(result.statusCode).toBe(200)
     expect(result.written).toMatchObject({ profile_id: null })
+  })
+})
+
+describe('POST /v1/organizations/:id/directory-people -- Doppelte', () => {
+  const payload = { firstName: 'Mia', lastName: 'Muster', birthYear: 2015 }
+
+  it('points out a person with the same name and birth year without revealing anything about them', async () => {
+    const result = await send({ method: 'POST', payload, taken: true })
+    expect([result.statusCode, result.error, result.written]).toEqual([409, 'person_exists', undefined])
+  })
+
+  it('creates the person anyway when asked to', async () => {
+    const result = await send({ method: 'POST', payload: { ...payload, allowDuplicate: true }, taken: true })
+    expect(result.statusCode).toBe(201)
   })
 })

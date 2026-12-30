@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEPARTMENT_ID, ORGANIZATION_ID, USER_ID, chain, denyingRoleProvider, organizationManagerRoleProvider, signAccessToken, startApp } from './testSupport.js'
+import { DEPARTMENT_ID, ORGANIZATION_ID, USER_ID, chain, denyingRoleProvider, organizationManagerRoleProvider, signAccessToken, startAppWithAssignments } from './testSupport.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { RoleProvider } from './auth.js'
 
@@ -19,7 +19,7 @@ describe('POST /v1/consent-requests fuer eine Person ohne Abteilung', () => {
   async function request(roleProvider: RoleProvider) {
     const user = { from: () => chain({ data: { organization_id: ORGANIZATION_ID, department_id: null, first_name: 'Max', last_name: 'Muster', is_minor: false }, error: null }) } as unknown as SupabaseClient
     const service = { from: (table: string) => { throw new Error(`nothing may be read or written: ${table}`) } } as unknown as SupabaseClient
-    const app = await startApp({ roleProvider, supabaseClients: { forUser: () => user, forService: () => service } })
+    const app = await startAppWithAssignments({ roleProvider, supabaseClients: { forUser: () => user, forService: () => service } }, [])
     return app.inject({
       method: 'POST', url: '/v1/consent-requests', headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` },
       payload: { organizationId: ORGANIZATION_ID, directoryPersonId: PERSON_ID, recipientEmail: 'max@example.local', recipientRole: 'self', requestedScope: scopeStructured },
@@ -47,7 +47,7 @@ describe('GET /v1/consents/:id/evidence-url fuer eine digitale Einwilligung', ()
         }),
       }),
     } as unknown as SupabaseClient
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => service } })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => service } })
     const response = await app.inject({ method: 'GET', url: `/v1/consents/${CONSENT_ID}/evidence-url`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
     expect(response.statusCode).toBe(404)
     expect(response.json()).toMatchObject({ error: 'evidence_not_found' })
@@ -65,7 +65,7 @@ describe('POST /v1/consents mit Abteilung statt Person', () => {
     } as unknown as SupabaseClient
     // departments liefert einer reinen Mannschaftsrolle unter RLS keine Zeile.
     const user = { from: (table: string) => chain({ data: table === 'departments' ? null : [], error: null }) } as unknown as SupabaseClient
-    const app = await startApp({ roleProvider, supabaseClients: { forUser: () => user, forService: () => service } })
+    const app = await startAppWithAssignments({ roleProvider, supabaseClients: { forUser: () => user, forService: () => service } }, [])
     const boundary = '----vereinsfunkConsentScopeBoundary'
     const fields = {
       organizationId: ORGANIZATION_ID, departmentId: DEPARTMENT_ID, pseudonymousSubjectRef: 'externe-person', scopeStructured: JSON.stringify(scopeStructured),
@@ -108,7 +108,7 @@ describe('POST /v1/consents, wenn schon ein Formular hinterlegt ist', () => {
       },
     } as unknown as SupabaseClient
     const user = { from: (table: string) => chain({ data: table === 'directory_people' ? { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, is_minor: false } : policies, error: null }) } as unknown as SupabaseClient
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => user, forService: () => service } })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => user, forService: () => service } })
     const boundary = '----vereinsfunkConsentReplaceBoundary'
     const all = { organizationId: ORGANIZATION_ID, directoryPersonId: PERSON_ID, scopeStructured: JSON.stringify(scopeStructured), signedAt: '2026-09-01', signerRole: 'self', guardianConfirmed: 'false', ...fields }
     const body = Object.entries(all).map(([name, value]) => `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`).join('')
@@ -144,7 +144,7 @@ describe('POST /v1/consents, wenn schon ein Formular hinterlegt ist', () => {
 describe('GET /v1/consents', () => {
   it('names the person, because the signer is often a parent or not recorded', async () => {
     const service = { from: (table: string) => chain({ data: table === 'directory_people' ? [{ id: PERSON_ID, first_name: 'Juna', last_name: 'Becker' }] : [consentRow({ directory_person_id: PERSON_ID }), consentRow()], error: null }) } as unknown as SupabaseClient
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => service } })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => service } })
     const response = await app.inject({ method: 'GET', url: `/v1/consents?organizationId=${ORGANIZATION_ID}`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
     expect((response.json() as { personName: string | null }[]).map((row) => row.personName)).toEqual(['Juna Becker', null])
   })

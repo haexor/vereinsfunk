@@ -6,6 +6,7 @@ import type { ModuleStatusProvider } from '../moduleStatus.js'
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
 import { ACCESS_PERMISSIONS, loadGroupRights, mayManageInvitation, type Group, type GroupRights } from './groupRights.js'
 import { loadOpenInvitations } from './personAccess.js'
+import { ASSIGNMENT_EMBED, groupsOfPerson, toGroup, type AssignmentRow } from './personGroups.js'
 import { rolesOfLinkedPerson, type LinkedPerson } from './sharedAccount.js'
 import { scopeLevelOf } from './scopeAuthorization.js'
 import { OPEN_CONSENT_STATES, PERSON_CONSENT_COLUMNS, personConsent, type PersonConsentRow } from './personConsent.js'
@@ -15,7 +16,7 @@ const PAGE_SIZE = 50
 export const CONSENT_PERMISSIONS: readonly Permission[] = ['consent.manage', 'post.edit']
 
 export interface PeopleListContext { client: SupabaseClient; service: SupabaseClient; roleProvider: RoleProvider; moduleStatusProvider: ModuleStatusProvider }
-type PersonRow = { id: string; department_id: string | null; team_id: string | null; first_name: string; last_name: string; is_minor: boolean; status: string; profile_id: string | null }
+type PersonRow = { id: string; assignments: AssignmentRow[] | null; first_name: string; last_name: string; is_minor: boolean; status: string; profile_id: string | null }
 type MembershipRow = { user_id: string; role: Role; expires_at: string | null; department_id?: string; team_id?: string }
 type Entry = PersonListItem & { sortKey: string }
 
@@ -69,7 +70,7 @@ async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'clie
   const [people, allMemberships, invitations] = await Promise.all([
     // Auch ausserhalb der Gruppe: Wer hier nur eine Aufgabe hat, soll mit dem Namen aus dem Verzeichnis erscheinen.
     fetchAllRows<PersonRow>((from, to) =>
-      client.from('directory_people').select('id, department_id, team_id, first_name, last_name, is_minor, status, profile_id').eq('organization_id', organizationId).order('id').range(from, to)),
+      client.from('directory_people').select(`id, first_name, last_name, is_minor, status, profile_id, ${ASSIGNMENT_EMBED}`).eq('organization_id', organizationId).order('id').range(from, to)),
     loadMemberships(service, organizationId),
     loadOpenInvitations(service, organizationId),
   ])
@@ -83,7 +84,8 @@ async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'clie
   const rolesOfAccount = (userId: string | null) => (userId ? visible.get(userId) ?? [] : [])
   const everVisible = groupBy(allMemberships.filter((membership) => permitted(membership, ACCESS_PERMISSIONS).length > 0), (membership) => membership.userId)
   const isAccessExpired = (userId: string | null) => userId !== null && !accounts.has(userId) && everVisible.has(userId)
-  const toLinked = (person: PersonRow): LinkedPerson => ({ id: person.id, departmentId: person.department_id, teamId: person.team_id, hasLeft: person.status === 'left' })
+  const personGroups = (person: PersonRow) => groupsOfPerson(person.assignments ?? [])
+  const toLinked = (person: PersonRow): LinkedPerson => ({ id: person.id, groups: personGroups(person), hasLeft: person.status === 'left' })
   const linked = groupBy(people, (person) => person.profile_id)
   const rolesOf = <T extends Group>(person: PersonRow, roles: readonly T[]) => rolesOfLinkedPerson(toLinked(person), linked.get(person.profile_id)!.map(toLinked), roles, (role) => role)
   const rolesOfPerson = (person: PersonRow) => rolesOf(person, rolesOfAccount(person.profile_id))
@@ -96,12 +98,12 @@ async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'clie
     const invitedHere = new Set(visibleInvitations.filter((row) => isChosen(row.group)).map((row) => row.personId))
     return {
       people: people.filter((person) =>
-        isChosen({ departmentId: person.department_id, teamId: person.team_id }) || invitedHere.has(person.id) || rolesOfPerson(person).some(isChosen)),
+        personGroups(person).some(isChosen) || invitedHere.has(person.id) || rolesOfPerson(person).some(isChosen)),
       // Konten ohne Person im Verzeichnis.
       accountIds: [...everVisible.entries()].filter(([userId, roles]) => !linked.has(userId) && roles.some(isChosen)).map(([userId]) => userId),
     }
   }
-  return { visibleInvitations, invited, personIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, shownIn }
+  return { visibleInvitations, invited, personIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, personGroups, shownIn }
 }
 
 /** Zu einer Abteilung gehoeren auch ihre Mannschaften, zum Verein alle Gruppen. */
@@ -149,10 +151,10 @@ export async function loadPeopleList(
     return consentAccess.get(key)!
   }
 
-  const { visibleInvitations, invited, personIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, shownIn } = await loadClubPeople({ client, service }, organizationId, permitted)
+  const { visibleInvitations, invited, personIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, personGroups, shownIn } = await loadClubPeople({ client, service }, organizationId, permitted)
   const { people: shownPeople, accountIds } = shownIn(isChosen)
   const current = shownPeople.filter((person) => person.status !== 'left')
-  const consentVisible = await Promise.all(current.map((person) => canSeeConsent({ departmentId: person.department_id, teamId: person.team_id })))
+  const consentVisible = await Promise.all(current.map(async (person) => (await Promise.all(personGroups(person).map(canSeeConsent))).includes(true)))
   const [consents, profiles] = await Promise.all([
     loadConsentStates(service, organizationId, current.filter((_, index) => consentVisible[index])),
     fetchAllRowsForIds<{ id: string; display_name: string }>(accountIds, (batch, from, to) => service.from('profiles').select('id, display_name').in('id', batch).order('id').range(from, to)),
@@ -165,13 +167,13 @@ export async function loadPeopleList(
   })
   const entries: Entry[] = [
     ...shownPeople.map((person) => ({
-      personId: person.id, accountId: person.profile_id, name: `${person.first_name} ${person.last_name}`, departmentId: person.department_id, teamId: person.team_id,
+      personId: person.id, accountId: person.profile_id, name: `${person.first_name} ${person.last_name}`, groups: (person.assignments ?? []).map(toGroup),
       hasAccess: hasAccess(person), hasLeft: person.status === 'left', invited: invited.has(person.id), accessExpired: isAccessExpired(person.profile_id),
       roles: toRoles(rolesOfPerson(person)), consent: consents.get(person.id) ?? null, sortKey: `${person.last_name} ${person.first_name} ${person.id}`,
     })),
     ...accountIds.map((userId) => {
       const name = accountNames.get(userId) ?? 'Unbekannt'
-      return { personId: null, accountId: userId, name, departmentId: null, teamId: null, hasAccess: accounts.has(userId), hasLeft: false, invited: false, accessExpired: isAccessExpired(userId), roles: toRoles(rolesOfAccount(userId)), consent: null, sortKey: `${name.split(' ').at(-1)} ${name} ${userId}` }
+      return { personId: null, accountId: userId, name, groups: [], hasAccess: accounts.has(userId), hasLeft: false, invited: false, accessExpired: isAccessExpired(userId), roles: toRoles(rolesOfAccount(userId)), consent: null, sortKey: `${name.split(' ').at(-1)} ${name} ${userId}` }
     }),
   ]
 

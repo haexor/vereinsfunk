@@ -14,6 +14,7 @@ import {
 } from '../services/consent.js'
 import type { ApiRouteContext } from './context.js'
 import { CONSENT_RECORD_SELECT, createExternalActionAuditRecorder } from './shared.js'
+import { departmentsOfPerson, loadAssignments } from '../services/personGroups.js'
 
 export function registerConsentPublicRoutes(app: FastifyInstance, context: ApiRouteContext): void {
   const { supabaseClients, environment, checkRateLimit } = context
@@ -98,7 +99,7 @@ export function registerConsentPublicRoutes(app: FastifyInstance, context: ApiRo
       return reply.code(400).send({ error: 'guardian_required_for_minor', correlationId: request.id })
     }
     const signedAt = new Date().toISOString().slice(0, 10)
-    const validity = await computeConsentValidity(service, row.organization_id, row.department_id, signedAt)
+    const validity = await computeConsentValidity(service, row.organization_id, departmentsOfPerson(await loadAssignments(service, row.directory_person_id)), signedAt)
     const { rawToken: revocationRawToken, tokenHash: revocationTokenHash } = generatePublicToken()
     const consentId = randomUUID()
     const consentInsert = await service

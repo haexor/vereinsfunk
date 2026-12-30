@@ -400,7 +400,7 @@ describe('Paket 014: Integrationsrahmen und Mitgliederverzeichnis', () => {
           from: (table: string) => {
             if (table === 'directory_people') {
               return {
-                insert: (row: Record<string, unknown>) => {
+                select: () => chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => {
                   capturedInsert = row
                   return chain({
                     data: {
@@ -457,7 +457,7 @@ describe('Paket 014: Integrationsrahmen und Mitgliederverzeichnis', () => {
           from: (table: string) => {
             if (table === 'directory_people') {
               return {
-                insert: (row: Record<string, unknown>) => {
+                select: () => chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => {
                   capturedInsert = row
                   return chain({
                     data: {
@@ -503,7 +503,7 @@ describe('Paket 014: Integrationsrahmen und Mitgliederverzeichnis', () => {
       forService: () =>
         ({
           from: (table: string) => {
-            if (table === 'directory_people') {
+            if (table === 'directory_person_assignments') return chain({ data: [], error: null }); if (table === 'directory_people') {
               return {
                 update: (payload: Record<string, unknown>) => {
                   capturedUpdate = payload

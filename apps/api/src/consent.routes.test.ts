@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEPARTMENT_ID, ORGANIZATION_ID, USER_ID, chain, denyingRoleProvider, grantingRoleProvider, organizationManagerRoleProvider, signAccessToken, startApp } from './testSupport.js'
+import { DEPARTMENT_ID, ORGANIZATION_ID, USER_ID, chain, denyingRoleProvider, grantingRoleProvider, organizationManagerRoleProvider, signAccessToken, type startApp, startAppWithAssignments } from './testSupport.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SupabaseClientFactory } from './app.js'
 import type { RoleProvider } from './auth.js'
@@ -57,7 +57,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
   }
 
   it('rejects the registratur upload without consent.manage', async () => {
-    const app = await startApp({
+    const app = await startAppWithAssignments({
       roleProvider: denyingRoleProvider,
       supabaseClients: {
         forUser: () =>
@@ -76,7 +76,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
   })
 
   it('rejects a registratur evidence file with a disallowed MIME type', async () => {
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider })
     const token = await signAccessToken(USER_ID)
     const boundary = '----vereinsfunkConsentBadMimeBoundary'
     const body = Buffer.concat([
@@ -102,7 +102,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
   })
 
   it('rejects a registratur request naming both a directory person and a pseudonymous ref', async () => {
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider })
     const token = await signAccessToken(USER_ID)
     const { boundary, body } = consentUploadBody(consentScopeAndFields(), { pseudonymousSubjectRef: 'ext-subject-001' })
     const response = await app.inject({
@@ -119,7 +119,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
       forUser: () => ({ from: (table: string) => { if (table === 'directory_people') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, is_minor: true }, error: null }); throw new Error(`unexpected table: ${table}`) } }) as unknown as SupabaseClient,
       forService: () => ({}) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const { boundary, body } = consentUploadBody({ ...consentScopeAndFields(), signerRole: 'self' })
     const response = await app.inject({
@@ -136,7 +136,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
       forUser: () => ({ from: (table: string) => { if (table === 'directory_people') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, is_minor: true }, error: null }); throw new Error(`unexpected table: ${table}`) } }) as unknown as SupabaseClient,
       forService: () => ({}) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: '/v1/consent-requests',
@@ -155,7 +155,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
       forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => ({ from: (table: string) => { if (table === 'consent_records') return chain({ data: null, error: null }); throw new Error(`unexpected table: ${table}`) } }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: `/v1/consents/${CONSENT_ID}/revoke`,
@@ -176,7 +176,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: denyingRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: denyingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: `/v1/consents/${CONSENT_ID}/revoke`,
@@ -199,7 +199,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: `/v1/consents/${CONSENT_ID}/revoke`,
@@ -223,7 +223,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: `/v1/consents/${CONSENT_ID}/revoke`,
@@ -244,7 +244,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: `/v1/consents/${CONSENT_ID}/supersede`,
@@ -281,7 +281,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const { boundary, body } = consentUploadBody({ ...consentScopeAndFields(), signedAt: '2020-03-15' })
     const response = await app.inject({
@@ -317,7 +317,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const signedAt = '2026-08-01'
     const scopeStructured = JSON.stringify({ purposes: ['social_media'], platforms: null, mediaKinds: ['photo'], contexts: null, namingAllowed: false, departmentIds: [DEPARTMENT_ID] })
@@ -355,7 +355,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const { boundary, body } = consentUploadBody(consentScopeAndFields(), {}, { withFile: false })
     const response = await app.inject({
@@ -386,7 +386,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({ method: 'GET', url: `/v1/consents/${CONSENT_ID}/evidence-url`, headers: { authorization: `Bearer ${token}` } })
     expect(response.statusCode).toBe(404)
@@ -419,7 +419,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const { boundary, body } = consentUploadBody(consentScopeAndFields())
     const response = await app.inject({
@@ -459,7 +459,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: `/v1/consents/${CONSENT_ID}/supersede`,
@@ -500,7 +500,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: `/v1/consents/${CONSENT_ID}/supersede`,
@@ -538,7 +538,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
         },
       }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: `/v1/consents/${CONSENT_ID}/supersede`,
@@ -590,7 +590,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
 
     it('supersedes a consent of a person in the own department', async () => {
       const insertedRows: Record<string, unknown>[] = []
-      const app = await startApp({ roleProvider: departmentAdminOf(DEPARTMENT_ID), supabaseClients: clientsFor(insertedRows) })
+      const app = await startAppWithAssignments({ roleProvider: departmentAdminOf(DEPARTMENT_ID), supabaseClients: clientsFor(insertedRows) })
       const token = await signAccessToken(USER_ID)
       const response = await app.inject({ method: 'POST', url: `/v1/consents/${CONSENT_ID}/supersede`, headers: { authorization: `Bearer ${token}` }, payload: supersedePayload })
       expect(response.statusCode).toBe(201)
@@ -598,7 +598,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
     })
 
     it('revokes a consent of a person in the own department', async () => {
-      const app = await startApp({ roleProvider: departmentAdminOf(DEPARTMENT_ID), supabaseClients: clientsFor([]) })
+      const app = await startAppWithAssignments({ roleProvider: departmentAdminOf(DEPARTMENT_ID), supabaseClients: clientsFor([]) })
       const token = await signAccessToken(USER_ID)
       const response = await app.inject({ method: 'POST', url: `/v1/consents/${CONSENT_ID}/revoke`, headers: { authorization: `Bearer ${token}` }, payload: { revokedBy: 'organization' } })
       expect(response.statusCode).toBe(200)
@@ -606,7 +606,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
 
     it('still refuses a department admin of another department', async () => {
       const insertedRows: Record<string, unknown>[] = []
-      const app = await startApp({ roleProvider: departmentAdminOf(OTHER_DEPARTMENT_ID), supabaseClients: clientsFor(insertedRows) })
+      const app = await startAppWithAssignments({ roleProvider: departmentAdminOf(OTHER_DEPARTMENT_ID), supabaseClients: clientsFor(insertedRows) })
       const token = await signAccessToken(USER_ID)
       const supersede = await app.inject({ method: 'POST', url: `/v1/consents/${CONSENT_ID}/supersede`, headers: { authorization: `Bearer ${token}` }, payload: supersedePayload })
       const revoke = await app.inject({ method: 'POST', url: `/v1/consents/${CONSENT_ID}/revoke`, headers: { authorization: `Bearer ${token}` }, payload: { revokedBy: 'organization' } })
@@ -658,7 +658,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients, emailSender: noopEmailSender })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients, emailSender: noopEmailSender })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'POST', url: '/v1/consent-requests', headers: { authorization: `Bearer ${token}` },
@@ -696,7 +696,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients, emailSender: noopEmailSender })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients, emailSender: noopEmailSender })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({ method: 'POST', url: `/v1/consent-requests/${CONSENT_REQUEST_ID}/resend`, headers: { authorization: `Bearer ${token}` } })
     expect(response.statusCode).toBe(409)
@@ -707,7 +707,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
   })
 
   it('rejects updating the organization consent text without organization.manage', async () => {
-    const app = await startApp({ roleProvider: denyingRoleProvider })
+    const app = await startAppWithAssignments({ roleProvider: denyingRoleProvider })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'PUT', url: `/v1/organizations/${ORGANIZATION_ID}/consent-text`,
@@ -736,7 +736,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: organizationManagerRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({
       method: 'PUT', url: `/v1/organizations/${ORGANIZATION_ID}/consent-text`,
@@ -763,7 +763,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ supabaseClients: clients })
+    const app = await startAppWithAssignments({ supabaseClients: clients })
     const unknownResponse = await app.inject({ method: 'GET', url: '/v1/consent-requests/by-token/unknown-token' })
     const respondedResponse = await app.inject({ method: 'GET', url: '/v1/consent-requests/by-token/already-responded-token' })
     expect(unknownResponse.statusCode).toBe(404)
@@ -777,7 +777,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
       forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => ({ from: () => chain({ data: null, error: null }) }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ supabaseClients: clients })
+    const app = await startAppWithAssignments({ supabaseClients: clients })
     const response = await app.inject({ method: 'GET', url: '/v1/consent-requests/by-token/some-token' })
     expect(response.headers['x-robots-tag']).toBe('noindex, nofollow')
   })
@@ -808,7 +808,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ supabaseClients: clients })
+    const app = await startAppWithAssignments({ supabaseClients: clients })
     const response = await app.inject({ method: 'POST', url: '/v1/consent-requests/by-token/some-token/respond', payload: { decision: 'declined' } })
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject({ status: 'declined' })
@@ -839,7 +839,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ supabaseClients: clients })
+    const app = await startAppWithAssignments({ supabaseClients: clients })
     const response = await app.inject({ method: 'POST', url: '/v1/consent-requests/by-token/race-token/respond', payload: { decision: 'declined' } })
     expect(response.statusCode).toBe(404)
     expect(response.json()).toMatchObject({ error: 'invalid_or_expired' })
@@ -873,7 +873,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ supabaseClients: clients })
+    const app = await startAppWithAssignments({ supabaseClients: clients })
     const response = await app.inject({ method: 'POST', url: '/v1/consent-requests/by-token/race-grant-token/respond', payload: { decision: 'granted' } })
     expect(response.statusCode).toBe(404)
     expect(response.json()).toMatchObject({ error: 'invalid_or_expired' })
@@ -907,7 +907,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
 
   it('applies the consent validity policy to a digitally granted consent', async () => {
     const captured: { consentRow?: Record<string, unknown>; auditRows: Record<string, unknown>[] } = { auditRows: [] }
-    const app = await startApp({ supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => grantingServiceClient(captured) } })
+    const app = await startAppWithAssignments({ supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => grantingServiceClient(captured) } })
     const response = await app.inject({ method: 'POST', url: '/v1/consent-requests/by-token/grant-token/respond', payload: { decision: 'granted' } })
     expect(response.statusCode).toBe(200)
     const today = new Date().toISOString().slice(0, 10)
@@ -944,7 +944,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ supabaseClients: clients })
+    const app = await startAppWithAssignments({ supabaseClients: clients })
     const response = await app.inject({ method: 'GET', url: '/v1/consent-requests/by-token/view-token' })
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject({ textVersion: REQUESTED_TEXT_ID, consentText: 'Fassung bei Anlage der Anfrage' })
@@ -953,7 +953,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
   it('refuses a self grant once the person is recorded as a minor', async () => {
     const captured: { consentRow?: Record<string, unknown>; auditRows: Record<string, unknown>[] } = { auditRows: [] }
     const service = grantingServiceClient(captured, { isMinor: true, requestRow: openConsentRequestRow({ recipient_role: 'self' }) })
-    const app = await startApp({ supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => service } })
+    const app = await startAppWithAssignments({ supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => service } })
     const response = await app.inject({ method: 'POST', url: '/v1/consent-requests/by-token/self-grant-token/respond', payload: { decision: 'granted' } })
     expect(response.statusCode).toBe(400)
     expect(response.json()).toMatchObject({ error: 'guardian_required_for_minor' })
@@ -962,7 +962,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
 
   it('audits a public grant as an external action without an account', async () => {
     const captured: { consentRow?: Record<string, unknown>; auditRows: Record<string, unknown>[] } = { auditRows: [] }
-    const app = await startApp({ supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => grantingServiceClient(captured) } })
+    const app = await startAppWithAssignments({ supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => grantingServiceClient(captured) } })
     const response = await app.inject({ method: 'POST', url: '/v1/consent-requests/by-token/grant-token/respond', payload: { decision: 'granted' } })
     expect(response.statusCode).toBe(200)
     expect(captured.auditRows).toEqual([
@@ -977,7 +977,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
     }
     const respond = (app: Awaited<ReturnType<typeof startApp>>) =>
       app.inject({ method: 'POST', url: '/v1/consent-requests/by-token/rate-limit-token/respond', payload: { decision: 'declined' } })
-    const app = await startApp({ supabaseClients: clients })
+    const app = await startAppWithAssignments({ supabaseClients: clients })
     const statuses: number[] = []
     for (let attempt = 0; attempt < 11; attempt += 1) statuses.push((await respond(app)).statusCode)
     expect(statuses.slice(0, 10)).not.toContain(429)
@@ -985,7 +985,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
 
     // Jede App-Instanz hat ihren eigenen Zaehler; frueher setzte eine zweite Instanz im selben
     // Prozess den Stand der ersten fort und andere Tests dieser Datei verschoben das Limit.
-    const freshApp = await startApp({ supabaseClients: clients })
+    const freshApp = await startAppWithAssignments({ supabaseClients: clients })
     expect((await respond(freshApp)).statusCode).not.toBe(429)
   })
 
@@ -1035,7 +1035,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ supabaseClients: clients })
+    const app = await startAppWithAssignments({ supabaseClients: clients })
     const response = await app.inject({ method: 'POST', url: '/v1/consents/by-revocation-token/revocation-token' })
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ status: 'revoked' })
@@ -1052,7 +1052,7 @@ describe('Paket 015: Einwilligungsverwaltung', () => {
 // muss verknuepfen koennen, ohne eine Vereinsverwaltung zu bemuehen. Betreiberentscheidung, 2026-08-18.
 describe('GET /v1/consents -- post.edit access (Plan 045)', () => {
   it('rejects a caller with neither consent.manage nor post.edit', async () => {
-    const app = await startApp({ roleProvider: denyingRoleProvider, supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => { throw new Error('forService should not be reached') } } as unknown as SupabaseClientFactory })
+    const app = await startAppWithAssignments({ roleProvider: denyingRoleProvider, supabaseClients: { forUser: () => ({}) as unknown as SupabaseClient, forService: () => { throw new Error('forService should not be reached') } } as unknown as SupabaseClientFactory })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({ method: 'GET', url: `/v1/consents?organizationId=${ORGANIZATION_ID}`, headers: { authorization: `Bearer ${token}` } })
     expect(response.statusCode).toBe(403)
@@ -1063,7 +1063,7 @@ describe('GET /v1/consents -- post.edit access (Plan 045)', () => {
       forUser: () => ({}) as unknown as SupabaseClient,
       forService: () => ({ from: (table: string) => { if (table === 'consent_records') return chain({ data: [], error: null }); throw new Error(`unexpected table: ${table}`) } }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({ method: 'GET', url: `/v1/consents?organizationId=${ORGANIZATION_ID}`, headers: { authorization: `Bearer ${token}` } })
     expect(response.statusCode).toBe(200)
@@ -1105,7 +1105,7 @@ describe('GET /v1/consents -- post.edit access (Plan 045)', () => {
           },
         }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: grantingRoleProvider, supabaseClients: clients })
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({ method: 'GET', url: `/v1/consents?organizationId=${ORGANIZATION_ID}&departmentId=${DEPARTMENT_ID}`, headers: { authorization: `Bearer ${token}` } })
     expect(response.statusCode).toBe(200)
@@ -1121,9 +1121,9 @@ describe('GET /v1/consents -- post.edit access (Plan 045)', () => {
         if (table === 'directory_people') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: otherDepartmentId }, error: null })
         throw new Error(`unexpected user table: ${table}`)
       } }) as unknown as SupabaseClient,
-      forService: () => { throw new Error('forService must not read cross-department consents') },
+      forService: () => ({ from: () => { throw new Error('forService must not read cross-department consents') } }) as unknown as SupabaseClient,
     }
-    const app = await startApp({ roleProvider: grantingRoleProvider, supabaseClients: clients })
+    const app = await startAppWithAssignments({ roleProvider: grantingRoleProvider, supabaseClients: clients }, [otherDepartmentId])
     const token = await signAccessToken(USER_ID)
     const response = await app.inject({ method: 'GET', url: `/v1/consents?organizationId=${ORGANIZATION_ID}&departmentId=${DEPARTMENT_ID}&directoryPersonId=15000000-3000-4000-8000-000000000001`, headers: { authorization: `Bearer ${token}` } })
     expect(response.statusCode).toBe(404)

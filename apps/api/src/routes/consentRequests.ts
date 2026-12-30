@@ -10,7 +10,7 @@ import {
   consentRequestExpiresAt,
   currentOrganizationConsentText,
   DEFAULT_CONSENT_TEXT_VERSION,
-  departmentOfDirectoryPerson,
+  assignmentsOfDirectoryPerson,
   generatePublicToken,
   mapConsentRequestRow,
   shortPersonLabel,
@@ -19,20 +19,23 @@ import {
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
 import { toPermissionScope } from '../services/scopeAuthorization.js'
+import { departmentScopesOfPerson } from '../services/personGroups.js'
 
 export function registerConsentRequestRoutes(app: FastifyInstance, context: ApiRouteContext): void {
-  const { requireAuth, requirePermission, supabaseClients, emailSender, environment } = context
+  const { requireAuth, requirePermission, requirePermissionInAnyScope, supabaseClients, emailSender, environment } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
 
   app.post('/v1/consent-requests', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
     const input = CreateConsentRequestRequestSchema.parse(request.body)
     const client = supabaseClients.forUser(request.auth!.accessToken)
-    const departmentId = await departmentOfDirectoryPerson(client, input.organizationId, input.directoryPersonId)
-    if (departmentId === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    const scope = toPermissionScope(input.organizationId, departmentId)
-    if (!(await requirePermission(request, reply, 'consent.manage', scope))) return
-    // consent_requests.department_id ist Pflicht: die Anfrage gehoert der Abteilung der Person.
+    const assignments = await assignmentsOfDirectoryPerson(client, supabaseClients.forService(), input.organizationId, input.directoryPersonId)
+    if (assignments === 'not_found') return reply.code(404).send({ error: 'not_found', correlationId: request.id })
+    const scope = await requirePermissionInAnyScope(request, reply, ['consent.manage'], departmentScopesOfPerson(input.organizationId, assignments))
+    if (!scope) return
+    // consent_requests.department_id ist Pflicht: die Anfrage gehoert der Abteilung, in der das Recht gilt. Wer
+    // vereinsweit darf, trifft auf die erste Abteilung der Person.
+    const departmentId = scope.departmentId ?? null
     if (departmentId === null) return reply.code(422).send({ error: 'person_without_department', correlationId: request.id })
 
     const person = await client.from('directory_people').select('first_name, last_name, is_minor').eq('id', input.directoryPersonId).single()

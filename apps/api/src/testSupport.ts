@@ -129,7 +129,7 @@ export function chain(result: { data: unknown; error: unknown; count?: number })
     eq: () => builder, is: () => builder, in: () => builder, or: () => builder, contains: () => builder, order: () => builder, limit: () => builder, range: () => builder, select: () => builder, filter: () => builder,
     // Paket 019 (GET .../content-suggestions) verkettet zusaetzlich neq()/gte()/lte()/not() --
     // dieselbe Ignorierhaltung wie bei eq()/is()/in() oben, das Ergebnis steht schon fest.
-    neq: () => builder, gte: () => builder, lte: () => builder, not: () => builder, lt: () => builder,
+    ilike: () => builder, neq: () => builder, gte: () => builder, lte: () => builder, not: () => builder, lt: () => builder,
     maybeSingle: async () => result,
     single: async () => result,
     then: (resolve: (value: { data: unknown; error: unknown; count?: number }) => unknown) => resolve(result),
@@ -188,6 +188,38 @@ export function moduleStatusProviderWith(enabled: readonly AppModule[]): ModuleS
 export const allModulesEnabledProvider = moduleStatusProviderWith(appModules)
 
 /** Erstellt eine Test-App mit allen Modulen als Default und registriert sie fuer das afterEach-Cleanup. */
+type FixtureRow = Record<string, unknown>
+
+/** Kurzschreibweise in Testdaten: aus department_id/team_id einer Person werden ihre Zuordnungen (specs/010). */
+export function assigned<T extends FixtureRow>(row: T): T & { assignments: FixtureRow[] } {
+  const given = row.assignments as FixtureRow[] | undefined
+  if (given) return { ...row, assignments: given }
+  const assignments = row.department_id
+    ? [{ id: String(row.id).replace(/^.{8}/, 'a5515000'), person_id: row.id, department_id: row.department_id, team_id: row.team_id ?? null }]
+    : []
+  return { ...row, assignments }
+}
+
+export const assignmentsOf = (rows: readonly FixtureRow[]): FixtureRow[] => rows.flatMap((row) => assigned(row).assignments)
+
+/** Ergaenzt dem Service-Client die Zuordnungen der einen Person, um die es in einem Test geht. */
+export async function startAppWithAssignments(options: BuildAppOptions, departments: readonly (string | null)[] = [DEPARTMENT_ID]) {
+  const clients = options.supabaseClients
+  if (!clients) return startApp(options)
+  const rows = departments.flatMap((departmentId, index) => (departmentId ? [{ id: `a5515000-0000-4000-8000-00000000000${index}`, department_id: departmentId, team_id: null }] : []))
+  return startApp({
+    ...options,
+    supabaseClients: {
+      forUser: clients.forUser,
+      forService: () => {
+        const service = clients.forService()
+        const from = (table: string) => (table === 'directory_person_assignments' ? chain({ data: rows, error: null }) : service.from(table))
+        return new Proxy(service, { get: (target, key) => (key === 'from' ? from : Reflect.get(target, key)) })
+      },
+    },
+  })
+}
+
 export async function startApp(options: BuildAppOptions = {}) {
   const app = await buildApp({ logger: false, moduleStatusProvider: allModulesEnabledProvider, ...options })
   apps.push(app)

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Role } from '@vereinsfunk/authorization'
 import { describe, expect, it } from 'vitest'
-import { DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, signAccessToken, startApp } from './testSupport.js'
+import { assigned, assignmentsOf, DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, signAccessToken, startApp } from './testSupport.js'
 
 const id = (n: number) => `63000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const PERSON = id(1)
@@ -42,8 +42,8 @@ async function record(setup: { people?: Row[]; consents?: Row[]; requests?: Row[
   } }) as unknown as SupabaseClient
   const app = await startApp({
     supabaseClients: {
-      forUser: () => tables({ directory_people: setup.people ?? [person()] }),
-      forService: () => tables({ consent_records: setup.consents ?? [], consent_requests: setup.requests ?? [], ...EMPTY_ACCESS_TABLES }),
+      forUser: () => tables({ directory_people: (setup.people ?? [person()]).map(assigned) }),
+      forService: () => tables({ directory_person_assignments: assignmentsOf(setup.people ?? [person()]), consent_records: setup.consents ?? [], consent_requests: setup.requests ?? [], ...EMPTY_ACCESS_TABLES }),
     },
     roleProvider: { rolesForScope: async () => setup.roles ?? ['department_admin'] },
     ...(setup.modules ? { moduleStatusProvider: { modulesForScope: async () => ({ enabled: setup.modules, locked: [] }) } as never } : {}),
