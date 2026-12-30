@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { StorageUsageResponseSchema, type StorageUsageResponse } from '@vereinsfunk/contracts'
+import { findValidScope, withScope } from '../../composables/useScope'
 import { groupErrorMessage, groupKinds, groupLine, peopleLink } from '../../utils/clubStructure'
 
 // Plan 061: alles, was eine Gruppe betrifft. Die Adresse traegt die Id von Verein, Abteilung oder Mannschaft.
@@ -15,6 +16,14 @@ const canManage = computed(() => {
   return useCan(scope === 'team' ? 'team.manage' : 'department.manage', { organizationId, departmentId: departmentId ?? undefined })
 })
 const people = computed(() => (group.value && group.value.people !== null && organization.value ? peopleLink(group.value, organization.value) : null))
+// "Marke" zeigt immer die oben gewaehlte Gruppe; der Link bringt diese hier mit.
+const brandLink = computed(() => {
+  if (!group.value || !organization.value) return null
+  const { scope, id, organizationId, departmentId } = group.value
+  const target = { organizationId, departmentId, teamId: scope === 'team' ? id : null }
+  if (!findValidScope([organization.value], target)) return null
+  return useCan('brand.manage', { organizationId, departmentId: departmentId ?? undefined, teamId: target.teamId ?? undefined }) ? withScope('/marke', target) : null
+})
 const path = computed(() => `/v1/${group.value?.scope === 'team' ? 'teams' : 'departments'}/${group.value?.id}`)
 
 // Eine Zusatzangabe: Laesst sie sich nicht laden, fehlt nur diese Karte.
@@ -99,8 +108,9 @@ async function remove() {
       <div v-if="renaming" class="card p-6">
         <GroupNameForm :label="`Name der ${groupKinds[group.scope]}`" action="Speichern" :initial="group.name" :busy="busy" :error="errorMessage" @save="rename" @cancel="renaming = false; errorMessage = ''" />
       </div>
-      <div v-else-if="people || canManage" class="flex flex-wrap gap-2">
+      <div v-else-if="people || brandLink || canManage" class="flex flex-wrap gap-2">
         <NuxtLink v-if="people" :to="people.to" class="focus-ring inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white">{{ people.label }}</NuxtLink>
+        <ShadcnButton v-if="brandLink" as-child variant="outline" class="min-h-11"><NuxtLink :to="brandLink">Marke</NuxtLink></ShadcnButton>
         <template v-if="canManage && group.scope !== 'organization'">
           <ShadcnButton variant="outline" class="min-h-11" :disabled="busy" @click="renaming = true; message = ''; errorMessage = ''">Umbenennen</ShadcnButton>
           <ShadcnButton variant="outline" class="min-h-11" :disabled="busy" @click="toggleArchived">{{ group.isArchived ? 'Wiederherstellen' : 'Archivieren' }}</ShadcnButton>
