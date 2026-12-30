@@ -64,8 +64,8 @@ Ein Trainer legt Personen für seine Mannschaft an und ändert deren Angaben.
 
 - Die letzte Mannschaftszuordnung wird entfernt: Die Person bleibt im Verein; wer nur über diese Mannschaft Zugriff hatte, sieht sie nicht mehr.
 - Eine Person wird aus einer Mannschaft entfernt, in deren Kader sie steht: Vorher steht da, was passiert; der Kadereintrag wird inaktiv, Punkte bleiben.
-- Eine Mannschaft wird gelöscht: Ihre Zuordnungen verschwinden, die Personen bleiben.
-- Ein Abgleich mit einer Datenquelle nennt eine Mannschaft: Die Zuordnung kommt hinzu; von Hand gesetzte Zuordnungen werden nicht entfernt.
+- Eine Mannschaft wird gelöscht: Ihre Personen bleiben der Abteilung zugeordnet.
+- Ein Abgleich mit einer Datenquelle nennt eine andere Mannschaft als bisher: Er ersetzt die Zuordnung, die er selbst gesetzt hat; von Hand gesetzte Zuordnungen bleiben.
 - Eine Einwilligung gilt nur für bestimmte Abteilungen: Sie gilt weiter nur dort, auch wenn die Person in mehreren steht.
 - Die Person ist ausgetreten: Alle Zuordnungen bleiben für den Verlauf, neue Kaderaufnahmen sind nicht möglich.
 
