@@ -35,4 +35,4 @@ Die Rollenlisten enthalten je Eintrag wie bisher den Rollennamen, oder bei Anpas
 { "role": "team_manager", "added": [], "removed": ["member.invite", "member.remove"] }
 ```
 
-Die Web-App muss vor dem ersten Einsatz des Endpunkts beide Formen verstehen.
+Die Web-App muss **vor oder mit** der Migration ausgerollt werden: die Übernahme des Bestands passt jeden Trainer an, ein alter Web-Stand kann dessen Sitzung dann nicht laden. Der neue Web-Stand versteht auch die alte Form.
