@@ -11,13 +11,13 @@ const club = {
   ],
 } as unknown as SessionScope
 const chosen = (departmentId: string | null = null, teamId: string | null = null) => ({ organizationId: 'verein', departmentId, teamId })
-const person = (over: Partial<PersonListItem> = {}): PersonListItem => ({ personId: 'p', accountId: null, name: 'Sam', departmentId: 'fussball', teamId: 'u13', hasAccess: false, hasLeft: false, invited: false, accessExpired: false, roles: [], consent: null, ...over })
+const person = (over: Partial<PersonListItem> = {}): PersonListItem => ({ personId: 'p', accountId: null, name: 'Sam', groups: [{ departmentId: 'fussball', teamId: 'u13' }], hasAccess: false, hasLeft: false, invited: false, accessExpired: false, roles: [], consent: null, ...over })
 
 describe('personLine', () => {
   it('names the group of a person', () => {
     expect(personLine(person(), club, chosen())).toBe('U13')
-    expect(personLine(person({ teamId: null }), club, chosen())).toBe('Fußball')
-    expect(personLine(person({ departmentId: null, teamId: null }), club, chosen())).toBe('')
+    expect(personLine(person({ groups: [{ departmentId: 'fussball', teamId: null }] }), club, chosen())).toBe('Fußball')
+    expect(personLine(person({ groups: [] }), club, chosen())).toBe('')
   })
 
   it('does not repeat the chosen group', () => {
@@ -29,7 +29,7 @@ describe('personLine', () => {
     const roles: PersonListItem['roles'] = [{ scope: 'team', scopeId: 'u13', role: 'team_manager' }, { scope: 'department', scopeId: 'fussball', role: 'approver' }, { scope: 'organization', scopeId: 'verein', role: 'organization_admin' }]
 
     expect(personLine(person({ roles }), club, chosen())).toBe('U13 · Trainer, Prüferin (Fußball), Vereinsadmin')
-    expect(personLine(person({ personId: null, departmentId: null, teamId: null, roles }), club, chosen('fussball', 'u13'))).toBe('Trainer, Prüferin (Fußball), Vereinsadmin')
+    expect(personLine(person({ personId: null, groups: [], roles }), club, chosen('fussball', 'u13'))).toBe('Trainer, Prüferin (Fußball), Vereinsadmin')
   })
 
   it('says when someone left', () => {

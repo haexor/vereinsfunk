@@ -190,7 +190,7 @@ const pickFile = (event: Event) => { values.value.file = (event.target as HTMLIn
         <NuxtLink v-if="notice && next" :to="`/personen/${next.personId}`" replace class="focus-ring inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white">Weiter mit {{ next.name }}</NuxtLink>
         <ShadcnButton v-for="(action, index) in actions" :key="action" type="button" class="min-h-11" :variant="index === 0 && action !== 'change' && !(notice && next) ? 'default' : 'outline'" :disabled="busy" @click="start(action)">{{ labelOf(action) }}</ShadcnButton>
       </div>
-      <p v-if="consent.canManage && !person.departmentId" class="mt-3 text-xs text-muted-foreground">Per E-Mail anfragen geht erst, wenn die Person zu einer Abteilung gehört.</p>
+      <p v-if="consent.canManage && !person.assignments.length" class="mt-3 text-xs text-muted-foreground">Per E-Mail anfragen geht erst, wenn die Person zu einer Abteilung gehört.</p>
     </template>
   </section>
 </template>

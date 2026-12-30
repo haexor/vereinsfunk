@@ -108,6 +108,7 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `LegalAuditChain` | Änderungsprotokoll prüfen | „Jetzt prüfen“ und „Versiegeln“, das Ergebnis in einem Satz | `components/LegalAuditChain.vue` |
 | `GroupNameForm` | Abteilung oder Mannschaft anlegen und umbenennen | ein Feld, Fehler darunter | `components/GroupNameForm.vue` |
 | `OpenInvitation` | Offene Einladung in einer Liste | Adresse, Aufgabe, Frist; „Noch einmal senden“ und „Zurückziehen“ | `components/OpenInvitation.vue` |
+| `PersonGroupsCard` | Mannschaften und Abteilungen einer Person | eine Zeile je Gruppe mit „Entfernen“, darunter Auswahl und „Hinzufügen“; angeboten nur für Gruppen, deren Verzeichnis man sieht; Entfernen fragt vorher | `components/PersonGroupsCard.vue` |
 | `PersonDetailsCard` | Angaben zu einer Person | erst lesen, dann „Bearbeiten“ in derselben Karte | `components/PersonDetailsCard.vue` |
 | `LastMatchCard` | Letztes Spiel auf der Startseite | Markenfläche, eigene Mannschaft steht im Ergebnis vorn; mit Auswertung führt die ganze Karte zum Spiel | `components/LastMatchCard.vue` |
 | `PlayerboardMatchPicker` | Spiel einer Mannschaft wählen | Überschrift der Spielseite: Gegner und Tag groß, das Ergebnis steht daneben; Platzhalter, wenn das Spiel nicht zur Mannschaft gehört | `components/PlayerboardMatchPicker.vue` |

@@ -13,7 +13,7 @@ const router = useRouter()
 const api = useApiClient()
 const modulesPromise = useScopeModules()
 const sessionPromise = useSession()
-const { scope, organization, organizationTimezone } = await useActiveScope()
+const { scope, organizationTimezone } = await useActiveScope()
 const { isEnabled } = await modulesPromise
 const session = await sessionPromise
 const personId = computed(() => String(route.params.id))
@@ -107,7 +107,10 @@ function toggleTeam(teamId: string) {
         <PersonConsentCard v-if="showConsent" :key="`consent-${record.person.id}`" :person="record.person" :consent="record.consent!" :scope="scope" @changed="reloadRecord" />
         <PersonAccessCard v-if="record.access" :key="`access-${record.person.id}`" :access="record.access" :account-id="record.person.profileId" :person="record.person" :organization-id="record.person.organizationId" :organization="personOrganization" :timezone="personOrganization?.organizationTimezone ?? DEFAULT_ORGANIZATION_TIMEZONE" @changed="reloadRecord" />
       </div>
-      <PersonDetailsCard :key="`details-${record.person.id}`" :person="record.person" :organization="organization?.organizationId === record.person.organizationId ? organization : null" @changed="reloadRecord" />
+      <div class="grid gap-5">
+        <PersonGroupsCard v-if="personOrganization" :key="`groups-${record.person.id}`" :person="record.person" :organization="personOrganization" :has-other-assignments="record.hasOtherAssignments" @changed="reloadRecord" />
+        <PersonDetailsCard :key="`details-${record.person.id}`" :person="record.person" @changed="reloadRecord" />
+      </div>
     </div>
     <p v-if="loadError && !recordError" role="alert" class="card p-6 text-sm text-destructive">{{ loadError }}</p>
     <template v-else-if="profile && showProfile">

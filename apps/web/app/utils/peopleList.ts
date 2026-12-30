@@ -29,16 +29,16 @@ export function clubGroupName(organization: SessionScope | null, id: string | nu
   return groups.find((group) => group.id === id)?.name ?? null
 }
 
-/** Zweite Zeile einer Person: Gruppe und Rollen. Die oben gewaehlte Gruppe wird nicht noch einmal genannt. */
+/** Zweite Zeile einer Person: Gruppen und Rollen. Die oben gewaehlte Gruppe wird nicht noch einmal genannt. */
 export function personLine(person: PersonListItem, organization: SessionScope, chosen: ActiveScope): string {
   const chosenId = chosen.teamId ?? chosen.departmentId
-  const ownId = person.teamId ?? person.departmentId
-  const place = ownId === chosenId ? null : clubGroupName(organization, ownId)
+  const ownIds = person.groups.map((group) => group.teamId ?? group.departmentId)
+  const places = ownIds.filter((id) => id !== chosenId).map((id) => clubGroupName(organization, id)).filter(Boolean).join(', ')
   const roles = person.roles.map(({ scopeId, role }) => {
-    const name = scopeId === ownId || scopeId === chosenId ? null : clubGroupName(organization, scopeId)
+    const name = ownIds.includes(scopeId) || scopeId === chosenId ? null : clubGroupName(organization, scopeId)
     return name ? `${roleLabels[role]} (${name})` : roleLabels[role]
   })
-  return [person.hasLeft ? 'Ausgetreten' : null, person.invited ? 'Eingeladen' : null, person.accessExpired ? 'Zugang abgelaufen' : null, place, roles.join(', ')].filter(Boolean).join(' · ')
+  return [person.hasLeft ? 'Ausgetreten' : null, person.invited ? 'Eingeladen' : null, person.accessExpired ? 'Zugang abgelaufen' : null, places, roles.join(', ')].filter(Boolean).join(' · ')
 }
 
 /** Gruppen, in denen jemand Personen anlegen darf; der Wert ist der von fromScopeSelection(). */
