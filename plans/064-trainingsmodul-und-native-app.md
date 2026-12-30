@@ -10,7 +10,7 @@ Die lokale Trainer-Anwendung „Feldwerk“ (Repository „Fußballmanagement“
 
 - **Fachlich übernehmen, neu bauen.** Konzept und Fachregeln (Altersklassen, Spielformen, Saisonübernahme, Spielerprofil) werden übernommen. Electron-, SQLite- und React-Code nicht. Feldwerk wird nicht weiterentwickelt.
 - **Eine Oberfläche.** Tauri verpackt `apps/web` als Build ohne Server-Rendering. Kein zweites Frontend.
-- **Plattformen:** Windows, Linux, Android. iPhone nutzt vorerst die Web-App.
+- **Plattformen:** Windows, Linux, Android. iPhone nutzt vorerst die Web-App und hat damit **kein Offline**.
 - **Keine haex-vault-Erweiterung.** Vereine sollen eine App installieren und starten, Supabase bleibt die Quelle. Build-, Signier- und CI-Erfahrung aus haex-vault wird wiederverwendet.
 - **Offline:** Lesen ist Pflicht, Bearbeiten folgt später.
 
@@ -43,7 +43,8 @@ Die lokale Trainer-Anwendung „Feldwerk“ (Repository „Fußballmanagement“
 
 ## Daten und Datenschutz
 
-- Die vorhandenen `playerboard_trainings` werden erweitert. Es gibt nur eine Art von Training.
+- Geplante Einheiten bekommen eigene Tabellen mit eigenen Zugriffsregeln unter dem Modul „Training“. `playerboard_trainings` bleibt für die Wertung: Der Zugriff darauf verlangt das Modul PlayerBoard, und gespeicherte Einträge können öffentlich sichtbar sein.
+- Damit ein Training nicht zweimal angelegt wird, kann die PlayerBoard-Wertung auf eine geplante Einheit verweisen.
 - Entwicklungsnotizen und Bewertungen liegen in einer eigenen Tabelle, die nur Trainer der Mannschaft lesen. RLS mit positiven und negativen Isolationstests.
 - Vorher ein ADR: ADR-008 begrenzt das Mitgliederverzeichnis, und das Sportprofil geht darüber hinaus.
 - Der Feldwerk-Bestand (SQLite, Schema 2) wird einmalig vom Nutzer importiert. Er enthält Daten von Kindern und kommt nie ins Repository.
@@ -69,3 +70,4 @@ Offene Entscheidungen:
 
 - Android über den Play Store oder als APK zum Download?
 - Windows-Signaturzertifikat anschaffen? Ohne warnt Windows bei der Installation.
+- Wie bekommt das iPhone Offline-Lesen: als PWA mit Service Worker oder als Tauri-App für iOS?
