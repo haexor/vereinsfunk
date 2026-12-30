@@ -156,6 +156,7 @@ Stand: 2026-10-05, geplant auf `e3fb52d`. **Betreiberentscheidung 2026-10-05:** 
 | 062 | [Kalender, Marke und Einstellungen](062-kalender-marke-und-einstellungen.md) | 013, 014, 019, 061 | umgesetzt (2026-12-28) |
 | 063 | [PlayerBoard: eine Mannschaft, fünf klare Seiten](063-playerboard-neu-geordnet.md) | 052, 053, 062 | geplant (2026-12-28); vier PRs |
 | 064 | [Trainingsmodul und native App](064-trainingsmodul-und-native-app.md) | 051, 062 | Entwurf (2026-12-30) |
+| 065 | [Rechte und Modulbuchung](065-rechte-und-modulbuchung.md) | 015, 051, 056 | Entwurf (2026-12-30) |
 
 Reihenfolge: 051 zuerst und vollständig. Der Rahmen darf das Verhalten des Social-Media-Moduls nicht verändern, und das muss vor dem ersten neuen Modul nachgewiesen sein. 054 ist unabhängig von 051 und kann parallel laufen, muss aber vor 052 fertig sein. Danach 052 (PR 1–4) und 053. playerboard läuft bis zum Abschluss von 053 PR 3 unverändert weiter.
 
