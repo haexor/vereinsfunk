@@ -59,41 +59,53 @@ insert into public.integration_sources (id, organization_id, transport, provider
 -- 2: seit Paket 054 braucht eine aktive minderjaehrige Person keinen Elternkontakt mehr; die
 -- eigene, optionale E-Mail muss klein geschrieben gespeichert sein.
 select lives_ok(
-  $$insert into public.directory_people (id, organization_id, department_id, first_name, last_name, is_minor, status, email)
-    values ('68000000-3000-4000-8000-000000000001', '68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001', 'Mia', 'Muster', true, 'active', 'mia@example.com')$$,
+  $$insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status, email)
+    values ('68000000-3000-4000-8000-000000000001', '68000000-1000-4000-8000-000000000001', 'Mia', 'Muster', true, 'active', 'mia@example.com')$$,
   'an active minor without any guardian contact can be created'
 );
 select throws_ok(
-  $$insert into public.directory_people (organization_id, department_id, first_name, last_name, is_minor, status, email)
-    values ('68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001', 'Gross', 'Schreibung', false, 'active', 'Gross@Example.com')$$,
+  $$insert into public.directory_people (organization_id, first_name, last_name, is_minor, status, email)
+    values ('68000000-1000-4000-8000-000000000001', 'Gross', 'Schreibung', false, 'active', 'Gross@Example.com')$$,
   '23514', null, 'a person email that is not lowercase violates the CHECK constraint'
 );
+insert into public.directory_person_assignments (organization_id, person_id, department_id) values
+  ('68000000-1000-4000-8000-000000000001', '68000000-3000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001');
 
-insert into public.directory_people (id, organization_id, department_id, team_id, first_name, last_name, is_minor, status) values
-  ('68000000-3000-4000-8000-000000000002', '68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001', '68000000-1200-4000-8000-000000000001', 'Team', 'A-Spieler', false, 'active');
+insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
+  ('68000000-3000-4000-8000-000000000002', '68000000-1000-4000-8000-000000000001', 'Team', 'A-Spieler', false, 'active');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('68000000-1000-4000-8000-000000000001', '68000000-3000-4000-8000-000000000002', '68000000-1100-4000-8000-000000000001', '68000000-1200-4000-8000-000000000001');
 insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
   ('68000000-3000-4000-8000-000000000003', '68000000-1000-4000-8000-000000000001', 'Vereins', 'Ebene', false, 'active');
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, is_minor, status) values
-  ('68000000-3000-4000-8000-000000000004', '68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000002', 'Handball', 'Spielerin', false, 'active');
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, is_minor, status, source_id, external_id, source_updated_at) values
-  ('68000000-3000-4000-8000-000000000006', '68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001', 'Sync', 'Import', false, 'active', '68000000-2000-4000-8000-000000000001', 'ext-1', now());
+insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
+  ('68000000-3000-4000-8000-000000000004', '68000000-1000-4000-8000-000000000001', 'Handball', 'Spielerin', false, 'active');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('68000000-1000-4000-8000-000000000001', '68000000-3000-4000-8000-000000000004', '68000000-1100-4000-8000-000000000002', null);
+insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status, source_id, external_id, source_updated_at) values
+  ('68000000-3000-4000-8000-000000000006', '68000000-1000-4000-8000-000000000001', 'Sync', 'Import', false, 'active', '68000000-2000-4000-8000-000000000001', 'ext-1', now());
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('68000000-1000-4000-8000-000000000001', '68000000-3000-4000-8000-000000000006', '68000000-1100-4000-8000-000000000001', null);
 -- 3: fast volljaehrig -- Geburtsjahr so gewaehlt, dass die Person laut der 2026-08-07 getroffenen
 -- Entscheidung (ganzes Jahr des 18. Geburtstags gilt noch als minderjaehrig) inzwischen erwachsen
 -- sein muesste.
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, birth_year, is_minor, status) values
-  ('68000000-3000-4000-8000-000000000005', '68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001', 'Fast', 'Volljaehrig', extract(year from now())::int - 19, true, 'active');
+insert into public.directory_people (id, organization_id, first_name, last_name, birth_year, is_minor, status) values
+  ('68000000-3000-4000-8000-000000000005', '68000000-1000-4000-8000-000000000001', 'Fast', 'Volljaehrig', extract(year from now())::int - 19, true, 'active');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('68000000-1000-4000-8000-000000000001', '68000000-3000-4000-8000-000000000005', '68000000-1100-4000-8000-000000000001', null);
 -- Gegenrichtung (Paket 054): als volljaehrig gefuehrt, laut Geburtsjahr aber minderjaehrig -- etwa
 -- nach einer Korrektur des Geburtsjahrs, die nicht ueber die API lief.
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, birth_year, is_minor, status, became_adult_at) values
-  ('68000000-3000-4000-8000-000000000010', '68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001', 'Doch', 'Minderjaehrig', extract(year from now())::int - 10, false, 'active', now());
+insert into public.directory_people (id, organization_id, first_name, last_name, birth_year, is_minor, status, became_adult_at) values
+  ('68000000-3000-4000-8000-000000000010', '68000000-1000-4000-8000-000000000001', 'Doch', 'Minderjaehrig', extract(year from now())::int - 10, false, 'active', now());
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('68000000-1000-4000-8000-000000000001', '68000000-3000-4000-8000-000000000010', '68000000-1100-4000-8000-000000000001', null);
 insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
   ('68000000-3000-4000-8000-000000000009', '68000000-1000-4000-8000-000000000002', 'Fremd', 'Verein', false, 'active');
 
 -- 4: eindeutiger Wiedererkennungsschluessel je Quelle -- ein zweiter Datensatz mit derselben
 -- (organization_id, source_id, external_id) ist ein Konflikt, keine stille Dublette.
 select throws_ok(
-  $$insert into public.directory_people (organization_id, department_id, first_name, last_name, is_minor, status, source_id, external_id)
-    values ('68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001', 'Zweite', 'Zeile', false, 'active', '68000000-2000-4000-8000-000000000001', 'ext-1')$$,
+  $$insert into public.directory_people (organization_id, first_name, last_name, is_minor, status, source_id, external_id)
+    values ('68000000-1000-4000-8000-000000000001', 'Zweite', 'Zeile', false, 'active', '68000000-2000-4000-8000-000000000001', 'ext-1')$$,
   '23505', null, 'the same (organization_id, source_id, external_id) cannot be inserted twice'
 );
 
@@ -162,7 +174,7 @@ select set_config('request.jwt.claim.sub', '68000000-0000-4000-8000-000000000006
 select is((select count(*)::integer from public.directory_people where organization_id = '68000000-1000-4000-8000-000000000001'), 0,
   'a contributor without directory.read sees no directory row at all');
 select set_config('request.jwt.claim.sub', '68000000-0000-4000-8000-000000000002', true);
-select is((select count(*)::integer from public.directory_people where department_id = '68000000-1100-4000-8000-000000000001'), 5,
+select is((select count(*)::integer from public.directory_people person where exists (select 1 from public.directory_person_assignments a where a.person_id = person.id and a.department_id = '68000000-1100-4000-8000-000000000001')), 5,
   'the Fussball department admin sees every Fussball-scoped person, including the one also assigned to Team A');
 select is((select count(*)::integer from public.directory_people where id = '68000000-3000-4000-8000-000000000004'), 0,
   'the Fussball department admin does not see the Handball-scoped person');
@@ -194,15 +206,17 @@ select is(authz.has_team_permission('68000000-1200-4000-8000-000000000001', 'int
 set local role postgres;
 delete from public.teams where id = '68000000-1200-4000-8000-000000000001';
 select is(
-  (select row(department_id, team_id, organization_id) from public.directory_people where id = '68000000-3000-4000-8000-000000000002'),
+  (select row(department_id, team_id, organization_id) from public.directory_person_assignments where person_id = '68000000-3000-4000-8000-000000000002'),
   row('68000000-1100-4000-8000-000000000001'::uuid, null::uuid, '68000000-1000-4000-8000-000000000001'::uuid),
-  'deleting the team sets only team_id to null, department_id and organization_id survive'
+  'deleting the team leaves the department assignment'
 );
 delete from public.departments where id = '68000000-1100-4000-8000-000000000002';
 select is(
-  (select row(department_id, team_id, organization_id) from public.directory_people where id = '68000000-3000-4000-8000-000000000004'),
-  row(null::uuid, null::uuid, '68000000-1000-4000-8000-000000000001'::uuid),
-  'deleting the department sets department_id (and the already-null team_id) to null, organization_id survives'
+  (select row(count(distinct person.id), count(a.id)) from public.directory_people person
+     left join public.directory_person_assignments a on a.person_id = person.id
+    where person.id = '68000000-3000-4000-8000-000000000004'),
+  row(1::bigint, 0::bigint),
+  'deleting the department removes the assignment, the person survives'
 );
 delete from public.integration_sources where id = '68000000-2000-4000-8000-000000000001';
 select is(
@@ -216,8 +230,10 @@ select is(
 -- Einwilligungsnachweis bleibt bestehen, nur die identifizierende Verknuepfung wird null (vormals
 -- "on delete restrict", was jede Loeschanfrage einer Person mit Einwilligungshistorie blockiert
 -- haette -- gerade der Hauptfall, Minderjaehrige mit Medien).
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, is_minor, status) values
-  ('68000000-3000-4000-8000-000000000007', '68000000-1000-4000-8000-000000000001', '68000000-1100-4000-8000-000000000001', 'Zu', 'Loeschen', false, 'active');
+insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
+  ('68000000-3000-4000-8000-000000000007', '68000000-1000-4000-8000-000000000001', 'Zu', 'Loeschen', false, 'active');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('68000000-1000-4000-8000-000000000001', '68000000-3000-4000-8000-000000000007', '68000000-1100-4000-8000-000000000001', null);
 insert into public.consent_records (id, organization_id, directory_person_id, pseudonymous_subject_ref, scope, evidence_path, created_by) values
   ('68000000-5000-4000-8000-000000000001', '68000000-1000-4000-8000-000000000001', '68000000-3000-4000-8000-000000000007', 'directory-linked-consent', 'Team-Foto', 'organizations/x/consent/erasure.pdf', '68000000-0000-4000-8000-000000000001');
 delete from public.directory_people where id = '68000000-3000-4000-8000-000000000007';

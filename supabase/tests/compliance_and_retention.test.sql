@@ -93,8 +93,10 @@ select ok(true, 'a reasoned extension of due_at can be recorded');
 
 -- 13: Loeschen der verknuepften Verzeichnisperson laesst die Betroffenenanfrage bestehen -- der
 -- Nachweis der Bearbeitung darf nicht mit der Person verschwinden, die sie ausgeloest hat.
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, is_minor, status) values
-  ('71000000-1300-4000-8000-000000000009', '71000000-1000-4000-8000-000000000001', '71000000-1100-4000-8000-000000000001', 'Wird', 'Geloescht', false, 'active');
+insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
+  ('71000000-1300-4000-8000-000000000009', '71000000-1000-4000-8000-000000000001', 'Wird', 'Geloescht', false, 'active');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('71000000-1000-4000-8000-000000000001', '71000000-1300-4000-8000-000000000009', '71000000-1100-4000-8000-000000000001', null);
 update public.data_subject_requests set directory_person_id = '71000000-1300-4000-8000-000000000009' where id = '71000000-1500-4000-8000-000000000002';
 delete from public.directory_people where id = '71000000-1300-4000-8000-000000000009';
 select is((select row(subject_label, directory_person_id) from public.data_subject_requests where id = '71000000-1500-4000-8000-000000000002'),
@@ -243,8 +245,10 @@ select is((select count(*)::integer from public.processing_records where organiz
 -- organization.manage, consents/ ueber consent.manage der verknuepften Abteilung, alles andere
 -- (z. B. departments/... fuer Submissions) bleibt vereinsweit lesbar wie bisher.
 set local role postgres;
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, is_minor, status) values
-  ('71000000-1300-4000-8000-000000000001', '71000000-1000-4000-8000-000000000001', '71000000-1100-4000-8000-000000000001', 'Team', 'Foto', false, 'active');
+insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
+  ('71000000-1300-4000-8000-000000000001', '71000000-1000-4000-8000-000000000001', 'Team', 'Foto', false, 'active');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('71000000-1000-4000-8000-000000000001', '71000000-1300-4000-8000-000000000001', '71000000-1100-4000-8000-000000000001', null);
 insert into public.consent_records (id, organization_id, directory_person_id, pseudonymous_subject_ref, scope, evidence_path, created_by) values
   ('71000000-1400-4000-8000-000000000001', '71000000-1000-4000-8000-000000000001', '71000000-1300-4000-8000-000000000001', '71000000-1300-4000-8000-000000000001', 'Team-Foto', 'organizations/71000000-1000-4000-8000-000000000001/consents/71000000-1400-4000-8000-000000000001/nachweis', '71000000-0000-4000-8000-000000000001');
 insert into storage.objects (bucket_id, name) values
@@ -301,10 +305,14 @@ select is((select count(*)::integer from public.audit_chain_signatures where org
 -- vorhanden, sonst valid_until; eine unbefristete, nicht widerrufene Einwilligung ist nie ein
 -- Kandidat, und eine erst kuerzlich widerrufene wird noch nicht als abgelaufen gezaehlt.
 set local role postgres;
-insert into public.directory_people (id, organization_id, department_id, first_name, last_name, is_minor, status) values
-  ('71000000-1300-4000-8000-000000000002', '71000000-1000-4000-8000-000000000001', '71000000-1100-4000-8000-000000000001', 'Alt', 'Widerrufen', false, 'active'),
-  ('71000000-1300-4000-8000-000000000003', '71000000-1000-4000-8000-000000000001', '71000000-1100-4000-8000-000000000001', 'Unbefristet', 'Gueltig', false, 'active'),
-  ('71000000-1300-4000-8000-000000000004', '71000000-1000-4000-8000-000000000001', '71000000-1100-4000-8000-000000000001', 'Kuerzlich', 'Widerrufen', false, 'active');
+insert into public.directory_people (id, organization_id, first_name, last_name, is_minor, status) values
+  ('71000000-1300-4000-8000-000000000002', '71000000-1000-4000-8000-000000000001', 'Alt', 'Widerrufen', false, 'active'),
+  ('71000000-1300-4000-8000-000000000003', '71000000-1000-4000-8000-000000000001', 'Unbefristet', 'Gueltig', false, 'active'),
+  ('71000000-1300-4000-8000-000000000004', '71000000-1000-4000-8000-000000000001', 'Kuerzlich', 'Widerrufen', false, 'active');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('71000000-1000-4000-8000-000000000001', '71000000-1300-4000-8000-000000000002', '71000000-1100-4000-8000-000000000001', null),
+  ('71000000-1000-4000-8000-000000000001', '71000000-1300-4000-8000-000000000003', '71000000-1100-4000-8000-000000000001', null),
+  ('71000000-1000-4000-8000-000000000001', '71000000-1300-4000-8000-000000000004', '71000000-1100-4000-8000-000000000001', null);
 insert into public.consent_records (id, organization_id, directory_person_id, pseudonymous_subject_ref, scope, evidence_path, revoked_at, created_by) values
   ('71000000-1400-4000-8000-000000000002', '71000000-1000-4000-8000-000000000001', '71000000-1300-4000-8000-000000000002', '71000000-1300-4000-8000-000000000002', 'Altfoto', 'organizations/71000000-1000-4000-8000-000000000001/consents/71000000-1400-4000-8000-000000000002/nachweis', now() - interval '10 years', '71000000-0000-4000-8000-000000000001');
 insert into public.consent_records (id, organization_id, directory_person_id, pseudonymous_subject_ref, scope, evidence_path, created_by) values

@@ -16,9 +16,12 @@ insert into public.departments (id, organization_id, name, slug) values
   ('a4000000-1100-4000-8000-000000000001', 'a4000000-1000-4000-8000-000000000001', 'Fussball', 'fussball');
 insert into public.teams (id, organization_id, department_id, name) values
   ('a4000000-1200-4000-8000-000000000001', 'a4000000-1000-4000-8000-000000000001', 'a4000000-1100-4000-8000-000000000001', 'U13');
-insert into public.directory_people (id, organization_id, department_id, team_id, first_name, last_name, birth_year) values
-  ('a4000000-2000-4000-8000-000000000001', 'a4000000-1000-4000-8000-000000000001', 'a4000000-1100-4000-8000-000000000001', 'a4000000-1200-4000-8000-000000000001', 'Mia', 'Keller', 2013),
-  ('a4000000-2000-4000-8000-000000000002', 'a4000000-1000-4000-8000-000000000001', 'a4000000-1100-4000-8000-000000000001', 'a4000000-1200-4000-8000-000000000001', 'Jonas', 'Albers', 2013);
+insert into public.directory_people (id, organization_id, first_name, last_name, birth_year) values
+  ('a4000000-2000-4000-8000-000000000001', 'a4000000-1000-4000-8000-000000000001', 'Mia', 'Keller', 2013),
+  ('a4000000-2000-4000-8000-000000000002', 'a4000000-1000-4000-8000-000000000001', 'Jonas', 'Albers', 2013);
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('a4000000-1000-4000-8000-000000000001', 'a4000000-2000-4000-8000-000000000001', 'a4000000-1100-4000-8000-000000000001', 'a4000000-1200-4000-8000-000000000001'),
+  ('a4000000-1000-4000-8000-000000000001', 'a4000000-2000-4000-8000-000000000002', 'a4000000-1100-4000-8000-000000000001', 'a4000000-1200-4000-8000-000000000001');
 insert into public.consent_records (id, organization_id, directory_person_id, scope, scope_structured, origin, signer_role, created_by) values
   ('a4000000-6000-4000-8000-000000000001', 'a4000000-1000-4000-8000-000000000001', 'a4000000-2000-4000-8000-000000000002', 'Website Training',
    '{"purposes": ["website"], "platforms": null, "mediaKinds": ["photo"], "contexts": ["training"], "namingAllowed": false, "departmentIds": null}', 'paper', 'self', 'a4000000-0000-4000-8000-000000000001');

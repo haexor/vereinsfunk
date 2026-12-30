@@ -25,11 +25,14 @@ insert into public.organization_memberships (organization_id, user_id, role) val
   ('b1000000-1000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000004', 'organization_viewer');
 insert into public.team_memberships (organization_id, department_id, team_id, user_id, role) values
   ('b1000000-1000-4000-8000-000000000001', 'b1000000-1100-4000-8000-000000000001', 'b1000000-1200-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002', 'team_manager');
-insert into public.directory_people (id, organization_id, department_id, team_id, first_name, last_name, profile_id) values
-  ('b1000000-2000-4000-8000-000000000001', 'b1000000-1000-4000-8000-000000000001', 'b1000000-1100-4000-8000-000000000001', 'b1000000-1200-4000-8000-000000000001', 'Mia', 'Eigene', null),
-  ('b1000000-2000-4000-8000-000000000002', 'b1000000-1000-4000-8000-000000000001', 'b1000000-1100-4000-8000-000000000001', 'b1000000-1200-4000-8000-000000000002', 'Noa', 'Nachbar', null),
-  ('b1000000-2000-4000-8000-000000000003', 'b1000000-1000-4000-8000-000000000002', null, null, 'Kim', 'Fremd', null),
-  ('b1000000-2000-4000-8000-000000000004', 'b1000000-1000-4000-8000-000000000001', null, null, 'Sam', 'Verbunden', 'b1000000-0000-4000-8000-000000000004');
+insert into public.directory_people (id, organization_id, first_name, last_name, profile_id) values
+  ('b1000000-2000-4000-8000-000000000001', 'b1000000-1000-4000-8000-000000000001', 'Mia', 'Eigene', null),
+  ('b1000000-2000-4000-8000-000000000002', 'b1000000-1000-4000-8000-000000000001', 'Noa', 'Nachbar', null),
+  ('b1000000-2000-4000-8000-000000000003', 'b1000000-1000-4000-8000-000000000002', 'Kim', 'Fremd', null),
+  ('b1000000-2000-4000-8000-000000000004', 'b1000000-1000-4000-8000-000000000001', 'Sam', 'Verbunden', 'b1000000-0000-4000-8000-000000000004');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('b1000000-1000-4000-8000-000000000001', 'b1000000-2000-4000-8000-000000000001', 'b1000000-1100-4000-8000-000000000001', 'b1000000-1200-4000-8000-000000000001'),
+  ('b1000000-1000-4000-8000-000000000001', 'b1000000-2000-4000-8000-000000000002', 'b1000000-1100-4000-8000-000000000001', 'b1000000-1200-4000-8000-000000000002');
 
 create function pg_temp.invite(team uuid, person uuid, address text, role text, token text) returns uuid language sql as $$
   select (public.create_invitation('b1000000-1000-4000-8000-000000000001',
@@ -87,8 +90,10 @@ select is((select profile_id from public.directory_people where id = 'b1000000-2
 
 -- Ein Konto, das in der Gruppe schon eine Aufgabe hat, laesst sich nicht einladen, aber verbinden:
 -- etwa das der Eltern mit dem zweiten Kind.
-insert into public.directory_people (id, organization_id, department_id, team_id, first_name, last_name) values
-  ('b1000000-2000-4000-8000-000000000005', 'b1000000-1000-4000-8000-000000000001', 'b1000000-1100-4000-8000-000000000001', 'b1000000-1200-4000-8000-000000000001', 'Ben', 'Eigene');
+insert into public.directory_people (id, organization_id, first_name, last_name) values
+  ('b1000000-2000-4000-8000-000000000005', 'b1000000-1000-4000-8000-000000000001', 'Ben', 'Eigene');
+insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id) values
+  ('b1000000-1000-4000-8000-000000000001', 'b1000000-2000-4000-8000-000000000005', 'b1000000-1100-4000-8000-000000000001', 'b1000000-1200-4000-8000-000000000001');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'b1000000-0000-4000-8000-000000000003', true);
 select throws_ok($$select public.connect_person_account('b1000000-2000-4000-8000-000000000005', 'mia@pgtap-access.local')$$,
