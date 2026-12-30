@@ -28,7 +28,7 @@
 ## Wer zur Mannschaft gehört
 
 - **Entscheidung**: die Regel der Personenliste. Eine Karte braucht eine Person im Verzeichnis, weil die Einwilligung daran hängt.
-- **Folge**: Konten ohne Verzeichnisperson bekommen keine Karte. Wer nur im PlayerBoard-Kader einer zweiten Mannschaft steht, erscheint dort nicht.
+- **Folge**: Konten ohne Verzeichnisperson bekommen keine Karte. Mehrere Mannschaften je Person bringt specs/010-central-persons; es wird vor dem Editor umgesetzt, die Regel zählt dann alle Zuordnungen.
 - **Verworfen**: `playerboard_players` als Kader. Der Card Creator soll ohne PlayerBoard funktionieren.
 
 ## Widerruf und Löschung
