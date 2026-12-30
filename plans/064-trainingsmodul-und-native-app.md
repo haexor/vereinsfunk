@@ -31,7 +31,8 @@ Die lokale Trainer-Anwendung „Feldwerk“ (Repository „Fußballmanagement“
 - **Angemeldet bleiben:** Der Anmeldetoken liegt im Schlüsselspeicher des Betriebssystems und wird erneuert. Neu anmelden muss man sich nach Abmelden oder entzogenem Zugriff.
 - **Verteilung:** Windows-Installer, Linux-AppImage, Android-Paket, iOS über TestFlight und App Store.
 - **Updates:** Windows und Linux aktualisieren sich selbst. Android kann das mit dem Tauri-Updater nicht; dort braucht es den Play Store oder eine neue APK von Hand. iOS aktualisiert über den App Store.
-- **iOS-Voraussetzungen:** Apple-Developer-Konto (99 US-Dollar im Jahr) und ein Build auf macOS, lokal oder über einen macOS-Runner in der CI. Die App muss durch Apples Prüfung. Dafür vorab klären: Konto-Löschung in der App und kein Abschluss der Modul-Abos in der App, ohne Apples Bezahlsystem zu nutzen.
+- **iOS-Voraussetzungen:** Apple-Developer-Konto (99 US-Dollar im Jahr) und ein Build auf macOS, lokal oder über einen macOS-Runner in der CI. Die App muss durch Apples Prüfung. Modul-Abos werden in der App nicht zum Kauf angeboten, sonst verlangt Apple in der Regel sein eigenes Bezahlsystem. Vor der Einreichung gegen die dann gültigen Richtlinien prüfen.
+- **Stores:** Wer ein Konto anlegen kann, muss es auch löschen können. Eine Konto-Löschung gibt es heute nicht. Die Prüfer brauchen außerdem einen Demo-Verein ohne echte Daten und einen Zugang, der ohne fremdes Postfach funktioniert.
 - **API:** Die Herkunft der App muss zusätzlich zur Web-Adresse per CORS erlaubt werden. Die API muss ältere installierte Versionen weiter bedienen.
 
 ## Offline
@@ -54,7 +55,7 @@ Die lokale Trainer-Anwendung „Feldwerk“ (Repository „Fußballmanagement“
 
 | Paket | Inhalt | Fertig, wenn |
 |---|---|---|
-| 1 | App-Hülle: SPA-Build, Code-Anmeldung, Installer, Updates | Windows, Linux, Android und iOS starten, bleiben nach Neustart angemeldet und zeigen den heutigen Funktionsstand |
+| 1 | App-Hülle: SPA-Build, Code-Anmeldung, Konto-Löschung, Installer, Updates | Windows, Linux, Android und iOS starten, bleiben nach Neustart angemeldet und zeigen den heutigen Funktionsstand |
 | 2 | Saisons, Spielerprofil, Import aus Feldwerk | Der lokale Kader ist vollständig übernommen, Fremdzugriff ist getestet ausgeschlossen |
 | 3 | Modul „Training“: Übung, Einheit, Herunterladen, Offline-Lesen, PDF | Eine geladene Einheit öffnet im Flugmodus nach App-Neustart |
 | 4 | Offline-Bearbeiten, Taktiktafel, Animationen, übrige Module | je Teil eigene Kriterien |
@@ -69,5 +70,7 @@ Ein kurzer Versuch auf allen vier Plattformen beantwortet:
 
 Offene Entscheidungen:
 
+- Stehen ein Mac und ein iPhone zum Testen bereit? Ein macOS-Runner kann die App bauen, ersetzt aber den Test auf dem Gerät nicht.
+- Wie melden sich die Store-Prüfer an, ohne den Schutz der Code-Anmeldung für alle anderen zu schwächen?
 - Android über den Play Store oder als APK zum Download?
 - Windows-Signaturzertifikat anschaffen? Ohne warnt Windows bei der Installation.
