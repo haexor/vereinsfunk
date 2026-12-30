@@ -9,8 +9,8 @@ Die lokale Trainer-Anwendung „Feldwerk“ (Repository „Fußballmanagement“
 ## Entscheidungen
 
 - **Fachlich übernehmen, neu bauen.** Konzept und Fachregeln (Altersklassen, Spielformen, Saisonübernahme, Spielerprofil) werden übernommen. Electron-, SQLite- und React-Code nicht. Feldwerk wird nicht weiterentwickelt.
-- **Eine Oberfläche.** Tauri verpackt `apps/web` als Build ohne Server-Rendering. Kein zweites Frontend.
-- **Plattformen:** Windows, Linux, Android. iPhone nutzt vorerst die Web-App und hat damit **kein Offline**.
+- **Eine Oberfläche.** Ein Frontend (`apps/web`) in zwei Builds: mit Server-Rendering im Browser, ohne Server-Rendering in der Tauri-App. Kein zweites Frontend.
+- **Plattformen:** Windows, Linux, Android und iOS als Tauri-App, dazu der Browser. Offline-Lesen gibt es in den Apps, nicht im Browser.
 - **Keine haex-vault-Erweiterung.** Vereine sollen eine App installieren und starten, Supabase bleibt die Quelle. Build-, Signier- und CI-Erfahrung aus haex-vault wird wiederverwendet.
 - **Offline:** Lesen ist Pflicht, Bearbeiten folgt später.
 
@@ -29,8 +29,9 @@ Die lokale Trainer-Anwendung „Feldwerk“ (Repository „Fußballmanagement“
 
 - **Anmeldung:** Code aus der E-Mail statt Link. Dafür zeigen die Mail-Vorlagen zusätzlich den Code.
 - **Angemeldet bleiben:** Der Anmeldetoken liegt im Schlüsselspeicher des Betriebssystems und wird erneuert. Neu anmelden muss man sich nach Abmelden oder entzogenem Zugriff.
-- **Verteilung:** Windows-Installer, Linux-AppImage, Android-Paket.
-- **Updates:** Windows und Linux aktualisieren sich selbst. Android kann das mit dem Tauri-Updater nicht; dort braucht es den Play Store oder eine neue APK von Hand.
+- **Verteilung:** Windows-Installer, Linux-AppImage, Android-Paket, iOS über TestFlight und App Store.
+- **Updates:** Windows und Linux aktualisieren sich selbst. Android kann das mit dem Tauri-Updater nicht; dort braucht es den Play Store oder eine neue APK von Hand. iOS aktualisiert über den App Store.
+- **iOS-Voraussetzungen:** Apple-Developer-Konto (99 US-Dollar im Jahr) und ein Build auf macOS, lokal oder über einen macOS-Runner in der CI. Die App muss durch Apples Prüfung. Dafür vorab klären: Konto-Löschung in der App und kein Abschluss der Modul-Abos in der App, ohne Apples Bezahlsystem zu nutzen.
 - **API:** Die Herkunft der App muss zusätzlich zur Web-Adresse per CORS erlaubt werden. Die API muss ältere installierte Versionen weiter bedienen.
 
 ## Offline
@@ -53,21 +54,20 @@ Die lokale Trainer-Anwendung „Feldwerk“ (Repository „Fußballmanagement“
 
 | Paket | Inhalt | Fertig, wenn |
 |---|---|---|
-| 1 | App-Hülle: SPA-Build, Code-Anmeldung, Installer, Updates | Windows, Linux und Android starten, bleiben nach Neustart angemeldet und zeigen den heutigen Funktionsstand |
+| 1 | App-Hülle: SPA-Build, Code-Anmeldung, Installer, Updates | Windows, Linux, Android und iOS starten, bleiben nach Neustart angemeldet und zeigen den heutigen Funktionsstand |
 | 2 | Saisons, Spielerprofil, Import aus Feldwerk | Der lokale Kader ist vollständig übernommen, Fremdzugriff ist getestet ausgeschlossen |
 | 3 | Modul „Training“: Übung, Einheit, Herunterladen, Offline-Lesen, PDF | Eine geladene Einheit öffnet im Flugmodus nach App-Neustart |
 | 4 | Offline-Bearbeiten, Taktiktafel, Animationen, übrige Module | je Teil eigene Kriterien |
 
 ## Vor Paket 1 zu klären
 
-Ein kurzer Versuch auf allen drei Plattformen beantwortet:
+Ein kurzer Versuch auf allen vier Plattformen beantwortet:
 
 - Läuft `apps/web` ohne Server-Rendering? Betroffen sind unter anderem die öffentliche Mannschaftsseite, das Impressum, die Anmeldeprüfung über Cookies und die Route `invite/[token]`.
-- Welcher Schlüsselspeicher funktioniert unter Android und unter Linux ohne Secret Service?
+- Welcher Schlüsselspeicher funktioniert unter Android, iOS und unter Linux ohne Secret Service?
 - Laufen Matchspace-Viewer und Bildwerkstatt in den WebViews, vor allem unter Linux?
 
 Offene Entscheidungen:
 
 - Android über den Play Store oder als APK zum Download?
 - Windows-Signaturzertifikat anschaffen? Ohne warnt Windows bei der Installation.
-- Wie bekommt das iPhone Offline-Lesen: als PWA mit Service Worker oder als Tauri-App für iOS?
