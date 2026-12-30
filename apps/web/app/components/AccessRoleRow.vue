@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { adminPermissions, grantedPermissions, isAdjusted } from '@vereinsfunk/authorization'
 import { MemberReviewTrustSchema, MemberRoleEntrySchema, type PersonAccess } from '@vereinsfunk/contracts'
+import { adminLabels } from '../composables/permissionLabels'
 import { roleDescriptions, roleLabels } from '../composables/roleLabels'
 import { ApiRequestError } from '../utils/apiClient'
 import { endOfDayIso, localDateKey } from '../utils/memberDates'
@@ -26,6 +28,13 @@ const trustDraft = ref(trustValues(null, props.timezone))
 
 const canEdit = computed(() => props.entry.changeableTo.length > 0 || props.entry.canSetExpiry || props.trust !== null)
 const detail = computed(() => [props.place, expiryText(props.entry.expiresAt, props.timezone)].filter(Boolean).join(' · '))
+// specs/009: Admin und Abweichungen an der Aufgabe. Ob jemand aendern darf, sagt weiter die API.
+const hasAdjustments = computed(() => isAdjusted(props.entry.added ?? [], props.entry.removed ?? []))
+const isAdmin = computed(() => {
+  const held = grantedPermissions({ role: props.entry.role, added: props.entry.added ?? [], removed: props.entry.removed ?? [] } as Parameters<typeof grantedPermissions>[0])
+  return adminPermissions.every((permission) => held.has(permission))
+})
+const marks = computed(() => [isAdmin.value ? adminLabels[props.entry.scope] : '', hasAdjustments.value ? 'angepasst' : ''].filter(Boolean).join(' · '))
 const hasOwnTrust = computed(() => !trustDraft.value.submitAllowed || trustDraft.value.reviewRequirement !== 'inherit')
 const REVIEW_OPTIONS = [
   { value: 'inherit', label: 'Wie in der Gruppe üblich' }, { value: 'always', label: 'Immer prüfen' }, { value: 'waived', label: 'Ohne Prüfung' },
@@ -55,6 +64,8 @@ async function run(fallback: string, action: () => Promise<void>) {
 const endOfDay = (day: string) => (day ? endOfDayIso(day, props.timezone) : null)
 
 async function save() {
+  const losesAdjustments = roleDraft.value !== props.entry.role && (props.entry.added?.length || props.entry.removed?.length)
+  if (losesAdjustments && !(await confirmAction({ title: 'Vorlage wechseln?', description: 'Die einzelnen Rechte dieser Aufgabe verfallen dabei, auch die Admin-Rolle, wenn sie einzeln vergeben ist.', action: 'Wechseln' }))) return
   const { scope, scopeId, membershipId } = props.entry
   // Hier festgehalten: Nach dem Neuladen eines Teils zeigt props schon den neuen Stand.
   const { trust } = props
@@ -102,10 +113,12 @@ async function remove() {
         <p class="text-sm font-semibold">{{ editing && entry.changeableTo.length ? place : roleLabels[entry.role] }}</p>
         <template v-if="!editing">
           <p class="mt-0.5 text-xs text-muted-foreground">{{ detail }}</p>
+          <p v-if="marks" class="mt-0.5 text-xs font-semibold">{{ marks }}</p>
           <p class="mt-1 text-sm">{{ roleDescriptions[entry.role] }}</p>
         </template>
       </div>
       <div v-if="!editing" class="flex flex-wrap gap-2">
+        <NuxtLink v-if="entry.canChangeRole || entry.canRemove" :to="`/mitglieder/rechte/${entry.membershipId}?scope=${entry.scope}`" class="focus-ring inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold underline">Rechte</NuxtLink>
         <ShadcnButton v-if="canEdit" type="button" variant="outline" class="min-h-11" :disabled="busy" @click="edit">Ändern</ShadcnButton>
         <ShadcnButton v-if="entry.canRemove" type="button" variant="ghost" class="min-h-11" :disabled="busy" @click="remove">Entziehen</ShadcnButton>
       </div>

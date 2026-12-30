@@ -14,6 +14,7 @@ Erfordert `member.invite` im Bereich der Zuteilung.
   "role": "team_manager",
   "added": [],
   "removed": [],
+  "otherAssignments": false,
   "admin": { "on": false, "lockedBecause": null },
   "permissions": [
     { "permission": "training.manage", "module": "playerboard", "inTemplate": true, "on": true, "lockedBecause": null }

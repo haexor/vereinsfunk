@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { adminPermissions, withPermission, type Permission, type Role } from '@vereinsfunk/authorization'
+import { MembershipPermissionsSchema, ScopeLevelSchema, type MembershipPermissions } from '@vereinsfunk/contracts'
+import { roleLabels } from '../../../composables/roleLabels'
+import { ApiRequestError } from '../../../utils/apiClient'
+import { accessErrorMessage } from '../../../utils/personAccess'
+
+const route = useRoute()
+const router = useRouter()
+const api = useApiClient()
+const session = await useSession()
+
+const data = ref<MembershipPermissions | null>(null)
+const loadError = ref('')
+const errorMessage = ref('')
+const busy = ref(false)
+
+const path = () => `/v1/memberships/${ScopeLevelSchema.catch('team').parse(route.query.scope)}/${String(route.params.id)}/permissions`
+
+const { reload, ready } = useScopedLoad(() => path(), async (url, isLatest) => {
+  loadError.value = ''
+  try {
+    const response = await api.request(url, {}, MembershipPermissionsSchema)
+    if (isLatest()) data.value = response
+  } catch (error) {
+    if (!isLatest()) return
+    data.value = null
+    loadError.value = error instanceof ApiRequestError && error.code === 'forbidden'
+      ? 'Du darfst diese Rechte nicht sehen.'
+      : 'Die Rechte konnten nicht geladen werden. Vielleicht gibt es die Zuteilung nicht mehr.'
+  }
+})
+await ready
+
+// Jeder Schalter speichert sofort; `expected` verhindert, dass eine fremde Aenderung untergeht.
+async function change(permissions: Permission[], isOn: boolean) {
+  const current = data.value
+  if (!current || busy.value) return
+  const isOwnAdmin = current.userId === session.value?.userId && !isOn && permissions.includes(adminPermissions[0]!)
+  if (isOwnAdmin && !(await confirmAction({ title: 'Eigene Admin-Rolle abgeben?', description: 'Danach kannst du hier keine Rechte mehr vergeben und die Rolle nicht selbst zurückholen.', action: 'Abgeben' }))) return
+
+  busy.value = true
+  errorMessage.value = ''
+  const grant = { role: current.role as Role, added: current.added as Permission[], removed: current.removed as Permission[] }
+  try {
+    await api.request(path(), { method: 'PATCH', body: { ...withPermission(grant, permissions, isOn), expected: { added: current.added, removed: current.removed } } })
+    if (current.userId === session.value?.userId) await refreshSession().catch(() => undefined)
+    if (isOwnAdmin) { await router.push('/mitglieder/rechte'); return }
+  } catch (error) {
+    const code = error instanceof ApiRequestError ? error.code : undefined
+    errorMessage.value = code === 'conflict'
+      ? 'Inzwischen hat jemand anderes etwas geändert. Du siehst jetzt den neuen Stand. Bitte schalte noch einmal.'
+      : accessErrorMessage(code, 'Die Änderung konnte nicht gespeichert werden.')
+  }
+  await reload()
+  busy.value = false
+}
+</script>
+
+<template>
+  <div>
+    <PageHeader :title="data?.displayName ?? 'Rechte'" back-to="/mitglieder/rechte" back-label="Alle Zuteilungen">
+      <template v-if="data">Vorlage: {{ roleLabels[data.role] }}</template>
+    </PageHeader>
+
+    <p v-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
+    <p v-if="errorMessage" role="alert" class="mb-4 text-sm text-destructive">{{ errorMessage }}</p>
+    <template v-if="data">
+      <p v-if="data.otherAssignments" class="mb-4 text-sm text-muted-foreground">Diese Person hat in dieser Gruppe mehrere Aufgaben. Ein Recht gilt, sobald eine davon es enthält.</p>
+      <PermissionSwitches :data="data" :busy="busy" @change="change" />
+    </template>
+  </div>
+</template>

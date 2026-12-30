@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAssignRole, canRemoveRole, hasPermission, permissionModule, permissions, type Grant } from './index.js'
+import { canAssignRole, canRemoveRole, hasPermission, permissionModule, permissions, isAdjusted, withPermission, type Grant } from './index.js'
 
 describe('authorization', () => {
   it('lets editors edit but not approve', () => {
@@ -207,5 +207,32 @@ describe('specs/008: Zuteilungen mit Zusaetzen und Abzuegen', () => {
 
   it('lets organization_admin remove billing_admin', () => {
     expect(canRemoveRole(['organization_admin'], 'billing_admin')).toBe(true)
+  })
+})
+
+describe('specs/009: Schalter einer Zuteilung', () => {
+  const coach = { role: 'team_manager' as const, added: [], removed: [] }
+
+  it('adds what the template lacks and takes it back without a trace', () => {
+    const on = withPermission(coach, ['post.approve'], true)
+    expect(on).toEqual({ added: ['post.approve'], removed: [] })
+    expect(withPermission({ ...coach, ...on }, ['post.approve'], false)).toEqual({ added: [], removed: [] })
+  })
+
+  it('removes what the template has and restores it without a trace', () => {
+    const off = withPermission(coach, ['training.manage'], false)
+    expect(off).toEqual({ added: [], removed: ['training.manage'] })
+    expect(withPermission({ ...coach, ...off }, ['training.manage'], true)).toEqual({ added: [], removed: [] })
+  })
+
+  it('switches both permissions of the admin pair', () => {
+    expect(withPermission(coach, ['member.invite', 'member.remove'], true).added).toEqual(['member.invite', 'member.remove'])
+    expect(withPermission({ role: 'department_admin', added: [], removed: [] }, ['member.invite', 'member.remove'], false).removed).toEqual(['member.invite', 'member.remove'])
+  })
+
+  it('does not call a plain admin adjusted', () => {
+    expect(isAdjusted(['member.invite', 'member.remove'], [])).toBe(false)
+    expect(isAdjusted(['post.approve'], [])).toBe(true)
+    expect(isAdjusted([], ['member.invite', 'member.remove'])).toBe(true)
   })
 })

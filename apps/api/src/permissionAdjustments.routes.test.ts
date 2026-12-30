@@ -145,3 +145,57 @@ describe('membersWithApprovePermission', () => {
     expect((await membersWithApprovePermission(client, ORGANIZATION_ID, 'organization', null, null)).sort()).toEqual(['by-addition', 'by-role'])
   })
 })
+
+describe('GET /v1/memberships/:scope/:membershipId/permissions', () => {
+  function clients(row: Record<string, unknown> | null): SupabaseClientFactory {
+    const full = row && { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, user_id: PLAYER_ID, role: 'player', added_permissions: [], removed_permissions: [], ...row }
+    return {
+      forUser: () => ({
+        from: (table: string) => ({
+          select: (columns: string) => {
+            if (table === 'profiles') return { eq: () => ({ maybeSingle: async () => ({ data: { display_name: 'Sam Koch' }, error: null }) }) }
+            if (columns === 'id') return { eq: () => ({ eq: async () => ({ data: [{ id: MEMBERSHIP_ID }], error: null }) }) }
+            return { eq: () => ({ maybeSingle: async () => ({ data: full, error: null }) }) }
+          },
+        }),
+      }) as unknown as SupabaseClient,
+      forService: () => serviceClientCapturingAudit([]),
+    }
+  }
+  async function get(grants: Grant[], row: Record<string, unknown> | null = {}, enabled: ('playerboard' | 'matchspace' | 'social_media')[] = ['playerboard', 'matchspace', 'social_media']) {
+    const app = await startApp({ roleProvider: roles(grants), supabaseClients: clients(row), moduleStatusProvider: { modulesForScope: async () => ({ enabled, blockedBy: {} }) } })
+    return app.inject({ method: 'GET', url: `/v1/memberships/team/${MEMBERSHIP_ID}/permissions`, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` } })
+  }
+  const lockOf = (body: { permissions: { permission: string; lockedBecause: string | null }[] }, permission: string) =>
+    body.permissions.find((entry) => entry.permission === permission)?.lockedBecause
+
+  it('says what is on, what comes from the template and what the admin may switch', async () => {
+    const body = (await get([teamAdmin])).json()
+    expect(body).toMatchObject({ displayName: 'Sam Koch', role: 'player', otherAssignments: false, admin: { on: false, lockedBecause: null } })
+    expect(body.permissions).toContainEqual({ permission: 'training.view', module: 'playerboard', inTemplate: true, on: true, lockedBecause: null })
+    expect(lockOf(body, 'post.approve')).toBe('not_held')
+  })
+
+  it('offers only what has an effect at this level, never billing or the admin pair', async () => {
+    const listed = (await get([teamAdmin])).json().permissions.map((entry: { permission: string }) => entry.permission)
+    for (const permission of ['billing.manage', 'member.invite', 'member.remove', 'organization.manage', 'department.manage', 'integration.manage']) expect(listed).not.toContain(permission)
+  })
+
+  it('locks the permissions of a module that is off', async () => {
+    const body = (await get([teamAdmin], {}, [])).json()
+    expect(lockOf(body, 'training.view')).toBe('module_off')
+    expect(lockOf(body, 'directory.read')).toBeNull()
+  })
+
+  it('locks everything on the owner and on an assignment with rights the actor lacks', async () => {
+    expect((await get([teamAdmin], { role: 'organization_owner' })).json().admin.lockedBecause).toBe('owner')
+    const body = (await get([teamAdmin], { added_permissions: ['post.approve'] })).json()
+    expect(body.admin.lockedBecause).toBe('foreign_rights')
+    expect(lockOf(body, 'training.view')).toBe('foreign_rights')
+  })
+
+  it('refuses a coach who is not an admin and hides what does not exist', async () => {
+    expect((await get(['team_manager'])).statusCode).toBe(403)
+    expect((await get([teamAdmin], null)).statusCode).toBe(404)
+  })
+})

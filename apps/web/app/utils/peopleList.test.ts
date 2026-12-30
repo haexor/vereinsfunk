@@ -28,8 +28,8 @@ describe('personLine', () => {
   it('names roles, and their group only where it differs', () => {
     const roles: PersonListItem['roles'] = [{ scope: 'team', scopeId: 'u13', role: 'team_manager' }, { scope: 'department', scopeId: 'fussball', role: 'approver' }, { scope: 'organization', scopeId: 'verein', role: 'organization_admin' }]
 
-    expect(personLine(person({ roles }), club, chosen())).toBe('U13 · Teamleitung, Prüferin (Fußball), Vereinsadmin')
-    expect(personLine(person({ personId: null, departmentId: null, teamId: null, roles }), club, chosen('fussball', 'u13'))).toBe('Teamleitung, Prüferin (Fußball), Vereinsadmin')
+    expect(personLine(person({ roles }), club, chosen())).toBe('U13 · Trainer, Prüferin (Fußball), Vereinsadmin')
+    expect(personLine(person({ personId: null, departmentId: null, teamId: null, roles }), club, chosen('fussball', 'u13'))).toBe('Trainer, Prüferin (Fußball), Vereinsadmin')
   })
 
   it('says when someone left', () => {

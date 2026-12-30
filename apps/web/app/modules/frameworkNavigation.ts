@@ -25,6 +25,7 @@ export const frameworkNavigation: readonly FrameworkNavItem[] = [
   { label: 'Marke', to: '/marke', permissions: ['brand.manage'], activeScopeOnly: true },
   { label: 'Abteilungen', to: '/struktur', permissions: STRUCTURE_MANAGE },
   { label: 'Mitglieder', to: '/mitglieder', permissions: ['directory.read', 'member.invite'] },
+  { label: 'Rechte', to: '/mitglieder/rechte', permissions: ['member.invite'] },
   { label: 'Datenquellen', to: '/einstellungen/datenquellen', permissions: ['integration.manage'] },
   // Richtlinien fuer Beitraege (Themen, Hashtags, Freigaben) -- fachlich Social Media (Plan 051).
   { label: 'Richtlinien', to: '/einstellungen', permissions: STRUCTURE_MANAGE, module: 'social_media' },

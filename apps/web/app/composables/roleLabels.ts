@@ -9,7 +9,7 @@ export const roleLabels: Record<string, string> = {
   approver: 'Prüferin',
   contributor: 'Mitwirkende',
   viewer: 'Betrachterin',
-  team_manager: 'Teamleitung',
+  team_manager: 'Trainer',
   player: 'Spielerin/Spieler',
 }
 

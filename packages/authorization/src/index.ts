@@ -203,3 +203,24 @@ export function canRemoveRole(actorGrants: readonly Grant[], target: Grant): boo
     .filter((permission) => permission !== 'billing.manage' || roleOf(target) === 'organization_owner')
     .every((permission) => hasPermission(actorGrants, permission))
 }
+
+const ADMIN_PAIR: readonly Permission[] = ['member.invite', 'member.remove']
+/** Die Erlaubnis, Mitglieder zu verwalten und Rechte zu vergeben (specs/008). */
+export const adminPermissions = ADMIN_PAIR
+
+/** Zusaetze und Abzuege, nachdem die Rechte ein- oder ausgeschaltet sind. */
+export function withPermission(grant: AdjustedRole, changed: readonly Permission[], on: boolean): { added: Permission[]; removed: Permission[] } {
+  const template = rolePermissions[grant.role]
+  const added = grant.added.filter((permission) => !changed.includes(permission))
+  const removed = grant.removed.filter((permission) => !changed.includes(permission))
+  for (const permission of changed) {
+    if (on && !template.has(permission)) added.push(permission)
+    if (!on && template.has(permission)) removed.push(permission)
+  }
+  return { added, removed }
+}
+
+/** Weicht die Zuteilung von ihrer Vorlage ab? Das Admin-Paar als Zusatz zaehlt nicht, es wird eigens gezeigt. */
+export function isAdjusted(added: readonly string[], removed: readonly string[]): boolean {
+  return removed.length > 0 || added.some((permission) => !(ADMIN_PAIR as readonly string[]).includes(permission))
+}
