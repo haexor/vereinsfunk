@@ -37,7 +37,7 @@ async function change(permissions: Permission[], isOn: boolean) {
   const current = data.value
   if (!current || busy.value) return
   const isOwnAdmin = current.userId === session.value?.userId && !isOn && permissions.includes(adminPermissions[0]!)
-  if (isOwnAdmin && !(await confirmAction({ title: 'Eigene Admin-Rolle abgeben?', description: 'Danach kannst du hier keine Rechte mehr vergeben und die Rolle nicht selbst zurückholen.', action: 'Abgeben' }))) return
+  if (isOwnAdmin && !(await confirmAction({ title: 'Eigene Admin-Rolle abgeben?', description: 'Hast du sie nicht auch über eine andere Aufgabe, kannst du danach hier keine Rechte mehr vergeben und sie nicht selbst zurückholen.', action: 'Abgeben' }))) return
 
   busy.value = true
   errorMessage.value = ''
@@ -45,7 +45,6 @@ async function change(permissions: Permission[], isOn: boolean) {
   try {
     await api.request(path(), { method: 'PATCH', body: { ...withPermission(grant, permissions, isOn), expected: { added: current.added, removed: current.removed } } })
     if (current.userId === session.value?.userId) await refreshSession().catch(() => undefined)
-    if (isOwnAdmin) { await router.push('/mitglieder/rechte'); return }
   } catch (error) {
     const code = error instanceof ApiRequestError ? error.code : undefined
     errorMessage.value = code === 'conflict'
@@ -54,6 +53,8 @@ async function change(permissions: Permission[], isOn: boolean) {
   }
   await reload()
   busy.value = false
+  // Nur wer die Seite jetzt nicht mehr lesen darf, war nirgendwo sonst Admin.
+  if (isOwnAdmin && !data.value) await router.push('/mitglieder/rechte')
 }
 </script>
 

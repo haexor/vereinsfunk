@@ -32,6 +32,7 @@ describe('Rechte vergeben (specs/009)', () => {
     expect(page).toContain('expected: { added: current.added, removed: current.removed }')
     expect(page).toContain("code === 'conflict'")
     expect(page).toContain('await reload()')
+    expect(page).toContain('if (isOwnAdmin && !data.value) await router.push(')
   })
 
   it('fragt vor dem Abgeben der eigenen Admin-Rolle und vor dem Vorlagenwechsel', () => {
