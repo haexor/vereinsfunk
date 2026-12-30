@@ -66,7 +66,9 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
       otherAssignments: parseSupabaseData(z.array(z.object({ id: UuidSchema })), own.data).length > 0,
       admin: { on: adminPermissions.every((permission) => held.has(permission)), lockedBecause: lockFor(adminPermissions) },
       permissions: permissions
-        .filter((permission) => !NOT_ASSIGNABLE.includes(permission) && (ONLY_AT[permission]?.includes(level) ?? true))
+        // Ein schon gesetzter Zusatz oder Abzug bleibt sichtbar, sonst liesse er sich nicht zuruecknehmen.
+        .filter((permission) => !NOT_ASSIGNABLE.includes(permission)
+          && ((ONLY_AT[permission]?.includes(level) ?? true) || [...membership.added, ...membership.removed].includes(permission)))
         .map((permission) => ({
           permission, module: permissionModule[permission], inTemplate: rolePermissions[role].has(permission),
           on: held.has(permission), lockedBecause: lockFor([permission]),

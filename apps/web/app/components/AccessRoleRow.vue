@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { adminPermissions, grantedPermissions, isAdjusted } from '@vereinsfunk/authorization'
 import { MemberReviewTrustSchema, MemberRoleEntrySchema, type PersonAccess } from '@vereinsfunk/contracts'
-import { adminLabels } from '../composables/permissionLabels'
+import { adminMark } from '../composables/permissionLabels'
 import { roleDescriptions, roleLabels } from '../composables/roleLabels'
 import { ApiRequestError } from '../utils/apiClient'
 import { endOfDayIso, localDateKey } from '../utils/memberDates'
@@ -34,8 +34,7 @@ const isAdmin = computed(() => {
   const held = grantedPermissions({ role: props.entry.role, added: props.entry.added ?? [], removed: props.entry.removed ?? [] } as Parameters<typeof grantedPermissions>[0])
   return adminPermissions.every((permission) => held.has(permission))
 })
-// Heisst schon die Vorlage so, steht das Wort nicht zweimal da.
-const marks = computed(() => [isAdmin.value && adminLabels[props.entry.scope] !== roleLabels[props.entry.role] ? adminLabels[props.entry.scope] : '', hasAdjustments.value ? 'angepasst' : ''].filter(Boolean).join(' · '))
+const marks = computed(() => [adminMark(roleLabels[props.entry.role]!, props.entry.scope, isAdmin.value), hasAdjustments.value ? 'angepasst' : ''].filter(Boolean).join(' · '))
 const hasOwnTrust = computed(() => !trustDraft.value.submitAllowed || trustDraft.value.reviewRequirement !== 'inherit')
 const REVIEW_OPTIONS = [
   { value: 'inherit', label: 'Wie in der Gruppe üblich' }, { value: 'always', label: 'Immer prüfen' }, { value: 'waived', label: 'Ohne Prüfung' },

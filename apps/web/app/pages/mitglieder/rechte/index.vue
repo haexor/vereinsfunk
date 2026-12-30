@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { grantedPermissions, adminPermissions, isAdjusted } from '@vereinsfunk/authorization'
 import { MemberSchema } from '@vereinsfunk/contracts'
-import { adminLabels } from '../../../composables/permissionLabels'
+import { adminMark } from '../../../composables/permissionLabels'
 import { roleLabels } from '../../../composables/roleLabels'
 import { initialsOf } from '../../../utils/initials'
 
@@ -62,7 +62,7 @@ const assignments = computed(() => {
     <template v-else>
       <ul v-if="assignments.length" class="card divide-y divide-border overflow-hidden">
         <li v-for="item in assignments" :key="item.id">
-          <ListRow :title="item.name" :detail="[item.role, item.isAdmin && item.role !== adminLabels[level] ? adminLabels[level] : '', item.isAdjusted ? 'angepasst' : ''].filter(Boolean).join(' · ')" :to="`/mitglieder/rechte/${item.id}?scope=${level}`">
+          <ListRow :title="item.name" :detail="[item.role, adminMark(item.role!, level, item.isAdmin), item.isAdjusted ? 'angepasst' : ''].filter(Boolean).join(' · ')" :to="`/mitglieder/rechte/${item.id}?scope=${level}`">
             <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-ink">{{ initialsOf(item.name) }}</span>
           </ListRow>
         </li>

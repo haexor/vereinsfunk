@@ -42,3 +42,9 @@ export function lockText(lock: PermissionLock, moduleName: string): string {
     not_held: 'Du hast dieses Recht selbst nicht.',
   }[lock]
 }
+
+/** Admin-Hinweis neben der Vorlage. Heisst schon die Vorlage so, zaehlt nur das Fehlen. */
+export function adminMark(roleLabel: string, scope: ScopeLevel, isAdmin: boolean): string {
+  if (roleLabel !== adminLabels[scope]) return isAdmin ? adminLabels[scope] : ''
+  return isAdmin ? '' : 'ohne Admin-Rechte'
+}
