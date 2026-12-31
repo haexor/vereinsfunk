@@ -292,8 +292,16 @@ describe('GET /v1/organizations/:id/people', () => {
     })
 
     it('still lists the invitation of someone who left in the meantime', async () => {
-      const { body } = await list('', { people: [person(1, 'Mia Weg', { status: 'left' })], service: { invitations: [invitation(1, { directory_person_id: id(1) })] } })
+      const left = person(1, 'Mia Weg', { status: 'left' })
+      const { body } = await list('', { people: [left], service: { directory_people: [left], invitations: [invitation(1, { directory_person_id: id(1) })] } })
       expect((body as unknown as { looseInvitations: Row[] }).looseInvitations).toMatchObject([{ email: 'gast1@example.org', personLeft: true }])
+    })
+
+    // Wer ausgetreten ist und der Gruppe nicht mehr zugeordnet, den zeigt RLS der Mannschaftsleitung nicht.
+    it('knows that someone left although the person asking cannot read them', async () => {
+      const left = person(1, 'Mia Weg', { status: 'left', department_id: OTHER_DEPARTMENT, team_id: OTHER_TEAM })
+      const { body } = await list('', { people: [], service: { directory_people: [left], invitations: [invitation(1, { directory_person_id: id(1) })] }, rolesAt: coach })
+      expect((body as unknown as { looseInvitations: Row[] }).looseInvitations).toMatchObject([{ personLeft: true }])
     })
 
     it('shows a person invited into the chosen group although they belong to another one', async () => {

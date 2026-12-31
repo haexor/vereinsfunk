@@ -67,12 +67,15 @@ async function loadConsentStates(service: SupabaseClient, organizationId: string
 
 /** Personen, Aufgaben und Einladungen eines Vereins, soweit die anfragende Person sie sehen darf, und wer davon in welcher Gruppe steht. */
 async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'client' | 'service'>, organizationId: string, permitted: GroupRights['permitted']) {
-  const [people, allMemberships, invitations] = await Promise.all([
+  const [people, allMemberships, invitations, left] = await Promise.all([
     // Auch ausserhalb der Gruppe: Wer hier nur eine Aufgabe hat, soll mit dem Namen aus dem Verzeichnis erscheinen.
     fetchAllRows<PersonRow>((from, to) =>
       client.from('directory_people').select(`id, first_name, last_name, is_minor, status, profile_id, ${ASSIGNMENT_EMBED}`).eq('organization_id', organizationId).order('id').range(from, to)),
     loadMemberships(service, organizationId),
     loadOpenInvitations(service, organizationId),
+    // Mit Service-Rechten: Die Einladung ist auch sichtbar, wenn RLS die eingeladene Person nicht mehr zeigt.
+    fetchAllRows<{ id: string }>((from, to) =>
+      service.from('directory_people').select('id').eq('organization_id', organizationId).eq('status', 'left').order('id').range(from, to)),
   ])
   const visibleInvitations = invitations.filter((row) => mayManageInvitation(permitted, row.group, row.invitation.role))
   const invited = new Set(visibleInvitations.map((row) => row.personId))
@@ -103,7 +106,7 @@ async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'clie
       accountIds: [...everVisible.entries()].filter(([userId, roles]) => !linked.has(userId) && roles.some(isChosen)).map(([userId]) => userId),
     }
   }
-  const leftIds = new Set<string | null>(people.filter((person) => person.status === 'left').map((person) => person.id))
+  const leftIds = new Set<string | null>(left.map((person) => person.id))
   return { visibleInvitations, invited, personIds, leftIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, personGroups, shownIn }
 }
 
