@@ -106,12 +106,12 @@ describe('SupabaseModuleStatusProvider', () => {
     }))
     const result = await provider.modulesForScope({ organizationId: ORGANIZATION_ID, departmentId: DEPARTMENT_ID, teamId: TEAM_ID })
     expect(result.enabled).toEqual(['playerboard'])
-    expect(result.blockedBy).toEqual({ social_media: 'department', matchspace: 'plan' })
+    expect(result.blockedBy).toEqual({ social_media: 'department', matchspace: 'plan', card_creator: 'plan' })
   })
 
   it('treats a missing subscription as no plan restriction', async () => {
     const provider = new SupabaseModuleStatusProvider(() => serviceClient({ organization_subscriptions: null, policy_settings: [] }))
-    expect((await provider.modulesForScope({ organizationId: ORGANIZATION_ID })).enabled).toEqual(['social_media', 'playerboard', 'matchspace'])
+    expect((await provider.modulesForScope({ organizationId: ORGANIZATION_ID })).enabled).toEqual(['social_media', 'playerboard', 'matchspace', 'card_creator'])
   })
 
   it('looks up the department of a team scope that arrives without one', async () => {
@@ -124,7 +124,7 @@ describe('SupabaseModuleStatusProvider', () => {
     const result = await provider.modulesForScope({ organizationId: ORGANIZATION_ID, teamId: TEAM_ID })
     expect(seen).toContain('teams')
     expect(result.enabled).toEqual([])
-    expect(result.blockedBy).toEqual({ social_media: 'department', playerboard: 'department', matchspace: 'department' })
+    expect(result.blockedBy).toEqual({ social_media: 'department', playerboard: 'department', matchspace: 'department', card_creator: 'department' })
   })
 })
 
@@ -172,12 +172,14 @@ describe('module selection routes', () => {
       { module: 'social_media', enabled: true, blockedBy: null },
       { module: 'playerboard', enabled: false, blockedBy: 'plan' },
       { module: 'matchspace', enabled: false, blockedBy: 'plan' },
+      { module: 'card_creator', enabled: false, blockedBy: 'plan' },
     ])
     expect(body[2]!.own).toEqual([])
     expect(body[2]!.modules).toEqual([
       { module: 'social_media', enabled: false, blockedBy: 'team' },
       { module: 'playerboard', enabled: false, blockedBy: 'plan' },
       { module: 'matchspace', enabled: false, blockedBy: 'plan' },
+      { module: 'card_creator', enabled: false, blockedBy: 'plan' },
     ])
     expect(body.every((entry) => entry.canEdit)).toBe(true)
   })

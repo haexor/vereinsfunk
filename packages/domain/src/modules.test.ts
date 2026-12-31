@@ -9,20 +9,20 @@ describe('resolveEnabledModules', () => {
   it('limits to the plan when the organization inherits (null)', () => {
     const result = resolveEnabledModules({ planModules: ['social_media'], organization: null })
     expect(result.enabled).toEqual(['social_media'])
-    expect(result.blockedBy).toEqual({ playerboard: 'plan', matchspace: 'plan' })
+    expect(result.blockedBy).toEqual({ playerboard: 'plan', matchspace: 'plan', card_creator: 'plan' })
   })
 
   it('lets a department deselect a module and treats [] as "no module"', () => {
     const result = resolveEnabledModules({ planModules: null, organization: null, department: [] })
     expect(result.enabled).toEqual([])
-    expect(result.blockedBy).toEqual({ social_media: 'department', playerboard: 'department', matchspace: 'department' })
+    expect(result.blockedBy).toEqual({ social_media: 'department', playerboard: 'department', matchspace: 'department', card_creator: 'department' })
   })
 
   it('never lets a lower level add a module that is off above', () => {
     const result = resolveEnabledModules({ planModules: null, organization: ['social_media'], department: null, team: ['social_media', 'playerboard'] })
     expect(result.enabled).toEqual(['social_media'])
     // Die aeusserste Stelle bleibt die Quelle, nicht die Mannschaft, die das Modul nennt.
-    expect(result.blockedBy).toEqual({ playerboard: 'organization', matchspace: 'organization' })
+    expect(result.blockedBy).toEqual({ playerboard: 'organization', matchspace: 'organization', card_creator: 'organization' })
   })
 
   it('lets a team without its own setting inherit from its department', () => {
@@ -32,6 +32,6 @@ describe('resolveEnabledModules', () => {
 
   it('reports the plan, not a lower level, when both exclude a module', () => {
     const result = resolveEnabledModules({ planModules: ['social_media'], organization: ['social_media'], team: [] })
-    expect(result.blockedBy).toEqual({ playerboard: 'plan', matchspace: 'plan', social_media: 'team' })
+    expect(result.blockedBy).toEqual({ playerboard: 'plan', matchspace: 'plan', card_creator: 'plan', social_media: 'team' })
   })
 })
