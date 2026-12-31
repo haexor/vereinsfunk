@@ -22,7 +22,7 @@
 
 ### `public.account_deletion_blockers(target uuid) returns jsonb`
 
-Nur `service_role`. Liste aus `{ reason, organizationId, organizationName }`:
+Nur `service_role`. Liste aus `{ reason, organizationId, organizationName, departmentId, departmentName }` (Abteilung nur bei einem Kanal, der ihr gehört):
 
 | `reason` | Wann | Nächster Schritt |
 |---|---|---|

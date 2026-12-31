@@ -12,7 +12,7 @@ const api = useApiClient()
 const blockers = ref<AccountDeletionBlocker[] | null>(null)
 const scopes = ref<readonly SessionScope[]>([])
 const steps = computed(() => (blockers.value ?? []).map((blocker) => ({
-  key: `${blocker.reason}-${blocker.organizationId}`,
+  key: `${blocker.reason}-${blocker.organizationId}-${blocker.departmentId}`,
   ...deletionStep(blocker, scopes.value),
 })))
 const busy = ref(false)
@@ -23,11 +23,11 @@ const isIncomplete = ref(false)
 async function loadBlockers() {
   errorMessage.value = ''
   try {
-    // Auf /konto-loeschen laedt sonst niemand die Rechte, und nach einer Anmeldung in einem anderen Tab
-    // gilt die Person hier noch als abgemeldet.
-    const session = await useSession()
-    scopes.value = (session.value ?? (await refreshSession()).value)?.scopes ?? []
-    blockers.value = (await api.request('/v1/me/account-deletion', {}, AccountDeletionBlockersSchema)).blockers
+    const found = (await api.request('/v1/me/account-deletion', {}, AccountDeletionBlockersSchema)).blockers
+    // Die Rechte braucht nur, wer etwas uebergeben muss. Nach einer Anmeldung in einem anderen Tab gilt
+    // die Person hier noch als abgemeldet, dann neu laden.
+    if (found.length) scopes.value = ((await useSession()).value ?? (await refreshSession()).value)?.scopes ?? []
+    blockers.value = found
   } catch {
     blockers.value = null
     errorMessage.value = 'Es ließ sich nicht prüfen, ob du dein Konto löschen kannst.'
