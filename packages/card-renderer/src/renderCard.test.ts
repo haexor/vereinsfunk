@@ -25,9 +25,35 @@ describe('renderCard', () => {
     expect(svg).toContain('&lt;script&gt;&quot;&amp;')
   })
 
-  it('squeezes a long name into its zone and leaves a short one alone', () => {
-    expect(renderCard({ ...input, content: { ...content, name: 'Maximiliane-Alexandra Freifrau Zu Hoch' } })).toContain('textLength="880"')
-    expect(renderCard(input)).not.toContain('textLength="880"')
+  it('breaks a long name into two lines and squeezes only a single long word', () => {
+    const named = (name: string) => renderCard({ ...input, content: { ...content, name } })
+    const long = named('Maximiliane Freifrau Zu Hohenbeispiel')
+    expect(long).toContain('>Maximiliane Freifrau<')
+    expect(long).toContain('>Zu Hohenbeispiel<')
+    expect(long).not.toContain('textLength')
+    expect(named('Wolfeschlegelsteinhausenbergerdorff')).toContain('textLength="880"')
+    expect(named('Kim Beispiel')).toContain('>Kim Beispiel<')
+  })
+
+  it('sparkles more the higher the tier and keeps the rating readable', () => {
+    const sparkles = (value: number) => renderCard({ ...input, content: { ...content, rating: { value, manual: true } } }).split('data-part="sparkle"').length - 1
+    expect(sparkles(60)).toBeGreaterThan(0)
+    expect(sparkles(70)).toBeGreaterThan(sparkles(60))
+    expect(sparkles(80)).toBeGreaterThan(sparkles(70))
+    // Motiv und Glitzer laufen hinter der Zahl aus.
+    expect(renderCard({ ...input, type: 'season_end' })).toMatch(/mask="url\(#[^)]+-calm\)"/)
+  })
+
+  it('draws the same card every time, without filters, and leaves an own frame untouched', () => {
+    expect(renderCard(input)).toBe(renderCard(input))
+    // Filter zeichnet Safari im PNG anders als in der Vorschau.
+    expect(renderCard(input)).not.toContain('<filter')
+    expect(renderCard({ ...input, frameHref: png })).not.toContain('data-part="sparkle"')
+  })
+
+  it('separates the gradients of clubs with different colours', () => {
+    const id = (accentColor: string) => /clipPath id="([^"]+)"/.exec(renderCard({ ...input, accentColor }))?.[1]
+    expect(id('#caff4a')).not.toBe(id('#ff0000'))
   })
 
   it('refuses anything that is not embedded or not a colour', () => {

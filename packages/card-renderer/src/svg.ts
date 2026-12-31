@@ -34,9 +34,11 @@ interface TextOptions {
 }
 
 // Ohne DOM laesst sich Text nicht messen; 0,58 em je Zeichen liegt fuer die Kartenschrift knapp ueber
-// dem Mittel, zu lange Zeilen werden also eher etwas frueher gestaucht.
+// dem Mittel, zu lange Zeilen werden also eher etwas frueher umbrochen oder gestaucht.
+export const fits = (content: string, size: number, width: number, spacing = 0) => content.length * (size * 0.58 + spacing) <= width
+
 export function text(content: string, { x, y, size, fill, weight = 700, anchor = 'middle', maxWidth, spacing }: TextOptions): string {
-  const squeeze = maxWidth !== undefined && content.length * (size * 0.58 + (spacing ?? 0)) > maxWidth
+  const squeeze = maxWidth !== undefined && !fits(content, size, maxWidth, spacing)
   return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}"`
     + `${spacing ? ` letter-spacing="${spacing}"` : ''}${squeeze ? ` textLength="${maxWidth}" lengthAdjust="spacingAndGlyphs"` : ''}>${escapeXml(content)}</text>`
 }
