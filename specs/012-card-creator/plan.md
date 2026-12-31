@@ -13,7 +13,7 @@ Neues Modul `card_creator` im bestehenden Modulrahmen mit den Rechten `card.view
 - **Speicher**: drei neue Tabellen plus Fototabelle, private Buckets `card-photos` und `card-frames`
 - **Tests**: Vitest, pgTAP
 - **Projektart**: Monorepo (`apps/api`, `apps/web`, `packages/*`)
-- **Ziele**: PNG 1200 × 1680; Freistellen höchstens 30 s auf einem Mittelklasse-Telefon
+- **Ziele**: PNG 1488 × 1968 (Karte 1200 × 1680 mit Lichtschein); Freistellen höchstens 30 s auf einem Mittelklasse-Telefon
 - **Randbedingung**: keine Fotos an fremde Dienste; keine EA- oder Futgraphics-Grafiken
 
 ## Constitution Check

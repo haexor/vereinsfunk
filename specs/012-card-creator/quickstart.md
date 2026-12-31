@@ -11,7 +11,7 @@ Erwartet: alle grün; `card_creator.test.sql` belegt, dass `authenticated` keine
 
 ## Im Browser
 
-1. Als Trainer: Card Creator öffnen, Spieler mit Einwilligung wählen, Foto freistellen, Werte setzen, Version speichern, PNG laden. Das PNG ist 1200 × 1680, hat transparente Ecken und entspricht der Vorschau.
+1. Als Trainer: Card Creator öffnen, Spieler mit Einwilligung wählen, Foto freistellen, Werte setzen, Version speichern, PNG laden. Das PNG ist 1488 × 1968 (Karte 1200 × 1680, ringsum Lichtschein), hat einen durchsichtigen Hintergrund und entspricht der Vorschau.
 2. Als Spieler derselben Mannschaft: nur die gespeicherte Karte, kein Bearbeiten.
 3. Als Spieler einer anderen Mannschaft: Aufruf der Karte zeigt "nicht gefunden".
 4. Einwilligung widerrufen: Karte zeigt den Platzhalter, die Fotodateien sind gelöscht.
