@@ -42,7 +42,7 @@ describe('Anmeldung und Registrierung', () => {
     expect(page).toContain('@restart="startOver"')
     // Erst wiederherstellen, dann warten: Sonst ueberschriebe es, was inzwischen eingetippt ist.
     expect(page.indexOf('sentAt.value = pending.sentAt')).toBeLessThan(page.indexOf('auth.getSession()'))
-    expect(page).toContain('await refreshSession().catch(() => undefined)\n  await navigateTo(target.value')
+    expect(page).toContain('await continueSignedIn(target.value)')
     expect(page).toContain('if (error && !wasJustSent(error)')
   })
 
