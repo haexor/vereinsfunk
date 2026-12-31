@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LoaderCircle, MailCheck } from '@lucide/vue'
 import { z } from 'zod'
+import { forgetPendingCode, readPendingCode, rememberPendingCode, wasJustSent } from '../utils/emailCode'
 
 // Paket 057: Anmeldung per E-Mail statt Passwort (wie playerboard), mit Link oder Code. Ob es zur Adresse
 // ein Konto gibt, verraet die Seite nicht -- sie bestaetigt immer gleich; nur das Mail-Limit von
@@ -10,7 +11,8 @@ definePageMeta({ layout: 'auth' })
 const route = useRoute()
 const email = ref('')
 const loading = ref(false)
-const sent = ref(false)
+// Wann die Mail hinausging; gesetzt zeigt die Seite den Code-Schritt.
+const sentAt = ref<number | null>(null)
 const errorMessage = ref('')
 const target = computed(() => resolveSafeRedirect(route.query.redirect))
 const LoginInputSchema = z.object({ email: z.string().trim().pipe(z.email()) })
@@ -19,7 +21,15 @@ const LoginInputSchema = z.object({ email: z.string().trim().pipe(z.email()) })
 // er, landet auch eine noch gueltige Sitzung hier. Dann direkt zum Ziel statt zu einem neuen Link.
 onMounted(async () => {
   const { data } = await useSupabaseClient().auth.getSession()
-  if (data.session) await navigateTo(target.value, { replace: true })
+  if (data.session) {
+    forgetPendingCode()
+    await navigateTo(target.value, { replace: true })
+    return
+  }
+  const pending = readPendingCode('anmelden')
+  if (!pending) return
+  email.value = pending.email
+  sentAt.value = pending.sentAt
 })
 
 /** Schickt Link und Code; der Link fuehrt ueber /auth/callback zum urspruenglichen Ziel. Gibt die Fehlermeldung zurueck. */
@@ -33,11 +43,13 @@ async function send(): Promise<string> {
       email: input.email,
       options: { shouldCreateUser: false, emailRedirectTo: emailRedirectTo.toString() },
     })
-    if (error?.status === 429)
+    if (error?.status === 429 && !wasJustSent(error))
       return 'Gerade wurden zu viele E-Mails verschickt. Bitte versuche es in ein paar Minuten erneut.'
     // So antwortet der Dienst bei shouldCreateUser: false auf eine Adresse ohne Konto -- die Seite
     // bestaetigt trotzdem gleich, damit niemand Konten erfragen kann.
-    if (error && error.code !== 'otp_disabled') throw error
+    if (error && !wasJustSent(error) && error.code !== 'otp_disabled') throw error
+    sentAt.value = Date.now()
+    rememberPendingCode({ page: 'anmelden', email: input.email, sentAt: sentAt.value })
     return ''
   } catch {
     return 'Die E-Mail konnte nicht verschickt werden. Bitte versuche es erneut.'
@@ -48,24 +60,28 @@ async function submit() {
   loading.value = true
   errorMessage.value = ''
   errorMessage.value = await send()
-  sent.value = !errorMessage.value
   loading.value = false
+}
+/** Zurueck zur Eingabe der Adresse. */
+function startOver() {
+  forgetPendingCode()
+  sentAt.value = null
 }
 </script>
 
 <template>
-  <div v-if="sent" class="text-center">
+  <div v-if="sentAt" class="text-center">
     <MailCheck :size="28" class="mx-auto mb-3 text-forest" />
     <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Schau in dein Postfach.</h1>
     <p class="mt-2 text-sm text-[#6c756f]">
       Wenn es zu {{ email }} ein Konto gibt, ist eine E-Mail unterwegs. Tippe den Code daraus hier
       ein oder öffne den Link. Beides gilt eine Stunde und nur einmal.
     </p>
-    <EmailCodeForm :email="email" :target="target" :send="send" class="mt-5" />
+    <EmailCodeForm :email="email" :target="target" :sent-at="sentAt" :send="send" class="mt-5" />
     <button
       type="button"
       class="focus-ring mt-2 min-h-11 text-xs font-semibold text-forest"
-      @click="sent = false"
+      @click="startOver"
     >
       Andere Adresse verwenden
     </button>
