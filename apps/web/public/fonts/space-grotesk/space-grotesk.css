@@ -7,3 +7,13 @@
   font-display: swap;
   src: url('/fonts/space-grotesk/space-grotesk.woff2') format('woff2');
 }
+
+/* Weitere lateinische Buchstaben, etwa in polnischen und tuerkischen Namen; wird nur geladen, wenn einer vorkommt. */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url('/fonts/space-grotesk/space-grotesk-latin-ext.woff2') format('woff2');
+  unicode-range: U+100-130, U+132-151, U+154-17F, U+1E6-1E7, U+218-21B, U+1E80-1E85, U+1E9E, U+1EF2-1EF3;
+}

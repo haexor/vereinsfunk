@@ -17,7 +17,7 @@ vec3 material(vec2 p) {
     float y = .30 + f * .10 + .20 * (fbm(vec2(x * 1.5 + uTime * .06 * (f + 1.), f * 9. + uTime * .05)) - .5) * 2.;
     float d = y - p.y + .20;
     float curtain = smoothstep(-.02, .03, d) * exp(-max(d, 0.) * 3.6);
-    float ray = .35 + 1.1 * pow(noise(vec2(x * 26. + uTime * .35 * (mod(f, 2.) * 2. - 1.), f * 4.)), 2.);
+    float ray = .35 + 1.1 * sq(noise(vec2(x * 26. + uTime * .35 * (mod(f, 2.) * 2. - 1.), f * 4.)));
     vec3 k = mix(uB, pal(.45 + f * .13 + d * .5), .38);
     c += k * curtain * ray * .62 + mix(k, vec3(1), .4) * exp(-abs(d) * 70.) * ray * .35;
   }

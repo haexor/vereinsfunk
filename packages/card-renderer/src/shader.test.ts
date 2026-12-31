@@ -10,6 +10,10 @@ describe('fragmentShader', () => {
     expect(source.match(/vec3 material\(vec2 p\)/g)).toHaveLength(1)
   })
 
+  it.each(Object.keys(EFFECTS) as (keyof typeof EFFECTS)[])('squares by multiplying in %s, because pow() of a negative number is undefined', (key) => {
+    expect(fragmentShader(EFFECTS[key])).not.toMatch(/, 2\.\)( \*|\)|;)(?<=pow\(.*)/)
+  })
+
   it('writes whole numbers as GLSL floats', () => {
     expect(fragmentShader({ ...EFFECTS.gold, stars: 1 })).toContain('const float STARS = 1.0;')
   })

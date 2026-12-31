@@ -1,6 +1,6 @@
 import type { CardContent } from '@vereinsfunk/contracts'
 import type { CardDesign, ClubColors } from './design.js'
-import { photoRect, type Placement } from './photoRect.js'
+import { PHOTO_BOTTOM, photoRect, type Placement } from './photoRect.js'
 import { cardText, type TextLine } from './textLayout.js'
 
 export const FONT_FAMILY = 'Space Grotesk'
@@ -57,6 +57,15 @@ function feather(context: CanvasRenderingContext2D, rect: ReturnType<typeof phot
   context.globalCompositeOperation = 'source-over'
 }
 
+/** Endet das Foto oberhalb des Feldes mit den Werten, laeuft es unten aus, statt gerade abzubrechen. */
+function fadeBottom(context: CanvasRenderingContext2D, bottom: number): void {
+  if (bottom >= PHOTO_BOTTOM) return
+  context.globalCompositeOperation = 'destination-in'
+  context.fillStyle = gradient(context, [0, bottom - 160, 0, bottom], ['#000', '#0000'])
+  context.fillRect(0, 0, WIDTH, HEIGHT)
+  context.globalCompositeOperation = 'source-over'
+}
+
 export function personLayer(photo: CardPhoto | null, club: ClubColors, scale: number): HTMLCanvasElement {
   const [canvas, context] = layer(scale)
   if (!photo) {
@@ -67,6 +76,7 @@ export function personLayer(photo: CardPhoto | null, club: ClubColors, scale: nu
   context.imageSmoothingQuality = 'high'
   context.drawImage(photo.image, rect.x, rect.y, rect.width, rect.height)
   if (!photo.cutout) feather(context, rect)
+  fadeBottom(context, rect.y + rect.height)
   return canvas
 }
 
