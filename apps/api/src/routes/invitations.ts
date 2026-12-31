@@ -136,6 +136,7 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
     if (rpc.error) {
       if (rpc.error.message.includes('resend_limit_reached')) return reply.code(429).send({ error: 'resend_limit_reached', correlationId: request.id })
       if (rpc.error.message.includes('resent at most once per hour')) return reply.code(429).send({ error: 'resend_rate_limited', correlationId: request.id })
+      if (rpc.error.message.includes('directory_person_left')) return reply.code(409).send({ error: 'person_left', correlationId: request.id })
       if (rpc.error.message.includes('not_found')) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
       throw rpc.error
     }
@@ -192,7 +193,8 @@ export function registerInvitationRoutes(app: FastifyInstance, context: ApiRoute
     const client = supabaseClients.forUser(request.auth!.accessToken)
     const rpc = await client.rpc('accept_invitation', { raw_token: input.token })
     if (rpc.error) {
-      if (rpc.error.message.includes('invitation_not_found_or_expired')) return reply.code(410).send({ error: 'invitation_not_found_or_expired', correlationId: request.id })
+      // Wer ausgetreten ist, dessen Einladung gilt nicht mehr.
+      if (rpc.error.message.includes('invitation_not_found_or_expired') || rpc.error.message.includes('directory_person_left')) return reply.code(410).send({ error: 'invitation_not_found_or_expired', correlationId: request.id })
       if (rpc.error.message.includes('invitation_email_mismatch')) return reply.code(403).send({ error: 'invitation_email_mismatch', correlationId: request.id })
       if (rpc.error.message.includes('platform_admin_cannot_hold_membership')) return reply.code(409).send({ error: 'platform_admin_cannot_hold_membership', correlationId: request.id })
       throw rpc.error

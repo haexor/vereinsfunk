@@ -54,6 +54,11 @@ describe('Kader', () => {
     expect(read('./mitglieder/neu.vue')).toContain('fromSquad && !!scope.value?.teamId && group.value === toScopeSelection(scope.value)')
   })
 
+  it('laesst waehrend des Aufnehmens nicht schliessen und schickt nichts Unsichtbares ab', () => {
+    expect(page()).toContain(':disabled="creating" @click="closeAdding">Fertig')
+    expect(page()).toContain(':disabled="creating || directoryFailed || selected.length === 0"')
+  })
+
   it('haelt an einer abgelehnten Person die uebrigen nicht auf', () => {
     expect(page()).toContain("const rejectedForOnePerson = ['player_already_in_team', 'person_not_in_team', 'person_left']")
     expect(page()).toContain('if (rejected.length) await reloadSquad(targetTeamId)')

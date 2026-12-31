@@ -66,6 +66,7 @@ const ERRORS: Readonly<Record<string, string>> = {
   cannot_remove_last_owner: 'Der Verein braucht mindestens eine Person, die ihn führt.',
   responsible_person_cannot_be_removed: 'Diese Person steht im Impressum. Trage dort zuerst jemand anderen ein.',
   editorial_responsible_cannot_be_removed: 'Diese Person ist für einen Kanal verantwortlich. Trage dort zuerst jemand anderen ein.',
+  person_left: 'Diese Person ist ausgetreten.',
   account_has_person: 'Dieses Konto gehört schon zu einer anderen Person.',
   person_has_account: 'Diese Person hat schon ein Konto.',
   account_not_found: 'Zu dieser Adresse gibt es in deinen Gruppen kein Konto.',
