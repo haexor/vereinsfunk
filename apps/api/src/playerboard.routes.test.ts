@@ -8,8 +8,8 @@ import { DEPARTMENT_ID, ORGANIZATION_ID, TEAM_ID, USER_ID, chain, moduleStatusPr
 // Paket 052, PR 2: PlayerBoard-API. Die Fakes bedienen nur die Lesungen, die eine Route vor ihrer
 // Rechtepruefung braucht (Mannschaft, Training, Foto, Kader-Eintrag ueber den Service-Client) --
 // jede weitere Tabelle wirft, damit ein Schreibzugriff vor der Pruefung im Test auffliegt.
-// Die Datei bleibt vorerst ueber 500 Zeilen, weil alle Routen dieselben strikten Fakes nutzen.
-// Folgeschritt: Fakes in testSupport auslagern, dann Lese-, Schreib- und Einladungsfaelle trennen.
+// Folgeschritt: Fakes in testSupport auslagern.
+// Kader aufnehmen und pflegen: playerboardSquad.routes.test.ts.
 
 const TRAINING_ID = '52000000-5000-4000-8000-000000000001'
 const PLAYER_ID = '52000000-3000-4000-8000-000000000001'
@@ -75,7 +75,7 @@ async function call(app: Awaited<ReturnType<typeof startApp>>, method: 'GET' | '
 // Jede Schreibroute: Mannschaft/Training/Foto aufloesen, dann requirePermission auf training.manage
 // bzw. playerboard.manage -- ein Spieler hat beides nicht, ein abgeschaltetes Modul sperrt alle.
 const writeRoutes: { name: string; method: 'POST' | 'PATCH' | 'PUT' | 'DELETE'; url: string; payload?: unknown }[] = [
-  { name: 'create player', method: 'POST', url: '/v1/playerboard/players', payload: { teamId: TEAM_ID, firstName: 'Mia', lastName: 'Keller' } },
+  { name: 'create player', method: 'POST', url: '/v1/playerboard/players', payload: { teamId: TEAM_ID, directoryPersonId: PERSON_ID } },
   { name: 'update player', method: 'PATCH', url: `/v1/playerboard/players/${PLAYER_ID}`, payload: { jerseyNumber: 7 } },
   { name: 'remove player', method: 'DELETE', url: `/v1/playerboard/players/${PLAYER_ID}` },
   { name: 'invite player', method: 'POST', url: `/v1/playerboard/players/${PLAYER_ID}/invite`, payload: {} },
@@ -210,106 +210,6 @@ describe('PlayerBoard read routes', () => {
 })
 
 describe('PlayerBoard coach flows', () => {
-  it('creates a new person and squad entry in one RPC, deriving minority from the birth year', async () => {
-    const calls: Record<string, unknown>[] = []
-    const audit: Record<string, unknown>[] = []
-    const fakes = clients({
-      audit,
-      userRpc: { playerboard_team_roster: { data: [{ player_id: PLAYER_ID, directory_person_id: PERSON_ID, first_name: 'Mia', last_name: 'Keller', jersey_number: 7, position: null, active: true, has_account: false }], error: null } },
-      serviceTables: { directory_people: [{ id: PERSON_ID, email: null, profile_id: null }] },
-    })
-    const service = fakes.forService()
-    fakes.forService = () => ({
-      ...service,
-      from: service.from.bind(service),
-      rpc: async (name: string, args: Record<string, unknown>) => { calls.push({ name, ...args }); return { data: { id: PLAYER_ID }, error: null } },
-    }) as unknown as SupabaseClient
-    const app = await startApp({ roleProvider: rolesProvider(['team_manager']), supabaseClients: fakes })
-    const response = await call(app, 'POST', '/v1/playerboard/players', { teamId: TEAM_ID, firstName: 'Mia', lastName: 'Keller', birthYear: new Date().getFullYear() - 12, jerseyNumber: 7 })
-    expect(response.statusCode).toBe(201)
-    expect(calls).toEqual([expect.objectContaining({ name: 'playerboard_create_player', target_team_id: TEAM_ID, target_is_minor: true, target_jersey_number: 7 })])
-    expect(response.json()).toMatchObject({ id: PLAYER_ID, firstName: 'Mia', jerseyNumber: 7, email: null })
-    expect(audit).toEqual([expect.objectContaining({ action: 'playerboard_player.created' })])
-  })
-
-  describe('updating the person data of a squad entry', () => {
-    const roster = { data: [{ player_id: PLAYER_ID, directory_person_id: PERSON_ID, first_name: 'Mia', last_name: 'Keller', jersey_number: 7, position: null, active: true, has_account: false }], error: null }
-
-    /** Fake, dessen Service-Client Updates an directory_people mitschreibt und sonst wie clients() antwortet. */
-    function recordingClients(updates: Record<string, unknown>[], audit: Record<string, unknown>[], origin: { source_id: string | null; external_id: string | null } = { source_id: null, external_id: null }) {
-      const person = { id: PERSON_ID, first_name: 'Mia', last_name: 'Keller', email: null, profile_id: null, birth_year: 2014, assignments: [{ team_id: TEAM_ID }], ...origin }
-      const responseRoster = { data: [{ ...roster.data[0] }], error: null }
-      const fakes = clients({
-        audit, userRpc: { playerboard_team_roster: responseRoster },
-        serviceTables: { directory_people: [person] },
-      })
-      const service = fakes.forService()
-      fakes.forService = () => ({
-        ...service,
-        from: (name: string) => name === 'directory_people'
-          ? {
-              select: (columns: string) => chain({ data: columns.includes('source_id') ? person : [person], error: null }),
-              update: (row: Record<string, unknown>) => {
-                updates.push(row)
-                Object.assign(person, row)
-                Object.assign(responseRoster.data[0]!, { first_name: person.first_name, last_name: person.last_name })
-                return chain({ data: null, error: null })
-              },
-            }
-          : service.from(name),
-      }) as unknown as SupabaseClient
-      return fakes
-    }
-
-    it('writes name and birth year to the directory person and derives minority from the year', async () => {
-      const updates: Record<string, unknown>[] = []
-      const audit: Record<string, unknown>[] = []
-      const app = await startApp({ roleProvider: rolesProvider(['team_manager']), supabaseClients: recordingClients(updates, audit) })
-      const birthYear = new Date().getFullYear() - 12
-      const response = await call(app, 'PATCH', `/v1/playerboard/players/${PLAYER_ID}`, { firstName: 'Mia', lastName: 'Keller-Schmidt', birthYear })
-      expect(response.statusCode).toBe(200)
-      expect(updates).toEqual([expect.objectContaining({ first_name: 'Mia', last_name: 'Keller-Schmidt', birth_year: birthYear, is_minor: true, source_updated_at: expect.any(String) })])
-      expect(response.json()).toMatchObject({ id: PLAYER_ID, lastName: 'Keller-Schmidt', birthYear })
-      expect(audit).toEqual([expect.objectContaining({ action: 'playerboard_player.updated', metadata: { fields: ['first_name', 'last_name', 'birth_year'] } })])
-    })
-
-    it('keeps the stored minority flag when the birth year is cleared', async () => {
-      const updates: Record<string, unknown>[] = []
-      const app = await startApp({ roleProvider: rolesProvider(['team_manager']), supabaseClients: recordingClients(updates, []) })
-      const response = await call(app, 'PATCH', `/v1/playerboard/players/${PLAYER_ID}`, { birthYear: null })
-      expect(response.statusCode).toBe(200)
-      expect(updates).toHaveLength(1)
-      expect(updates[0]).toMatchObject({ birth_year: null })
-      expect(updates[0]).not.toHaveProperty('is_minor')
-      expect(response.json()).toMatchObject({ birthYear: null })
-    })
-
-    it.each(['firstName', 'lastName', 'birthYear'] as const)('rejects changing %s of an import without an external ID before any writes', async (field) => {
-      const updates: Record<string, unknown>[] = []
-      const audit: Record<string, unknown>[] = []
-      const app = await startApp({ roleProvider: rolesProvider(['team_manager']), supabaseClients: recordingClients(updates, audit, { source_id: 'source-1', external_id: null }) })
-      const response = await call(app, 'PATCH', `/v1/playerboard/players/${PLAYER_ID}`, { [field]: field === 'birthYear' ? 2015 : 'Korrigiert', jerseyNumber: 9 })
-      expect(response.statusCode).toBe(409)
-      expect(response.json()).toMatchObject({ error: 'import_identity_required' })
-      expect(updates).toEqual([])
-      expect(audit).toEqual([])
-    })
-
-    it('allows identity corrections when the import has a stable external ID', async () => {
-      const updates: Record<string, unknown>[] = []
-      const app = await startApp({ roleProvider: rolesProvider(['team_manager']), supabaseClients: recordingClients(updates, [], { source_id: 'source-1', external_id: 'member-1' }) })
-      const response = await call(app, 'PATCH', `/v1/playerboard/players/${PLAYER_ID}`, { lastName: 'Keller-Schmidt' })
-      expect(response.statusCode).toBe(200)
-      expect(response.json()).toMatchObject({ lastName: 'Keller-Schmidt' })
-    })
-
-    it('rejects an empty last name', async () => {
-      const app = await startApp({ roleProvider: rolesProvider(['team_manager']), supabaseClients: recordingClients([], []) })
-      const response = await call(app, 'PATCH', `/v1/playerboard/players/${PLAYER_ID}`, { lastName: '  ' })
-      expect(response.statusCode).toBe(400)
-    })
-  })
-
   it('maps trigger errors of the points RPC to 422', async () => {
     const app = await startApp({
       roleProvider: rolesProvider(['team_manager']),
@@ -325,16 +225,6 @@ describe('PlayerBoard coach flows', () => {
     const entry = { playerId: PLAYER_ID, categoryId: CATEGORY_ID, value: 1 }
     const response = await call(app, 'PUT', `/v1/playerboard/trainings/${TRAINING_ID}/points`, { entries: [entry, entry] })
     expect(response.statusCode).toBe(400)
-  })
-
-  it('asks for an e-mail when inviting a player without one', async () => {
-    const app = await startApp({
-      roleProvider: rolesProvider(['team_manager']),
-      supabaseClients: clients({ serviceTables: { directory_people: { email: null, profile_id: null } } }),
-    })
-    const response = await call(app, 'POST', `/v1/playerboard/players/${PLAYER_ID}/invite`, {})
-    expect(response.statusCode).toBe(422)
-    expect(response.json()).toMatchObject({ error: 'email_required' })
   })
 
   it('does not invite a player who already has an account', async () => {

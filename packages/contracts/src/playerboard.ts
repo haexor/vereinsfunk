@@ -15,7 +15,6 @@ export const PlayerboardPhotoContentTypeSchema = z.enum(['image/jpeg', 'image/pn
 
 const JerseyNumberSchema = z.int().min(0).max(99)
 const PositionSchema = z.string().trim().max(40)
-const OptionalEmailSchema = z.string().trim().toLowerCase().pipe(z.email())
 
 // --- Kader --------------------------------------------------------------------------------------
 
@@ -38,43 +37,23 @@ export const PlayerboardPlayerSchema = z.object({
   birthYear: z.int().nullable().optional(),
 })
 
-// Entweder eine neue Person (die Verzeichnisperson entsteht im Hintergrund in der Mannschaft) oder
-// eine vorhandene Person aus dem Verzeichnis der Mannschaft.
-export const CreatePlayerboardPlayerRequestSchema = z.union([
-  z.object({
-    teamId: UuidSchema,
-    directoryPersonId: UuidSchema,
-    jerseyNumber: JerseyNumberSchema.nullable().optional(),
-    position: PositionSchema.nullable().optional(),
-  }).strict(),
-  z.object({
-    teamId: UuidSchema,
-    firstName: z.string().trim().min(1).max(80),
-    lastName: z.string().trim().min(1).max(80),
-    birthYear: z.int().min(1900).max(2100).nullable().optional(),
-    email: OptionalEmailSchema.nullable().optional(),
-    jerseyNumber: JerseyNumberSchema.nullable().optional(),
-    position: PositionSchema.nullable().optional(),
-  }).strict(),
-])
+// Personen entstehen und aendern sich allein unter "Mitglieder" (specs/010): Der Kader verweist nur
+// auf eine Person der Mannschaft und fuehrt Rueckennummer, Position und aktiv.
+export const CreatePlayerboardPlayerRequestSchema = z.object({
+  teamId: UuidSchema,
+  directoryPersonId: UuidSchema,
+  jerseyNumber: JerseyNumberSchema.nullable().optional(),
+  position: PositionSchema.nullable().optional(),
+}).strict()
 
 export const UpdatePlayerboardPlayerRequestSchema = z.object({
-  // Namen und Geburtsjahr gehoeren der Verzeichnisperson (wie die E-Mail).
-  firstName: z.string().trim().min(1).max(80).optional(),
-  lastName: z.string().trim().min(1).max(80).optional(),
-  birthYear: z.int().min(1900).max(2100).nullable().optional(),
   jerseyNumber: JerseyNumberSchema.nullable().optional(),
   position: PositionSchema.nullable().optional(),
   active: z.boolean().optional(),
-  // Ergaenzt die E-Mail an der Verzeichnisperson (Paket 054) -- Voraussetzung fuer eine Einladung.
-  email: OptionalEmailSchema.nullable().optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, { message: 'at least one field must be provided' })
 
-// Einladung eines Kaderspielers: Adresse aus dem Verzeichnis; fehlt sie dort, wird die hier
-// angegebene an der Person gespeichert.
-export const InvitePlayerboardPlayerRequestSchema = z.object({
-  email: OptionalEmailSchema.optional(),
-}).strict()
+// Die Einladung geht an die Adresse der Person; fehlt sie, wird sie dort eingetragen.
+export const InvitePlayerboardPlayerRequestSchema = z.object({}).strict()
 
 export const PlayerboardInviteResponseSchema = z.object({
   emailDelivered: z.boolean(),

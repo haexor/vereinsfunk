@@ -1,6 +1,21 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(14);
+
+-- Testaufbau: Verzeichnisperson, Zuordnung und Kader-Eintrag in einem Schritt.
+create function pg_temp.new_player(target_team_id uuid, first_name text, last_name text, birth_year integer, is_minor boolean, email text, jersey_number integer, pos text, created_by uuid)
+returns public.playerboard_players language sql as $$
+  with team as (select * from public.teams where id = target_team_id),
+  person as (
+    insert into public.directory_people (organization_id, first_name, last_name, birth_year, is_minor, status, email)
+    select organization_id, btrim($2), btrim($3), $4, coalesce($5, false), 'active', nullif(lower(btrim($6)), '') from team returning *),
+  assignment as (
+    insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id)
+    select person.organization_id, person.id, team.department_id, team.id from person, team returning person_id)
+  insert into public.playerboard_players (organization_id, department_id, team_id, directory_person_id, jersey_number, position, created_by)
+  select team.organization_id, team.department_id, team.id, assignment.person_id, $7, nullif(btrim($8), ''), $9 from team, assignment
+  returning *
+$$;
 
 set local role postgres;
 
@@ -22,22 +37,12 @@ insert into public.playerboard_point_categories (id, organization_id, scope, nam
 insert into public.playerboard_trainings (id, organization_id, department_id, team_id, training_date, status) values
   ('52100000-5000-4000-8000-000000000001', '52100000-1000-4000-8000-000000000001', '52100000-1100-4000-8000-000000000001', '52100000-1200-4000-8000-000000000001', current_date - 1, 'saved');
 
--- 1-3: Spieler anlegen legt Verzeichnisperson und Kader-Eintrag in einem Schritt an.
+-- Kader mit einer Spielerin.
 set local role service_role;
 select set_config('request.jwt.claim.role', 'service_role', true);
-select isnt(
-  (select id from public.playerboard_create_player('52100000-1200-4000-8000-000000000001', ' Mia ', 'Keller', 2014, true, ' Mia@Example.local ', 7, 'Sturm', '52100000-0000-4000-8000-000000000001')),
-  null, 'playerboard_create_player returns the new squad entry'
-);
-set local role postgres;
-select results_eq(
-  $$select person.first_name, a.team_id, person.is_minor, person.email from public.directory_people person
-      join public.directory_person_assignments a on a.person_id = person.id where person.organization_id = '52100000-1000-4000-8000-000000000001'$$,
-  $$values ('Mia'::text, '52100000-1200-4000-8000-000000000001'::uuid, true, 'mia@example.local'::text)$$,
-  'the directory person lands in the team, trimmed and with a normalized e-mail'
-);
-select is((select jersey_number from public.playerboard_players where organization_id = '52100000-1000-4000-8000-000000000001'), 7,
-  'the squad entry carries the jersey number');
+do $$ begin
+  perform pg_temp.new_player('52100000-1200-4000-8000-000000000001', ' Mia ', 'Keller', 2014, true, ' Mia@Example.local ', 7, 'Sturm', '52100000-0000-4000-8000-000000000001');
+end $$;
 
 -- 4-7: Punkte eines Trainings, alles oder nichts.
 set local role authenticated;

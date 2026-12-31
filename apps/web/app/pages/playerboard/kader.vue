@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { ChevronRight, Mail, Trash2, UserPlus, Users } from '@lucide/vue'
 import { DirectoryPersonSchema, PlayerboardInviteResponseSchema, PlayerboardPlayerSchema, type DirectoryPerson, type PlayerboardPlayer } from '@vereinsfunk/contracts'
+import { withScope } from '../../composables/useScope'
 import { optionalNumber } from '../../utils/numberInput'
 import { playerboardErrorMessage } from '../../utils/playerboardErrors'
 
-// Paket 052, PR 3: Kader der gewaehlten Mannschaft. Trainer legen Spieler selbst an (die
-// Verzeichnisperson entsteht im Hintergrund) oder uebernehmen eine Person aus dem Verzeichnis der
-// Mannschaft. Die E-Mail ist freiwillig und laesst sich jederzeit ergaenzen; "Einladen" geht,
-// sobald eine Adresse da ist. Beim Entfernen werden vorhandene Punktestaende mit geloescht.
+// Paket 052, PR 3 und specs/010: Kader der gewaehlten Mannschaft. Aufgenommen wird nur, wer unter
+// "Mitglieder" der Mannschaft zugeordnet ist; Name, Geburtsjahr und E-Mail pflegt die Seite der
+// Person. "Einladen" geht, sobald dort eine Adresse steht. Beim Entfernen werden vorhandene
+// Punktestaende mit geloescht.
 const api = useApiClient()
+const route = useRoute()
 const { team, teamId, organizationId, permissionScope, canManage } = await usePlayerboardTeam()
 const canInvite = computed(() => (permissionScope.value ? useCan('member.invite', permissionScope.value) || useCan('player.invite', permissionScope.value) : false))
 const canReadDirectory = computed(() => (permissionScope.value ? useCan('directory.read', permissionScope.value) : false))
@@ -41,10 +43,9 @@ await ready
 watch(teamId, () => {
   adding.value = false
   notice.value = ''
-  createMode.value = 'new'
   directoryPeople.value = null
+  selected.value = []
   openId.value = null
-  invitingId.value = null
   removeError.value = null
 })
 
@@ -58,68 +59,67 @@ function replacePlayer(player: PlayerboardPlayer) {
     : [...players.value, player]
 }
 
-// --- Anlegen -----------------------------------------------------------------------------------
+// --- Aufnehmen ----------------------------------------------------------------------------------
 
-// Das Formular erscheint erst auf Wunsch und bleibt fuer den naechsten Spieler offen.
-const adding = ref(false)
-const createMode = ref<'new' | 'directory'>('new')
-const createForm = reactive({ firstName: '', lastName: '', birthYear: '', jerseyNumber: '', position: '', email: '', directoryPersonId: '' })
+// Die Auswahl erscheint erst auf Wunsch -- oder gleich nach dem Rueckweg von "Person hinzufuegen".
+const adding = ref(route.query.aufnehmen === '1')
+const selected = ref<string[]>([])
 const creating = ref(false)
 const directoryPeople = ref<DirectoryPerson[] | null>(null)
 
-const directoryCandidates = computed(() => {
+const candidates = computed(() => {
   const inSquad = new Set(players.value.map((player) => player.directoryPersonId))
   return (directoryPeople.value ?? []).filter((person) => !inSquad.has(person.id) && person.status !== 'left')
 })
 
+const newPersonPath = computed(() => (permissionScope.value
+  ? withScope('/mitglieder/neu?von=kader', { organizationId: permissionScope.value.organizationId, departmentId: permissionScope.value.departmentId ?? null, teamId: teamId.value })
+  : null))
+
 async function loadDirectory() {
   const requestedOrganizationId = organizationId.value
   const requestedTeamId = teamId.value
-  if (!requestedOrganizationId || !requestedTeamId || directoryPeople.value) return
+  if (!requestedOrganizationId || !requestedTeamId || !canReadDirectory.value) return
   try {
     const result = await api.request(`/v1/organizations/${requestedOrganizationId}/directory-people`, { query: { teamId: requestedTeamId } }, DirectoryPersonSchema.array())
     if (organizationId.value === requestedOrganizationId && teamId.value === requestedTeamId) directoryPeople.value = result
   } catch {
     if (organizationId.value === requestedOrganizationId && teamId.value === requestedTeamId) {
-      directoryPeople.value = null
-      actionError.value = 'Das Verzeichnis der Mannschaft konnte nicht geladen werden.'
+      actionError.value = 'Die Personen der Mannschaft konnten nicht geladen werden.'
     }
   }
 }
-watch(createMode, (mode) => { if (mode === 'directory') void loadDirectory() })
+watch([adding, teamId, canReadDirectory], () => { if (adding.value) void loadDirectory() }, { immediate: true })
 
-async function createPlayer() {
-  if (!teamId.value) return
+async function addPlayers() {
+  const targetTeamId = teamId.value
+  if (!targetTeamId) return
   creating.value = true
   actionError.value = ''
   notice.value = ''
-  try {
-    const shared = { teamId: teamId.value, jerseyNumber: optionalNumber(createForm.jerseyNumber), position: createForm.position.trim() || null }
-    const body = createMode.value === 'directory'
-      ? { ...shared, directoryPersonId: createForm.directoryPersonId }
-      : {
-          ...shared,
-          firstName: createForm.firstName.trim(),
-          lastName: createForm.lastName.trim(),
-          birthYear: optionalNumber(createForm.birthYear),
-          email: createForm.email.trim() || null,
-        }
-    const player = await api.request('/v1/playerboard/players', { method: 'POST', body }, PlayerboardPlayerSchema)
-    replacePlayer(player)
-    notice.value = `${player.firstName} ${player.lastName} ist im Kader.`
-    Object.assign(createForm, { firstName: '', lastName: '', birthYear: '', jerseyNumber: '', position: '', email: '', directoryPersonId: '' })
-  } catch (error) {
-    actionError.value = playerboardErrorMessage(error, 'Der Spieler konnte nicht angelegt werden.')
-  } finally {
-    creating.value = false
+  let added = 0
+  // Nacheinander: Scheitert eine Person, bleiben die uebrigen angehakt.
+  for (const directoryPersonId of [...selected.value]) {
+    const person = directoryPeople.value?.find((item) => item.id === directoryPersonId)
+    try {
+      replacePlayer(await api.request('/v1/playerboard/players', { method: 'POST', body: { teamId: targetTeamId, directoryPersonId } }, PlayerboardPlayerSchema))
+    } catch (error) {
+      actionError.value = `${person?.firstName ?? ''} ${person?.lastName ?? ''}: ${playerboardErrorMessage(error, 'Konnte nicht aufgenommen werden.')}`
+      break
+    }
+    if (teamId.value !== targetTeamId) break
+    selected.value = selected.value.filter((id) => id !== directoryPersonId)
+    added += 1
   }
+  if (added) notice.value = added === 1 ? 'Eine Person ist jetzt im Kader.' : `${added} Personen sind jetzt im Kader.`
+  creating.value = false
 }
 
 // --- Bearbeiten --------------------------------------------------------------------------------
 
 // Die aufgeklappte Zeile.
 const openId = ref<string | null>(null)
-const editForm = reactive({ firstName: '', lastName: '', birthYear: '', jerseyNumber: '', position: '', email: '', active: true })
+const editForm = reactive({ jerseyNumber: '', position: '', active: true })
 const busyId = ref<string | null>(null)
 
 function toggle(player: PlayerboardPlayer) {
@@ -128,13 +128,8 @@ function toggle(player: PlayerboardPlayer) {
     return
   }
   openId.value = player.id
-  invitingId.value = null
-  editForm.firstName = player.firstName
-  editForm.lastName = player.lastName
-  editForm.birthYear = player.birthYear == null ? '' : String(player.birthYear)
   editForm.jerseyNumber = player.jerseyNumber === null ? '' : String(player.jerseyNumber)
   editForm.position = player.position ?? ''
-  editForm.email = player.email ?? ''
   editForm.active = player.active
   removeError.value = null
   actionError.value = ''
@@ -144,21 +139,9 @@ async function saveEdit(player: PlayerboardPlayer) {
   busyId.value = player.id
   actionError.value = ''
   try {
-    // Namen und Geburtsjahr nur senden, wenn sie sich geaendert haben: die API markiert sie an der
-    // Verzeichnisperson sonst als lokal neuer als die Sync-Quelle.
-    const firstName = editForm.firstName.trim()
-    const lastName = editForm.lastName.trim()
-    const birthYear = optionalNumber(editForm.birthYear)
-    const email = editForm.email.trim() || null
-    const person = {
-      ...(firstName !== player.firstName ? { firstName } : {}),
-      ...(lastName !== player.lastName ? { lastName } : {}),
-      ...(birthYear !== (player.birthYear ?? null) ? { birthYear } : {}),
-      ...(email !== (player.email ?? null) ? { email } : {}),
-    }
     replacePlayer(await api.request(`/v1/playerboard/players/${player.id}`, {
       method: 'PATCH',
-      body: { ...person, jerseyNumber: optionalNumber(editForm.jerseyNumber), position: editForm.position.trim() || null, active: editForm.active },
+      body: { jerseyNumber: optionalNumber(editForm.jerseyNumber), position: editForm.position.trim() || null, active: editForm.active },
     }, PlayerboardPlayerSchema))
     openId.value = null
   } catch (error) {
@@ -187,34 +170,17 @@ async function removePlayer(player: PlayerboardPlayer) {
 
 // --- Einladen ----------------------------------------------------------------------------------
 
-const invitingId = ref<string | null>(null)
-const inviteEmail = ref('')
-
-function startInvite(player: PlayerboardPlayer) {
-  invitingId.value = player.id
-  inviteEmail.value = player.email ?? ''
-  actionError.value = ''
-  notice.value = ''
-}
-
 async function sendInvite(player: PlayerboardPlayer) {
+  if (!(await confirmAction({ title: `Einladung an ${player.email} senden?`, description: `${player.firstName} ${player.lastName} bekommt damit einen eigenen Zugang.`, action: 'Senden' }))) return
   busyId.value = player.id
   actionError.value = ''
+  notice.value = ''
   try {
-    const email = inviteEmail.value.trim()
-    const response = await api.request(`/v1/playerboard/players/${player.id}/invite`, {
-      method: 'POST', body: email && email !== player.email ? { email } : {},
-    }, PlayerboardInviteResponseSchema)
+    const response = await api.request(`/v1/playerboard/players/${player.id}/invite`, { method: 'POST', body: {} }, PlayerboardInviteResponseSchema)
     // Die API meldet einen gescheiterten Mailversand mit 201 und emailDelivered: false.
     notice.value = response?.emailDelivered === false
       ? `Die Einladung für ${player.firstName} ist angelegt, die E-Mail konnte aber nicht zugestellt werden. Du kannst sie auf der Seite der Person noch einmal senden.`
-      : `Einladung an ${email || player.email} verschickt.`
-    if (email && email !== player.email) {
-      replacePlayer({ ...player, email })
-      // Das Formular darunter bleibt offen und darf die neue Adresse nicht wieder leeren.
-      if (openId.value === player.id) editForm.email = email
-    }
-    invitingId.value = null
+      : `Einladung an ${player.email} verschickt.`
   } catch (error) {
     actionError.value = playerboardErrorMessage(error, 'Die Einladung konnte nicht verschickt werden.')
   } finally {
@@ -249,30 +215,23 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
       <template v-else>
         <section v-if="adding" class="card mb-6 p-4 sm:p-5" aria-labelledby="create-heading">
           <h2 id="create-heading" class="mb-1 font-display text-base font-bold text-ink">Spieler hinzufügen</h2>
-          <p class="mb-3 text-sm text-muted-foreground">Eine E-Mail-Adresse brauchst du nur für eine Einladung. Die Mannschaft sieht Namen und Rückennummern, keine Adressen.</p>
-          <div v-if="canReadDirectory" class="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Woher kommt der Spieler?">
-            <button type="button" role="radio" :aria-checked="createMode === 'new'" class="focus-ring min-h-11 rounded-xl border px-4 text-xs font-semibold text-ink" :class="createMode === 'new' ? 'border-primary bg-primary/10' : 'border-border'" @click="createMode = 'new'">Neu anlegen</button>
-            <button type="button" role="radio" :aria-checked="createMode === 'directory'" class="focus-ring min-h-11 rounded-xl border px-4 text-xs font-semibold text-ink" :class="createMode === 'directory' ? 'border-primary bg-primary/10' : 'border-border'" @click="createMode = 'directory'">Aus dem Verzeichnis</button>
-          </div>
-          <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" @submit.prevent="createPlayer">
-            <template v-if="createMode === 'new'">
-              <label :class="labelClass">Vorname<input v-model="createForm.firstName" required maxlength="80" :class="inputClass" /></label>
-              <label :class="labelClass">Nachname<input v-model="createForm.lastName" required maxlength="80" :class="inputClass" /></label>
-              <label :class="labelClass"><span>Geburtsjahr <span class="font-normal">optional</span></span><input v-model="createForm.birthYear" type="number" inputmode="numeric" min="1900" max="2100" :class="inputClass" /></label>
-              <label :class="labelClass"><span>E-Mail <span class="font-normal">optional, für eine Einladung</span></span><input v-model="createForm.email" type="email" autocomplete="off" :class="inputClass" /></label>
-            </template>
-            <label v-else :class="[labelClass, 'sm:col-span-2']">
-              Person aus dem Verzeichnis der Mannschaft
-              <select v-model="createForm.directoryPersonId" required :class="inputClass">
-                <option value="" disabled>{{ directoryPeople === null ? 'Wird geladen …' : directoryCandidates.length ? 'Person wählen' : 'Keine weitere Person im Verzeichnis dieser Mannschaft' }}</option>
-                <option v-for="person in directoryCandidates" :key="person.id" :value="person.id">{{ person.lastName }}, {{ person.firstName }}{{ person.birthYear ? ` (${person.birthYear})` : '' }}</option>
-              </select>
-            </label>
-            <label :class="labelClass"><span>Rückennummer <span class="font-normal">optional</span></span><input v-model="createForm.jerseyNumber" type="number" inputmode="numeric" min="0" max="99" :class="inputClass" /></label>
-            <label :class="labelClass"><span>Position <span class="font-normal">optional</span></span><input v-model="createForm.position" maxlength="40" :class="inputClass" /></label>
-            <div class="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-3">
-              <ShadcnButton type="submit" class="min-h-11" :disabled="creating">
-                <UserPlus :size="15" /> {{ creating ? 'Wird angelegt …' : 'Hinzufügen' }}
+          <p class="mb-3 text-sm text-muted-foreground">Zur Wahl steht, wer unter „Mitglieder“ dieser Mannschaft zugeordnet ist.</p>
+          <p v-if="!canReadDirectory" class="text-sm text-ink">Dir fehlt das Recht, die Personen dieser Mannschaft zu sehen.</p>
+          <form v-else @submit.prevent="addPlayers">
+            <p v-if="directoryPeople === null" class="text-xs text-muted-foreground">Wird geladen …</p>
+            <p v-else-if="candidates.length === 0" class="text-sm text-ink">Alle Personen der Mannschaft stehen schon im Kader.</p>
+            <ul v-else class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+              <li v-for="person in candidates" :key="person.id">
+                <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink">
+                  <input v-model="selected" type="checkbox" :value="person.id" :disabled="creating" class="h-5 w-5 accent-primary" />
+                  {{ person.lastName }}, {{ person.firstName }}{{ person.birthYear ? ` (${person.birthYear})` : '' }}
+                </label>
+              </li>
+            </ul>
+            <p class="mt-3 text-sm text-muted-foreground">Jemand fehlt? <NuxtLink v-if="newPersonPath" :to="newPersonPath" class="focus-ring rounded-sm font-semibold text-ink underline">Person hinzufügen</NuxtLink></p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <ShadcnButton type="submit" class="min-h-11" :disabled="creating || selected.length === 0">
+                <UserPlus :size="15" /> {{ creating ? 'Wird aufgenommen …' : 'In den Kader aufnehmen' }}
               </ShadcnButton>
               <ShadcnButton type="button" variant="outline" class="min-h-11" @click="adding = false">Fertig</ShadcnButton>
             </div>
@@ -310,27 +269,15 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
                 <div v-if="canManage && openId === player.id" class="border-t border-border px-4 py-4">
                   <div class="mb-3 flex flex-wrap items-center gap-3 text-sm">
                     <span class="font-semibold text-ink"><PersonLink :person-id="player.directoryPersonId">Zur Person</PersonLink></span>
-                    <ShadcnButton v-if="canInvite && !player.hasAccount && invitingId !== player.id" variant="outline" class="ml-auto min-h-11" :disabled="busyId !== null" @click="startInvite(player)">
+                    <ShadcnButton v-if="canInvite && !player.hasAccount && player.email" type="button" variant="outline" class="ml-auto min-h-11" :disabled="busyId !== null" @click="sendInvite(player)">
                       <Mail :size="15" /> Einladen
                     </ShadcnButton>
                   </div>
-
-                  <form v-if="invitingId === player.id" class="mb-4 flex flex-wrap items-end gap-2" @submit.prevent="sendInvite(player)">
-                    <label :class="[labelClass, 'min-w-[220px] flex-1']">
-                      E-Mail-Adresse für die Einladung
-                      <input v-model="inviteEmail" type="email" required autocomplete="off" :class="inputClass" />
-                    </label>
-                    <ShadcnButton type="submit" class="min-h-11" :disabled="busyId !== null">Einladung senden</ShadcnButton>
-                    <ShadcnButton type="button" variant="outline" class="min-h-11" @click="invitingId = null">Abbrechen</ShadcnButton>
-                  </form>
+                  <p v-if="canInvite && !player.hasAccount && !player.email" class="mb-3 text-sm text-muted-foreground">Für eine Einladung fehlt die E-Mail-Adresse. Trage sie auf der Seite der Person ein.</p>
 
                   <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="saveEdit(player)">
-                    <label :class="labelClass">Vorname<input v-model="editForm.firstName" required maxlength="80" :class="inputClass" /></label>
-                    <label :class="labelClass">Nachname<input v-model="editForm.lastName" required maxlength="80" :class="inputClass" /></label>
-                    <label :class="labelClass"><span>Geburtsjahr <span class="font-normal">optional</span></span><input v-model="editForm.birthYear" type="number" inputmode="numeric" min="1900" max="2100" :class="inputClass" /></label>
                     <label :class="labelClass">Rückennummer<input v-model="editForm.jerseyNumber" type="number" inputmode="numeric" min="0" max="99" :class="inputClass" /></label>
                     <label :class="labelClass">Position<input v-model="editForm.position" maxlength="40" :class="inputClass" /></label>
-                    <label :class="labelClass">E-Mail<input v-model="editForm.email" type="email" autocomplete="off" :class="inputClass" /></label>
                     <label class="flex min-h-11 cursor-pointer items-center gap-3 self-end text-sm text-ink">
                       <input v-model="editForm.active" type="checkbox" class="h-5 w-5 accent-primary" /> Aktiv im Kader
                     </label>

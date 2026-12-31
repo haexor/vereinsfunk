@@ -40,7 +40,6 @@ describe('PlayerBoard after someone left the team', () => {
 
   it.each([
     ['reactivating the entry', 'PATCH', `/v1/playerboard/players/${PLAYER_ID}`, { active: true }],
-    ['changing the person', 'PATCH', `/v1/playerboard/players/${PLAYER_ID}`, { email: 'x@example.local' }],
     ['inviting the person', 'POST', `/v1/playerboard/players/${PLAYER_ID}/invite`, {}],
   ] as const)('refuses %s without writing', async (_case, method, url, payload) => {
     const { call, writes } = await start()

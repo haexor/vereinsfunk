@@ -6,6 +6,9 @@ import { groupsForNewPerson } from '../../utils/peopleList'
 
 // Plan 061: Der Name genuegt. Gruppe und Haken bleiben fuer die naechste Person stehen, damit sich eine Mannschaft am Stueck eintragen laesst.
 const api = useApiClient()
+// Vom Kader aus aufgerufen (specs/010): nach dem Speichern dorthin zurueck. Nur dieser feste Wert, keine freie Zieladresse.
+const route = useRoute()
+const fromSquad = route.query.von === 'kader'
 const { organizationId, organization, scope } = await useActiveScope()
 
 const firstName = ref('')
@@ -49,6 +52,10 @@ async function addPerson(allowDuplicate = false) {
       },
     }, DirectoryPersonSchema)
     if (!isLatest()) return
+    if (fromSquad) {
+      await navigateTo('/playerboard/kader?aufnehmen=1')
+      return
+    }
     added.value = `${name} ist hinzugefügt.`
     firstName.value = ''; lastName.value = ''; birthYear.value = ''; email.value = ''
   } catch (error) {
@@ -64,7 +71,7 @@ async function addPerson(allowDuplicate = false) {
 
 <template>
   <div>
-    <PageHeader title="Person hinzufügen" back-to="/mitglieder" back-label="Zurück zu den Mitgliedern">
+    <PageHeader title="Person hinzufügen" :back-to="fromSquad ? '/playerboard/kader' : '/mitglieder'" :back-label="fromSquad ? 'Zurück zum Kader' : 'Zurück zu den Mitgliedern'">
       Der Name genügt. Alles andere kannst du später ergänzen.
     </PageHeader>
 

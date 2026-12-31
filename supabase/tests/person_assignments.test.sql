@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(37);
 
 -- 2026123102/03: Eine Person kann mehreren Abteilungen und Mannschaften zugeordnet sein.
 set local role postgres;
@@ -101,6 +101,24 @@ select lives_ok($$update public.playerboard_players set jersey_number = 7 where 
   'the inactive entry itself stays editable');
 select throws_ok($$select public.create_invitation('a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'a7000000-1200-4000-8000-000000000001', 'angreifer@pgtap-assign.local', 'player', 'pgtap-assign-invite', 'a7000000-2000-4000-8000-000000000002')$$,
   'P0001', 'directory_person_not_in_team', 'negative: the coach cannot invite an account for a person who left the team');
+
+-- Kader waehlt nur aus (2026123105): kein Anlegen aus dem Kader, keine neue Aufnahme nach dem Austritt.
+set local role postgres;
+select hasnt_function('public', 'playerboard_create_player', 'the squad cannot create people');
+update public.directory_people set status = 'left' where id = 'a7000000-2000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'a7000000-0000-4000-8000-000000000002', true);
+select throws_ok($$insert into public.playerboard_players (organization_id, department_id, team_id, directory_person_id) values
+  ('a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'a7000000-1200-4000-8000-000000000001', 'a7000000-2000-4000-8000-000000000001')$$,
+  '42501', null, 'negative: someone who left the club is not added to a squad');
+set local role postgres;
+update public.directory_people set status = 'active' where id = 'a7000000-2000-4000-8000-000000000001';
+set local role authenticated;
+select lives_ok($$insert into public.playerboard_players (organization_id, department_id, team_id, directory_person_id) values
+  ('a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'a7000000-1200-4000-8000-000000000001', 'a7000000-2000-4000-8000-000000000001')$$,
+  'the coach adds a person of the team');
+set local role postgres;
+delete from public.playerboard_players where directory_person_id = 'a7000000-2000-4000-8000-000000000001';
 
 -- Einwilligungsanfragen sieht jede Abteilung der Person.
 set local role postgres;
