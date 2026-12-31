@@ -184,14 +184,17 @@ export function registerDirectoryRoutes(app: FastifyInstance, context: ApiRouteC
       .from('directory_people')
       .update(update)
       .eq('id', params.id)
-      .select(DIRECTORY_PERSON_COLUMNS)
+      .select('id')
       .maybeSingle()
     if (result.error) throw result.error
     if (!result.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
+    // Mit dem Nutzer-Client gelesen: Die Antwort nennt nur sichtbare Zuordnungen.
+    const saved = await client.from('directory_people').select(DIRECTORY_PERSON_COLUMNS).eq('id', params.id).single()
+    if (saved.error) throw saved.error
     await recordAuditEvent(request, {
       organizationId: existing.data.organization_id as string, action: 'directory_person.updated', entityType: 'directory_people', entityId: params.id, metadata: { fields: Object.keys(update) },
     })
-    return reply.code(200).send(mapDirectoryPersonRow(result.data))
+    return reply.code(200).send(mapDirectoryPersonRow(saved.data))
   })
 
   // --- Paket 014: eigenes Profil (Selbstbedienung, keine Vereinsdaten) -----------------------

@@ -19,7 +19,7 @@ import {
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
 import { toPermissionScope } from '../services/scopeAuthorization.js'
-import { departmentScopesOfPerson } from '../services/personGroups.js'
+import { departmentScopesOfPerson, loadAssignments } from '../services/personGroups.js'
 
 export function registerConsentRequestRoutes(app: FastifyInstance, context: ApiRouteContext): void {
   const { requireAuth, requirePermission, requirePermissionInAnyScope, supabaseClients, emailSender, environment } = context
@@ -132,8 +132,9 @@ export function registerConsentRequestRoutes(app: FastifyInstance, context: ApiR
     if (existing.error) throw existing.error
     if (!existing.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const row = existing.data as ConsentRequestRow
-    const scope = toPermissionScope(row.organization_id, row.department_id)
-    if (!(await requirePermission(request, reply, 'consent.manage', scope))) return
+    const assignments = await loadAssignments(supabaseClients.forService(), row.directory_person_id)
+    const scopes = [toPermissionScope(row.organization_id, row.department_id), ...departmentScopesOfPerson(row.organization_id, assignments)]
+    if (!(await requirePermissionInAnyScope(request, reply, ['consent.manage'], scopes))) return
     if (row.status !== 'sent') return reply.code(409).send({ error: 'request_not_open', correlationId: request.id })
 
     const service = supabaseClients.forService()

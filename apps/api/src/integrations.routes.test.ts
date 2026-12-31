@@ -497,7 +497,7 @@ describe('Paket 014: Integrationsrahmen und Mitgliederverzeichnis', () => {
         ({
           from: (table: string) => {
             if (table !== 'directory_people') throw new Error(`unexpected table in test fake: ${table}`)
-            return chain({ data: { organization_id: ORGANIZATION_ID, department_id: null, team_id: null }, error: null })
+            return chain({ data: { id: PERSON_ID, organization_id: ORGANIZATION_ID, first_name: 'Mia', last_name: 'Musterfrau', birth_year: null, is_minor: false, status: 'active', left_at: null, joined_at: null, email: null, profile_id: null, became_adult_at: null, source_id: '68000000-2000-4000-8000-000000000001', created_at: new Date().toISOString(), assignments: [] }, error: null })
           },
         }) as unknown as SupabaseClient,
       forService: () =>

@@ -62,9 +62,9 @@ async function save() {
     editing.value = false
     emit('changed')
   } catch (error) {
-    saveError.value = error instanceof ApiRequestError && error.code === 'forbidden'
-      ? 'Dafür fehlt dir die Berechtigung in dieser Gruppe.'
-      : 'Die Angaben konnten nicht gespeichert werden. Bitte versuche es erneut.'
+    const code = error instanceof ApiRequestError ? error.code : undefined
+    if (code === 'import_identity_required') saveError.value = 'Name und Geburtsjahr kommen aus einer Datenquelle. Bitte ändere sie dort.'
+    else saveError.value = code === 'forbidden' ? 'Dafür fehlt dir die Berechtigung in dieser Gruppe.' : 'Die Angaben konnten nicht gespeichert werden. Bitte versuche es erneut.'
   } finally {
     saving.value = false
   }

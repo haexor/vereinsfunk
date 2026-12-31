@@ -31,6 +31,7 @@ interface FakeOptions {
   person?: { email: string | null; profile_id: string | null }
   // Spaltenliste jeder select()-Abfrage auf directory_people, damit Tests sehen, was gelesen wird.
   directoryPeopleSelects?: string[]
+  assignedTeams?: string[]
 }
 
 /** Rollen-Provider, der fuer jeden abgefragten Scope dieselben Testrollen liefert. */
@@ -55,6 +56,7 @@ function clients(options: FakeOptions = {}, calls: { name: string; args: unknown
     forService: () => ({
       from: (name: string) => {
         if (name === 'teams') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }, error: null })
+        if (name === 'directory_person_assignments') return chain({ data: (options.assignedTeams ?? [TEAM_ID]).map((teamId) => ({ team_id: teamId })), error: null })
         if (name === 'directory_people') {
           const result = chain({ data: options.person ?? { email: null, profile_id: null }, error: null })
           return { ...result, select: (columns: string) => { options.directoryPeopleSelects?.push(columns); return result } }

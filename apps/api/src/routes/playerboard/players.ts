@@ -1,3 +1,4 @@
+import { isInTeam } from '../../services/personGroups.js'
 import { hasPermission } from '@vereinsfunk/authorization'
 import {
   CreatePlayerboardPlayerRequestSchema,
@@ -29,12 +30,12 @@ async function loadRoster(client: SupabaseClient, teamId: string): Promise<Roste
   return (roster.data ?? []) as RosterRow[]
 }
 
-type PersonRow = { id: string; email: string | null; profile_id: string | null; birth_year: number | null }
+type PersonRow = { id: string; email: string | null; profile_id: string | null; birth_year: number | null; assignments?: { team_id: string | null }[] }
 
 /** Laedt E-Mail und verknuepftes Konto der Verzeichnispersonen eines Kaders per Service-Client. */
 async function loadPeople(service: SupabaseClient, rows: readonly RosterRow[]): Promise<Map<string, PersonRow>> {
   if (rows.length === 0) return new Map()
-  const people = await service.from('directory_people').select('id, email, profile_id, birth_year').in('id', rows.map((row) => row.directory_person_id))
+  const people = await service.from('directory_people').select('id, email, profile_id, birth_year, assignments:directory_person_assignments(team_id)').in('id', rows.map((row) => row.directory_person_id))
   if (people.error) throw people.error
   return new Map((people.data as PersonRow[]).map((person) => [person.id, person]))
 }
@@ -51,7 +52,9 @@ function mapRosterRow(teamId: string, row: RosterRow, isSelf: boolean, trainerDa
   })
 }
 
-function trainerDataOf(person: PersonRow | undefined) {
+// Wer nicht mehr zur Mannschaft gehoert, steht nur noch mit Namen im Kader.
+function trainerDataOf(teamId: string, person: PersonRow | undefined) {
+  if (!person?.assignments?.some((assignment) => assignment.team_id === teamId)) return { email: null, birthYear: null }
   return { email: person?.email ?? null, birthYear: person?.birth_year ?? null }
 }
 
@@ -88,7 +91,7 @@ export function registerPlayerboardPlayerRoutes(app: FastifyInstance, context: A
     const row = (await loadRoster(client, teamId)).find((candidate) => candidate.player_id === playerId)
     if (!row) throw new Error('player not visible after write')
     const person = (await loadPeople(supabaseClients.forService(), [row])).get(row.directory_person_id)
-    return mapRosterRow(teamId, row, person?.profile_id === request.auth!.userId, trainerDataOf(person))
+    return mapRosterRow(teamId, row, person?.profile_id === request.auth!.userId, trainerDataOf(teamId, person))
   }
 
   app.get('/v1/playerboard/teams/:teamId/players', async (request, reply) => {
@@ -104,7 +107,7 @@ export function registerPlayerboardPlayerRoutes(app: FastifyInstance, context: A
     return reply.code(200).send(rows.map((row) => {
       const person = people.get(row.directory_person_id)
       const isSelf = person?.profile_id === request.auth!.userId
-      return canManage ? mapRosterRow(params.teamId, row, isSelf, trainerDataOf(person)) : mapRosterRow(params.teamId, row, isSelf)
+      return canManage ? mapRosterRow(params.teamId, row, isSelf, trainerDataOf(params.teamId, person)) : mapRosterRow(params.teamId, row, isSelf)
     }))
   })
 
@@ -161,6 +164,10 @@ export function registerPlayerboardPlayerRoutes(app: FastifyInstance, context: A
     const player = await loadPlayer(request, reply, params.id)
     if (!player) return
     if (!(await requirePermission(request, reply, 'training.manage', player.scope))) return
+    const touchesPerson = [input.email, input.firstName, input.lastName, input.birthYear].some((value) => value !== undefined)
+    if ((input.active || touchesPerson) && !(await isInTeam(supabaseClients.forService(), player.directoryPersonId, player.scope.teamId!))) {
+      return reply.code(409).send({ error: 'person_not_in_team', correlationId: request.id })
+    }
 
     // Ohne externe ID besteht die Importidentitaet aus Name und Geburtsjahr. Eine
     // Aenderung wuerde beim naechsten Import eine zweite Person erzeugen.
@@ -250,6 +257,7 @@ export function registerPlayerboardPlayerRoutes(app: FastifyInstance, context: A
     if (!(await requirePermissionAnyOf(request, reply, ['member.invite', 'player.invite'], player.scope))) return
 
     const service = supabaseClients.forService()
+    if (!(await isInTeam(service, player.directoryPersonId, player.scope.teamId!))) return reply.code(409).send({ error: 'person_not_in_team', correlationId: request.id })
     const person = await service.from('directory_people').select('email, profile_id').eq('id', player.directoryPersonId).single()
     if (person.error) throw person.error
     if (person.data.profile_id) return reply.code(409).send({ error: 'player_has_account', correlationId: request.id })

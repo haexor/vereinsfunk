@@ -1,3 +1,4 @@
+import { loadAssignments } from '../../services/personGroups.js'
 import { hasPermission } from '@vereinsfunk/authorization'
 import { PersonProfileQuerySchema, PersonProfileSchema, UuidSchema } from '@vereinsfunk/contracts'
 import type { FastifyInstance } from 'fastify'
@@ -79,7 +80,9 @@ export function registerPersonProfileRoutes(app: FastifyInstance, context: ApiRo
 
     // Verwaltungsangaben wie im Kader (GET .../players): nur mit training.manage in mindestens einer der
     // sichtbaren Mannschaften der Person. Nur diese beiden Spalten -- nie das Geburtsjahr.
-    const scopes = (await Promise.all(profile.teams.map((team) => loadTeamScope(service, team.teamId)))).flatMap((scope) => (scope ? [scope] : []))
+    // Ein Kadereintrag allein genuegt nicht: Wer die Mannschaft verlassen hat, gehoert nicht mehr zur Verwaltung.
+    const own = new Set((await loadAssignments(service, profile.id)).map((row) => row.team_id))
+    const scopes = (await Promise.all(profile.teams.filter((team) => own.has(team.teamId)).map((team) => loadTeamScope(service, team.teamId)))).flatMap((scope) => (scope ? [scope] : []))
     const roles = await resolveRolesForScopes(roleProvider, request.auth!, scopes)
     const canManage = scopes.some((scope) => hasPermission(roles.get(permissionScopeKey(scope)) ?? [], 'training.manage'))
     let management: { email: string | null; hasAccount: boolean } | null = null

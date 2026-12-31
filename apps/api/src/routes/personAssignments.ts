@@ -49,17 +49,18 @@ export function registerPersonAssignmentRoutes(app: FastifyInstance, context: Ap
     if (!person.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const organizationId = person.data.organization_id as string
     const service = supabaseClients.forService()
-    const found = await service.from('directory_person_assignments').select(ASSIGNMENT_COLUMNS).eq('id', params.assignmentId).eq('person_id', params.id).maybeSingle()
+    const found = await service.from('directory_person_assignments').select(`${ASSIGNMENT_COLUMNS}, source_id`).eq('id', params.assignmentId).eq('person_id', params.id).maybeSingle()
     if (found.error) throw found.error
     if (!found.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    const assignment = found.data as AssignmentRow
+    const assignment = found.data as unknown as AssignmentRow & { source_id: string | null }
     if (!(await requirePermission(request, reply, 'directory.read', toPermissionScope(organizationId, assignment.department_id, assignment.team_id)))) return
 
-    // Zuerst der Kader: Scheitert das Loeschen danach, bleibt nur ein inaktiver Eintrag zurueck.
-    if (assignment.team_id) {
-      const squad = await service.from('playerboard_players').update({ active: false }).eq('organization_id', organizationId).eq('team_id', assignment.team_id).eq('directory_person_id', params.id)
-      if (squad.error) throw squad.error
+    // Sonst setzte der naechste Abgleich eine von Hand entfernte Zuordnung der Quelle wieder (wie beim PATCH).
+    if (assignment.source_id) {
+      const marked = await service.from('directory_people').update({ source_updated_at: new Date().toISOString() }).eq('id', params.id)
+      if (marked.error) throw marked.error
     }
+    // Den Kadereintrag setzt die Datenbank inaktiv (deactivate_unassigned_players).
     const removed = await service.from('directory_person_assignments').delete().eq('id', assignment.id)
     if (removed.error) throw removed.error
     await recordAuditEvent(request, {
