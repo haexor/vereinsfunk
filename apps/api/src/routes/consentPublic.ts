@@ -15,6 +15,7 @@ import {
 import type { ApiRouteContext } from './context.js'
 import { CONSENT_RECORD_SELECT, createExternalActionAuditRecorder } from './shared.js'
 import { departmentsOfPerson, loadAssignments } from '../services/personGroups.js'
+import { purgeCardPhotosAfterRevocation } from '../services/cardPhotos.js'
 
 export function registerConsentPublicRoutes(app: FastifyInstance, context: ApiRouteContext): void {
   const { supabaseClients, environment, checkRateLimit } = context
@@ -217,6 +218,7 @@ export function registerConsentPublicRoutes(app: FastifyInstance, context: ApiRo
       if (update.error) throw update.error
       if (update.data) {
         await recordExternalActionAuditEvent(request, null, { organizationId: head.organization_id, action: 'consent.revoked_via_public_link', entityType: 'consent_records', entityId: head.id, metadata: { revokedBy } })
+        await purgeCardPhotosAfterRevocation(service, request.log, head)
         return reply.code(200).send({ status: 'revoked' })
       }
     }

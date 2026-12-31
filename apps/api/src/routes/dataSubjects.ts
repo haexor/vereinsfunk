@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
+import { purgeCardPhotos } from '../services/cardPhotos.js'
 import { toPermissionScope } from '../services/scopeAuthorization.js'
 
 export function registerDataSubjectRoutes(app: FastifyInstance, context: ApiRouteContext): void {
@@ -227,6 +228,8 @@ export function registerDataSubjectRoutes(app: FastifyInstance, context: ApiRout
       if (anonymized.error) throw anonymized.error
     }
 
+    // Karten verschwinden mit der Person, Dateien nicht. Vorher, solange die Pfade noch bekannt sind.
+    await purgeCardPhotos(service, organizationId, params.personId)
     const deleted = await service.from('directory_people').delete().eq('organization_id', organizationId).eq('id', params.personId)
     if (deleted.error) throw deleted.error
 
@@ -241,7 +244,7 @@ export function registerDataSubjectRoutes(app: FastifyInstance, context: ApiRout
     retained.push({ category: 'Veröffentlichte Beiträge', reason: 'Löschung auf der Plattform ist eine Handlung des Vereins, nicht des Systems' })
     return reply.code(200).send(
       DataSubjectEraseResponseSchema.parse({
-        erased: ['Verzeichniseintrag', 'E-Mail-Adresse', 'Gesichtszuordnung (Verknüpfung zur Person)', 'Pseudonym und Name der unterzeichnenden Person in verknüpften Einwilligungsnachweisen'],
+        erased: ['Verzeichniseintrag', 'E-Mail-Adresse', 'Sammelkarten und Kartenfotos', 'Gesichtszuordnung (Verknüpfung zur Person)', 'Pseudonym und Name der unterzeichnenden Person in verknüpften Einwilligungsnachweisen'],
         retained,
       }),
     )

@@ -454,7 +454,7 @@ describe('Paket 020: Rechtliche Pflichten und Datenschutzbetrieb', () => {
                   update: (values: Record<string, unknown>) => writeRecordingQuery(writes, table, 'update', values),
                 }
               }
-              if (table === 'directory_people') return { delete: () => writeRecordingQuery(writes, table, 'delete') }
+              if (table === 'directory_people' || table === 'card_photos') return { select: () => chain({ data: [], error: null }), delete: () => writeRecordingQuery(writes, table, 'delete') }
               if (table === 'audit_events') return AUDIT_EVENTS_INSERT_OK
               throw new Error(`unexpected table: ${table}`)
             },

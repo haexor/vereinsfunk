@@ -15,6 +15,7 @@ import type { ApiRouteContext } from '../context.js'
 import { createAuditRecorder } from '../shared.js'
 import { loadTrainingScope, requirePlayerboardModule, sendDatabaseError } from './shared.js'
 import { loadTeamScope } from '../shared.js'
+import { signStorageUrls } from '../../services/signedUrls.js'
 
 export const PLAYERBOARD_PHOTO_BUCKET = 'playerboard-training-photos'
 const SIGNED_URL_SECONDS = 600
@@ -28,10 +29,8 @@ type PhotoRow = {
 const PeopleDetailSchema = z.array(z.object({ directoryPersonId: z.string(), consentRecordId: z.string() }))
 
 /** Signiert Pfade im privaten Fotobucket; Pfade ohne signierte URL fehlen in der Map. */
-export async function signPhotoUrls(service: SupabaseClient, paths: string[], expiresInSeconds: number): Promise<ReadonlyMap<string, string>> {
-  const signed = await service.storage.from(PLAYERBOARD_PHOTO_BUCKET).createSignedUrls(paths, expiresInSeconds)
-  if (signed.error) throw signed.error
-  return new Map(signed.data.flatMap((entry) => (entry.path && entry.signedUrl ? [[entry.path, entry.signedUrl] as const] : [])))
+export function signPhotoUrls(service: SupabaseClient, paths: string[], expiresInSeconds: number): Promise<ReadonlyMap<string, string>> {
+  return signStorageUrls(service, PLAYERBOARD_PHOTO_BUCKET, paths, expiresInSeconds)
 }
 
 /**

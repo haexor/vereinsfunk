@@ -29,6 +29,7 @@ import {
   createAuditRecorder,
   type ConsentRecordRow,
 } from './shared.js'
+import { purgeCardPhotosAfterRevocation } from '../services/cardPhotos.js'
 import { isAnyMemberOfOrganization, resolveDirectoryScope, toPermissionScope } from '../services/scopeAuthorization.js'
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase.js'
 import type { PermissionScope } from '../auth.js'
@@ -320,6 +321,7 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
     // Trigger invalidate_approval_after_consent_revocation, nicht hier -- dasselbe Muster wie bei
     // invalidate_approvals_for_media_change/invalidate_approvals_for_fixture_change.
     await recordAuditEvent(request, { organizationId: loaded.row.organization_id, action: 'consent.revoked', entityType: 'consent_records', entityId: params.id, metadata: { revokedBy: input.revokedBy } })
+    await purgeCardPhotosAfterRevocation(service, request.log, loaded.row)
     return reply.code(200).send(mapConsentRecordRow(update.data as ConsentRecordRow, new Date()))
   })
 

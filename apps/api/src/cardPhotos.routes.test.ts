@@ -1,0 +1,126 @@
+import sharp from 'sharp'
+import { describe, expect, it } from 'vitest'
+import { MIA, MIA_PHOTO, NOAH, OLE, OLE_PHOTO, consent, content, photo, startCards, withPhoto } from './__fixtures__/cards.js'
+import { TEAM_ID, organizationManagerRoleProvider } from './testSupport.js'
+
+// specs/012-card-creator: Kartenfotos liegen privat und nur mit gueltiger Einwilligung im Speicher.
+const photosUrl = (personId = MIA) => `/v1/teams/${TEAM_ID}/card-photos/${personId}`
+const image = (width: number, height: number) => sharp({ create: { width, height, channels: 4, background: { r: 200, g: 20, b: 20, alpha: 0.5 } } })
+const jpeg = await image(600, 800).jpeg().withExif({ IFD0: { Copyright: 'geheim' } }).toBuffer()
+const smallPng = await image(300, 300).png().toBuffer()
+const png = await image(600, 800).png().toBuffer()
+
+function form(parts: Record<string, Buffer>) {
+  const data = new FormData()
+  for (const [name, buffer] of Object.entries(parts)) data.append(name, new Blob([new Uint8Array(buffer)]), name)
+  return data
+}
+
+describe('POST /v1/teams/:teamId/card-photos/:personId', () => {
+  it('stores photo and cutout privately, without metadata, and audits it', async () => {
+    const { call, files, tables, audit } = await startCards({ change: (given) => { given.card_photos = [] } })
+    const { statusCode, body } = await call('POST', photosUrl(), form({ original: jpeg, cutout: png }))
+    expect(statusCode).toBe(201)
+    expect(body).toMatchObject({ width: 600, height: 800, url: expect.stringContaining('card-photos'), cutoutUrl: expect.stringContaining('cutout') })
+    expect(tables.card_photos).toMatchObject([{ directory_person_id: MIA }])
+    expect(files.size).toBe(2)
+    for (const file of files.values()) {
+      const { format, exif } = await sharp(file).metadata()
+      expect([format, exif]).toEqual(['webp', undefined])
+    }
+    expect(audit()).toEqual(['card_photo.uploaded'])
+  })
+
+  it('turns a photo upright and limits its size', async () => {
+    const { call } = await startCards()
+    const sideways = await image(3000, 1500).jpeg().withMetadata({ orientation: 6 }).toBuffer()
+    expect((await call('POST', photosUrl(), form({ original: sideways }))).body).toMatchObject({ width: 1024, height: 2048, cutoutUrl: null })
+  })
+
+  it.each([
+    ['without consent', MIA, 409, 'consent_missing'],
+    ['of a person who left', NOAH, 409, 'person_left'],
+    ['of a person in another team', OLE, 409, 'person_not_in_team'],
+  ])('refuses a photo %s and stores nothing', async (_case, personId, status, error) => {
+    const { call, files } = await startCards({ change: (tables) => { tables.consent_records = []; tables.card_photos = [] } })
+    const { statusCode, body } = await call('POST', photosUrl(personId), form({ original: jpeg }))
+    expect([statusCode, body.error]).toEqual([status, error])
+    expect(files.size).toBe(0)
+  })
+
+  it.each([
+    ['a file that is no image', { original: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') }],
+    ['a damaged image', { original: jpeg.subarray(0, 400) }],
+    ['a cutout of another size', { original: jpeg, cutout: smallPng }],
+  ])('refuses %s', async (_case, parts) => {
+    const { call, files } = await startCards()
+    const { statusCode, body } = await call('POST', photosUrl(), form(parts as Record<string, Buffer>))
+    expect([statusCode, body.error]).toEqual([422, 'invalid_photo'])
+    expect(files.size).toBe(4)
+  })
+
+  it('refuses a request without a photo, and a player', async () => {
+    expect((await (await startCards()).call('POST', photosUrl(), form({ cutout: png }))).statusCode).toBe(400)
+    expect((await (await startCards({ roles: ['player'] })).call('POST', photosUrl(), form({ original: jpeg }))).statusCode).toBe(403)
+  })
+
+  const five = (used: number) => ({ change: (tables: Record<string, Record<string, unknown>[]>) => {
+    const ids = [1, 2, 3, 4, 5].map((n) => `12000000-6000-4000-8000-00000000000${n}`)
+    tables.card_photos = ids.map((photoId, index) => photo(photoId, MIA, { created_at: `2026-0${index + 1}-01T00:00:00+00:00` }))
+    tables.player_cards![0]!.draft = content()
+    tables.player_card_versions = ids.slice(0, used).map((photoId, index) => ({ id: photoId, organization_id: tables.player_cards![0]!.organization_id, card_id: tables.player_cards![0]!.id, number: index + 1, content: withPhoto(photoId), created_at: '2026-12-31T10:00:00+00:00' }))
+  } })
+
+  it('replaces the oldest photo no card uses when the person has five', async () => {
+    const { call, tables, files } = await startCards(five(2))
+    expect((await call('POST', photosUrl(), form({ original: jpeg }))).statusCode).toBe(201)
+    expect(tables.card_photos).toHaveLength(5)
+    expect(tables.card_photos!.map((row) => String(row.id).at(-1)).slice(0, 4)).toEqual(['1', '2', '4', '5'])
+    expect([...files.keys()].some((path) => path.includes('000000000003'))).toBe(false)
+  })
+
+  it('refuses a sixth photo while cards use all five', async () => {
+    const { call, tables } = await startCards(five(5))
+    const { statusCode, body } = await call('POST', photosUrl(), form({ original: jpeg }))
+    expect([statusCode, body.error]).toEqual([409, 'photo_limit_reached'])
+    expect(tables.card_photos).toHaveLength(5)
+  })
+
+  it('keeps nothing when the consent is withdrawn during the upload', async () => {
+    const { call, files, tables } = await startCards({
+      change: (given) => { given.card_photos = [] },
+      beforeWrite: (table, given) => { if (table === 'card_photos') given.consent_records = [] },
+    })
+    const { statusCode, body } = await call('POST', photosUrl(), form({ original: jpeg }))
+    expect([statusCode, body.error]).toEqual([409, 'consent_missing'])
+    expect([files.size, tables.card_photos]).toEqual([0, []])
+  })
+})
+
+describe('withdrawn consent and deleted people', () => {
+  const revoke = async (records: Record<string, unknown>[]) => {
+    const started = await startCards({ app: { roleProvider: organizationManagerRoleProvider }, change: (tables) => { tables.consent_records = records } })
+    const response = await started.call('POST', `/v1/consents/${records[0]!.id as string}/revoke`, { revokedBy: 'guardian' })
+    return { ...started, statusCode: response.statusCode }
+  }
+
+  it('deletes the photos of the person when the consent is withdrawn', async () => {
+    const { statusCode, files, tables } = await revoke([consent(MIA)])
+    expect(statusCode).toBe(200)
+    expect(tables.card_photos!.map((row) => row.id)).toEqual([OLE_PHOTO])
+    expect([...files.keys()].some((path) => path.includes(MIA_PHOTO))).toBe(false)
+  })
+
+  it('keeps them while another consent still covers photos', async () => {
+    const { tables } = await revoke([consent(MIA), consent(MIA)])
+    expect(tables.card_photos).toHaveLength(2)
+  })
+
+  it('deletes the photos before the person is erased', async () => {
+    const { call, files } = await startCards({ app: { roleProvider: organizationManagerRoleProvider } })
+    const { statusCode, body } = await call('POST', `/v1/data-subjects/${MIA}/erase`)
+    expect(statusCode).toBe(200)
+    expect(body.erased).toContain('Sammelkarten und Kartenfotos')
+    expect([...files.keys()].some((path) => path.includes(MIA_PHOTO))).toBe(false)
+  })
+})
