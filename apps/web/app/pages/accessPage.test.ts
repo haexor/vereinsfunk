@@ -23,6 +23,7 @@ describe('Zugang einer Person', () => {
 
   it('bietet bei Ausgetretenen nur noch das Zurueckziehen an', () => {
     expect(card).toContain(':resend-blocked="hasLeft"')
+    expect(read('./mitglieder/index.vue')).toContain(':resend-blocked="invitation.personLeft"')
     expect(invitation).toContain('<ShadcnButton v-if="!resendBlocked"')
   })
 

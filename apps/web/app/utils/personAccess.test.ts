@@ -22,6 +22,7 @@ describe('accessSummary', () => {
     ['an account whose role ended', access({ roles: [{ ...role, expiresAt: '2020-01-01T00:00:00Z' }] }), true, false, 'Kein Zugang', 'Die Frist ist abgelaufen.'],
     ['someone who left and still has a role', access({ hasAccess: true, roles: [role] }), true, true, 'Hat noch Zugang', 'Die Person ist ausgetreten. Entziehe ihr die Aufgaben, wenn sie nicht mehr mitarbeitet.'],
     ['someone who left', access(), false, true, 'Kein Zugang', ''],
+    ['someone who left with an open invitation', access({ invitations: [invitation] }), false, true, 'Kein Zugang', 'Die Person ist ausgetreten. Die offene Einladung gilt nicht mehr, du kannst sie zurückziehen.'],
   ])('says in words: %s', (_name, state, hasAccount, hasLeft, title, text) => {
     expect(accessSummary(state, { hasAccount, hasLeft })).toEqual({ title, text })
   })

@@ -45,7 +45,8 @@ export const PeopleListResponseSchema = z.object({
   items: z.array(PersonListItemSchema),
   hasMore: z.boolean(),
   // Offene Einladungen der gewaehlten Gruppe, die in keiner Zeile oben stehen: ohne Person oder von jemandem, der ausgetreten ist; unabhaengig von Suche und Filter.
-  looseInvitations: z.array(InvitationSchema),
+  // personLeft: Die Einladung laesst sich nur noch zurueckziehen.
+  looseInvitations: z.array(InvitationSchema.extend({ personLeft: z.boolean() })),
   // Zaehlen die gewaehlte Gruppe, unabhaengig von Suche und Filter. consentOpen null: Einwilligungen nicht sichtbar.
   counts: z.object({ all: z.int().min(0), consentOpen: z.int().min(0).nullable(), withAccess: z.int().min(0) }),
 })

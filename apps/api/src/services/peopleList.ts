@@ -76,7 +76,7 @@ async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'clie
   ])
   const visibleInvitations = invitations.filter((row) => mayManageInvitation(permitted, row.group, row.invitation.role))
   const invited = new Set(visibleInvitations.map((row) => row.personId))
-  // Wer ausgetreten ist, steht nicht in der Liste; die Einladung gilt trotzdem noch und muss auffindbar bleiben.
+  // Wer ausgetreten ist, steht nicht in der Liste; die offene Einladung muss zum Zurueckziehen auffindbar bleiben.
   const personIds = new Set<string | null>(people.filter((person) => person.status !== 'left').map((person) => person.id))
   const memberships = allMemberships.filter((membership) => membership.isValid)
   const accounts = new Set(memberships.map((membership) => membership.userId))
@@ -103,7 +103,8 @@ async function loadClubPeople({ client, service }: Pick<PeopleListContext, 'clie
       accountIds: [...everVisible.entries()].filter(([userId, roles]) => !linked.has(userId) && roles.some(isChosen)).map(([userId]) => userId),
     }
   }
-  return { visibleInvitations, invited, personIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, personGroups, shownIn }
+  const leftIds = new Set<string | null>(people.filter((person) => person.status === 'left').map((person) => person.id))
+  return { visibleInvitations, invited, personIds, leftIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, personGroups, shownIn }
 }
 
 /** Zu einer Abteilung gehoeren auch ihre Mannschaften, zum Verein alle Gruppen. */
@@ -151,7 +152,7 @@ export async function loadPeopleList(
     return consentAccess.get(key)!
   }
 
-  const { visibleInvitations, invited, personIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, personGroups, shownIn } = await loadClubPeople({ client, service }, organizationId, permitted)
+  const { visibleInvitations, invited, personIds, leftIds, accounts, rolesOfAccount, rolesOfPerson, isAccessExpired, hasAccess, personGroups, shownIn } = await loadClubPeople({ client, service }, organizationId, permitted)
   const { people: shownPeople, accountIds } = shownIn(isChosen)
   const current = shownPeople.filter((person) => person.status !== 'left')
   const consentVisible = await Promise.all(current.map(async (person) => (await Promise.all(personGroups(person).map(canSeeConsent))).includes(true)))
@@ -189,7 +190,7 @@ export async function loadPeopleList(
   return PeopleListResponseSchema.parse({
     items: matches.slice(query.offset, query.offset + PAGE_SIZE),
     hasMore: matches.length > query.offset + PAGE_SIZE,
-    looseInvitations: visibleInvitations.filter((row) => isChosen(row.group) && !personIds.has(row.personId)).map((row) => row.invitation),
+    looseInvitations: visibleInvitations.filter((row) => isChosen(row.group) && !personIds.has(row.personId)).map((row) => ({ ...row.invitation, personLeft: leftIds.has(row.personId) })),
     counts: {
       all: members.length,
       consentOpen: consentVisible.includes(true) || (await canSeeConsent(chosen)) ? members.filter(isOpen).length : null,
