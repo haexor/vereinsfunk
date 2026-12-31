@@ -40,7 +40,7 @@ async function remove() {
     if (code === 'account_deletion_blocked') return await loadBlockers()
     isIncomplete.value ||= code === 'account_deletion_incomplete'
     if (code === 'rate_limited') errorMessage.value = 'Das waren zu viele Versuche. Warte zehn Minuten und versuche es noch einmal.'
-    else if (isIncomplete.value) errorMessage.value = 'Deine Angaben sind gelöscht, deine Anmeldung besteht noch. Versuche es noch einmal.'
+    else if (isIncomplete.value) errorMessage.value = 'Deine Angaben sind gelöscht, dein Zugang noch nicht. Versuche es noch einmal, sonst entfernen wir ihn in den nächsten Minuten.'
     else errorMessage.value = 'Dein Konto konnte nicht gelöscht werden. Versuche es noch einmal.'
   } finally {
     busy.value = false
@@ -51,8 +51,8 @@ async function remove() {
 <template>
   <section aria-labelledby="account-deletion-heading">
     <h2 id="account-deletion-heading" class="font-display text-lg font-bold">Konto löschen</h2>
-    <p class="mt-1 text-sm text-muted-foreground">Gelöscht werden deine E-Mail-Adresse, dein Anzeigename und alle deine Zugänge. Nutzt ihr das Konto zu mehreren, verlieren alle den Zugang.</p>
-    <p class="mt-2 text-sm text-muted-foreground">Beim Verein bleiben der Eintrag unter „Mitglieder“ und deine Beiträge. Sie sind nicht mehr mit einem Konto verbunden.</p>
+    <p class="mt-1 text-sm text-muted-foreground">Gelöscht werden dein Zugang, dein Anzeigename, deine Entwürfe und deine Gespräche mit dem Assistenten. Nutzt ihr das Konto zu mehreren, verlieren alle den Zugang.</p>
+    <p class="mt-2 text-sm text-muted-foreground">Beim Verein bleiben deine Beiträge und das, was er unter „Mitglieder“ über dich eingetragen hat.</p>
 
     <template v-if="blockers?.length">
       <p class="mt-4 text-sm font-semibold">Das ist vorher zu tun:</p>

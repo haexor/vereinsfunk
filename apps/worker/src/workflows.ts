@@ -5,6 +5,7 @@ import { ConcurrencyLimitStrategy, NonRetryableError } from '@hatchet-dev/typesc
 import type { WorkerEnvironment } from '@vereinsfunk/config'
 import { WorkflowNameSchema, WorkflowPayloadSchema, type WorkflowName, type WorkflowPayload } from '@vereinsfunk/contracts'
 import type { OutboundFetchError } from '@vereinsfunk/outbound-fetch'
+import type { AccountDeletionRunner } from './accountDeletion.js'
 import type { DuePublicationRunner } from './duePublications.js'
 import { scanAndRecoverStaleCandidates, type GenerationRecoveryRepository } from './generationRecovery.js'
 import { drainPendingVisionProviderComparisons, type VisionProviderComparisonExecutor } from './visionProviderComparison.js'
@@ -219,6 +220,17 @@ export function createDuePublicationWorkflow(client: HatchetClient<WorkflowPaylo
   })
 }
 
+/** specs/011: entfernt den Zugang geloeschter Konten, wenn der Auth-Dienst beim Loeschen ausgefallen war. */
+export function createAccountDeletionWorkflow(client: HatchetClient<WorkflowPayload>, deletions: AccountDeletionRunner) {
+  return client.task({
+    name: 'finish-account-deletions',
+    onCrons: ['*/5 * * * *'],
+    inputValidator: z.object({}),
+    executionTimeout: '5m',
+    fn: async () => { await deletions.run() },
+  })
+}
+
 /** Creates a real SDK worker and registers all bounded technical workflow envelopes. */
 export async function createHatchetWorker(
   client: HatchetClient<WorkflowPayload>,
@@ -230,6 +242,7 @@ export async function createHatchetWorker(
   veoSchedule: { enqueueScheduled(): Promise<number> },
   // null, solange die API-Adresse fehlt: dann erscheint nichts von selbst.
   duePublications: DuePublicationRunner | null,
+  accountDeletions: AccountDeletionRunner,
 ): Promise<Worker> {
   // handleKill: false -- sonst registriert das SDK eigene SIGTERM/SIGINT-Handler, die nach seinem
   // Stopp process.exit(0) aufrufen und damit index.ts' shutdown() (laufender Outbox-Versand,
@@ -240,6 +253,7 @@ export async function createHatchetWorker(
     createGenerationRecoveryScanWorkflow(client, recovery),
     createVisionProviderComparisonScanWorkflow(client, visionComparisons),
     createVeoSyncScheduleWorkflow(client, veoSchedule),
+    createAccountDeletionWorkflow(client, accountDeletions),
     ...(duePublications ? [createDuePublicationWorkflow(client, duePublications)] : []),
   ])
   return worker

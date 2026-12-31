@@ -7,6 +7,7 @@
 | Feld | Regel |
 |---|---|
 | `deleted_at timestamptz null` | gesetzt durch `delete_account`, nie zurückgesetzt |
+| `deleted_while_minor boolean not null default false` | hält fest, dass die Person beim Löschen minderjährig war; offene Beiträge brauchen dann weiter die Freigabe durch Erwachsene (`is_profile_minor`) |
 | `display_name` | nach dem Löschen „Gelöschtes Konto“ |
 | `avatar_path` | nach dem Löschen `null` |
 
@@ -34,17 +35,17 @@ Nur `service_role`, eine Transaktion, wiederholbar:
 1. Profil sperren; ist `deleted_at` gesetzt, ohne Wirkung enden.
 2. Hindernisse prüfen; gibt es welche, Fehler `account_deletion_blocked`.
 3. Je betroffenem Verein ein `audit_events`-Eintrag `account.deleted`: `entity_id` ist die Kontokennung, `metadata` leer.
-4. Mitgliedschaften aller drei Ebenen löschen (Rechteanpassungen folgen), dazu persönliche Prüfer- und Vertrauenseinträge.
+4. Mitgliedschaften aller drei Ebenen löschen (Rechteanpassungen folgen), dazu persönliche Prüfer- und Vertrauenseinträge, Entwürfe der Textwerkstatt und Gespräche mit dem Assistenten. Zuständigkeiten für Kanäle leeren.
 5. `directory_people.profile_id` leeren. Die Personen bleiben.
 6. Namen und Bild ersetzen, `deleted_at` setzen.
 
 ### Trigger `reject_deleted_account`
 
-Vor Einfügen und Ändern in den drei Mitgliedschaftstabellen und `platform_admins` und vor dem Setzen von `directory_people.profile_id`: Fehler, wenn das Profil `deleted_at` trägt.
+Vor Einfügen und Ändern in den drei Mitgliedschaftstabellen und `platform_admins` und vor dem Setzen von `directory_people.profile_id` und der verantwortlichen Personen in Impressum und Kanälen: Fehler, wenn das Profil `deleted_at` trägt.
 
 ## Zustände der Löschung
 
-`aktiv` → `Daten entfernt` (`deleted_at` gesetzt) → `Zugang entfernt` (GoTrue). Scheitert der letzte Schritt, antwortet die API mit 502. Die Person ist noch angemeldet, und ein neuer Versuch holt nur ihn nach.
+`aktiv` → `Daten entfernt` (`deleted_at` gesetzt) → `Zugang entfernt` (GoTrue). Scheitert der letzte Schritt, antwortet die API mit 502. Die Person ist noch angemeldet, und ein neuer Versuch holt nur ihn nach. Bleibt er aus, erledigt das der Worker alle fünf Minuten (`finish-account-deletions`).
 
 ## Auf dem Gerät (App)
 

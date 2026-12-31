@@ -79,6 +79,13 @@ volle Produktionsfreigabe aus Plan 004 ist damit noch **nicht** erbracht — das
   ausstellen, Secret im Deployment aktualisieren und Worker neu starten. Tokens gehören nie in
   Browser, Outbox, Supabase-Fachdaten oder Logs.
 
+## Kontolöschung abschließen (`finish-account-deletions`)
+
+Alle fünf Minuten entfernt der Worker den Zugang von Konten, deren Angaben schon gelöscht sind, bei
+denen der Auth-Dienst aber ausgefallen war (`public.pending_account_deletions()`). Ein Fehler steht
+als `account deletion: auth user could not be removed` mit der Kontokennung im Log; der nächste Lauf
+versucht es wieder.
+
 ## Recovery-Scan (`generation-recovery-scan`)
 
 Ein einziger, deklarativ per `onCrons: ['*/5 * * * *']` geplanter Workflow

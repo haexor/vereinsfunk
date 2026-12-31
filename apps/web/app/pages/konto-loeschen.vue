@@ -30,7 +30,7 @@ const isDeleted = computed(() => route.query.geloescht === '1' && isSignedIn.val
         <li>Melde dich mit der E-Mail-Adresse deines Kontos an.</li>
         <li>Wähle „Konto löschen“ und bestätige.</li>
       </ol>
-      <p class="mt-4 text-sm text-muted-foreground">Gelöscht werden deine E-Mail-Adresse, dein Anzeigename und alle deine Zugänge. Beim Verein bleiben der Eintrag unter „Mitglieder“ und deine Beiträge, ohne Verbindung zu einem Konto.</p>
+      <p class="mt-4 text-sm text-muted-foreground">Gelöscht werden dein Zugang, dein Anzeigename, deine Entwürfe und deine Gespräche mit dem Assistenten. Beim Verein bleiben deine Beiträge und das, was er unter „Mitglieder“ über dich eingetragen hat.</p>
       <ShadcnButton as-child class="mt-6 min-h-11 w-full"><NuxtLink to="/anmelden?redirect=/konto-loeschen">Anmelden</NuxtLink></ShadcnButton>
     </template>
   </div>
