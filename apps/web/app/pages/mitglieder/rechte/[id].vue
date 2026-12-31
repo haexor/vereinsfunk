@@ -76,7 +76,7 @@ async function change(permissions: Permission[], isOn: boolean) {
     <p v-if="errorMessage" role="alert" class="mb-4 text-sm text-destructive">{{ errorMessage }}</p>
     <template v-if="data">
       <p v-if="data.otherAssignments" class="mb-4 text-sm text-muted-foreground">Diese Person hat in dieser Gruppe mehrere Aufgaben. Ein Recht gilt, sobald eine davon es enthält.</p>
-      <p v-if="data.scope !== 'organization'" class="mb-4 text-sm text-muted-foreground">Hier steht nur diese Zuteilung. Rechte aus Verein oder Abteilung gelten zusätzlich.</p>
+      <p v-if="data.scope !== 'organization'" class="mb-4 text-sm text-muted-foreground">Hier steht nur diese Zuteilung. Rechte aus {{ data.scope === 'team' ? 'Verein oder Abteilung' : 'dem Verein' }} gelten zusätzlich.</p>
       <PermissionSwitches :data="data" :busy="busy" @change="change" />
     </template>
   </div>
