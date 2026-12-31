@@ -16,7 +16,7 @@ Tests stehen vor dem Code, den sie prüfen. Die Reihenfolge folgt der Lieferung 
 - [X] T006 [US4] `signOut` in `apps/web/app/composables/useSession.ts` erweitern: auch Entwürfe und Ansichtseinstellungen löschen, mit und ohne erreichbaren Dienst; Aufrufer `UserMenu.vue` prüfen; Test in `useSession.test.ts`
 - [X] T007 [US4] `apps/web/app/components/AccountDeletionCard.vue` mit Test und Zeile in `DESIGN.md`: sagt, was verschwindet und was beim Verein bleibt (auch bei einem Konto, das mehrere Personen teilen), Hindernisse mit nächstem Schritt, Bestätigung über `confirmAction()`, bei 502 „Erneut versuchen“
 - [X] T008 [US4] Karte in `apps/web/app/pages/profil.vue`; öffentliche Seite `apps/web/app/pages/konto-loeschen.vue` mit Name der App und den Schritten, angemeldet mit derselben Karte (ohne Verein ist das Profil nicht erreichbar); Pfad in `apps/web/app/middleware/auth.global.ts` samt Test freigeben
-- [ ] T009 [US4] Prüfbefehle und quickstart.md Abschnitt 1 in der laufenden App; `/code-review`; PR
+- [X] T009 [US4] Prüfbefehle und quickstart.md Abschnitt 1 in der laufenden App; `/code-review`; PR
 
 ## Phase 2: US1 – Anmelden mit Code (P1, PR 2)
 
