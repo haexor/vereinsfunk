@@ -82,3 +82,9 @@ describe('words for roles and errors', () => {
     expect(accessErrorMessage(undefined, 'Ging nicht.')).toBe('Ging nicht.')
   })
 })
+
+describe('access errors', () => {
+  it('names a person who left', () => {
+    expect(accessErrorMessage('person_left', 'x')).toBe('Diese Person ist ausgetreten.')
+  })
+})

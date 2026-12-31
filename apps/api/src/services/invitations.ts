@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { mapInvitationRow } from '../apiMappers.js'
 import { generateInvitationToken, invitationCallbackUrls, sendInvitationThroughSupabaseAuth } from '../invitations.js'
 
-type InvitationCreationErrorCode = 'already_a_member' | 'invitation_already_open' | 'resend_limit_reached' | 'resend_rate_limited' | 'invite_not_allowed' | 'invalid_request'
+type InvitationCreationErrorCode = 'already_a_member' | 'invitation_already_open' | 'resend_limit_reached' | 'resend_rate_limited' | 'invite_not_allowed' | 'person_left' | 'invalid_request'
 
 // HTTP-Status je Fehlercode an einer Stelle, damit jede Route, die createInvitation aufruft
 // (Einladungen, PlayerBoard-Kader, Agent-Vorschlaege), dieselbe Antwort gibt.
@@ -13,6 +13,7 @@ const INVITATION_CREATION_ERROR_STATUS: Readonly<Record<InvitationCreationErrorC
   resend_limit_reached: 429,
   resend_rate_limited: 429,
   invite_not_allowed: 403,
+  person_left: 409,
   invalid_request: 400,
 }
 
@@ -32,6 +33,7 @@ function mapCreateInvitationError(error: { code?: string | null; message?: strin
   if (message.includes('resend_limit_reached')) throw new InvitationCreationError('resend_limit_reached')
   if (message.includes('resent at most once per hour')) throw new InvitationCreationError('resend_rate_limited')
   if (message.includes('insufficient_permission')) throw new InvitationCreationError('invite_not_allowed')
+  if (message.includes('directory_person_left')) throw new InvitationCreationError('person_left')
   if (message.includes('directory_person_not_in_team')) throw new InvitationCreationError('invalid_request')
   if (error.code === '23514' || error.code === '23503') throw new InvitationCreationError('invalid_request')
   throw error

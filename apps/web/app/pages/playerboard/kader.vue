@@ -271,10 +271,10 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
             </ul>
             <p class="mt-3 text-sm text-muted-foreground">Jemand fehlt? <NuxtLink v-if="newPersonPath" :to="newPersonPath" class="focus-ring rounded-sm font-semibold text-ink underline">Person hinzufügen</NuxtLink></p>
             <div class="mt-3 flex flex-wrap gap-2">
-              <ShadcnButton type="submit" class="min-h-11" :disabled="creating || selected.length === 0">
+              <ShadcnButton type="submit" class="min-h-11" :disabled="creating || directoryFailed || selected.length === 0">
                 <UserPlus :size="15" /> {{ creating ? 'Wird aufgenommen …' : 'In den Kader aufnehmen' }}
               </ShadcnButton>
-              <ShadcnButton type="button" variant="outline" class="min-h-11" @click="closeAdding">Fertig</ShadcnButton>
+              <ShadcnButton type="button" variant="outline" class="min-h-11" :disabled="creating" @click="closeAdding">Fertig</ShadcnButton>
             </div>
           </form>
         </section>
