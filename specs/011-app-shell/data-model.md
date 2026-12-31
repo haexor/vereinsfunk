@@ -1,0 +1,61 @@
+# Data Model: Vereinsfunk als installierbare App
+
+## Datenbank
+
+### `profiles` (erweitert)
+
+| Feld | Regel |
+|---|---|
+| `deleted_at timestamptz null` | gesetzt durch `delete_account`, nie zurückgesetzt |
+| `display_name` | nach dem Löschen „Gelöschtes Konto“ |
+| `avatar_path` | nach dem Löschen `null` |
+
+`profiles_update_self` verlangt zusätzlich `deleted_at is null`.
+
+### `oauth_states` (erweitert)
+
+`started_in_app boolean not null default false`
+
+### `public.account_deletion_blockers(target uuid) returns jsonb`
+
+Nur `service_role`. Liste aus `{ reason, organizationId, organizationName }`:
+
+| `reason` | Wann | Nächster Schritt |
+|---|---|---|
+| `last_owner` | einzige unbefristete Inhaberschaft eines Vereins | Verwaltung übergeben |
+| `responsible_person` | in `organization_profiles.responsible_person_profile_id` | andere Person eintragen |
+| `editorial_responsible` | in einem nicht archivierten Kanal | andere Person eintragen |
+| `platform_admin` | Zeile in `platform_admins` (ohne Verein) | Betreiberrolle abgeben |
+
+### `public.delete_account(target uuid, correlation uuid) returns void`
+
+Nur `service_role`, eine Transaktion, wiederholbar:
+
+1. Profil sperren; ist `deleted_at` gesetzt, ohne Wirkung enden.
+2. Hindernisse prüfen; gibt es welche, Fehler `account_deletion_blocked`.
+3. Je betroffenem Verein ein `audit_events`-Eintrag `account.deleted`: `entity_id` ist die Kontokennung, `metadata` leer.
+4. Mitgliedschaften aller drei Ebenen löschen (Rechteanpassungen folgen), dazu persönliche Prüfer- und Vertrauenseinträge.
+5. `directory_people.profile_id` leeren. Die Personen bleiben.
+6. Namen und Bild ersetzen, `deleted_at` setzen.
+
+### Trigger `reject_deleted_account`
+
+Vor Einfügen und Ändern in den drei Mitgliedschaftstabellen und vor dem Setzen von `directory_people.profile_id`: Fehler, wenn das Profil `deleted_at` trägt.
+
+## Zustände der Löschung
+
+`aktiv` → `Daten entfernt` (`deleted_at` gesetzt) → `Zugang entfernt` (GoTrue). Scheitert der letzte Schritt, antwortet die API mit 502. Die Person ist noch angemeldet, und ein neuer Versuch holt nur ihn nach.
+
+## Auf dem Gerät (App)
+
+Schlüsselspeicher: Dienst `de.playerboard.vereinsfunk`, Eintrag `refresh-token`.
+
+`device.db` (SQLite, unverschlüsselt), Schemastand in `PRAGMA user_version`, Migrationen nur vorwärts:
+
+| Tabelle | Felder | Inhalt |
+|---|---|---|
+| `device_values` | `key text primary key`, `value text not null` | `vf-scope-cookie`, `vf-brand`, Logo-Pfad, Entwürfe, Ansichtseinstellungen; **nie** Token |
+
+Paket 3 ergänzt die Tabellen für Trainings, Paket 4 die Warteschlange für Änderungen.
+
+Abmelden und Kontolöschung leeren alle Tabellen (mit `secure_delete`), das Token und den Zwischenspeicher der Logos. Beim Lesen prüft Zod jeden Wert. Ungültiges gilt als nicht vorhanden.
