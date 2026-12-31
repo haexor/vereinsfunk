@@ -62,15 +62,7 @@ language sql volatile security definer set search_path = public, pg_temp as $$
       union
       select 'editorial_responsible', connection.organization_id
         from public.social_connections connection
-       where connection.archived_at is null and (
-         connection.editorial_responsible_profile_id = target
-         -- Ohne zustaendige Person kaemen geplante Beitraege nicht heraus (channel_accepts_post).
-         or (connection.responsible_profile_id = target and exists (
-           select 1 from public.policy_settings policy
-            where policy.organization_id = connection.organization_id and policy.scope = 'organization'
-              and policy.require_channel_responsible
-         ))
-       )
+       where connection.editorial_responsible_profile_id = target and connection.archived_at is null
       union
       select 'platform_admin', null::uuid
         from public.platform_admins admin
@@ -119,7 +111,14 @@ begin
   delete from public.text_workshop_drafts where created_by = target;
   delete from public.agent_conversations where created_by = target;
   -- Vorschlaege, aus denen kein Beitrag wurde. Beitraege gehoeren dem Verein, auch angefangene.
+  -- Erst die Vorschlaege sperren, in derselben Reihenfolge wie der Worker beim Abschliessen.
+  perform 1 from public.generation_candidates candidate
+    where candidate.composition_session_id in (
+      select session.id from public.composition_sessions session where session.created_by = target and session.post_id is null)
+    order by candidate.id for update;
   delete from public.composition_sessions where created_by = target and post_id is null;
+  -- Kein Hindernis: Die Oberflaeche kennt dieses Feld nicht, niemand koennte es uebergeben. Verlangt der
+  -- Verein eine zustaendige Person, nimmt der Kanal bis zu einem neuen Eintrag keine Beitraege an.
   update public.social_connections set responsible_profile_id = null where responsible_profile_id = target;
   -- Nur noch an archivierten Kanaelen, sonst waere es ein Hindernis.
   update public.social_connections set editorial_responsible_profile_id = null where editorial_responsible_profile_id = target;
@@ -175,6 +174,9 @@ create trigger directory_people_reject_deleted_account
 -- Ein zweites Geraet speichert vielleicht gerade noch.
 create trigger text_workshop_drafts_reject_deleted_account
   before insert or update of created_by on public.text_workshop_drafts
+  for each row execute function public.reject_deleted_account('created_by');
+create trigger composition_sessions_reject_deleted_account
+  before insert or update of created_by on public.composition_sessions
   for each row execute function public.reject_deleted_account('created_by');
 create trigger agent_conversations_reject_deleted_account
   before insert or update of created_by on public.agent_conversations

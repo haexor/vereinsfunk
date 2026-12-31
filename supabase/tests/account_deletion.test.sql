@@ -86,9 +86,7 @@ select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), '', 'an archi
 insert into public.social_connections (id, organization_id, platform, external_account_id, display_name, owner_scope, responsible_profile_id) values
   ('a8000000-5000-4000-8000-000000000002', 'a8000000-1000-4000-8000-000000000001', 'facebook', 'fb-deletion', 'Facebook', 'organization', 'a8000000-0000-4000-8000-000000000003');
 update public.policy_settings set require_channel_responsible = true where organization_id = 'a8000000-1000-4000-8000-000000000001' and scope = 'organization';
-select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), 'editorial_responsible:PGTAP Loeschen', 'a channel that needs a responsible person is handed over first');
-update public.policy_settings set require_channel_responsible = false where organization_id = 'a8000000-1000-4000-8000-000000000001' and scope = 'organization';
-select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), '', 'a club without that rule does not hold anyone back');
+select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), '', 'a duty nobody can hand over in the app does not hold anyone back');
 update public.directory_people set is_minor = true where id = 'a8000000-2000-4000-8000-000000000001';
 
 -- Loeschen
@@ -139,6 +137,8 @@ select throws_ok($$update public.social_connections set responsible_profile_id =
 select throws_ok($$update public.social_connections set editorial_responsible_profile_id = 'a8000000-0000-4000-8000-000000000003' where id = 'a8000000-5000-4000-8000-000000000002'$$, 'P0001', 'account_deleted', 'negative: nor for its content');
 select throws_ok($$insert into public.text_workshop_drafts (id, organization_id, department_id, payload, created_by) values
   ('a8000000-6000-4000-8000-000000000003', 'a8000000-1000-4000-8000-000000000001', 'a8000000-1100-4000-8000-000000000001', '{}', 'a8000000-0000-4000-8000-000000000003')$$, 'P0001', 'account_deleted', 'negative: a late draft is refused');
+select throws_ok($$insert into public.composition_sessions (organization_id, department_id, communication_goal, source_material, requested_formats, style_profile_snapshot, effective_config_snapshot, target_platforms, max_characters, source_revision, input_hash, created_by) values
+  ('a8000000-1000-4000-8000-000000000001', 'a8000000-1100-4000-8000-000000000001', 'inform', '{"facts":{"title":"Training"},"observations":[],"quotes":[],"forbiddenTopics":[]}', '["text_post"]', '{}', '{}', '{instagram}', 2200, 1, repeat('c', 64), 'a8000000-0000-4000-8000-000000000003')$$, 'P0001', 'account_deleted', 'negative: so is a late text request');
 select throws_ok($$insert into public.agent_conversations (organization_id, created_by) values
   ('a8000000-1000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000003')$$, 'P0001', 'account_deleted', 'negative: so is a late conversation');
 
