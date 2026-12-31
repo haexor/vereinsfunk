@@ -1,6 +1,7 @@
 import type { CardContent, CardType } from '@vereinsfunk/contracts'
+import { cardEffects } from './designs/effects.js'
 import { cardDesign } from './designs/index.js'
-import { CARD_HEIGHT, CARD_WIDTH, crestLayer, detailBlock, OUTLINE, photoLayer, ratingBlock, type CardPhoto } from './layout.js'
+import { CARD_HEIGHT, CARD_WIDTH, crestLayer, detailBlock, nameBlock, occasionBlock, OUTLINE, PANEL_Y, photoLayer, ratingBlock, type CardPhoto } from './layout.js'
 import { cardTier } from './rating.js'
 import { color, embedded, readableOn, text } from './svg.js'
 
@@ -30,18 +31,22 @@ export function renderCard(input: RenderCardInput): string {
   const ink = ownInk ?? readableOn(design.panel)
   const topInk = ownInk ?? readableOn(design.top)
   // Verlaeufe und Beschnitt brauchen je Aussehen eigene IDs, weil mehrere Karten auf einer Seite stehen.
-  const id = `card-${design.key}-${design.top.slice(1)}-${design.panel.slice(1)}`
+  const id = `card-${design.key}-${design.top.slice(1)}-${design.highlight.slice(1)}`
+
+  const effects = custom ? null : cardEffects(design.key, id, design.effects, design.shine, OUTLINE)
+  // Hinter Gesamtwert und Position laufen Motiv und Glitzer aus.
+  const calm = content.rating ? ` mask="url(#${id}-calm)"` : ''
 
   const background = custom
     ? `<image href="${custom}" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" preserveAspectRatio="xMidYMid slice"/>`
-    : `<rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#${id}-bg)"/>${design.motif(design.key === 'gold' || design.key === 'silver' || design.key === 'bronze' ? '#ffffff' : club.accent)}`
+    : `<rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#${id}-bg)"/><g${calm}>${design.motif(design.shine)}${effects!.behind}</g>`
   const panel = custom
     ? ''
-    : `<rect y="640" width="${CARD_WIDTH}" height="300" fill="url(#${id}-fade)"/><rect y="940" width="${CARD_WIDTH}" height="460" fill="${design.panel}"/>`
-      + `<rect y="936" width="${CARD_WIDTH}" height="8" fill="${design.highlight}"/>`
+    : `<rect y="${PANEL_Y - 260}" width="${CARD_WIDTH}" height="260" fill="url(#${id}-fade)"/><rect y="${PANEL_Y}" width="${CARD_WIDTH}" height="${CARD_HEIGHT - PANEL_Y}" fill="${design.panel}"/>`
+      + `<rect y="${PANEL_Y - 4}" width="${CARD_WIDTH}" height="8" fill="${design.highlight}"/>${effects!.front}${effects!.edge}`
   const ribbon = design.label
-    ? `<rect x="190" y="905" width="620" height="70" rx="35" fill="${design.highlight}"/>`
-      + text(design.label, { x: 500, y: 954, size: 40, fill: readableOn(design.highlight), spacing: 3, maxWidth: 560 })
+    ? `<rect x="190" y="${PANEL_Y - 35}" width="620" height="70" rx="35" fill="${design.highlight}"/>`
+      + text(design.label, { x: 500, y: PANEL_Y + 14, size: 40, fill: readableOn(design.highlight), spacing: 3, maxWidth: 560 })
     : ''
   const font = input.fontHref
     ? `@font-face{font-family:'VfCard';src:url(${embedded(input.fontHref)}) format('woff2');font-weight:300 800}`
@@ -50,13 +55,16 @@ export function renderCard(input: RenderCardInput): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}" data-design="${design.key}" font-family="VfCard, 'Space Grotesk', sans-serif" role="img">`
     + `<defs><style>${font}</style><clipPath id="${id}-clip"><path d="${OUTLINE}"/></clipPath>`
     + `<linearGradient id="${id}-bg" x1="0" y1="0" x2="0.4" y2="1"><stop stop-color="${design.top}"/><stop offset="0.75" stop-color="${design.bottom}"/></linearGradient>`
-    + `<linearGradient id="${id}-fade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${design.panel}" stop-opacity="0"/><stop offset="1" stop-color="${design.panel}"/></linearGradient></defs>`
+    + `<linearGradient id="${id}-fade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${design.panel}" stop-opacity="0"/><stop offset="1" stop-color="${design.panel}"/></linearGradient>`
+    + `<radialGradient id="${id}-spot"><stop stop-opacity="0.85"/><stop offset="0.4" stop-opacity="0.7"/><stop offset="1" stop-opacity="0"/></radialGradient>`
+    + `<mask id="${id}-calm" maskUnits="userSpaceOnUse" x="0" y="0" width="${CARD_WIDTH}" height="${CARD_HEIGHT}"><rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="#ffffff"/><circle cx="160" cy="190" r="340" fill="url(#${id}-spot)"/></mask>`
+    + `${effects?.defs ?? ''}</defs>`
     + `<g clip-path="url(#${id}-clip)">${background}${photoLayer(input.photo, topInk)}${panel}</g>`
     + ratingBlock(content, topInk)
     + crestLayer(input.crestHref)
     + ribbon
-    + text(content.name, { x: 500, y: design.label ? 1055 : 1035, size: 80, fill: ink, weight: 800, maxWidth: 880 })
+    + nameBlock(content.name, ink)
     + detailBlock(content, ink)
-    + (content.occasionLine ? text(content.occasionLine, { x: 500, y: 1360, size: 40, fill: ink, weight: 500, maxWidth: 820 }) : '')
+    + occasionBlock(content.occasionLine, ink)
     + `</svg>`
 }
