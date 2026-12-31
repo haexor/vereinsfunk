@@ -33,16 +33,16 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 - [X] T014 [US1] `supabase/migrations/<Nummer danach>_card_creator.sql`: Tabellen und Trigger nach data-model.md, Buckets `card-photos`, `card-frames` privat, `authz.role_permissions` um `card.view`, `card.manage`, Modul in Tarife
 - [X] T015 [US1] `card_creator` in `packages/domain/src/modules.ts`, `packages/contracts/src/modules.ts`, Rechte in `packages/authorization/src/index.ts`
 - [X] T016 [US1] `hasLeft` aus `apps/api/src/routes/playerboard/players.ts` nach `apps/api/src/services/personGroups.ts` neben `isInTeam` verschieben
-- [ ] T017 [US1] Routentests `apps/api/src/cards.routes.test.ts` nach contracts/api.md: Rechte, 404 ohne `card.view`, `409 draft_conflict`, `409 consent_missing`, `409 person_not_in_team`, `409 person_left`
-- [ ] T018 [US1] `apps/api/src/services/cardPhotos.ts`: `cardPhotoConsent` über `evaluateConsent`, `purgeCardPhotos`; Aufrufe in `routes/consent.ts`, `consentPublic.ts`, `dataSubjects.ts`
-- [ ] T019 [US1] `apps/api/src/routes/cards/cards.ts` und `photos.ts`; Audit `card.version_saved`, `card.version_deleted`, `card_photo.uploaded`
+- [X] T017 [US1] Routentests `apps/api/src/cards.routes.test.ts` nach contracts/api.md: Rechte, 404 ohne `card.view`, `409 draft_conflict`, `409 consent_missing`, `409 person_not_in_team`, `409 person_left`
+- [X] T018 [US1] `apps/api/src/services/cardPhotos.ts`: `cardPhotoConsent` über `evaluateConsent`, `purgeCardPhotos`; Aufrufe in `routes/consent.ts`, `consentPublic.ts`, `dataSubjects.ts`
+- [X] T019 [US1] `apps/api/src/routes/cards/cards.ts` und `photos.ts`; Audit `card.version_saved`, `card.version_deleted`, `card_photo.uploaded`
 - [ ] T020 [US1] `apps/web`: `onnxruntime-web` und `utils/cutout.ts`; Modell mit fester Revision und SHA-256 im `apps/web/Dockerfile`
 - [ ] T021 [US1] `apps/web/app/components/PlayerCard.vue` (Wappen als SVG ohne `width`/`height` vor dem Zeichnen eine Größe geben) und `CardPhotoEditor.vue` mit Zeilen in `DESIGN.md`
 - [ ] T022 [US1] `apps/web/app/pages/card-creator/index.vue` und `[personId].vue`; Eintrag in `modules/registry.ts` und `modules/areas.ts`; PNG und MP4 aus `packages/card-renderer`
 
 ## Phase 4: US2 – Karten ansehen (P2)
 
-- [ ] T023 [US2] Routentest: nur `card.view` sieht je Person die neueste Version, keine Entwürfe
+- [X] T023 [US2] Routentest: nur `card.view` sieht je Person die neueste Version, keine Entwürfe
 - [ ] T024 [US2] Lesende Ansicht in `pages/card-creator/index.vue` mit PNG-Download
 
 ## Phase 5: US3 – Anlass- und Rollenkarten (P3)
