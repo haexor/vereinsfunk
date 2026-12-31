@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CreateDirectoryPersonRequestSchema, CreateIntegrationSourceRequestSchema, DirectoryPersonSchema, UpdateDirectoryPersonRequestSchema } from './index.js'
+import { CreateDirectoryPersonRequestSchema, CreateIntegrationSourceRequestSchema, CreatePersonAssignmentRequestSchema, DirectoryPersonSchema, UpdateDirectoryPersonRequestSchema } from './index.js'
 import { team } from './testFixtures.js'
 
 describe('integration and directory contracts (Paket 014)', () => {
@@ -85,3 +85,20 @@ describe('integration and directory contracts (Paket 014)', () => {
   })
 })
 
+
+// specs/010: Gruppen haengen an Zuordnungen, nicht mehr an der Person.
+describe('person assignments', () => {
+  const departmentId = '17000000-1100-4000-8000-000000000001'
+
+  it('accepts a department with or without a team and nothing else', () => {
+    expect(CreatePersonAssignmentRequestSchema.safeParse({ departmentId, teamId: null }).success).toBe(true)
+    expect(CreatePersonAssignmentRequestSchema.safeParse({ departmentId: null, teamId: null }).success).toBe(false)
+    expect(CreatePersonAssignmentRequestSchema.safeParse({ departmentId, teamId: null, personId: departmentId }).success).toBe(false)
+  })
+
+  it('rejects a group in the person update and takes allowDuplicate only when creating', () => {
+    expect(UpdateDirectoryPersonRequestSchema.safeParse({ departmentId }).success).toBe(false)
+    expect(UpdateDirectoryPersonRequestSchema.safeParse({ allowDuplicate: true }).success).toBe(false)
+    expect(CreateDirectoryPersonRequestSchema.safeParse({ firstName: 'Mia', lastName: 'Muster', allowDuplicate: true }).success).toBe(true)
+  })
+})
