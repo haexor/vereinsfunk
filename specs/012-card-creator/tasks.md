@@ -19,6 +19,9 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 - [X] T008 [P] Test `packages/card-renderer/src/renderCard.test.ts`: XML-Escaping, lange Namen werden gestaucht, kein externer Verweis im SVG, Platzhalter ohne Foto
 - [X] T009 `packages/card-renderer/src/renderCard.ts` und `layout.ts`: SVG 1000 × 1400 mit Zonen nach Skill; Eingabe Inhalt, Farben, Wappen, Foto, Schrift als Data-URL
 - [X] T010 [US3] `packages/card-renderer/src/designs/`: Bronze, Silber, Gold, `new_signing`, `man_of_match`, `top_scorer`, `jubilee`, `season_end`, `coach`, `staff`; Probeblatt ueber `src/samples.test.ts`
+- [ ] T010a `packages/card-renderer`: SVG durch den Shader aus `prototype/` ersetzen (zehn Effekte, Textebene, PNG), Texte und lange Namen wie bisher getestet; Prototyp löschen
+- [ ] T010b `packages/card-renderer/src/video.ts`: MP4 in Endlosschleife mit `mediabunny`; Hinweis, wenn der Browser das nicht kann
+- [ ] T010c Auf Handy, Safari und Firefox prüfen: Bildrate, PNG, MP4
 - [ ] T011 Probeblatt als PNG prüfen und dem Betreiber zeigen, bevor Phase 3 beginnt
 
 ## Phase 3: US1 – Spielerkarte erstellen (P1, MVP)

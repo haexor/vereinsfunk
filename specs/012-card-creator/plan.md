@@ -4,12 +4,12 @@
 
 ## Summary
 
-Neues Modul `card_creator` im bestehenden Modulrahmen mit den Rechten `card.view` und `card.manage`. Ein framework-freies Paket `packages/card-renderer` erzeugt aus den Kartendaten ein SVG, das die Web-App anzeigt und im Browser zum PNG macht. Fotos werden im Browser freigestellt, verkleinert und über die API privat gespeichert. Alle Zugriffe laufen über die API.
+Neues Modul `card_creator` im bestehenden Modulrahmen mit den Rechten `card.view` und `card.manage`. Das framework-freie Paket `packages/card-renderer` zeichnet die Karten mit WebGL2; Vorschau, PNG und MP4 entstehen im Browser aus demselben Shader ([research.md](research.md)). Fotos werden im Browser freigestellt, verkleinert und über die API privat gespeichert. Alle Zugriffe laufen über die API.
 
 ## Technical Context
 
 - **Sprache**: TypeScript (strict), SQL (Postgres/Supabase)
-- **Neue Abhängigkeit**: `onnxruntime-web` (MIT) in `apps/web`; Modell MODNet (Apache-2.0), siehe [research.md](research.md)
+- **Neue Abhängigkeiten**: `mediabunny` (MPL-2.0) für das MP4; `onnxruntime-web` (MIT) in `apps/web`; Modell MODNet (Apache-2.0), siehe [research.md](research.md)
 - **Speicher**: drei neue Tabellen plus Fototabelle, private Buckets `card-photos` und `card-frames`
 - **Tests**: Vitest, pgTAP
 - **Projektart**: Monorepo (`apps/api`, `apps/web`, `packages/*`)
@@ -75,7 +75,7 @@ Geprüft gegen `.spaex/constitution.md` (`.specify/memory/constitution.md` ist e
 
 | Baustein | Warum nicht erweiterbar | Zeile in `DESIGN.md` |
 |---|---|---|
-| `PlayerCard.vue` | zeigt das Karten-SVG; nichts Vergleichbares | Eine Karte; Vorschau und Übersicht, füllt die Breite |
+| `PlayerCard.vue` | zeigt die gezeichnete Karte; nichts Vergleichbares | Eine Karte; Vorschau und Übersicht, füllt die Breite |
 | `CardPhotoEditor.vue` | `PhotoWorkshopCropPanel` schneidet Bilder zu, hier wird ein Motiv in einem festen Rahmen platziert und freigestellt | Foto auf der Karte: wählen, freistellen, verschieben, zoomen; auch per Tastatur |
 
 Rückmeldungen folgen Abschnitt 6 von `DESIGN.md`. Speicherstand des Entwurfs als Satz mit `role="status"`.

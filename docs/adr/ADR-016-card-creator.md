@@ -21,3 +21,7 @@ Zeichnung nutzen, und Fotos von Kindern duerfen keinen fremden Dienst erreichen.
 - Die Regel "Spieler sehen nur die neueste Version" steht nur in der API.
 
 Einzelheiten: `specs/012-card-creator/research.md`.
+
+## Nachtrag: WebGL statt SVG
+
+Die Karten werden im Browser mit WebGL2 gezeichnet, nicht als SVG. Licht, Glitzer und Feuer müssen auf Bewegung reagieren, das kann SVG nicht. PNG und MP4 entstehen aus demselben Shader auf dem Gerät. Der bestehende SVG-Renderer wird beim Einbau ersetzt.
