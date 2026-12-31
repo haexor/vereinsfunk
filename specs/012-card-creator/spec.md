@@ -120,6 +120,8 @@ Ein Berechtigter lädt den JSON-Export des Studios hoch, ordnet die Spieler Pers
 - **FR-008**: Entwürfe MÜSSEN automatisch gespeichert werden.
 - **FR-009**: Versionen MÜSSEN unveränderlich sein. Berechtigte DÜRFEN eine Version nach Bestätigung löschen.
 - **FR-010**: Vorschau und heruntergeladenes Bild MÜSSEN übereinstimmen. Das Bild MUSS für einen Ausdruck von 10 cm Breite mit 300 dpi reichen und transparente Ecken haben.
+- **FR-010a**: Jedes mitgelieferte Design MUSS einen eigenen bewegten Effekt haben, der auf Maus und Neigung reagiert. Wer im System reduzierte Bewegung eingestellt hat, sieht ein Standbild.
+- **FR-010b**: Jede Karte MUSS sich zusätzlich als kurzes Video in Endlosschleife (MP4, 5 Sekunden, 1080 × 1440) laden lassen. Es wird auf dem Gerät erstellt.
 
 **Fotos und Datenschutz**
 
@@ -161,5 +163,6 @@ Ein Berechtigter lädt den JSON-Export des Studios hoch, ordnet die Spieler Pers
 - Personen, Mannschaften, Marke, Einwilligungen und Medienablage kommen aus Vereinsfunk; der Import legt keine Personen an.
 - Der Import liest die Felder, die der JSON-Export des Studios heute schreibt.
 - Ein Entwicklungs-Skill beschreibt vor den ersten Designs Maße, Zonen, Farbregeln und die Prüfung am fertigen Bild; er ist Teil der Umsetzung, nicht des Produkts.
-- Nicht enthalten: Animationen, Videos, Mannschaftsposter, Druck-PDF, öffentliche Links, Ablegen der Karte als Social-Media-Beitrag, ein Positionseditor für Rahmen.
+- Kann der Browser kein Video erstellen, bleibt das Bild als Download.
+- Nicht enthalten: GIF, Präsentationsvideos wie im Studio (Vereinswechsel, Upgrade), Mannschaftsposter, Druck-PDF, öffentliche Links, Ablegen der Karte als Social-Media-Beitrag, ein Positionseditor für Rahmen.
 - Die Oberfläche ist deutsch.

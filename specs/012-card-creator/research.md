@@ -2,10 +2,16 @@
 
 ## Zeichnen der Karte
 
-- **Entscheidung**: reine Funktion, die ein SVG als Text liefert; PNG im Browser über Canvas.
-- **Gründe**: eine Quelle für Vorschau und Download; später in Remotion nutzbar.
-- **Folge**: Schrift, Foto, Wappen und Rahmen müssen vor dem Umwandeln als Data-URL im SVG stehen, sonst fehlen sie im PNG. Texte aus Eingaben werden XML-escaped; hochgeladene SVG werden nicht angenommen.
-- **Verworfen**: Rendern im Worker (Wartezeit je Vorschau); Canvas-Code des Studios (feste FC-27-Positionen).
+- **Entscheidung**: WebGL2 im Browser, ein Fragment-Shader mit einem Effekt je Design; Text, Wappen und Foto als Texturen. Bild und Video entstehen aus demselben Shader. Vorlage: [prototype/](prototype/).
+- **Gründe**: Der Betreiber hat das SVG mit gemaltem Glitzer abgelehnt. Glitzer, Feuer und Kristall brauchen Licht, das je Bildpunkt auf Bewegung reagiert.
+- **Folge**: Der SVG-Renderer entfällt, sobald der Shader eingebaut ist. Voll bewegt ist nur die berührte Karte, die übrigen werden reihum gezeichnet; die Seite läuft so auf einer Intel UHD mit 60 Bildern je Sekunde. Auf Handys noch nicht gemessen. Ohne WebGL2 zeigt die App einen Hinweis.
+- **Verworfen**: three.js (schon in `apps/web`, bringt diese Materialien aber nicht mit); fertig gemalte Rahmen des Studios (Grafiken von EA).
+
+## Video
+
+- **Entscheidung**: WebCodecs mit `mediabunny` (MPL-2.0), H.264, Bild für Bild berechnet; die letzten 18 Bilder blenden in den Anfang über.
+- **Gründe**: flüssig auch auf langsamen Geräten; das Foto bleibt auf dem Gerät. Gemessen: 5 Sekunden in 1080 × 1440 entstehen in gut 4 Sekunden und sind 5,5 MB groß.
+- **Verworfen**: GIF (11 MB bei halber Auflösung und halber Bildrate); `MediaRecorder` (nimmt in Echtzeit auf und ruckelt mit dem Gerät).
 
 ## Freistellen
 

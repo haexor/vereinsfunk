@@ -1,0 +1,69 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Card Creator – Effekte</title>
+<style>@font-face{font-family:Card;src:url(space-grotesk.woff2);font-weight:300 700}
+body{margin:0;background:radial-gradient(circle at 50% 20%,#20252d,#08090c 70%);color:#eee;font:15px system-ui;min-height:100vh}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:18px 18px 0}nav a{color:#ddd;text-decoration:none;border:1px solid #fff3;border-radius:99px;padding:9px 16px}nav a.on{background:#fff;color:#111}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px 24px;max-width:1240px;margin:auto;padding:24px}
+figure{margin:0;text-align:center;perspective:1100px}canvas{width:100%;max-width:420px;display:block;margin:auto;will-change:transform;touch-action:pan-y}figcaption{opacity:.75;padding:2px 0 10px}button{font:inherit;color:#fff;background:#ffffff18;border:1px solid #fff3;border-radius:99px;padding:10px 18px;margin-bottom:22px;cursor:pointer}</style>
+<nav></nav><main></main><script type="module">
+const q=new URLSearchParams(location.search),still=q.has('t')
+const W=still?620:496,H=Math.round(W*1.64/1.24)
+const clubs=[['Grün / Limette','#0f4a30','#caff4a'],['Blau / Hellblau','#0b3d91','#58c8ff'],['Rot / Weiß','#8f1020','#ffffff'],['Blau / Gelb','#0b3d91','#ffd400'],['Schwarz / Rot','#1a1a1e','#ff2a2a']]
+const club=clubs[+(q.get('c')??0)]
+const cards=[
+ {s:0,n:'Bronze · glühendes Metall',r:62},{s:1,n:'Silber · Eis und Licht',r:71},{s:2,n:'Gold · flüssiges Gold',r:84},
+ {s:4,n:'Torschützenkönig · Feuer',r:88,l:'TORSCHÜTZENKÖNIG',o:'27 Tore',a:'#5a0c08',b:'#ff7a1a'},
+ {s:3,n:'Spieler des Spiels · Kristall',r:86,l:'SPIELER DES SPIELS',o:'3:1 gegen SV Nordstadt'},
+ {s:5,n:'Neuzugang · Gewitter',r:79,l:'NEUZUGANG',o:'Saison 2026/27'},
+ {s:6,n:'Jubiläum · Feuerwerk',r:82,l:'JUBILÄUM',o:'100 Spiele'},{s:7,n:'Saisonabschluss · Konfetti',r:80,l:'SAISONABSCHLUSS',o:'Saison 2026/27'},
+ {s:8,n:'Trainerteam · Hologramm',l:'TRAINERTEAM',f:'Cheftrainer'},{s:9,n:'Betreuerteam · Polarlicht',l:'BETREUERTEAM',f:'Betreuerin'}]
+for(const k of cards)if(k.l&&!k.a)[,k.a,k.b]=club
+const gl=Object.assign(document.createElement('canvas'),{width:W,height:H}).getContext('webgl2',{premultipliedAlpha:true,preserveDrawingBuffer:true})
+if(!gl)document.body.textContent='Dieser Browser kann kein WebGL2.'
+await document.fonts.load('700 40px Card')
+const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,`#version 300 es
+out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`))
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,await(await fetch('card.frag')).text()));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));gl.useProgram(pr)
+const U=n=>gl.getUniformLocation(pr,n),rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)
+const tex=c=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+const sheet=()=>{const c=Object.assign(document.createElement('canvas'),{width:1000,height:1400});return[c,c.getContext('2d')]}
+function person(a,b){const[c,g]=sheet();const lin=(x0,x1,...s)=>{const l=g.createLinearGradient(x0,0,x1,0);s.forEach((k,i)=>l.addColorStop(i/(s.length-1),k));return l}
+ g.fillStyle=lin(180,820,'#0a0a0c',a,a,'#0a0a0c');g.beginPath();g.moveTo(150,960);g.bezierCurveTo(165,760,240,715,400,672);g.lineTo(600,672);g.bezierCurveTo(760,715,835,760,850,960);g.fill()
+ g.fillStyle=b;g.beginPath();g.moveTo(388,676);g.quadraticCurveTo(500,790,612,676);g.lineTo(588,664);g.quadraticCurveTo(500,752,412,664);g.fill()
+ g.fillStyle=lin(400,600,'#3b2a22','#9a705a','#8a6350','#33241d');g.beginPath();g.moveTo(420,560);g.lineTo(412,668);g.quadraticCurveTo(500,752,588,668);g.lineTo(580,560);g.fill()
+ g.fillStyle=lin(350,650,'#4a342a','#b98a70','#a87a62','#3e2b22');g.beginPath();g.ellipse(500,440,132,176,0,0,7);g.fill()
+ g.fillStyle='#1c1410';g.beginPath();g.moveTo(362,440);g.bezierCurveTo(330,220,440,205,510,212);g.bezierCurveTo(650,210,665,320,638,440);g.bezierCurveTo(628,350,590,330,520,332);g.bezierCurveTo(440,330,380,345,362,440);g.fill();return tex(c)}
+function words(k){const[c,g]=sheet();const f=(s,w=700)=>g.font=`${w} ${s}px Card`;g.textAlign='center';g.shadowColor='#000d';g.shadowBlur=22
+ const m=g.createLinearGradient(0,60,0,300);m.addColorStop(0,'#fff');m.addColorStop(.5,k.b??['#ffc79a','#dbe8f5','#ffd978'][k.s]);m.addColorStop(.56,'#fff');m.addColorStop(1,k.b??['#d98a50','#9fb2c6','#e8a93a'][k.s])
+ if(k.r){g.fillStyle=m;f(190);g.fillText(k.r,175,228);f(68);g.fillText('ST',175,306)}g.fillStyle='#fff';f(82);g.fillText('Kim Beispiel',500,1050)
+ ;if(k.f){f(62,500);g.fillText(k.f,500,1160);f(46,500);g.fillStyle='#ffffffc0';g.fillText('seit 2019',500,1250)}else [[84,'TEM'],[81,'SCH'],[68,'PAS'],[79,'DRI'],[41,'VER'],[72,'KÖR']].forEach(([v,l],i)=>{const x=190+i%3*310,y=(k.o?1155:1180)+(i>2?98:0);f(76);g.textAlign='right';g.fillStyle='#fff';g.fillText(v,x,y);f(44,500);g.textAlign='left';g.fillStyle='#ffffffc0';g.fillText(l,x+16,y)})
+ g.textAlign='center';if(k.o){f(48,600);g.fillStyle='#fff';g.fillText(k.o,520,1345)}
+ if(k.l){g.shadowBlur=0;g.fillStyle=k.b;g.beginPath();g.roundRect(200,893,600,74,37);g.fill();f(40);g.fillStyle='#0a0c10';g.letterSpacing='3px';g.fillText(k.l,500,944);g.letterSpacing='0px'}
+ g.save();g.translate(790,110);g.scale(1.5,1.5);g.fillStyle=club[1];g.strokeStyle='#fff';g.lineWidth=6;g.stroke(new Path2D('M10 8H90V50Q90 82 50 96Q10 82 10 50Z'));g.fill(new Path2D('M10 8H90V50Q90 82 50 96Q10 82 10 50Z'));g.fillStyle=club[2];g.fill(new Path2D('M50 24 57 43H77L61 55 67 75 50 63 33 75 39 55 23 43H43Z'));g.restore();return tex(c)}
+const main=document.querySelector('main');let busy=false;clubs.forEach(([n],i)=>document.querySelector('nav').append(Object.assign(document.createElement('a'),{href:'?c='+i+(still?'&t='+q.get('t'):''),textContent:n,className:clubs[i]===club?'on':''})))
+for(const k of cards){const f=document.createElement('figure');k.c=Object.assign(document.createElement('canvas'),{width:W,height:H});f.append(k.c,Object.assign(document.createElement('figcaption'),{textContent:k.n}));main.append(f);k.g=k.c.getContext('2d');const b=Object.assign(document.createElement('button'),{textContent:'Als Video laden'});b.onclick=()=>save(k,b);f.append(b)
+ k.p=person(k.s==4?club[1]:k.a??club[1],k.b??club[2]);k.w=words(k);k.x=k.y=0;k.tx=k.ty=0;k.over=false
+ k.c.onpointermove=e=>{const r=k.c.getBoundingClientRect();k.tx=((e.clientX-r.left)/r.width-.5)*2;k.ty=((e.clientY-r.top)/r.height-.5)*2;k.over=true};k.c.onpointerleave=()=>k.over=false
+ k.seen=true;new IntersectionObserver(([e])=>k.seen=e.isIntersecting).observe(f)}
+// Bild fuer Bild statt in Echtzeit, damit das Video auch auf langsamen Geraeten fluessig ist.
+async function video(k,progress=()=>{}){
+ const{Output,Mp4OutputFormat,BufferTarget,CanvasSource,QUALITY_VERY_HIGH}=await import('./mediabunny.mjs')
+ const w=1080,h=1440,fps=30,N=fps*5,fade=18,c=Object.assign(document.createElement('canvas'),{width:w,height:h}),g=c.getContext('2d')
+ const out=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()}),src=new CanvasSource(c,{codec:'avc',bitrate:QUALITY_VERY_HIGH});out.addVideoTrack(src,{frameRate:fps});await out.start()
+ const old=[gl.canvas.width,gl.canvas.height];const base=30+k.s*3,ch=h-20,cw=Math.round(ch*1.24/1.64)
+ const at=(i,a)=>{const u=i/N*2*Math.PI;render(k,base+i/fps,Math.sin(u)*.6,Math.cos(u)*.35-.35);g.globalAlpha=a;g.drawImage(gl.canvas,(w-cw)/2,10);g.globalAlpha=1}
+ gl.canvas.width=cw;gl.canvas.height=ch
+ try{for(let i=0;i<N;i++){const l=g.createRadialGradient(w/2,h*.4,0,w/2,h*.4,h*.7);l.addColorStop(0,'#1b2028');l.addColorStop(1,'#07080a');g.fillStyle=l;g.fillRect(0,0,w,h);at(i,1);if(i>=N-fade)at(i-N,(i-N+fade+1)/fade)
+  await src.add(i/fps,1/fps);progress(i/N)}}finally{[gl.canvas.width,gl.canvas.height]=old}
+ await out.finalize();return new Blob([out.target.buffer],{type:'video/mp4'})}
+async function save(k,b){if(busy)return;busy=true;try{const file=await video(k,p=>b.textContent=`Video wird erstellt … ${Math.round(p*100)} %`);const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(file),download:`karte-${k.s}.mp4`});a.click();b.textContent=`Noch einmal laden (${(file.size/1e6).toFixed(1)} MB)`}catch(e){b.textContent='Geht in diesem Browser nicht';console.error(e)}busy=false}
+window.video=async i=>{const u=new Uint8Array(await(await video(cards[i])).arrayBuffer());let s='';for(let j=0;j<u.length;j+=8192)s+=String.fromCharCode(...u.subarray(j,j+8192));return btoa(s)}
+function draw(k,t){render(k,t,k.x,k.y);k.g.clearRect(0,0,W,H);k.g.drawImage(gl.canvas,0,0)}
+function render(k,t,x,y){gl.viewport(0,0,gl.canvas.width,gl.canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
+ gl.uniform1f(U('uTime'),t);gl.uniform2f(U('uTilt'),x*.5,y*.5);gl.uniform1i(U('uStyle'),k.s);gl.uniform3fv(U('uA'),rgb(k.a??club[1]));gl.uniform3fv(U('uB'),rgb(k.b??club[2]))
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,k.p);gl.uniform1i(U('uPerson'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,k.w);gl.uniform1i(U('uText'),1);gl.activeTexture(gl.TEXTURE0)
+ gl.drawArrays(gl.TRIANGLES,0,3)}
+if(still){for(const k of cards){k.x=Math.sin(+q.get('t')+k.s)*.5;draw(k,+q.get('t')+k.s*3)}document.title='ready'}
+else{const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let turn=0;const tick=ms=>{if(busy)return requestAnimationFrame(tick);const t=ms/1000;const shown=cards.filter(k=>k.seen),active=shown.find(k=>k.over);turn++;for(const[i,k]of shown.entries()){
+ const gx=k.over?k.tx:Math.sin(t*.7+k.s)*.55,gy=k.over?k.ty:Math.cos(t*.55+k.s*2)*.35;k.x+=(gx-k.x)*.08;k.y+=(gy-k.y)*.08
+ k.c.style.transform=`rotateY(${k.x*13}deg) rotateX(${-k.y*10}deg)`;if(k===active||(!active&&(i+turn)%Math.ceil(shown.length/2)===0)||(active&&(i+turn)%(shown.length*2)===0)||turn<3)draw(k,t+k.s*3+20)}if(!calm)requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+</script></html>
