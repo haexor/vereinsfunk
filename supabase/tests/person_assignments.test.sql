@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(30);
 
--- 2026123101/02: Eine Person kann mehreren Abteilungen und Mannschaften zugeordnet sein.
+-- 2026123102/03: Eine Person kann mehreren Abteilungen und Mannschaften zugeordnet sein.
 set local role postgres;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
