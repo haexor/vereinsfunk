@@ -1,6 +1,6 @@
 # Datenmodell
 
-Keine Änderung an der Datenbank. Neu ist nur eine abgeleitete Sicht:
+Die einzige Änderung an der Datenbank: `set_membership_permissions` lehnt abgelaufene Aufgaben ab (Migration `2026123105`). Neu ist nur eine abgeleitete Sicht:
 
 **Rechtestand einer Zuteilung**
 
