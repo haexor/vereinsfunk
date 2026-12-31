@@ -213,8 +213,9 @@ export function registerPlayerboardPlayerRoutes(app: FastifyInstance, context: A
 
     const service = supabaseClients.forService()
     if (!(await isInTeam(service, player.directoryPersonId, player.scope.teamId!))) return reply.code(409).send({ error: 'person_not_in_team', correlationId: request.id })
-    const person = await service.from('directory_people').select('email, profile_id').eq('id', player.directoryPersonId).single()
+    const person = await service.from('directory_people').select('email, profile_id, status').eq('id', player.directoryPersonId).single()
     if (person.error) throw person.error
+    if (person.data.status === 'left') return reply.code(409).send({ error: 'person_left', correlationId: request.id })
     if (person.data.profile_id) return reply.code(409).send({ error: 'player_has_account', correlationId: request.id })
     const email = person.data.email as string | null
     if (!email) return reply.code(422).send({ error: 'email_required', correlationId: request.id })

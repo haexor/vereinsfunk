@@ -44,6 +44,7 @@ watch(teamId, () => {
   adding.value = false
   notice.value = ''
   directoryPeople.value = null
+  directoryFailed.value = false
   selected.value = []
   openId.value = null
   removeError.value = null
@@ -66,11 +67,17 @@ const adding = ref(route.query.aufnehmen === '1')
 const selected = ref<string[]>([])
 const creating = ref(false)
 const directoryPeople = ref<DirectoryPerson[] | null>(null)
+const directoryFailed = ref(false)
 
+const eligible = computed(() => (directoryPeople.value ?? []).filter((person) => person.status !== 'left'))
 const candidates = computed(() => {
   const inSquad = new Set(players.value.map((player) => player.directoryPersonId))
-  return (directoryPeople.value ?? []).filter((person) => !inSquad.has(person.id) && person.status !== 'left')
+  return eligible.value.filter((person) => !inSquad.has(person.id))
 })
+function closeAdding() {
+  adding.value = false
+  selected.value = []
+}
 
 const newPersonPath = computed(() => (permissionScope.value
   ? withScope('/mitglieder/neu?von=kader', { organizationId: permissionScope.value.organizationId, departmentId: permissionScope.value.departmentId ?? null, teamId: teamId.value })
@@ -80,12 +87,13 @@ async function loadDirectory() {
   const requestedOrganizationId = organizationId.value
   const requestedTeamId = teamId.value
   if (!requestedOrganizationId || !requestedTeamId || !canReadDirectory.value) return
+  directoryFailed.value = false
   try {
     const result = await api.request(`/v1/organizations/${requestedOrganizationId}/directory-people`, { query: { teamId: requestedTeamId } }, DirectoryPersonSchema.array())
     if (organizationId.value === requestedOrganizationId && teamId.value === requestedTeamId) directoryPeople.value = result
   } catch {
     if (organizationId.value === requestedOrganizationId && teamId.value === requestedTeamId) {
-      actionError.value = 'Die Personen der Mannschaft konnten nicht geladen werden.'
+      directoryFailed.value = true
     }
   }
 }
@@ -98,12 +106,16 @@ async function addPlayers() {
   actionError.value = ''
   notice.value = ''
   let added = 0
-  // Nacheinander: Scheitert eine Person, bleiben die uebrigen angehakt.
-  for (const directoryPersonId of [...selected.value]) {
+  // Nacheinander: Scheitert eine Person, bleiben die uebrigen angehakt. Wer inzwischen nicht mehr
+  // zur Wahl steht, hat kein Haekchen mehr und wird nicht mitgeschickt.
+  const chosen = selected.value.filter((id) => candidates.value.some((person) => person.id === id))
+  selected.value = chosen
+  for (const directoryPersonId of chosen) {
     const person = directoryPeople.value?.find((item) => item.id === directoryPersonId)
     try {
       replacePlayer(await api.request('/v1/playerboard/players', { method: 'POST', body: { teamId: targetTeamId, directoryPersonId } }, PlayerboardPlayerSchema))
     } catch (error) {
+      if (teamId.value !== targetTeamId) break
       actionError.value = `${person?.firstName ?? ''} ${person?.lastName ?? ''}: ${playerboardErrorMessage(error, 'Konnte nicht aufgenommen werden.')}`
       break
     }
@@ -111,7 +123,7 @@ async function addPlayers() {
     selected.value = selected.value.filter((id) => id !== directoryPersonId)
     added += 1
   }
-  if (added) notice.value = added === 1 ? 'Eine Person ist jetzt im Kader.' : `${added} Personen sind jetzt im Kader.`
+  if (added && teamId.value === targetTeamId) notice.value = added === 1 ? 'Eine Person ist jetzt im Kader.' : `${added} Personen sind jetzt im Kader.`
   creating.value = false
 }
 
@@ -213,12 +225,17 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
       <p v-if="loading" class="text-xs text-muted-foreground">Wird geladen …</p>
       <p v-else-if="errorMessage" class="text-sm text-destructive">{{ errorMessage }}</p>
       <template v-else>
-        <section v-if="adding" class="card mb-6 p-4 sm:p-5" aria-labelledby="create-heading">
+        <section v-if="adding && canManage" class="card mb-6 p-4 sm:p-5" aria-labelledby="create-heading">
           <h2 id="create-heading" class="mb-1 font-display text-base font-bold text-ink">Spieler hinzufügen</h2>
           <p class="mb-3 text-sm text-muted-foreground">Zur Wahl steht, wer unter „Mitglieder“ dieser Mannschaft zugeordnet ist.</p>
           <p v-if="!canReadDirectory" class="text-sm text-ink">Dir fehlt das Recht, die Personen dieser Mannschaft zu sehen.</p>
           <form v-else @submit.prevent="addPlayers">
-            <p v-if="directoryPeople === null" class="text-xs text-muted-foreground">Wird geladen …</p>
+            <div v-if="directoryFailed" class="flex flex-wrap items-center gap-3 text-sm text-destructive" role="alert">
+              Die Personen der Mannschaft konnten nicht geladen werden.
+              <ShadcnButton type="button" variant="outline" class="min-h-11" @click="loadDirectory">Noch einmal versuchen</ShadcnButton>
+            </div>
+            <p v-else-if="directoryPeople === null" class="text-xs text-muted-foreground">Wird geladen …</p>
+            <p v-else-if="eligible.length === 0" class="text-sm text-ink">Dieser Mannschaft ist noch niemand zugeordnet.</p>
             <p v-else-if="candidates.length === 0" class="text-sm text-ink">Alle Personen der Mannschaft stehen schon im Kader.</p>
             <ul v-else class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
               <li v-for="person in candidates" :key="person.id">
@@ -233,7 +250,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
               <ShadcnButton type="submit" class="min-h-11" :disabled="creating || selected.length === 0">
                 <UserPlus :size="15" /> {{ creating ? 'Wird aufgenommen …' : 'In den Kader aufnehmen' }}
               </ShadcnButton>
-              <ShadcnButton type="button" variant="outline" class="min-h-11" @click="adding = false">Fertig</ShadcnButton>
+              <ShadcnButton type="button" variant="outline" class="min-h-11" @click="closeAdding">Fertig</ShadcnButton>
             </div>
           </form>
         </section>
