@@ -2,6 +2,9 @@
 export const COMMON = /* glsl */ `
 #define PI 3.14159265
 
+// pow() ist fuer negative Zahlen nicht festgelegt, deshalb quadrieren wir selbst.
+float sq(float x) { return x * x; }
+
 mat2 rot(float a) {
   float c = cos(a), s = sin(a);
   return mat2(c, -s, s, c);

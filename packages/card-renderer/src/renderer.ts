@@ -33,13 +33,14 @@ export interface CardRenderer {
   prepare(input: CardInput, scale?: number): Promise<PreparedCard>
   /**
    * Zeichnet ein Bild und gibt die gemeinsame Zeichenflaeche zurueck; sofort weiterverwenden, das naechste Bild
-   * ueberschreibt sie. `null`, solange der Browser die Grafikkarte entzogen hat.
+   * ueberschreibt sie. `null` nach `dispose` und solange der Browser die Grafikkarte entzogen hat.
    */
   frame(card: PreparedCard, frame: CardFrame): HTMLCanvasElement | null
   dispose(): void
 }
 
 interface Layers extends PreparedCard {
+  disposed: boolean
   person: HTMLCanvasElement
   text: HTMLCanvasElement
 }
@@ -51,7 +52,13 @@ interface Program {
   at: Record<UniformName, WebGLUniformLocation | null>
 }
 
-function buildProgram(gl: Gl, effect: EffectKey): Program {
+interface PendingProgram {
+  program: WebGLProgram
+  shaders: WebGLShader[]
+}
+
+/** Stoesst das Uebersetzen nur an; erst `finishProgram` wartet darauf. */
+function startProgram(gl: Gl, effect: EffectKey): PendingProgram {
   const program = gl.createProgram()
   const sources = [[gl.VERTEX_SHADER, VERTEX_SHADER], [gl.FRAGMENT_SHADER, fragmentShader(EFFECTS[effect])]] as const
   const shaders = sources.map(([type, source]) => {
@@ -63,6 +70,10 @@ function buildProgram(gl: Gl, effect: EffectKey): Program {
     return shader
   })
   gl.linkProgram(program)
+  return { program, shaders }
+}
+
+function finishProgram(gl: Gl, effect: EffectKey, { program, shaders }: PendingProgram): Program {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost())
     throw new Error(`card_shader_failed (${effect}): ${[...shaders.map((shader) => gl.getShaderInfoLog(shader)), gl.getProgramInfoLog(program)].filter(Boolean).join(' ')}`)
   for (const shader of shaders) gl.deleteShader(shader)
@@ -91,20 +102,36 @@ export function createCardRenderer(): CardRenderer {
   const context = canvas.getContext('webgl2', { premultipliedAlpha: true })
   if (!context) throw new Error('webgl2_unavailable')
   const gl = context
+  const pending = new Map<EffectKey, PendingProgram>()
   const programs = new Map<EffectKey, Program>()
   const textures = new Map<PreparedCard, [WebGLTexture, WebGLTexture]>()
 
   // Nach einem Verlust sind Programme und Texturen weg; sie entstehen beim naechsten Bild neu.
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
+    pending.clear()
     programs.clear()
     textures.clear()
   })
 
   function programFor(effect: EffectKey): Program {
-    const program = programs.get(effect) ?? buildProgram(gl, effect)
+    const program = programs.get(effect) ?? finishProgram(gl, effect, pending.get(effect) ?? startProgram(gl, effect))
+    pending.delete(effect)
     programs.set(effect, program)
     return program
+  }
+
+  /** Das erste Uebersetzen dauert bis zu einer Sekunde; im Hintergrund friert die Seite dabei nicht ein. */
+  async function warmUp(effect: EffectKey): Promise<void> {
+    if (programs.has(effect) || gl.isContextLost()) return
+    // Jedes Mal neu holen: Nach einem Verlust der Grafikkarte gilt die alte Erweiterung nicht mehr.
+    const parallel = gl.getExtension('KHR_parallel_shader_compile')
+    if (!pending.has(effect)) pending.set(effect, startProgram(gl, effect))
+    while (parallel) {
+      const waiting = pending.get(effect)
+      if (!waiting || gl.isContextLost() || gl.getProgramParameter(waiting.program, parallel.COMPLETION_STATUS_KHR)) return
+      await new Promise((resolve) => setTimeout(resolve, 16))
+    }
   }
 
   function texturesFor(card: Layers): [WebGLTexture, WebGLTexture] {
@@ -115,14 +142,19 @@ export function createCardRenderer(): CardRenderer {
 
   return {
     async prepare({ type, content, club, crest, photo }, scale = 1) {
-      await document.fonts.load(`700 40px "${FONT_FAMILY}"`)
+      // Der Text entscheidet, welche Teile der Schrift geladen werden; das A stellt sicher, dass es einer ist.
+      const faces = await document.fonts.load(`700 40px "${FONT_FAMILY}"`, `A${Object.values(content).join('')}`)
+      if (faces.length === 0) throw new Error('card_font_unavailable')
       const design = cardDesign(type, cardTier(content.rating?.value ?? 0), club)
+      await warmUp(design.effect)
       const card: Layers = {
         design,
+        disposed: false,
         stillAt: EFFECTS[design.effect].stillAt,
         person: personLayer(photo, club, scale),
         text: textLayer(content, design, crest, scale),
         dispose() {
+          card.disposed = true
           for (const texture of textures.get(card) ?? []) gl.deleteTexture(texture)
           textures.delete(card)
         },
@@ -130,10 +162,11 @@ export function createCardRenderer(): CardRenderer {
       return card
     },
 
-    frame(card, { time, tilt, width, height }) {
-      if (gl.isContextLost()) return null
+    frame(prepared, { time, tilt, width, height }) {
+      const card = prepared as Layers
+      if (card.disposed || gl.isContextLost()) return null
       const { program, at } = programFor(card.design.effect)
-      const [person, text] = texturesFor(card as Layers)
+      const [person, text] = texturesFor(card)
       if (canvas.width !== width) canvas.width = width
       if (canvas.height !== height) canvas.height = height
       gl.viewport(0, 0, width, height)

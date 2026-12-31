@@ -19,7 +19,7 @@ vec3 material(vec2 p) {
     float r = length(q), a = atan(q.y, q.x) / (2. * PI);
     vec3 k1 = mix(mix(uB, vec3(1., .72, .25), step(.5, h1(vec2(k, f + 8.)))), pal(h1(vec2(k, f))), .35);
     for (int l = 0; l < 3; l++) {
-      float fl = float(l), cnt = 16. + fl * 7., s = floor(a * cnt + fl * .33),
+      float fl = float(l), cnt = 16. + fl * 7., s = mod(floor(a * cnt + fl * .33), cnt),
             R = (1. - exp(-t * 4.5)) * (.27 - .065 * fl) * (.75 + .35 * h1(vec2(s, k + f + fl)));
       float ang = (s + .5 - fl * .33) / cnt * 2. * PI;
       vec2 dir = vec2(cos(ang), sin(ang));

@@ -9,7 +9,7 @@ const [primary, accent] = CLUBS[Number(query.get('c') ?? 0)] ?? CLUBS[0]
 const long = query.has('long')
 const still = query.has('still') || matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const name = long ? 'Maximiliane Freifrau Zu Hohenbeispiel' : 'Kim Beispiel'
+const name = long ? 'Łukasz Yıldız-Šarić Zu Hohenbeispiel' : 'Kim Beispiel'
 const player = (value: number, occasionLine?: string): CardContent => ({
   name, position: long ? 'TW' : 'ST', attributes: [84, 81, 68, 79, 41, 72], rating: { value, manual: true }, photo: null, frameId: null,
   occasionLine: long && occasionLine ? '3:1 gegen SV Nordstadt am Sonntag' : occasionLine,
@@ -20,9 +20,6 @@ const SAMPLES: [CardType, CardContent][] = [
   ['top_scorer', player(88, '27 Tore')], ['man_of_match', player(86, '3:1 gegen SV Nordstadt')], ['new_signing', player(79, 'Saison 2026/27')],
   ['jubilee', player(82, '100 Spiele')], ['season_end', player(80, 'Saison 2026/27')], ['coach', role('Cheftrainer')], ['staff', role('Betreuerin')],
 ]
-
-const font = new FontFace('Space Grotesk', `url(${new URL('../../../apps/web/public/fonts/space-grotesk/space-grotesk.woff2', import.meta.url).href})`, { weight: '600 700' })
-document.fonts.add(await font.load())
 
 const crest = new Image()
 crest.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100"><path d="M10 8H90V50Q90 82 50 96Q10 82 10 50Z" fill="${primary}" stroke="#fff" stroke-width="6"/><path d="M50 24 57 43H77L61 55 67 75 50 63 33 75 39 55 23 43H43Z" fill="${accent}"/></svg>`)}`
@@ -69,13 +66,14 @@ CLUBS.forEach((colors, index) => {
   document.querySelector('nav')!.append(link)
 })
 for (const [type, content] of SAMPLES) {
-  const card = await renderer.prepare({ type, content, club: { primary, accent }, crest, photo: null })
+  const input = { type, content, club: { primary, accent }, crest, photo: null }
+  const card = await renderer.prepare(input)
   const canvas = Object.assign(document.createElement('canvas'), { width, height })
   const view: (typeof views)[number] = { card, canvas, pointer: null }
   canvas.onpointermove = ({ offsetX, offsetY }) => (view.pointer = [(offsetX / canvas.clientWidth) * 2 - 1, (offsetY / canvas.clientHeight) * 2 - 1])
   canvas.onpointerleave = () => (view.pointer = null)
   const figure = document.createElement('figure')
-  figure.append(canvas, button('PNG', 'png', () => cardPng(renderer, card)), ' ', button('Video', 'mp4', (progress) => cardVideo(renderer, card, progress)))
+  figure.append(canvas, button('PNG', 'png', () => cardPng(renderer, input)), ' ', button('Video', 'mp4', (progress) => cardVideo(renderer, input, progress)))
   document.querySelector('main')!.append(figure)
   views.push(view)
   show(view, Number(query.get('t') ?? card.stillAt), [0.25, -0.2])

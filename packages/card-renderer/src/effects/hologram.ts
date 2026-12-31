@@ -43,7 +43,7 @@ vec3 material(vec2 p) {
         smoothstep(1., .7, u) * .6;
   }
   c *= .86 + .14 * sin(p.y * 620.);
-  c += uB * exp(-pow(fract(p.y * .7 - uTime * .14) - .5, 2.) * 900.) * .22;
+  c += uB * exp(-sq(fract(p.y * .7 - uTime * .14) - .5) * 900.) * .22;
   return c + dust(p, .06, .16, uB) * .7;
 }
 `,

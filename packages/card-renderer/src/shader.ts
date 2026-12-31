@@ -42,7 +42,7 @@ float outline(vec2 p) {
 }
 
 // Helligkeitskurve fuer das Licht und ihre Umkehrung: So behaelt das Foto seine echten Farben.
-vec3 expose(vec3 c) { return pow(1. - exp(-c * 1.55), vec3(.86)); }
+vec3 expose(vec3 c) { return pow(1. - exp(-max(c, 0.) * 1.55), vec3(.86)); }
 vec3 unexpose(vec3 c) { return -log(1. - pow(min(c, .985), vec3(1. / .86))) / 1.55; }
 
 float personAlpha(vec2 p) { return texture(uPerson, vec2(p.x, p.y / 1.4), 1.5).a; }
@@ -68,11 +68,11 @@ vec3 cardFace(vec2 p, float d) {
   // Dunkles Feld fuer Name und Werte, oben eine laufende Lichtlinie.
   float panel = smoothstep(.72, .93, p.y);
   c = mix(c, uA * .10 + .006 + min(m, vec3(1.4)) * .045 * PANEL_LIGHT, panel * .965);
-  c += uGlow * (.0022 / (abs(p.y - .93) + .0022)) * (.25 + .9 * exp(-pow((p.x - fract(uTime * .13) * 1.6 + .3) * 5., 2.)));
+  c += uGlow * (.0022 / (abs(p.y - .93) + .0022)) * (.25 + .9 * exp(-sq((p.x - fract(uTime * .13) * 1.6 + .3) * 5.)));
 
   // Lichtstreifen, der ueber die Karte wandert.
   float sweep = p.x + p.y * .42 - (fract(uTime * .11) * 3.4 - .7 + uTilt.x * .5);
-  c += (exp(-sweep * sweep * 160.) * .20 + exp(-pow(sweep - .11, 2.) * 1600.) * .16) * (1. - panel * .75);
+  c += (exp(-sweep * sweep * 160.) * .20 + exp(-sq(sweep - .11) * 1600.) * .16) * (1. - panel * .75);
 
   // Rahmen: abgeschraegtes Metall, innen eine feine Linie.
   float b = -d;
