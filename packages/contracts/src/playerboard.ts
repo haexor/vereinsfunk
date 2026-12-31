@@ -31,10 +31,10 @@ export const PlayerboardPlayerSchema = z.object({
   // Der Kader-Eintrag der aufrufenden Person (ihr Konto ist mit der Verzeichnisperson verknuepft):
   // die Spieleransicht hebt die eigene Zeile hervor.
   isSelf: z.boolean(),
-  // Nur fuer Trainer (training.manage) -- Spieler sehen keine E-Mail-Adressen ihrer Mitspieler.
+  // Nur fuer Trainer (training.manage): Adresse, Geburtsjahr und warum eine Einladung nicht geht.
   email: z.string().nullable().optional(),
-  // Wie die E-Mail nur fuer Trainer: das Geburtsjahr ist Personenstammdatum, kein Mannschaftsinhalt.
   birthYear: z.int().nullable().optional(),
+  unavailable: z.enum(['left', 'not_in_team']).nullable().optional(),
 })
 
 // Personen entstehen und aendern sich allein unter "Mitglieder" (specs/010): Der Kader verweist nur

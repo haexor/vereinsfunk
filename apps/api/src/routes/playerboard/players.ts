@@ -29,12 +29,12 @@ async function loadRoster(client: SupabaseClient, teamId: string): Promise<Roste
   return (roster.data ?? []) as RosterRow[]
 }
 
-type PersonRow = { id: string; email: string | null; profile_id: string | null; birth_year: number | null; assignments?: { team_id: string | null }[] }
+type PersonRow = { id: string; status?: string; email: string | null; profile_id: string | null; birth_year: number | null; assignments?: { team_id: string | null }[] }
 
 /** Laedt E-Mail und verknuepftes Konto der Verzeichnispersonen eines Kaders per Service-Client. */
 async function loadPeople(service: SupabaseClient, rows: readonly RosterRow[]): Promise<Map<string, PersonRow>> {
   if (rows.length === 0) return new Map()
-  const people = await service.from('directory_people').select('id, email, profile_id, birth_year, assignments:directory_person_assignments(team_id)').in('id', rows.map((row) => row.directory_person_id))
+  const people = await service.from('directory_people').select('id, status, email, profile_id, birth_year, assignments:directory_person_assignments(team_id)').in('id', rows.map((row) => row.directory_person_id))
   if (people.error) throw people.error
   return new Map((people.data as PersonRow[]).map((person) => [person.id, person]))
 }
@@ -43,7 +43,7 @@ async function loadPeople(service: SupabaseClient, rows: readonly RosterRow[]): 
  * Validiert einen Kader-Eintrag als API-Antwort. isSelf markiert den Eintrag der aufrufenden Person;
  * E-Mail und Geburtsjahr (Trainerdaten) werden nur bei expliziter Uebergabe aufgenommen.
  */
-function mapRosterRow(teamId: string, row: RosterRow, isSelf: boolean, trainerData?: { email: string | null; birthYear: number | null }) {
+function mapRosterRow(teamId: string, row: RosterRow, isSelf: boolean, trainerData?: ReturnType<typeof trainerDataOf>) {
   return PlayerboardPlayerSchema.parse({
     id: row.player_id, teamId, directoryPersonId: row.directory_person_id, firstName: row.first_name, lastName: row.last_name,
     jerseyNumber: row.jersey_number, position: row.position, active: row.active, hasAccount: row.has_account, isSelf,
@@ -53,8 +53,8 @@ function mapRosterRow(teamId: string, row: RosterRow, isSelf: boolean, trainerDa
 
 // Wer nicht mehr zur Mannschaft gehoert, steht nur noch mit Namen im Kader.
 function trainerDataOf(teamId: string, person: PersonRow | undefined) {
-  if (!person?.assignments?.some((assignment) => assignment.team_id === teamId)) return { email: null, birthYear: null }
-  return { email: person?.email ?? null, birthYear: person?.birth_year ?? null }
+  if (!person?.assignments?.some((assignment) => assignment.team_id === teamId)) return { email: null, birthYear: null, unavailable: 'not_in_team' as const }
+  return { email: person.email ?? null, birthYear: person.birth_year ?? null, unavailable: person.status === 'left' ? 'left' as const : null }
 }
 
 async function hasLeft(service: SupabaseClient, personId: string): Promise<boolean> {

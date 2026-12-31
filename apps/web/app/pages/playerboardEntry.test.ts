@@ -54,6 +54,11 @@ describe('Kader', () => {
     expect(read('./mitglieder/neu.vue')).toContain('fromSquad && !!scope.value?.teamId && group.value === toScopeSelection(scope.value)')
   })
 
+  it('haelt an einer abgelehnten Person die uebrigen nicht auf', () => {
+    expect(page()).toContain("const rejectedForOnePerson = ['player_already_in_team', 'person_not_in_team', 'person_left']")
+    expect(page()).toContain('if (rejected.length) await reloadSquad(targetTeamId)')
+  })
+
   it('fuehrt zu "Person hinzufuegen" mit der Mannschaft und von dort zurueck', () => {
     expect(page()).toContain("withScope('/mitglieder/neu?von=kader'")
     const create = read('./mitglieder/neu.vue')
@@ -83,7 +88,9 @@ describe('Speichern nur, was gemeint ist', () => {
 
   it('laedt nur mit hinterlegter Adresse ein und verweist sonst zur Person', () => {
     const page = read('./playerboard/kader.vue')
-    expect(page).toContain('v-if="canInvite && !player.hasAccount && player.email"')
+    expect(page).toContain('v-if="canInvite && !player.hasAccount && !player.unavailable && player.email"')
+    expect(page).toContain("player.unavailable === 'not_in_team'")
+    expect(page).toContain("player.unavailable === 'left'")
     expect(page).toContain('Für eine Einladung fehlt die E-Mail-Adresse.')
   })
 

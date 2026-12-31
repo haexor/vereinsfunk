@@ -40,14 +40,24 @@ async function start({ inTeam = true, status = 'active', active = true, email = 
   }
   const client = { rpc, from } as unknown as SupabaseClient
   const app = await startApp({ roleProvider: coach, supabaseClients: { forUser: () => client, forService: () => client } })
-  const call = async (method: 'PATCH' | 'POST', url: string, payload: Record<string, unknown>) =>
-    app.inject({ method, url, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` }, payload })
+  const call = async (method: 'GET' | 'PATCH' | 'POST', url: string, payload?: Record<string, unknown>) =>
+    app.inject({ method, url, headers: { authorization: `Bearer ${await signAccessToken(USER_ID)}` }, ...(payload ? { payload } : {}) })
   return { call, inserts, writes, audit }
 }
 
 const add = { teamId: TEAM_ID, directoryPersonId: PERSON_ID }
 
 describe('Person in den Kader aufnehmen', () => {
+  it.each([
+    ['dabei', {}, null],
+    ['nicht mehr in der Mannschaft', { inTeam: false }, 'not_in_team'],
+    ['ausgetreten', { status: 'left' }, 'left'],
+  ])('sagt dem Trainer, warum jemand nicht eingeladen werden kann: %s', async (_case, options, unavailable) => {
+    const { call } = await start(options)
+    const response = await call('GET', `/v1/playerboard/teams/${TEAM_ID}/players`)
+    expect(response.json()[0].unavailable).toBe(unavailable)
+  })
+
   it('uebernimmt eine Person der Mannschaft', async () => {
     const { call, inserts, audit } = await start()
     const response = await call('POST', '/v1/playerboard/players', add)
