@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(47);
 
 -- specs/008-module-permissions: Rolle als Vorlage mit Zusaetzen und Abzuegen.
 set local role postgres;
@@ -178,6 +178,12 @@ select throws_ok($$select public.set_membership_permissions('organization', (sel
 select throws_ok($$select public.set_membership_permissions('organization', (select id from billing_ids where name = 'abrechnung'), '{}', '{}', null, null)$$, 'P0001', 'conflict', 'missing expectations are a conflict');
 select throws_ok($$select public.set_membership_permissions('organization', (select id from billing_ids where name = 'fremd'), array['post.create'], '{}', '{}', '{}')$$, 'P0001', 'insufficient_permission', 'another club cannot be changed');
 select results_eq($$with gone as (delete from public.organization_memberships where id = (select id from billing_ids where name = 'fremd') returning 1) select count(*)::integer from gone$$, array[0], 'nor removed');
+
+set local role postgres;
+update public.organization_memberships set expires_at = now() - interval '1 day' where id = (select id from billing_ids where name = 'abrechnung');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'c8000000-0000-4000-8000-000000000001', true);
+select throws_ok($$select public.set_membership_permissions('organization', (select id from billing_ids where name = 'abrechnung'), '{}', '{}', '{}', '{}')$$, 'P0001', 'insufficient_permission', 'an expired assignment cannot be changed');
 
 select * from finish();
 rollback;
