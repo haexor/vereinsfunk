@@ -21,6 +21,11 @@ describe('Zugang einer Person', () => {
     expect(row).toContain('entry.canRemove')
   })
 
+  it('bietet bei Ausgetretenen nur noch das Zurueckziehen an', () => {
+    expect(card).toContain(':resend-blocked="hasLeft"')
+    expect(invitation).toContain('<ShadcnButton v-if="!resendBlocked"')
+  })
+
   it('fragt, bevor eine Aufgabe, eine Einladung oder eine Verbindung endet', () => {
     expect(row).toContain('if (!(await confirmAction(')
     expect(invitation).toContain('if (!(await confirmAction(')

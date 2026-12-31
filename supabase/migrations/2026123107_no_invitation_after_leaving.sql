@@ -1,4 +1,6 @@
--- Wer ausgetreten ist, bekommt ueber keine Einladung mehr einen Zugang. Der Trigger deckt
+-- Wer ausgetreten ist, bekommt ueber keine mit der Person verknuepfte Einladung mehr einen Zugang.
+-- Einladungen ohne directory_person_id bleiben moeglich (eine Familienadresse gehoert oft mehreren,
+-- ein Abgleich ueber die E-Mail traefe die Falschen). Der Trigger deckt
 -- Anlegen (create_invitation), erneutes Senden (resend_invitation, neuer token_hash) und Annehmen
 -- (accept_invitation, setzt accepted_at) ab; beim Annehmen rollt damit auch die Mitgliedschaft
 -- zurueck. Zurueckziehen bleibt moeglich.
