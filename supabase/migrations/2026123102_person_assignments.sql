@@ -1,5 +1,5 @@
 -- specs/010: Eine Person kann mehreren Abteilungen und Mannschaften zugeordnet sein. Diese Migration
--- legt die Zuordnungen an und uebernimmt den Bestand; 2026123102 stellt die Rechte um und entfernt
+-- legt die Zuordnungen an und uebernimmt den Bestand; 2026123103 stellt die Rechte um und entfernt
 -- die alten Spalten.
 create table public.directory_person_assignments (
   id uuid primary key default gen_random_uuid(),

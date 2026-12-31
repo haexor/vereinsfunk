@@ -8,7 +8,7 @@ Tests stehen vor dem Code, den sie prüfen. Phasen 1 bis 4 sind ein PR (Zuordnun
 
 - [X] T001 `supabase/tests/person_assignments.test.sql`: RLS positiv und negativ (Verein, Abteilung, Mannschaft, fremder Verein); Fremdschlüssel verbinden keine Vereine; keine Schreibrechte für `authenticated`; Löschen von Mannschaft und Abteilung nach research.md R6; Wächter gegen Funktionen, die noch die alten Spalten der Person lesen
 - [ ] T002 Test der Datenübernahme in derselben Datei oder unter `supabase/tests/`: Kader in zweiter Mannschaft (auch inaktiv), Person ohne Gruppe, nur Abteilung, Person aus einer Quelle; Kadereinträge und Punkte unverändert (offen: nur von Hand geprüft, kein dauerhafter Test – nach der Migration gibt es die alten Spalten nicht mehr)
-- [X] T003 `supabase/migrations/2026123101_person_assignments.sql`: Tabelle, Indizes, RLS, Trigger, Datenübernahme, `authz.has_person_permission`, `authz.person_in_team`, alle Policies und Funktionen aus data-model.md (auch `playerboard_create_player`) umstellen, alte Spalten entfernen; bestehende pgTAP-Tests und `supabase/seed.sql` anpassen
+- [X] T003 `supabase/migrations/2026123102_person_assignments.sql`: Tabelle, Indizes, RLS, Trigger, Datenübernahme, `authz.has_person_permission`, `authz.person_in_team`, alle Policies und Funktionen aus data-model.md (auch `playerboard_create_player`) umstellen, alte Spalten entfernen; bestehende pgTAP-Tests und `supabase/seed.sql` anpassen
 - [X] T004 [P] Vertragstests in `packages/contracts/src/integrations.test.ts`: `assignments`, `hasOtherAssignments`, `allowDuplicate`, strikte Eingaben
 - [X] T005 `packages/contracts/src/{integrations,people,personProfile}.ts` nach contracts/api.md; `packages/member-directory` und `packages/club-schedule` anpassen, soweit der Typecheck es verlangt
 - [X] T006 `apps/api/src/services/personGroups.ts` (Zuordnungen laden und abbilden) und `requirePermissionInAnyScope` in `apps/api/src/auth.ts`, mit Tests
@@ -44,7 +44,7 @@ Tests stehen vor dem Code, den sie prüfen. Phasen 1 bis 4 sind ein PR (Zuordnun
 **Unabhängiger Test**: Kaderseite ohne Formular für neue Personen; zentral angelegte Person aufnehmen.
 
 - [ ] T020 [US2] `apps/api/src/playerboard.routes.test.ts`: nur `directoryPersonId`, `409 person_not_in_team`, keine Personenfelder, Einladung ohne `email`, ausgetretene Person abgelehnt
-- [ ] T021 [US2] `packages/contracts/src/playerboard.ts` und `routes/playerboard/players.ts` nach contracts/api.md; Migration `2026123102_drop_playerboard_create_player.sql`
+- [ ] T021 [US2] `packages/contracts/src/playerboard.ts` und `routes/playerboard/players.ts` nach contracts/api.md; Migration `2026123104_drop_playerboard_create_player.sql`
 - [ ] T022 [US2] `pages/playerboard/kader.vue`: Mehrfachauswahl aus Personen der Mannschaft, keine Personenfelder, Verweis "Person hinzufügen", ohne Adresse Verweis zur Person vor dem Einladen
 - [ ] T023 [US2] `pages/mitglieder/neu.vue`: Mannschaft aus der Adresse vorausgewählt, Rückweg nur über `von=kader`
 - [ ] T024 [US2] quickstart.md Punkt 5, alle Befehle, `/code-review`; PR erst nach Freigabe
