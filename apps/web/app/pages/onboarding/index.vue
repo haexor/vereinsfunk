@@ -297,6 +297,10 @@ const session = await useSession()
           </div>
         </template>
       </div>
+      <!-- Ohne Verein ist /profil nicht erreichbar. -->
+      <footer class="mt-4 flex justify-center text-xs text-muted-foreground">
+        <NuxtLink to="/konto-loeschen" class="focus-ring inline-flex min-h-11 items-center hover:text-forest">Konto löschen</NuxtLink>
+      </footer>
     </div>
   </div>
 </template>

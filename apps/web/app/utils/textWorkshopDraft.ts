@@ -53,6 +53,22 @@ export function storedDraftText(raw: string | null): string {
   }
 }
 
+/** Liegt ein angefangener Beitrag nur in diesem Browser? Abmelden loescht ihn (deviceTraces.ts). */
+export function hasUnsavedDraft(): boolean {
+  try {
+    const storage = globalThis.localStorage as Storage | undefined
+    if (!storage) return false
+    return Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? '')
+      .filter((key) => key.startsWith('vf:text-draft:'))
+      .some((key) => {
+        const raw = storage.getItem(key)
+        return storedDraftText(raw) !== '' && !StoredDraftSchema.parse(JSON.parse(raw!)).synced
+      })
+  } catch {
+    return false
+  }
+}
+
 /**
  * Waehlt, womit die Textwerkstatt weitermacht. Ist der lokale Stand vollstaendig gesichert, zaehlt
  * der Server: der Entwurf kann inzwischen an einem anderen Geraet geaendert oder in der

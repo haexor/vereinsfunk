@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { AccountDeletionBlockersSchema, type AccountDeletionBlocker } from '@vereinsfunk/contracts'
-import { deletionBlockerLinks, deletionBlockerText } from '../utils/accountDeletion'
+import { deletionStep } from '../utils/accountDeletion'
 import { ApiRequestError } from '../utils/apiClient'
 import { forgetDeviceTraces } from '../utils/deviceTraces'
 
 // specs/011: Was entfernt wird, entscheidet die Datenbank (delete_account).
 const api = useApiClient()
+// Auf /konto-loeschen laedt sonst niemand die Rechte. Fehlen sie, bleibt der Hinweis auf die Vereinsverwaltung.
+const sessionLoad = useSession().catch(() => null)
 
 // null, solange nicht feststeht, ob etwas im Weg steht.
 const blockers = ref<AccountDeletionBlocker[] | null>(null)
+const steps = computed(() => (blockers.value ?? []).map((blocker) => ({
+  key: `${blocker.reason}-${blocker.organizationId}`,
+  ...deletionStep(blocker, (permission, organizationId) => useCan(permission, { organizationId })),
+})))
 const busy = ref(false)
 const errorMessage = ref('')
 // Die Angaben sind schon weg, nur der Zugang fehlt noch: dann ohne neue Rueckfrage weiter.
@@ -17,6 +23,7 @@ const isIncomplete = ref(false)
 async function loadBlockers() {
   errorMessage.value = ''
   try {
+    await sessionLoad
     blockers.value = (await api.request('/v1/me/account-deletion', {}, AccountDeletionBlockersSchema)).blockers
   } catch {
     blockers.value = null
@@ -59,12 +66,12 @@ async function remove() {
     <p class="mt-1 text-sm text-muted-foreground">Gelöscht werden dein Zugang, dein Anzeigename, deine Gespräche mit dem Assistenten und Texte, aus denen noch kein Beitrag wurde. Nutzt ihr das Konto zu mehreren, verlieren alle den Zugang.</p>
     <p class="mt-2 text-sm text-muted-foreground">Beim Verein bleiben deine Beiträge und das, was er unter „Mitglieder“ über dich eingetragen hat.</p>
 
-    <template v-if="blockers?.length">
+    <template v-if="steps.length">
       <p class="mt-4 text-sm font-semibold">Das ist vorher zu tun:</p>
       <ul class="mt-1 divide-y divide-border">
-        <li v-for="blocker in blockers" :key="`${blocker.reason}-${blocker.organizationId}`" class="py-3 text-sm">
-          <p>{{ deletionBlockerText(blocker) }}</p>
-          <NuxtLink :to="deletionBlockerLinks[blocker.reason].to" class="focus-ring inline-flex min-h-11 items-center font-semibold underline">{{ deletionBlockerLinks[blocker.reason].label }}</NuxtLink>
+        <li v-for="step in steps" :key="step.key" class="py-3 text-sm">
+          <p>{{ step.text }}</p>
+          <NuxtLink v-if="step.link" :to="step.link.to" class="focus-ring inline-flex min-h-11 items-center font-semibold underline">{{ step.link.label }}</NuxtLink>
         </li>
       </ul>
     </template>
