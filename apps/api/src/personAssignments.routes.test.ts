@@ -9,7 +9,7 @@ const OTHER_TEAM = '17000000-1200-4000-8000-000000000003'
 /** Trainer genau einer Mannschaft. */
 const coach: RoleProvider = { async rolesForScope(_auth, scope) { return scope.teamId === TEAM_ID ? ['team_manager'] : [] } }
 
-async function send(input: { method: 'POST' | 'DELETE'; teamId?: string; visible?: boolean; insertError?: string; found?: boolean; sourced?: boolean }) {
+async function send(input: { method: 'POST' | 'DELETE'; teamId?: string; visible?: boolean; insertError?: string; found?: boolean; sourced?: boolean; dated?: boolean }) {
   const writes: [string, string, unknown?][] = []
   const audit: Record<string, unknown>[] = []
   const teamId = input.teamId ?? TEAM_ID
@@ -26,7 +26,7 @@ async function send(input: { method: 'POST' | 'DELETE'; teamId?: string; visible
       }
     },
   } as unknown as SupabaseClient
-  const user = { from: () => chain({ data: input.visible === false ? null : { organization_id: ORGANIZATION_ID, source_id: input.sourced ? ASSIGNMENT_ID : null }, error: null }) } as unknown as SupabaseClient
+  const user = { from: () => chain({ data: input.visible === false ? null : { organization_id: ORGANIZATION_ID, source_id: input.sourced ? ASSIGNMENT_ID : null, source_updated_at: input.dated ? '2026-01-01T00:00:00Z' : null }, error: null }) } as unknown as SupabaseClient
   const app = await startApp({ roleProvider: coach, supabaseClients: { forUser: () => user, forService: () => service } })
   const base = `/v1/directory-people/${PERSON_ID}/assignments`
   const response = await app.inject({
@@ -70,8 +70,13 @@ describe('DELETE /v1/directory-people/:id/assignments/:assignmentId', () => {
   })
 
   it('marks the person as corrected when an assignment of a sourced person is removed, so the sync does not bring it back', async () => {
-    const result = await send({ method: 'DELETE', sourced: true })
+    const result = await send({ method: 'DELETE', sourced: true, dated: true })
     expect(result.writes).toEqual([['directory_people', 'update', { source_updated_at: expect.any(String) }], ['directory_person_assignments', 'delete']])
+  })
+
+  it('does not mark a person of an undated source, which would freeze it', async () => {
+    const result = await send({ method: 'DELETE', sourced: true })
+    expect(result.writes).toEqual([['directory_person_assignments', 'delete']])
   })
 
   it.each([

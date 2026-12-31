@@ -28,9 +28,9 @@
 
 ## R4: Umstellung der Bestandsdaten
 
-**Decision**: Eine Zuordnung aus den heutigen Spalten (mit `source_id` der Person) plus eine je Mannschaft, in deren PlayerBoard-Kader die Person steht (auch inaktiv, ohne Quelle).
+**Decision**: Eine Zuordnung aus den heutigen Spalten (mit `source_id` der Person) plus eine je Mannschaft, in deren PlayerBoard-Kader die Person steht (nur aktive Einträge, ohne Quelle).
 
-**Folge**: Trainer und Abteilungsleitung einer Kadermannschaft sehen die Person danach auch im Verzeichnis (mit Geburtsjahr, E-Mail und, mit dem Recht dazu, Einwilligungen). Sie sahen sie bisher im Kader; FR-004 erlaubt das.
+**Folge**: Trainer und Abteilungsleitung einer Kadermannschaft sehen die Person danach auch im Verzeichnis (mit Geburtsjahr, E-Mail und, mit dem Recht dazu, Einwilligungen). Sie sahen sie bisher im Kader; FR-004 erlaubt das. Inaktive Einträge zählen nicht: Wer die Mannschaft verlassen hat, bleibt für ihren Trainer verborgen.
 
 ## R5: Einwilligungen bei mehreren Abteilungen
 

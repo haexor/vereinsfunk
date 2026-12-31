@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(34);
 
 -- 2026123102/03: Eine Person kann mehreren Abteilungen und Mannschaften zugeordnet sein.
 set local role postgres;
@@ -19,7 +19,7 @@ insert into public.organizations (id, name, slug) values
 insert into public.departments (id, organization_id, name, slug) values
   ('a7000000-1100-4000-8000-000000000001', 'a7000000-1000-4000-8000-000000000001', 'Fussball', 'fussball'),
   ('a7000000-1100-4000-8000-000000000002', 'a7000000-1000-4000-8000-000000000001', 'Handball', 'handball'),
-  ('a7000000-1100-4000-8000-000000000009', 'a7000000-1000-4000-8000-000000000002', 'Fremd', 'fremd');
+  ('a7000000-1100-4000-8000-0000000000aa', 'a7000000-1000-4000-8000-000000000002', 'Fremd', 'fremd');
 insert into public.teams (id, organization_id, department_id, name) values
   ('a7000000-1200-4000-8000-000000000001', 'a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'A-Jugend'),
   ('a7000000-1200-4000-8000-000000000002', 'a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'B-Jugend');
@@ -48,11 +48,11 @@ select throws_ok(
   '23505', null, 'negative: the same assignment exists only once');
 select throws_ok(
   $$insert into public.directory_person_assignments (organization_id, person_id, department_id) values
-    ('a7000000-1000-4000-8000-000000000001', 'a7000000-2000-4000-8000-000000000003', 'a7000000-1100-4000-8000-000000000009')$$,
+    ('a7000000-1000-4000-8000-000000000001', 'a7000000-2000-4000-8000-000000000003', 'a7000000-1100-4000-8000-0000000000aa')$$,
   '23503', null, 'negative: no department of another club');
 select throws_ok(
   $$insert into public.directory_person_assignments (organization_id, person_id, department_id) values
-    ('a7000000-1000-4000-8000-000000000002', 'a7000000-2000-4000-8000-000000000003', 'a7000000-1100-4000-8000-000000000009')$$,
+    ('a7000000-1000-4000-8000-000000000002', 'a7000000-2000-4000-8000-000000000003', 'a7000000-1100-4000-8000-0000000000aa')$$,
   '23503', null, 'negative: no person of another club');
 
 create function pg_temp.visible() returns text language sql as $$
@@ -139,5 +139,23 @@ select is(
       and (p.prosrc ~ '\m(person|people|dp|p)\.(team_id|department_id)\M'
         or p.prosrc ~ 'insert into public\.directory_people \([^)]*(team_id|department_id)')),
   '', 'no function reads or writes the old columns of a person');
+
+-- Der Abgleich schreibt Person und Zuordnung zusammen (2026123104).
+set local role postgres;
+insert into public.integration_sources (id, organization_id, provider_key, transport, display_name, enabled_domains, created_by) values
+  ('a7000000-4000-4000-8000-000000000001', 'a7000000-1000-4000-8000-000000000001', 'csv', 'file', 'PGTAP Quelle', '{people}', 'a7000000-0000-4000-8000-000000000001');
+insert into public.departments (id, organization_id, name, slug) values
+  ('a7000000-1100-4000-8000-0000000000bb', 'a7000000-1000-4000-8000-000000000001', 'Turnen', 'turnen');
+select public.create_source_person(
+  '{"organization_id":"a7000000-1000-4000-8000-000000000001","first_name":"Quelle","last_name":"Kind","is_minor":true,"status":"active","source_id":"a7000000-4000-4000-8000-000000000001","external_id":"q1"}',
+  'a7000000-1100-4000-8000-0000000000bb', null);
+select is((select count(*)::int from public.directory_person_assignments where source_id = 'a7000000-4000-4000-8000-000000000001'), 1,
+  'a source person is created with its group');
+select throws_ok($$select public.create_source_person(
+  '{"organization_id":"a7000000-1000-4000-8000-000000000001","first_name":"Halb","last_name":"Kind","is_minor":true,"status":"active","source_id":"a7000000-4000-4000-8000-000000000001","external_id":"q2"}',
+  'a7000000-1100-4000-8000-0000000000ff', null)$$, '23503', null, 'negative: an unknown department is rejected');
+select is((select count(*)::int from public.directory_people where external_id = 'q2'), 0, 'and no person without a group remains');
+select ok(not has_function_privilege('authenticated', 'public.set_source_assignment(uuid,uuid,uuid,uuid,uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.create_source_person(jsonb,uuid,uuid)', 'execute'), 'negative: only the service role writes');
 select finish();
 rollback;

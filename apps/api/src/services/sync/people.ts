@@ -4,7 +4,7 @@ import type { FastifyReply } from 'fastify'
 import { buildPendingConflicts, finishSyncRun, handleAbortedSync, loadIgnoredFingerprints, normalizeStructureName, parseIncomingRows, type SyncDomainContext } from '../integrationSync.js'
 import { resolvePersonScope } from '../integrationSync.js'
 import { fetchAllRows } from '../../supabase.js'
-import { createLocalGroupChooser, writeSourceAssignment, type SyncedAssignment } from './assignments.js'
+import { createLocalGroupChooser, createSourcePerson, writeSourceAssignment, type SyncedAssignment } from './assignments.js'
 
 // Personen (Paket 014) -- dieselbe Form wie die drei Domaenen oben. Bis zur Zerlegung stand dieser
 // Ablauf direkt im Routen-Handler und trug eine eigene, wortgleiche Kopie von
@@ -127,13 +127,10 @@ export async function handlePeopleSync(ctx: PeopleSyncContext): Promise<FastifyR
           source_id: sourceId, external_id: entity.externalId ?? null, source_updated_at: entity.sourceUpdatedAt ?? null,
         }
       })
-      // Zeilenweise: Die Zuordnung braucht die neue Id, und die Reihenfolge einer Sammelantwort ist nicht zugesagt.
+      // Zeilenweise: Person und Zuordnung entstehen zusammen (create_source_person).
       for (const [index, row] of insertRows.entries()) {
-        const insert = await service.from('directory_people').insert(row).select('id').single()
-        if (insert.error) throw insert.error
         const resolved = resolvePersonScope(plan.created[index]!, resolver)
-        const departmentId = resolved.departmentId ?? sourceDepartmentId
-        if (departmentId) await writeSourceAssignment(service, { organizationId, personId: insert.data.id as string, sourceId, departmentId, teamId: resolved.teamId ?? null })
+        await createSourcePerson(service, row, { departmentId: resolved.departmentId ?? sourceDepartmentId ?? null, teamId: resolved.teamId ?? null })
       }
     }
     for (const update of plan.updated) {
