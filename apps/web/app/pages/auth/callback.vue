@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { forgetPendingCode } from '../../utils/emailCode'
+
 definePageMeta({ layout: 'auth' })
 
 const route = useRoute()
@@ -14,6 +16,7 @@ onMounted(async () => {
   for (let attempt = 0; attempt < 25; attempt++) {
     const { data } = await supabase.auth.getSession()
     if (data.session) {
+      forgetPendingCode()
       // Harte Navigation statt navigateTo(): loescht das Hash-Fragment mit den Tokens
       // aus der Adressleiste und erzwingt einen frischen Middleware-Durchlauf.
       window.location.assign(redirectTarget)

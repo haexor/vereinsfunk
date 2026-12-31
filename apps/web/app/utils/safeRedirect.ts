@@ -5,7 +5,10 @@ export function resolveSafeRedirect(candidate: unknown, fallback = '/'): string 
   if (typeof candidate !== 'string' || !candidate) return fallback
   try {
     const resolved = new URL(candidate, window.location.origin)
-    return resolved.origin === window.location.origin ? `${resolved.pathname}${resolved.search}${resolved.hash}` : fallback
+    // "/.//evil.example" bleibt in der Origin, ergibt aber den Pfad "//evil.example" -- fuer
+    // window.location ein anderer Host.
+    if (resolved.origin !== window.location.origin || resolved.pathname.startsWith('//')) return fallback
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`
   } catch {
     return fallback
   }

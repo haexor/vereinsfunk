@@ -21,6 +21,14 @@ describe('forgetDeviceTraces', () => {
     expect([...stored]).toEqual(['fremd'])
   })
 
+  it('removes a requested sign-in mail', () => {
+    stubStorage([])
+    const removeItem = vi.fn()
+    vi.stubGlobal('sessionStorage', { removeItem })
+    forgetDeviceTraces()
+    expect(removeItem).toHaveBeenCalledWith('vf:pending-code')
+  })
+
   it('can keep the session for another try', () => {
     const stored = stubStorage(keys)
     forgetDeviceTraces({ keepSession: true })
