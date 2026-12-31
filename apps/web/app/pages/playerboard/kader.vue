@@ -235,7 +235,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
               <ShadcnButton type="button" variant="outline" class="min-h-11" @click="loadDirectory">Noch einmal versuchen</ShadcnButton>
             </div>
             <p v-else-if="directoryPeople === null" class="text-xs text-muted-foreground">Wird geladen …</p>
-            <p v-else-if="eligible.length === 0" class="text-sm text-ink">Dieser Mannschaft ist noch niemand zugeordnet.</p>
+            <p v-else-if="eligible.length === 0" class="text-sm text-ink">Für diese Mannschaft steht noch niemand zur Wahl.</p>
             <p v-else-if="candidates.length === 0" class="text-sm text-ink">Alle Personen der Mannschaft stehen schon im Kader.</p>
             <ul v-else class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
               <li v-for="person in candidates" :key="person.id">
