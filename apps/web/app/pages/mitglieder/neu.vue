@@ -88,7 +88,7 @@ async function addPerson(allowDuplicate = false) {
       </fieldset>
       <p v-if="saveError" role="alert" class="mt-4 text-sm text-destructive">{{ saveError }}</p>
       <div v-if="duplicate" role="alert" class="mt-4 text-sm">
-        <p><strong>{{ duplicate }}</strong> mit diesem Geburtsjahr gibt es im Verein schon. Ist es dieselbe Person, leg sie nicht noch einmal an: Die Leitung der Abteilung oder des Vereins kann sie deiner Mannschaft zuordnen.</p>
+        <p><strong>{{ duplicate }}</strong> mit diesem Geburtsjahr gibt es im Verein schon. Ist es dieselbe Person, leg sie nicht noch einmal an: Die Vereinsleitung kann sie deiner Mannschaft zuordnen.</p>
         <ShadcnButton type="button" variant="outline" class="mt-2 min-h-11" :disabled="saving" @click="addPerson(true)">Trotzdem anlegen</ShadcnButton>
       </div>
       <p role="status" class="text-sm text-success" :class="added ? 'mt-4' : ''">{{ added }}</p>

@@ -39,6 +39,21 @@ revoke all on function authz.release_team_assignments() from public;
 create trigger release_team_assignments before delete on public.teams
   for each row execute function authz.release_team_assignments();
 
+-- Wer nicht mehr zur Mannschaft gehoert, ist in ihrem Kader inaktiv, egal wer die Zuordnung entfernt. Punkte bleiben.
+create function authz.deactivate_unassigned_players() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if old.team_id is not null and (tg_op = 'DELETE' or new.team_id is distinct from old.team_id) then
+    update public.playerboard_players set active = false
+     where team_id = old.team_id and directory_person_id = old.person_id and active;
+  end if;
+  return null;
+end;
+$$;
+revoke all on function authz.deactivate_unassigned_players() from public;
+create trigger deactivate_unassigned_players after update or delete on public.directory_person_assignments
+  for each row execute function authz.deactivate_unassigned_players();
+
 -- Bestand: die bisherige Gruppe jeder Person, mit ihrer Quelle.
 insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id, source_id)
   select person.organization_id, person.id, coalesce(team.department_id, person.department_id), team.id, person.source_id

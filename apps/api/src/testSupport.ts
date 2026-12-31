@@ -187,7 +187,6 @@ export function moduleStatusProviderWith(enabled: readonly AppModule[]): ModuleS
 }
 export const allModulesEnabledProvider = moduleStatusProviderWith(appModules)
 
-/** Erstellt eine Test-App mit allen Modulen als Default und registriert sie fuer das afterEach-Cleanup. */
 type FixtureRow = Record<string, unknown>
 
 /** Kurzschreibweise in Testdaten: aus department_id/team_id einer Person werden ihre Zuordnungen (specs/010). */
@@ -220,6 +219,7 @@ export async function startAppWithAssignments(options: BuildAppOptions, departme
   })
 }
 
+/** Erstellt eine Test-App mit allen Modulen als Default und registriert sie fuer das afterEach-Cleanup. */
 export async function startApp(options: BuildAppOptions = {}) {
   const app = await buildApp({ logger: false, moduleStatusProvider: allModulesEnabledProvider, ...options })
   apps.push(app)

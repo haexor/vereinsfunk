@@ -40,7 +40,7 @@ interface FakeOptions {
  */
 function clients(options: FakeOptions = {}): SupabaseClientFactory {
   const baseService: Record<string, unknown> = {
-    teams: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID },
+    teams: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID }, directory_person_assignments: [{ id: '52000000-6000-4000-8000-000000000001', department_id: DEPARTMENT_ID, team_id: TEAM_ID }],
     playerboard_trainings: { id: TRAINING_ID, team_id: TEAM_ID },
     playerboard_players: { id: PLAYER_ID, organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, directory_person_id: PERSON_ID },
     playerboard_training_photos: {
@@ -157,7 +157,7 @@ describe('PlayerBoard read routes', () => {
     const roster = { data: [{ player_id: PLAYER_ID, directory_person_id: PERSON_ID, first_name: 'Mia', last_name: 'Keller', jersey_number: 7, position: null, active: true, has_account: false }], error: null }
     const fakes = clients({
       userRpc: { playerboard_can_view_stats: { data: true, error: null }, playerboard_team_roster: roster },
-      serviceTables: { directory_people: [{ id: PERSON_ID, email: 'mia@example.local', birth_year: 2014 }] },
+      serviceTables: { directory_people: [{ id: PERSON_ID, email: 'mia@example.local', birth_year: 2014, assignments: [{ team_id: TEAM_ID }] }] },
     })
     const asPlayer = await call(await startApp({ roleProvider: rolesProvider(['player']), supabaseClients: fakes }), 'GET', `/v1/playerboard/teams/${TEAM_ID}/players`)
     expect(asPlayer.json()[0]).not.toHaveProperty('email')
@@ -237,7 +237,7 @@ describe('PlayerBoard coach flows', () => {
 
     /** Fake, dessen Service-Client Updates an directory_people mitschreibt und sonst wie clients() antwortet. */
     function recordingClients(updates: Record<string, unknown>[], audit: Record<string, unknown>[], origin: { source_id: string | null; external_id: string | null } = { source_id: null, external_id: null }) {
-      const person = { id: PERSON_ID, first_name: 'Mia', last_name: 'Keller', email: null, profile_id: null, birth_year: 2014, ...origin }
+      const person = { id: PERSON_ID, first_name: 'Mia', last_name: 'Keller', email: null, profile_id: null, birth_year: 2014, assignments: [{ team_id: TEAM_ID }], ...origin }
       const responseRoster = { data: [{ ...roster.data[0] }], error: null }
       const fakes = clients({
         audit, userRpc: { playerboard_team_roster: responseRoster },

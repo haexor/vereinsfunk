@@ -294,3 +294,14 @@ alter policy playerboard_players_insert on public.playerboard_players with check
   )
 );
 alter table public.directory_people drop column team_id, drop column department_id;
+
+-- Ein Trainer darf niemanden wieder aktivieren, der nicht mehr zur Mannschaft gehoert.
+alter policy playerboard_players_update on public.playerboard_players with check (
+  authz.has_playerboard_team_permission(team_id, 'training.manage')
+  and (not active or authz.person_in_team(directory_person_id, team_id))
+);
+-- Offene Anfragen sieht jede Abteilung der Person, nicht nur die, unter der sie angelegt wurde (research.md R5).
+alter policy consent_requests_select on public.consent_requests using (
+  authz.has_department_permission(department_id, 'consent.manage')
+  or authz.has_person_permission(directory_person_id, 'consent.manage')
+);

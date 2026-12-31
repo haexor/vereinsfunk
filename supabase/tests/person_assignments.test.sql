@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(29);
 
 -- 2026123101/02: Eine Person kann mehreren Abteilungen und Mannschaften zugeordnet sein.
 set local role postgres;
@@ -86,6 +86,34 @@ select ok(authz.has_person_permission('a7000000-2000-4000-8000-000000000001', 'd
 select ok(not authz.has_person_permission('a7000000-2000-4000-8000-000000000002', 'directory.read'), 'negative: not on a person of another team');
 select ok(authz.person_in_team('a7000000-2000-4000-8000-000000000001', 'a7000000-1200-4000-8000-000000000002'), 'person_in_team finds the second team');
 select ok(not authz.person_in_team('a7000000-2000-4000-8000-000000000002', 'a7000000-1200-4000-8000-000000000002'), 'negative: person_in_team');
+
+-- Kader folgt der Zuordnung, und inaktive Eintraege lassen sich nicht zurueckholen.
+insert into public.playerboard_players (id, organization_id, department_id, team_id, directory_person_id) values
+  ('a7000000-3000-4000-8000-000000000001', 'a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'a7000000-1200-4000-8000-000000000001', 'a7000000-2000-4000-8000-000000000002');
+delete from public.directory_person_assignments where person_id = 'a7000000-2000-4000-8000-000000000002';
+select ok(not (select active from public.playerboard_players where id = 'a7000000-3000-4000-8000-000000000001'),
+  'removing the assignment deactivates the squad entry');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'a7000000-0000-4000-8000-000000000002', true);
+select throws_ok($$update public.playerboard_players set active = true where id = 'a7000000-3000-4000-8000-000000000001'$$,
+  '42501', null, 'negative: the coach cannot reactivate a person who left the team');
+select lives_ok($$update public.playerboard_players set jersey_number = 7 where id = 'a7000000-3000-4000-8000-000000000001'$$,
+  'the inactive entry itself stays editable');
+
+-- Einwilligungsanfragen sieht jede Abteilung der Person.
+set local role postgres;
+insert into public.consent_requests (organization_id, department_id, directory_person_id, recipient_email, recipient_role, requested_scope, text_version, token_hash, expires_at, created_by, correlation_id) values
+  ('a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'a7000000-2000-4000-8000-000000000001', 'eltern@pgtap-assign.local', 'guardian', '{}', 'v1', 'pgtap-assign-token', now() + interval '1 day', 'a7000000-0000-4000-8000-000000000001', 'a7000000-9000-4000-8000-000000000001');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'a7000000-0000-4000-8000-000000000004', true);
+select is((select count(*)::integer from public.consent_requests), 0, 'negative: a department without the person sees no request');
+set local role postgres;
+insert into public.directory_person_assignments (organization_id, person_id, department_id) values
+  ('a7000000-1000-4000-8000-000000000001', 'a7000000-2000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000002');
+set local role authenticated;
+select is((select count(*)::integer from public.consent_requests), 1, 'the second department of the person sees it');
+set local role postgres;
+delete from public.directory_person_assignments where department_id = 'a7000000-1100-4000-8000-000000000002';
 
 -- Mannschaft geloescht: die Person bleibt in der Abteilung, ohne Doppel.
 delete from public.teams where id = 'a7000000-1200-4000-8000-000000000002';

@@ -27,6 +27,10 @@ export const departmentScopesOfPerson = (organizationId: string, rows: readonly 
   return departments.length > 0 ? departments.map((id) => toPermissionScope(organizationId, id)) : [toPermissionScope(organizationId)]
 }
 
+export async function isInTeam(service: SupabaseClient, personId: string, teamId: string): Promise<boolean> {
+  return (await loadAssignments(service, personId)).some((row) => row.team_id === teamId)
+}
+
 /** Alle Zuordnungen, auch die fuer die anfragende Person unsichtbaren. Nur mit dem Service-Client. */
 export async function loadAssignments(service: SupabaseClient, personId: string): Promise<AssignmentRow[]> {
   const rows = await service.from('directory_person_assignments').select(ASSIGNMENT_COLUMNS).eq('person_id', personId).order('id')
