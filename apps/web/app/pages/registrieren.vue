@@ -22,16 +22,17 @@ const RegistrationInputSchema = z.object({
 onMounted(async () => {
   const pending = readPendingCode('registrieren')
   if (!pending) return
-  // Vielleicht hat die Person den Link inzwischen in einem anderen Tab geoeffnet.
-  const { data } = await useSupabaseClient().auth.getSession()
-  if (data.session) {
-    forgetPendingCode()
-    await navigateTo(target.value, { replace: true })
-    return
-  }
   email.value = pending.email
   displayName.value = pending.displayName ?? ''
   sentAt.value = pending.sentAt
+  // Vielleicht hat die Person den Link inzwischen in einem anderen Tab geoeffnet. Ist noch ein anderes
+  // Konto angemeldet, bleibt der Code-Schritt.
+  const { data } = await useSupabaseClient().auth.getSession()
+  if (data.session?.user.email?.toLowerCase() !== pending.email.toLowerCase()) return
+  forgetPendingCode()
+  // Dieser Tab haelt die Person noch fuer abgemeldet. Laden die Rechte nicht, meldet das die Zielseite.
+  await refreshSession().catch(() => undefined)
+  await navigateTo(target.value, { replace: true })
 })
 
 /** Fordert Link und Code mit Anzeigenamen an und erhaelt das sichere Weiterleitungsziel. Gibt die Fehlermeldung zurueck. */

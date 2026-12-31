@@ -20,16 +20,17 @@ const LoginInputSchema = z.object({ email: z.string().trim().pipe(z.email()) })
 // Die serverseitige Middleware kennt nur den Cookie-Hinweis (plugins/supabase.client.ts) -- fehlt
 // er, landet auch eine noch gueltige Sitzung hier. Dann direkt zum Ziel statt zu einem neuen Link.
 onMounted(async () => {
-  const { data } = await useSupabaseClient().auth.getSession()
-  if (data.session) {
-    forgetPendingCode()
-    await navigateTo(target.value, { replace: true })
-    return
-  }
   const pending = readPendingCode('anmelden')
-  if (!pending) return
-  email.value = pending.email
-  sentAt.value = pending.sentAt
+  if (pending) {
+    email.value = pending.email
+    sentAt.value = pending.sentAt
+  }
+  const { data } = await useSupabaseClient().auth.getSession()
+  if (!data.session) return
+  forgetPendingCode()
+  // Dieser Tab haelt die Person noch fuer abgemeldet. Laden die Rechte nicht, meldet das die Zielseite.
+  await refreshSession().catch(() => undefined)
+  await navigateTo(target.value, { replace: true })
 })
 
 /** Schickt Link und Code; der Link fuehrt ueber /auth/callback zum urspruenglichen Ziel. Gibt die Fehlermeldung zurueck. */
