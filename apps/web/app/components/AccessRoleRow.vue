@@ -5,7 +5,7 @@ import { adminMark } from '../composables/permissionLabels'
 import { roleDescriptions, roleLabels } from '../composables/roleLabels'
 import { ApiRequestError } from '../utils/apiClient'
 import { endOfDayIso, localDateKey } from '../utils/memberDates'
-import { accessErrorMessage, expiryText, trustChanged, trustValues } from '../utils/personAccess'
+import { accessErrorMessage, expiryText, isExpired, trustChanged, trustValues } from '../utils/personAccess'
 
 // trust: nur an der ersten Aufgabe einer Gruppe, denn es gilt fuer die Gruppe und nicht fuer die Aufgabe.
 const props = defineProps<{
@@ -34,7 +34,9 @@ const isAdmin = computed(() => {
   const held = grantedPermissions({ role: props.entry.role, added: props.entry.added ?? [], removed: props.entry.removed ?? [] } as Parameters<typeof grantedPermissions>[0])
   return adminPermissions.every((permission) => held.has(permission))
 })
-const marks = computed(() => [adminMark(roleLabels[props.entry.role]!, props.entry.scope, isAdmin.value), hasAdjustments.value ? 'angepasst' : ''].filter(Boolean).join(' · '))
+// Eine abgelaufene Aufgabe gewaehrt nichts; Schalten haette keine Wirkung.
+const expired = computed(() => props.entry.expiresAt !== null && isExpired(props.entry.expiresAt))
+const marks = computed(() => expired.value ? '' : [adminMark(roleLabels[props.entry.role]!, props.entry.scope, isAdmin.value), hasAdjustments.value ? 'angepasst' : ''].filter(Boolean).join(' · '))
 const hasOwnTrust = computed(() => !trustDraft.value.submitAllowed || trustDraft.value.reviewRequirement !== 'inherit')
 const REVIEW_OPTIONS = [
   { value: 'inherit', label: 'Wie in der Gruppe üblich' }, { value: 'always', label: 'Immer prüfen' }, { value: 'waived', label: 'Ohne Prüfung' },
@@ -118,7 +120,7 @@ async function remove() {
         </template>
       </div>
       <div v-if="!editing" class="flex flex-wrap gap-2">
-        <NuxtLink v-if="entry.canViewRights" :to="`/mitglieder/rechte/${entry.membershipId}?scope=${entry.scope}`" class="focus-ring inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold underline">Rechte</NuxtLink>
+        <NuxtLink v-if="entry.canViewRights && !expired" :to="`/mitglieder/rechte/${entry.membershipId}?scope=${entry.scope}`" class="focus-ring inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold underline">Rechte</NuxtLink>
         <ShadcnButton v-if="canEdit" type="button" variant="outline" class="min-h-11" :disabled="busy" @click="edit">Ändern</ShadcnButton>
         <ShadcnButton v-if="entry.canRemove" type="button" variant="ghost" class="min-h-11" :disabled="busy" @click="remove">Entziehen</ShadcnButton>
       </div>

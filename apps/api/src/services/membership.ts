@@ -32,7 +32,7 @@ export function createMembershipLoader({ requirePermission, roleProvider }: ApiR
    * zusaetzlich die Rollen des Anfragenden dort. Sendet 404 bzw. die Ablehnung von
    * requirePermission und liefert dann null.
    */
-return async function loadMembership(
+  return async function loadMembership(
     request: FastifyRequest, reply: FastifyReply, client: SupabaseClient, level: ScopeLevel, membershipId: string,
     permission: 'member.invite' | 'member.remove',
   ) {

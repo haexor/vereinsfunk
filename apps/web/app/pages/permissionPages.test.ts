@@ -28,7 +28,11 @@ describe('Rechte vergeben (specs/009)', () => {
   })
 
   it('bietet den Link jedem an, der die Rechte sehen darf', () => {
-    expect(row).toContain('v-if="entry.canViewRights"')
+    expect(row).toContain('v-if="entry.canViewRights && !expired"')
+  })
+
+  it('nennt die Gruppe, in der geschaltet wird', () => {
+    expect(page).toContain('placeLabel(organization, data.scope, data.scopeId)')
   })
 
   it('leitet in den Schaltern kein Recht selbst her', () => {
