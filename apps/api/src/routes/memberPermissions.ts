@@ -37,7 +37,7 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
     const client = supabaseClients.forUser(request.auth!.accessToken)
     const membership = await loadMembership(request, reply, client, level, membershipId, 'member.invite')
     if (!membership) return
-    const { scope, scopeId, roles, grant, role, userId } = membership
+    const { scope, scopeId, roles, grant, role, userId, isExpired } = membership
 
     const column = level === 'organization' ? 'organization_id' : level === 'department' ? 'department_id' : 'team_id'
     const [profile, own, modules] = await Promise.all([
@@ -48,7 +48,7 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
     if (profile.error) throw profile.error
     if (own.error) throw own.error
 
-    const wholeLock: PermissionLock | null = role === 'organization_owner' ? 'owner' : canRemoveRole(roles, grant) ? null : 'foreign_rights'
+    const wholeLock: PermissionLock | null = role === 'organization_owner' ? 'owner' : isExpired ? 'expired' : canRemoveRole(roles, grant) ? null : 'foreign_rights'
     const lockFor = (changed: readonly Permission[]): PermissionLock | null => {
       if (wholeLock) return wholeLock
       const isModuleOff = changed.some((permission) => {
@@ -91,7 +91,7 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
       return reply.code(400).send({ error: 'invalid_request', correlationId: request.id })
     }
     const target = { role: membership.role as Role, added: input.added as Permission[], removed: input.removed as Permission[] }
-    if (!canRemoveRole(roles, membership.grant) || !canRemoveRole(roles, target)) {
+    if (membership.isExpired || !canRemoveRole(roles, membership.grant) || !canRemoveRole(roles, target)) {
       return reply.code(403).send({ error: 'forbidden', correlationId: request.id })
     }
     const rpc = await client.rpc('set_membership_permissions', {

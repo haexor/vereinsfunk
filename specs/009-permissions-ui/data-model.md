@@ -9,7 +9,7 @@ Keine Änderung an der Datenbank. Neu ist nur eine abgeleitete Sicht:
 | `admin.on` | wirksam sind `member.invite` und `member.remove` |
 | `permissions[].inTemplate` | die Vorlage enthält das Recht |
 | `permissions[].on` | wirksam in dieser Zuteilung |
-| `permissions[].lockedBecause` | `null`, `owner`, `foreign_rights`, `not_held` oder `module_off` |
+| `permissions[].lockedBecause` | `null`, `owner`, `expired` (abgelaufene Aufgabe), `foreign_rights`, `not_held` oder `module_off` |
 | `otherAssignments` | die Person hat in derselben Gruppe weitere Aufgaben |
 
 `locked` gilt in dieser Reihenfolge: Inhaber; die Zuteilung enthält Rechte, die der Handelnde nicht hat; das Modul ist in der Gruppe nicht aktiv; der Handelnde hat das Recht selbst nicht.
