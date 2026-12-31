@@ -19,10 +19,10 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 - [X] T008 [P] Test `packages/card-renderer/src/renderCard.test.ts`: XML-Escaping, lange Namen werden gestaucht, kein externer Verweis im SVG, Platzhalter ohne Foto
 - [X] T009 `packages/card-renderer/src/renderCard.ts` und `layout.ts`: SVG 1000 × 1400 mit Zonen nach Skill; Eingabe Inhalt, Farben, Wappen, Foto, Schrift als Data-URL
 - [X] T010 [US3] `packages/card-renderer/src/designs/`: Bronze, Silber, Gold, `new_signing`, `man_of_match`, `top_scorer`, `jubilee`, `season_end`, `coach`, `staff`; Probeblatt ueber `src/samples.test.ts`
-- [ ] T010a `packages/card-renderer`: SVG durch den Shader aus `prototype/` ersetzen (zehn Effekte, Textebene, PNG), Texte und lange Namen wie bisher getestet; Prototyp löschen
-- [ ] T010b `packages/card-renderer/src/video.ts`: MP4 in Endlosschleife mit `mediabunny`; Hinweis, wenn der Browser das nicht kann
+- [X] T010a `packages/card-renderer`: SVG durch den Shader aus `prototype/` ersetzen (zehn Effekte, Textebene, PNG), Texte und lange Namen wie bisher getestet; Prototyp löschen
+- [X] T010b `packages/card-renderer/src/video.ts`: MP4 in Endlosschleife mit `mediabunny`; Hinweis, wenn der Browser das nicht kann
 - [ ] T010c Auf Handy, Safari und Firefox prüfen: Bildrate, PNG, MP4
-- [ ] T011 Probeblatt als PNG prüfen und dem Betreiber zeigen, bevor Phase 3 beginnt
+- [X] T011 Probeblatt (`pnpm --filter @vereinsfunk/card-renderer samples`) prüfen und dem Betreiber zeigen, bevor Phase 3 beginnt
 
 ## Phase 3: US1 – Spielerkarte erstellen (P1, MVP)
 
@@ -38,7 +38,7 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 - [ ] T019 [US1] `apps/api/src/routes/cards/cards.ts` und `photos.ts`; Audit `card.version_saved`, `card.version_deleted`, `card_photo.uploaded`
 - [ ] T020 [US1] `apps/web`: `onnxruntime-web` und `utils/cutout.ts`; Modell mit fester Revision und SHA-256 im `apps/web/Dockerfile`
 - [ ] T021 [US1] `apps/web/app/components/PlayerCard.vue` und `CardPhotoEditor.vue` mit Zeilen in `DESIGN.md`
-- [ ] T022 [US1] `apps/web/app/pages/card-creator/index.vue` und `[personId].vue`; Eintrag in `modules/registry.ts` und `modules/areas.ts`; PNG 1200 × 1680
+- [ ] T022 [US1] `apps/web/app/pages/card-creator/index.vue` und `[personId].vue`; Eintrag in `modules/registry.ts` und `modules/areas.ts`; PNG und MP4 aus `packages/card-renderer`
 
 ## Phase 4: US2 – Karten ansehen (P2)
 

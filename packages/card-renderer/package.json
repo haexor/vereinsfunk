@@ -3,15 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "samples": "vite samples --port 4205 --strictPort",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p samples/tsconfig.json"
   },
   "dependencies": {
     "@vereinsfunk/contracts": "workspace:*",
-    "@vereinsfunk/domain": "workspace:*"
+    "@vereinsfunk/domain": "workspace:*",
+    "mediabunny": "^1.66.8"
   },
-  "devDependencies": { "typescript": "^6.0.3", "vitest": "^4.1.10" }
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^8.2.0",
+    "vitest": "^4.1.10"
+  }
 }

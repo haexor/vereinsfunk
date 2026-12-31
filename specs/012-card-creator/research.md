@@ -2,9 +2,9 @@
 
 ## Zeichnen der Karte
 
-- **Entscheidung**: WebGL2 im Browser, ein Fragment-Shader mit einem Effekt je Design; Text, Wappen und Foto als Texturen. Bild und Video entstehen aus demselben Shader. Vorlage: [prototype/](prototype/).
+- **Entscheidung**: WebGL2 im Browser, ein Fragment-Shader mit einem Effekt je Design; Text, Wappen und Foto als Texturen. Bild und Video entstehen aus demselben Shader. Je Effekt eine Datei in `packages/card-renderer/src/effects/`.
 - **Gründe**: Der Betreiber hat das SVG mit gemaltem Glitzer abgelehnt. Glitzer, Feuer und Kristall brauchen Licht, das je Bildpunkt auf Bewegung reagiert.
-- **Folge**: Der SVG-Renderer entfällt, sobald der Shader eingebaut ist. Voll bewegt ist nur die berührte Karte, die übrigen werden reihum gezeichnet; die Seite läuft so auf einer Intel UHD mit 60 Bildern je Sekunde. Auf Handys noch nicht gemessen. Ohne WebGL2 zeigt die App einen Hinweis.
+- **Folge**: Der SVG-Renderer ist entfallen. Voll bewegt ist nur die berührte Karte, die übrigen werden reihum gezeichnet; die Seite läuft so auf einer Intel UHD mit 60 Bildern je Sekunde. Auf Handys noch nicht gemessen. Ohne WebGL2 zeigt die App einen Hinweis.
 - **Verworfen**: three.js (schon in `apps/web`, bringt diese Materialien aber nicht mit); fertig gemalte Rahmen des Studios (Grafiken von EA).
 
 ## Video
