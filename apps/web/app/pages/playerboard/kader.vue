@@ -2,6 +2,7 @@
 import { ChevronRight, Mail, Trash2, UserPlus, Users } from '@lucide/vue'
 import { DirectoryPersonSchema, PlayerboardInviteResponseSchema, PlayerboardPlayerSchema, type DirectoryPerson, type PlayerboardPlayer } from '@vereinsfunk/contracts'
 import { withScope } from '../../composables/useScope'
+import { ApiRequestError } from '../../utils/apiClient'
 import { optionalNumber } from '../../utils/numberInput'
 import { playerboardErrorMessage } from '../../utils/playerboardErrors'
 
@@ -99,6 +100,18 @@ async function loadDirectory() {
 }
 watch([adding, teamId, canReadDirectory], () => { if (adding.value) void loadDirectory() }, { immediate: true })
 
+const rejectedForOnePerson = ['player_already_in_team', 'person_not_in_team', 'person_left']
+
+async function reloadSquad(targetTeamId: string) {
+  try {
+    const result = await api.request(`/v1/playerboard/teams/${targetTeamId}/players`, {}, PlayerboardPlayerSchema.array())
+    if (teamId.value === targetTeamId) players.value = result
+  } catch {
+    // Die Meldung zur abgelehnten Person steht schon da; der naechste Seitenaufruf laedt neu.
+  }
+  await loadDirectory()
+}
+
 async function addPlayers() {
   const targetTeamId = teamId.value
   if (!targetTeamId) return
@@ -106,8 +119,9 @@ async function addPlayers() {
   actionError.value = ''
   notice.value = ''
   let added = 0
-  // Nacheinander: Scheitert eine Person, bleiben die uebrigen angehakt. Wer inzwischen nicht mehr
-  // zur Wahl steht, hat kein Haekchen mehr und wird nicht mitgeschickt.
+  const rejected: string[] = []
+  // Nacheinander. Betrifft die Ablehnung nur eine Person, geht es mit den uebrigen weiter; sonst
+  // bleiben sie angehakt. Wer nicht mehr zur Wahl steht, wird nicht mitgeschickt.
   const chosen = selected.value.filter((id) => candidates.value.some((person) => person.id === id))
   selected.value = chosen
   for (const directoryPersonId of chosen) {
@@ -116,13 +130,22 @@ async function addPlayers() {
       replacePlayer(await api.request('/v1/playerboard/players', { method: 'POST', body: { teamId: targetTeamId, directoryPersonId } }, PlayerboardPlayerSchema))
     } catch (error) {
       if (teamId.value !== targetTeamId) break
-      actionError.value = `${person?.firstName ?? ''} ${person?.lastName ?? ''}: ${playerboardErrorMessage(error, 'Konnte nicht aufgenommen werden.')}`
-      break
+      const message = `${person?.firstName ?? ''} ${person?.lastName ?? ''}: ${playerboardErrorMessage(error, 'Konnte nicht aufgenommen werden.')}`
+      if (!(error instanceof ApiRequestError && rejectedForOnePerson.includes(error.code))) {
+        actionError.value = message
+        break
+      }
+      rejected.push(message)
+      selected.value = selected.value.filter((id) => id !== directoryPersonId)
+      continue
     }
     if (teamId.value !== targetTeamId) break
     selected.value = selected.value.filter((id) => id !== directoryPersonId)
     added += 1
   }
+  if (rejected.length && teamId.value === targetTeamId) actionError.value = rejected.join(' ')
+  // Der Stand hat sich anderswo geaendert: Kader und Auswahl neu holen.
+  if (rejected.length) await reloadSquad(targetTeamId)
   if (added && teamId.value === targetTeamId) notice.value = added === 1 ? 'Eine Person ist jetzt im Kader.' : `${added} Personen sind jetzt im Kader.`
   creating.value = false
 }
@@ -286,11 +309,13 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
                 <div v-if="canManage && openId === player.id" class="border-t border-border px-4 py-4">
                   <div class="mb-3 flex flex-wrap items-center gap-3 text-sm">
                     <span class="font-semibold text-ink"><PersonLink :person-id="player.directoryPersonId">Zur Person</PersonLink></span>
-                    <ShadcnButton v-if="canInvite && !player.hasAccount && player.email" type="button" variant="outline" class="ml-auto min-h-11" :disabled="busyId !== null" @click="sendInvite(player)">
+                    <ShadcnButton v-if="canInvite && !player.hasAccount && !player.unavailable && player.email" type="button" variant="outline" class="ml-auto min-h-11" :disabled="busyId !== null" @click="sendInvite(player)">
                       <Mail :size="15" /> Einladen
                     </ShadcnButton>
                   </div>
-                  <p v-if="canInvite && !player.hasAccount && !player.email" class="mb-3 text-sm text-muted-foreground">Für eine Einladung fehlt die E-Mail-Adresse. Trage sie auf der Seite der Person ein.</p>
+                  <p v-if="player.unavailable === 'not_in_team'" class="mb-3 text-sm text-muted-foreground">Gehört nicht mehr zur Mannschaft.</p>
+                  <p v-else-if="player.unavailable === 'left'" class="mb-3 text-sm text-muted-foreground">Ist ausgetreten.</p>
+                  <p v-else-if="canInvite && !player.hasAccount && !player.email" class="mb-3 text-sm text-muted-foreground">Für eine Einladung fehlt die E-Mail-Adresse. Trage sie auf der Seite der Person ein.</p>
 
                   <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="saveEdit(player)">
                     <label :class="labelClass">Rückennummer<input v-model="editForm.jerseyNumber" type="number" inputmode="numeric" min="0" max="99" :class="inputClass" /></label>
