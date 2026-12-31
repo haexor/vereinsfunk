@@ -34,9 +34,10 @@ const isAdmin = computed(() => {
   const held = grantedPermissions({ role: props.entry.role, added: props.entry.added ?? [], removed: props.entry.removed ?? [] } as Parameters<typeof grantedPermissions>[0])
   return adminPermissions.every((permission) => held.has(permission))
 })
-// Eine abgelaufene Aufgabe gewaehrt nichts; Schalten haette keine Wirkung.
+// Eine abgelaufene Aufgabe gewaehrt nichts; Schalten haette keine Wirkung. Die Hinweise bleiben, denn ein
+// neues Enddatum setzt Admin und Zusaetze wieder in Kraft.
 const expired = computed(() => props.entry.expiresAt !== null && isExpired(props.entry.expiresAt))
-const marks = computed(() => expired.value ? '' : [adminMark(roleLabels[props.entry.role]!, props.entry.scope, isAdmin.value), hasAdjustments.value ? 'angepasst' : ''].filter(Boolean).join(' · '))
+const marks = computed(() => [adminMark(roleLabels[props.entry.role]!, props.entry.scope, isAdmin.value), hasAdjustments.value ? 'angepasst' : ''].filter(Boolean).join(' · '))
 const hasOwnTrust = computed(() => !trustDraft.value.submitAllowed || trustDraft.value.reviewRequirement !== 'inherit')
 const REVIEW_OPTIONS = [
   { value: 'inherit', label: 'Wie in der Gruppe üblich' }, { value: 'always', label: 'Immer prüfen' }, { value: 'waived', label: 'Ohne Prüfung' },
