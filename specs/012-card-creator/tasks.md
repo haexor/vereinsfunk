@@ -37,7 +37,7 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 - [ ] T018 [US1] `apps/api/src/services/cardPhotos.ts`: `cardPhotoConsent` über `evaluateConsent`, `purgeCardPhotos`; Aufrufe in `routes/consent.ts`, `consentPublic.ts`, `dataSubjects.ts`
 - [ ] T019 [US1] `apps/api/src/routes/cards/cards.ts` und `photos.ts`; Audit `card.version_saved`, `card.version_deleted`, `card_photo.uploaded`
 - [ ] T020 [US1] `apps/web`: `onnxruntime-web` und `utils/cutout.ts`; Modell mit fester Revision und SHA-256 im `apps/web/Dockerfile`
-- [ ] T021 [US1] `apps/web/app/components/PlayerCard.vue` und `CardPhotoEditor.vue` mit Zeilen in `DESIGN.md`
+- [ ] T021 [US1] `apps/web/app/components/PlayerCard.vue` (Wappen als SVG ohne `width`/`height` vor dem Zeichnen eine Größe geben) und `CardPhotoEditor.vue` mit Zeilen in `DESIGN.md`
 - [ ] T022 [US1] `apps/web/app/pages/card-creator/index.vue` und `[personId].vue`; Eintrag in `modules/registry.ts` und `modules/areas.ts`; PNG und MP4 aus `packages/card-renderer`
 
 ## Phase 4: US2 – Karten ansehen (P2)

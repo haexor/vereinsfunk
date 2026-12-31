@@ -1,6 +1,6 @@
 import type { CardContent } from '@vereinsfunk/contracts'
 import type { CardDesign, ClubColors } from './design.js'
-import { PHOTO_BOTTOM, photoRect, type Placement } from './photoRect.js'
+import { imageSize, PHOTO_BOTTOM, photoRect, type Placement } from './photoRect.js'
 import { cardText, type TextLine } from './textLayout.js'
 
 export const FONT_FAMILY = 'Space Grotesk'
@@ -72,7 +72,7 @@ export function personLayer(photo: CardPhoto | null, club: ClubColors, scale: nu
     drawPlaceholder(context, club)
     return canvas
   }
-  const rect = photoRect(photo.image, photo)
+  const rect = photoRect(imageSize(photo.image), photo)
   context.imageSmoothingQuality = 'high'
   context.drawImage(photo.image, rect.x, rect.y, rect.width, rect.height)
   if (!photo.cutout) feather(context, rect)
@@ -82,8 +82,10 @@ export function personLayer(photo: CardPhoto | null, club: ClubColors, scale: nu
 
 function drawCrest(context: CanvasRenderingContext2D, crest: CardImage): void {
   const size = 170
-  const fit = Math.min(size / crest.width, size / crest.height)
-  context.drawImage(crest, 865 - (crest.width * fit) / 2, 190 - (crest.height * fit) / 2, crest.width * fit, crest.height * fit)
+  const real = imageSize(crest)
+  const fit = Math.min(size / real.width, size / real.height)
+  const [width, height] = [real.width * fit, real.height * fit]
+  context.drawImage(crest, 865 - width / 2, 190 - height / 2, width, height)
 }
 
 function drawLine(context: CanvasRenderingContext2D, line: TextLine, design: CardDesign): void {
