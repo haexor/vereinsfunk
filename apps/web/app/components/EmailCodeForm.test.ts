@@ -17,6 +17,10 @@ describe('EmailCodeForm', () => {
     expect(form).not.toContain('navigateTo(')
   })
 
+  it('laesst waehrend einer Anfrage nicht zur Adresse zurueck', () => {
+    expect(form).toContain(`:disabled="busy" @click="emit('restart')"`)
+  })
+
   it('bietet einen neuen Code erst an, wenn der Anmeldedienst ihn auch verschickt', () => {
     expect(form).toContain(':disabled="busy || secondsLeft > 0"')
   })
@@ -35,7 +39,8 @@ describe('Anmeldung und Registrierung', () => {
     const page = read(`../pages/${name}.vue`)
     expect(page).toContain(`readPendingCode('${name}')`)
     expect(page).toContain(`rememberPendingCode({ page: '${name}'`)
-    expect(page).toContain('forgetPendingCode()')
+    expect(page).toContain('@restart="startOver"')
+    expect(page).toContain('if (data.session) {\n    forgetPendingCode()')
     expect(page).toContain('if (error && !wasJustSent(error)')
   })
 

@@ -19,9 +19,16 @@ const RegistrationInputSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
 })
 
-onMounted(() => {
+onMounted(async () => {
   const pending = readPendingCode('registrieren')
   if (!pending) return
+  // Vielleicht hat die Person den Link inzwischen in einem anderen Tab geoeffnet.
+  const { data } = await useSupabaseClient().auth.getSession()
+  if (data.session) {
+    forgetPendingCode()
+    await navigateTo(target.value, { replace: true })
+    return
+  }
   email.value = pending.email
   displayName.value = pending.displayName ?? ''
   sentAt.value = pending.sentAt
@@ -80,14 +87,7 @@ function startOver() {
       Wir haben eine E-Mail an {{ email }} geschickt. Tippe den Code daraus hier ein oder öffne den
       Link. Beides bestätigt die Adresse und meldet dich an, gilt eine Stunde und nur einmal.
     </p>
-    <EmailCodeForm :email="email" :target="target" :sent-at="sentAt" :send="send" class="mt-5" />
-    <button
-      type="button"
-      class="focus-ring mt-2 min-h-11 text-xs font-semibold text-forest"
-      @click="startOver"
-    >
-      Andere Adresse verwenden
-    </button>
+    <EmailCodeForm :email="email" :target="target" :sent-at="sentAt" :send="send" class="mt-5" @restart="startOver" />
   </div>
   <form v-else class="grid gap-4" @submit.prevent="submit">
     <div>

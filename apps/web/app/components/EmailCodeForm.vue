@@ -13,6 +13,8 @@ const props = defineProps<{
   send: () => Promise<string>
 }>()
 
+const emit = defineEmits<{ restart: [] }>()
+
 // Frueher lehnt der Anmeldedienst eine weitere Mail ab, aber nur bei Adressen mit Konto.
 const RESEND_SECONDS = 60
 
@@ -79,5 +81,7 @@ async function resend() {
     <p v-if="sendError" role="alert" class="text-sm text-destructive">{{ sendError }}</p>
     <p v-if="notice" role="status" class="text-sm">{{ notice }}</p>
     <ShadcnButton type="button" variant="ghost" class="min-h-11" :disabled="busy || secondsLeft > 0" @click="resend">{{ secondsLeft ? `Neuen Code schicken (in ${secondsLeft} s)` : 'Neuen Code schicken' }}</ShadcnButton>
+    <!-- Waehrend einer Anfrage gesperrt: Deren Antwort holte den Code-Schritt sonst zurueck. -->
+    <ShadcnButton type="button" variant="ghost" class="min-h-11" :disabled="busy" @click="emit('restart')">Andere Adresse verwenden</ShadcnButton>
   </form>
 </template>

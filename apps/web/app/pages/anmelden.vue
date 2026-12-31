@@ -77,14 +77,7 @@ function startOver() {
       Wenn es zu {{ email }} ein Konto gibt, ist eine E-Mail unterwegs. Tippe den Code daraus hier
       ein oder öffne den Link. Beides gilt eine Stunde und nur einmal.
     </p>
-    <EmailCodeForm :email="email" :target="target" :sent-at="sentAt" :send="send" class="mt-5" />
-    <button
-      type="button"
-      class="focus-ring mt-2 min-h-11 text-xs font-semibold text-forest"
-      @click="startOver"
-    >
-      Andere Adresse verwenden
-    </button>
+    <EmailCodeForm :email="email" :target="target" :sent-at="sentAt" :send="send" class="mt-5" @restart="startOver" />
   </div>
   <form v-else class="grid gap-4" @submit.prevent="submit">
     <div>
