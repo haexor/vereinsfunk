@@ -35,6 +35,7 @@ import { launchVeoLoginBrowser } from './veoBrowser.js'
 import { SupabaseModuleStatusProvider, type ModuleStatusProvider } from './moduleStatus.js'
 import { SupabaseUploadService } from './mediaUpload.js'
 import { createServiceClient, createUserClient } from './supabase.js'
+import { registerAccountRoutes } from './routes/account.js'
 import { registerAnalyticsRoutes } from './routes/analytics.js'
 import { registerAgentRoutes } from './routes/agent.js'
 import { registerApprovalRoutes } from './routes/approvals.js'
@@ -457,6 +458,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerCalendarEntryRoutes(app, context)
 
   registerDirectoryRoutes(app, context)
+  registerAccountRoutes(app, context)
   registerPersonAssignmentRoutes(app, context)
 
   registerConsentRoutes(app, context)

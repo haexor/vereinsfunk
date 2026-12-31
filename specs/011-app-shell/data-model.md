@@ -22,7 +22,7 @@ Nur `service_role`. Liste aus `{ reason, organizationId, organizationName }`:
 
 | `reason` | Wann | Nächster Schritt |
 |---|---|---|
-| `last_owner` | einzige unbefristete Inhaberschaft eines Vereins | Verwaltung übergeben |
+| `last_owner` | einzige unbefristete Inhaberschaft eines Vereins | Der Betreiber trägt eine andere Person ein; in der App lässt sich die Inhaberschaft nicht übergeben |
 | `responsible_person` | in `organization_profiles.responsible_person_profile_id` | andere Person eintragen |
 | `editorial_responsible` | in einem nicht archivierten Kanal | andere Person eintragen |
 | `platform_admin` | Zeile in `platform_admins` (ohne Verein) | Betreiberrolle abgeben |
@@ -40,7 +40,7 @@ Nur `service_role`, eine Transaktion, wiederholbar:
 
 ### Trigger `reject_deleted_account`
 
-Vor Einfügen und Ändern in den drei Mitgliedschaftstabellen und vor dem Setzen von `directory_people.profile_id`: Fehler, wenn das Profil `deleted_at` trägt.
+Vor Einfügen und Ändern in den drei Mitgliedschaftstabellen und `platform_admins` und vor dem Setzen von `directory_people.profile_id`: Fehler, wenn das Profil `deleted_at` trägt.
 
 ## Zustände der Löschung
 
