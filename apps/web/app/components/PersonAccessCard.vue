@@ -75,7 +75,7 @@ async function disconnect() {
       <AccessRoleRow v-for="(entry, index) in access.roles" :key="entry.membershipId" :entry="entry" :trust="trustAt(index)" :account-id="accountId!" :place="placeLabel(organization, entry.scope, entry.scopeId)" :timezone="timezone" @changed="emit('changed')" />
     </ul>
     <ul v-if="access.invitations.length" class="mt-2 divide-y divide-border">
-      <OpenInvitation v-for="invitation in access.invitations" :key="invitation.id" :invitation="invitation" :organization="organization" :timezone="timezone" @changed="emit('changed')" />
+      <OpenInvitation v-for="invitation in access.invitations" :key="invitation.id" :invitation="invitation" :organization="organization" :timezone="timezone" :resend-blocked="hasLeft" @changed="emit('changed')" />
     </ul>
 
     <p v-if="errorMessage" role="alert" class="mt-4 text-sm text-destructive">{{ errorMessage }}</p>

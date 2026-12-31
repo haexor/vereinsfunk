@@ -4,7 +4,7 @@ import type { SessionScope } from '../composables/useSession'
 import { ApiRequestError } from '../utils/apiClient'
 import { accessErrorMessage, invitationLine } from '../utils/personAccess'
 
-const props = defineProps<{ invitation: Invitation; organization: SessionScope | null; timezone: string }>()
+const props = defineProps<{ invitation: Invitation; organization: SessionScope | null; timezone: string; resendBlocked?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const api = useApiClient()
 
@@ -48,7 +48,7 @@ async function revoke() {
         <p class="mt-0.5 text-xs text-muted-foreground">{{ invitationLine(invitation, organization, timezone) }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <ShadcnButton type="button" variant="outline" class="min-h-11" :disabled="busy" @click="resend">Noch einmal senden</ShadcnButton>
+        <ShadcnButton v-if="!resendBlocked" type="button" variant="outline" class="min-h-11" :disabled="busy" @click="resend">Noch einmal senden</ShadcnButton>
         <ShadcnButton type="button" variant="ghost" class="min-h-11" :disabled="busy" @click="revoke">Zurückziehen</ShadcnButton>
       </div>
     </div>
