@@ -21,6 +21,29 @@ onMounted(async () => {
   if (data.session) await navigateTo(resolveSafeRedirect(route.query.redirect), { replace: true })
 })
 
+// Plan 064, Versuch: in der App oeffnet der Link aus der Mail den Browser. Bis zur Code-Anmeldung
+// fuegt man ihn hier ein; sein token ist der token_hash fuer verifyOtp.
+const isApp = import.meta.client && '__TAURI_INTERNALS__' in window
+const mailLink = ref('')
+const keystore = ref('')
+onMounted(async () => {
+  const tauri = (window as { __TAURI_INTERNALS__?: { invoke: (command: string) => Promise<string> } }).__TAURI_INTERNALS__
+  if (tauri) keystore.value = await tauri.invoke('keystore_check').catch((error) => String(error))
+})
+async function signInWithLink() {
+  errorMessage.value = ''
+  const token = URL.parse(mailLink.value.trim())?.searchParams.get('token')
+  const { error } = token
+    ? await useSupabaseClient().auth.verifyOtp({ token_hash: token, type: 'email' })
+    : { error: new Error('no token') }
+  if (error) {
+    errorMessage.value = 'Dieser Link funktioniert nicht. Er gilt eine Stunde und nur einmal.'
+    return
+  }
+  await refreshSession()
+  await navigateTo(resolveSafeRedirect(route.query.redirect), { replace: true })
+}
+
 /** Schickt einen Anmeldelink; der Link fuehrt ueber /auth/callback zum urspruenglichen Ziel. */
 async function submit() {
   errorMessage.value = ''
@@ -63,6 +86,14 @@ async function submit() {
       Wenn es zu {{ email }} ein Konto gibt, ist ein Anmeldelink unterwegs. Er gilt eine Stunde und
       nur einmal.
     </p>
+    <form v-if="isApp" class="mt-4 grid gap-2 text-left" @submit.prevent="signInWithLink">
+      <label
+        ><span class="mb-2 block text-xs font-semibold">Link aus der E-Mail kopieren und hier einfügen</span>
+        <input v-model="mailLink" type="url" required class="focus-ring w-full rounded-xl border border-border p-3 text-sm" />
+      </label>
+      <p v-if="errorMessage" class="text-sm text-amber-800" role="alert">{{ errorMessage }}</p>
+      <button type="submit" class="focus-ring rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white">Anmelden</button>
+    </form>
     <button
       type="button"
       class="focus-ring mt-4 min-h-11 text-xs font-semibold text-forest"
@@ -102,5 +133,6 @@ async function submit() {
         >Konto erstellen</NuxtLink
       >
     </p>
+    <p v-if="keystore" class="text-center text-xs text-muted-foreground">Schlüsselspeicher: {{ keystore }}</p>
   </form>
 </template>

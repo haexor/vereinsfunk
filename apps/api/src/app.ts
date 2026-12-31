@@ -383,7 +383,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   // also nur lokal. Ueber .origin, weil ein abschliessender Slash oder ein Pfad in der
   // Konfiguration sonst gegen den Origin-Header nie matcht und wieder still fehlschluege.
   await app.register(cors, {
-    origin: [new URL(environment.WEB_BASE_URL ?? 'http://localhost:4200').origin],
+    // Plan 064: die Tauri-App ruft unter eigenem Ursprung auf (tauri.localhost unter Windows/Android).
+    origin: [new URL(environment.WEB_BASE_URL ?? 'http://localhost:4200').origin, 'tauri://localhost', 'http://tauri.localhost'],
     // @fastify/cors' eigener Default ist 'GET,HEAD,POST' (die CORS-safelisted Methoden) --
     // jede PATCH/PUT/DELETE-Anfrage aus dem echten Browser scheiterte dadurch am Preflight
     // (Access-Control-Allow-Methods liess die angefragte Methode nie zu), obwohl die Route selbst

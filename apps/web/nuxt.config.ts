@@ -4,6 +4,8 @@ export default defineNuxtConfig({
   // Bausteine Shadcn* und Ui* samt ihrer Rollen-Tokens; die Werte dazu setzt main.css (DESIGN.md).
   extends: ['@haex-space/ui'],
   compatibilityDate: '2026-08-02',
+  // Plan 064: die Tauri-App liefert die Oberflaeche ohne Server aus.
+  ssr: process.env.VEREINSFUNK_APP_BUILD !== 'true',
   devtools: { enabled: true },
   // Tailwind 4 laeuft als Vite-Plugin. @nuxtjs/tailwindcss gibt es nur fuer v3.
   // @matchspace/viewer kommt als TypeScript-Quelle und startet einen Worker (specs/007).
