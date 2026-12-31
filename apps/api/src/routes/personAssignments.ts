@@ -44,19 +44,20 @@ export function registerPersonAssignmentRoutes(app: FastifyInstance, context: Ap
   app.delete('/v1/directory-people/:id/assignments/:assignmentId', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ id: UuidSchema, assignmentId: UuidSchema }).parse(request.params)
-    const person = await supabaseClients.forUser(request.auth!.accessToken).from('directory_people').select('organization_id').eq('id', params.id).maybeSingle()
+    const person = await supabaseClients.forUser(request.auth!.accessToken).from('directory_people').select('organization_id, source_id').eq('id', params.id).maybeSingle()
     if (person.error) throw person.error
     if (!person.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const organizationId = person.data.organization_id as string
     const service = supabaseClients.forService()
-    const found = await service.from('directory_person_assignments').select(`${ASSIGNMENT_COLUMNS}, source_id`).eq('id', params.assignmentId).eq('person_id', params.id).maybeSingle()
+    const found = await service.from('directory_person_assignments').select(ASSIGNMENT_COLUMNS).eq('id', params.assignmentId).eq('person_id', params.id).maybeSingle()
     if (found.error) throw found.error
     if (!found.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
-    const assignment = found.data as unknown as AssignmentRow & { source_id: string | null }
+    const assignment = found.data as AssignmentRow
     if (!(await requirePermission(request, reply, 'directory.read', toPermissionScope(organizationId, assignment.department_id, assignment.team_id)))) return
 
-    // Sonst setzte der naechste Abgleich eine von Hand entfernte Zuordnung der Quelle wieder (wie beim PATCH).
-    if (assignment.source_id) {
+    // Sonst setzte ein aelterer Quellenstand die entfernte Zuordnung wieder, auch eine von Hand gesetzte, die
+    // die Quelle ebenso nennt. Ohne Zeitstempel in der Quelle gewinnt weiterhin die Quelle.
+    if (person.data.source_id) {
       const marked = await service.from('directory_people').update({ source_updated_at: new Date().toISOString() }).eq('id', params.id)
       if (marked.error) throw marked.error
     }

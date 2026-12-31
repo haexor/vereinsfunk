@@ -13,7 +13,7 @@ async function send(input: { method: 'POST' | 'DELETE'; teamId?: string; visible
   const writes: [string, string, unknown?][] = []
   const audit: Record<string, unknown>[] = []
   const teamId = input.teamId ?? TEAM_ID
-  const assignment = { id: ASSIGNMENT_ID, department_id: DEPARTMENT_ID, team_id: teamId, source_id: input.sourced ? PERSON_ID : null }
+  const assignment = { id: ASSIGNMENT_ID, department_id: DEPARTMENT_ID, team_id: teamId }
   const service = {
     from: (table: string) => {
       if (table === 'teams') return chain({ data: { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, name: 'U13' }, error: null })
@@ -26,7 +26,7 @@ async function send(input: { method: 'POST' | 'DELETE'; teamId?: string; visible
       }
     },
   } as unknown as SupabaseClient
-  const user = { from: () => chain({ data: input.visible === false ? null : { organization_id: ORGANIZATION_ID }, error: null }) } as unknown as SupabaseClient
+  const user = { from: () => chain({ data: input.visible === false ? null : { organization_id: ORGANIZATION_ID, source_id: input.sourced ? ASSIGNMENT_ID : null }, error: null }) } as unknown as SupabaseClient
   const app = await startApp({ roleProvider: coach, supabaseClients: { forUser: () => user, forService: () => service } })
   const base = `/v1/directory-people/${PERSON_ID}/assignments`
   const response = await app.inject({
@@ -69,7 +69,7 @@ describe('DELETE /v1/directory-people/:id/assignments/:assignmentId', () => {
     expect(result.audit).toMatchObject([{ action: 'directory_person.unassigned' }])
   })
 
-  it('marks the person as corrected when a sourced assignment is removed, so the sync does not bring it back', async () => {
+  it('marks the person as corrected when an assignment of a sourced person is removed, so the sync does not bring it back', async () => {
     const result = await send({ method: 'DELETE', sourced: true })
     expect(result.writes).toEqual([['directory_people', 'update', { source_updated_at: expect.any(String) }], ['directory_person_assignments', 'delete']])
   })
