@@ -33,6 +33,8 @@ begin
             where player.organization_id = target_organization_id
               and player.team_id = target_team_id
               and player.directory_person_id = person.id
+              -- Der Kadereintrag bleibt als Geschichte stehen: Er allein genuegt nicht (specs/010).
+              and authz.person_in_team(person.id, target_team_id)
          )
          or authz.has_organization_permission(person.organization_id, 'directory.read')
          or authz.has_person_permission(person.id, 'directory.read')

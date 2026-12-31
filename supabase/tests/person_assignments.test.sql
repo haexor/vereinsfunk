@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 -- 2026123101/02: Eine Person kann mehreren Abteilungen und Mannschaften zugeordnet sein.
 set local role postgres;
@@ -99,6 +99,8 @@ select throws_ok($$update public.playerboard_players set active = true where id 
   '42501', null, 'negative: the coach cannot reactivate a person who left the team');
 select lives_ok($$update public.playerboard_players set jersey_number = 7 where id = 'a7000000-3000-4000-8000-000000000001'$$,
   'the inactive entry itself stays editable');
+select throws_ok($$select public.create_invitation('a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'a7000000-1200-4000-8000-000000000001', 'angreifer@pgtap-assign.local', 'player', 'pgtap-assign-invite', 'a7000000-2000-4000-8000-000000000002')$$,
+  'P0001', 'directory_person_not_in_team', 'negative: the coach cannot invite an account for a person who left the team');
 
 -- Einwilligungsanfragen sieht jede Abteilung der Person.
 set local role postgres;
