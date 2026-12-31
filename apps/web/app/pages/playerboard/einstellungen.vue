@@ -159,7 +159,7 @@ function forbiddenBy(field: 'teamCategoriesAllowed' | 'publicSharingAllowed'): s
 
 // --- Oeffentliche Mannschaftsseite -------------------------------------------------------------
 
-const publicUrl = computed(() => (entry.value?.publicPath && import.meta.client ? `${window.location.origin}${entry.value.publicPath}` : ''))
+const publicUrl = computed(() => (entry.value?.publicPath && import.meta.client ? webUrl(entry.value.publicPath).toString() : ''))
 const copied = ref(false)
 async function copyLink() {
   if (!publicUrl.value) return

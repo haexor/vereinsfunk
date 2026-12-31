@@ -2,7 +2,7 @@
 import { LoaderCircle, MailCheck } from '@lucide/vue'
 import { z } from 'zod'
 
-// Paket 057: Anmeldung per Link in der E-Mail statt Passwort (wie playerboard). Ob es zur Adresse
+// Paket 057: Anmeldung per E-Mail statt Passwort (wie playerboard), mit Link oder Code. Ob es zur Adresse
 // ein Konto gibt, verraet die Seite nicht -- sie bestaetigt immer gleich; nur das Mail-Limit von
 // Supabase Auth wird eigens gemeldet.
 definePageMeta({ layout: 'auth' })
@@ -12,46 +12,44 @@ const email = ref('')
 const loading = ref(false)
 const sent = ref(false)
 const errorMessage = ref('')
+const target = computed(() => resolveSafeRedirect(route.query.redirect))
 const LoginInputSchema = z.object({ email: z.string().trim().pipe(z.email()) })
 
 // Die serverseitige Middleware kennt nur den Cookie-Hinweis (plugins/supabase.client.ts) -- fehlt
 // er, landet auch eine noch gueltige Sitzung hier. Dann direkt zum Ziel statt zu einem neuen Link.
 onMounted(async () => {
   const { data } = await useSupabaseClient().auth.getSession()
-  if (data.session) await navigateTo(resolveSafeRedirect(route.query.redirect), { replace: true })
+  if (data.session) await navigateTo(target.value, { replace: true })
 })
 
-/** Schickt einen Anmeldelink; der Link fuehrt ueber /auth/callback zum urspruenglichen Ziel. */
-async function submit() {
-  errorMessage.value = ''
-  loading.value = true
+/** Schickt Link und Code; der Link fuehrt ueber /auth/callback zum urspruenglichen Ziel. Gibt die Fehlermeldung zurueck. */
+async function send(): Promise<string> {
   try {
     const supabase = useSupabaseClient()
     const input = LoginInputSchema.parse({ email: email.value })
-    const emailRedirectTo = new URL('/auth/callback', window.location.origin)
-    const redirectQuery = z.string().optional().safeParse(route.query.redirect)
-    const redirectTarget = resolveSafeRedirect(
-      redirectQuery.success ? redirectQuery.data : undefined,
-    )
-    if (redirectTarget !== '/') emailRedirectTo.searchParams.set('redirect', redirectTarget)
+    const emailRedirectTo = webUrl('/auth/callback')
+    if (target.value !== '/') emailRedirectTo.searchParams.set('redirect', target.value)
     const { error } = await supabase.auth.signInWithOtp({
       email: input.email,
       options: { shouldCreateUser: false, emailRedirectTo: emailRedirectTo.toString() },
     })
-    if (error?.status === 429) {
-      errorMessage.value =
-        'Gerade wurden zu viele Anmeldelinks verschickt. Bitte versuche es in ein paar Minuten erneut.'
-      return
-    }
+    if (error?.status === 429)
+      return 'Gerade wurden zu viele E-Mails verschickt. Bitte versuche es in ein paar Minuten erneut.'
     // So antwortet der Dienst bei shouldCreateUser: false auf eine Adresse ohne Konto -- die Seite
     // bestaetigt trotzdem gleich, damit niemand Konten erfragen kann.
     if (error && error.code !== 'otp_disabled') throw error
-    sent.value = true
+    return ''
   } catch {
-    errorMessage.value = 'Der Anmeldelink konnte nicht verschickt werden. Bitte versuche es erneut.'
-  } finally {
-    loading.value = false
+    return 'Die E-Mail konnte nicht verschickt werden. Bitte versuche es erneut.'
   }
+}
+
+async function submit() {
+  loading.value = true
+  errorMessage.value = ''
+  errorMessage.value = await send()
+  sent.value = !errorMessage.value
+  loading.value = false
 }
 </script>
 
@@ -60,12 +58,13 @@ async function submit() {
     <MailCheck :size="28" class="mx-auto mb-3 text-forest" />
     <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Schau in dein Postfach.</h1>
     <p class="mt-2 text-sm text-[#6c756f]">
-      Wenn es zu {{ email }} ein Konto gibt, ist ein Anmeldelink unterwegs. Er gilt eine Stunde und
-      nur einmal.
+      Wenn es zu {{ email }} ein Konto gibt, ist eine E-Mail unterwegs. Tippe den Code daraus hier
+      ein oder öffne den Link. Beides gilt eine Stunde und nur einmal.
     </p>
+    <EmailCodeForm :email="email" :target="target" :send="send" class="mt-5" />
     <button
       type="button"
-      class="focus-ring mt-4 min-h-11 text-xs font-semibold text-forest"
+      class="focus-ring mt-2 min-h-11 text-xs font-semibold text-forest"
       @click="sent = false"
     >
       Andere Adresse verwenden
@@ -75,7 +74,7 @@ async function submit() {
     <div>
       <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Willkommen zurück.</h1>
       <p class="mt-1 text-sm text-[#6c756f]">
-        Wir schicken dir einen Anmeldelink per E-Mail – kein Passwort nötig.
+        Wir schicken dir einen Code und einen Link per E-Mail – kein Passwort nötig.
       </p>
     </div>
     <label
@@ -94,7 +93,7 @@ async function submit() {
       :disabled="loading"
       class="focus-ring flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
     >
-      <LoaderCircle v-if="loading" :size="16" class="animate-spin" /> Anmeldelink schicken
+      <LoaderCircle v-if="loading" :size="16" class="animate-spin" /> E-Mail schicken
     </button>
     <p class="text-center text-xs text-[#6c756f]">
       Noch kein Konto?

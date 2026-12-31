@@ -130,9 +130,9 @@ describe('PlayerBoard-Seiten', () => {
     const settings = read('playerboard/einstellungen.vue')
     const trainings = read('playerboard/trainings/index.vue')
 
-    expect(settings).toContain('entry.value?.publicPath && import.meta.client ? `${window.location.origin}${entry.value.publicPath}` : \'\'')
+    expect(settings).toContain('entry.value?.publicPath && import.meta.client ? webUrl(entry.value.publicPath).toString() : \'\'')
     expect(settings).toContain('<div v-if="publicUrl"')
-    expect(trainings).toContain('new URL(publicTrainingPath.value, window.location.origin)')
+    expect(trainings).toContain('webUrl(publicTrainingPath.value)')
     expect(trainings).toContain('? publicSettings.value.publicPath')
     for (const source of [settings, trainings]) {
       expect(source).not.toContain('/mannschaft/')

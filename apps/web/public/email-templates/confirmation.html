@@ -7,9 +7,11 @@
       <tr><td>
         <p style="margin:0 0 4px;font-size:12px;font-weight:bold;letter-spacing:.12em;text-transform:uppercase;color:#163a2c;">Vereinsfunk</p>
         <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;">Willkommen bei Vereinsfunk</h1>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.5;">Bitte bestätige deine E-Mail-Adresse. Der Link meldet dich zugleich an – ein Passwort brauchst du nicht.</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.5;">Bitte bestätige deine E-Mail-Adresse mit dem Knopf oder dem Code. Beides meldet dich zugleich an – ein Passwort brauchst du nicht.</p>
         <p style="margin:0 0 24px;"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#163a2c;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px;">Adresse bestätigen</a></p>
-        <p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:#6c756f;">Hast du dich nicht registriert, kannst du diese Mail ignorieren.</p>
+        <p style="margin:0 0 8px;font-size:15px;line-height:1.5;">Dein Code:</p>
+        <p style="margin:0 0 24px;padding:12px 16px;background:#f4f1ea;border-radius:12px;font-family:'Courier New',Courier,monospace;font-size:28px;line-height:1.3;font-weight:bold;letter-spacing:.12em;text-align:center;color:#163a2c;">{{ .Token }}</p>
+        <p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:#6c756f;">Code und Link gelten eine Stunde und nur einmal. Gib den Code niemandem weiter. Hast du dich nicht registriert, kannst du diese Mail ignorieren.</p>
         <p style="margin:0;font-size:12px;line-height:1.5;color:#6c756f;">Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:<br><span style="word-break:break-all;">{{ .ConfirmationURL }}</span></p>
       </td></tr>
     </table>
