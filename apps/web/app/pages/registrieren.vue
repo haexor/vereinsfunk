@@ -11,15 +11,14 @@ const email = ref('')
 const loading = ref(false)
 const errorMessage = ref('')
 const registered = ref(false)
+const target = computed(() => resolveSafeRedirect(route.query.redirect))
 const RegistrationInputSchema = z.object({
   email: z.string().trim().pipe(z.email()),
   displayName: z.string().trim().min(1).max(120),
 })
 
-/** Fordert einen Registrierungslink mit Anzeigenamen an und erhaelt das sichere Weiterleitungsziel. */
-async function submit() {
-  errorMessage.value = ''
-  loading.value = true
+/** Fordert Link und Code mit Anzeigenamen an und erhaelt das sichere Weiterleitungsziel. Gibt die Fehlermeldung zurueck. */
+async function send(): Promise<string> {
   try {
     const supabase = useSupabaseClient()
     const input = RegistrationInputSchema.parse({
@@ -28,13 +27,9 @@ async function submit() {
     })
     // Traegt einen Einladungslink (siehe /einladung) ueber die E-Mail-Bestaetigung hinweg
     // weiter -- auth/callback.vue leitet redirect bereits generisch weiter.
-    const redirectQuery = z.string().optional().safeParse(route.query.redirect)
-    const redirectTarget = resolveSafeRedirect(
-      redirectQuery.success ? redirectQuery.data : undefined,
-    )
-    const emailRedirectTo = new URL('/auth/callback', window.location.origin)
-    if (redirectTarget !== '/') emailRedirectTo.searchParams.set('redirect', redirectTarget)
-    // Paket 057: ohne Passwort -- der Link in der Mail bestaetigt die Adresse und meldet an.
+    const emailRedirectTo = webUrl('/auth/callback')
+    if (target.value !== '/') emailRedirectTo.searchParams.set('redirect', target.value)
+    // Paket 057: ohne Passwort -- Link oder Code aus der Mail bestaetigen die Adresse und melden an.
     const { error } = await supabase.auth.signInWithOtp({
       email: input.email,
       options: {
@@ -43,13 +38,21 @@ async function submit() {
         emailRedirectTo: emailRedirectTo.toString(),
       },
     })
+    if (error?.status === 429)
+      return 'Gerade wurden zu viele E-Mails verschickt. Bitte versuche es in ein paar Minuten erneut.'
     if (error) throw error
-    registered.value = true
+    return ''
   } catch {
-    errorMessage.value = 'Registrierung nicht möglich. Bitte Angaben prüfen und erneut versuchen.'
-  } finally {
-    loading.value = false
+    return 'Registrierung nicht möglich. Bitte Angaben prüfen und erneut versuchen.'
   }
+}
+
+async function submit() {
+  loading.value = true
+  errorMessage.value = ''
+  errorMessage.value = await send()
+  registered.value = !errorMessage.value
+  loading.value = false
 }
 </script>
 
@@ -58,9 +61,17 @@ async function submit() {
     <MailCheck :size="28" class="mx-auto mb-3 text-forest" />
     <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Fast geschafft.</h1>
     <p class="mt-2 text-sm text-[#6c756f]">
-      Wir haben dir einen Link an {{ email }} geschickt. Ein Klick darauf bestätigt die Adresse und
-      meldet dich an – ein Passwort brauchst du nicht.
+      Wir haben eine E-Mail an {{ email }} geschickt. Tippe den Code daraus hier ein oder öffne den
+      Link. Beides bestätigt die Adresse und meldet dich an, gilt eine Stunde und nur einmal.
     </p>
+    <EmailCodeForm :email="email" :target="target" :send="send" class="mt-5" />
+    <button
+      type="button"
+      class="focus-ring mt-2 min-h-11 text-xs font-semibold text-forest"
+      @click="registered = false"
+    >
+      Andere Adresse verwenden
+    </button>
   </div>
   <form v-else class="grid gap-4" @submit.prevent="submit">
     <div>
@@ -68,7 +79,7 @@ async function submit() {
         Verein bei Vereinsfunk anmelden.
       </h1>
       <p class="mt-1 text-sm text-[#6c756f]">
-        Lege deinen persönlichen Zugang an. Angemeldet wirst du künftig per Link in der E-Mail.
+        Lege deinen persönlichen Zugang an. Anmelden kannst du dich künftig mit einem Code oder Link aus der E-Mail.
       </p>
     </div>
     <label

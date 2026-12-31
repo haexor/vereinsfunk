@@ -54,6 +54,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE ?? 'http://localhost:4201',
+      // Nur fuer die App noetig (specs/011): dort ist der eigene Ursprung keine erreichbare Adresse.
+      webBaseUrl: process.env.NUXT_PUBLIC_WEB_BASE_URL ?? '',
       supabaseUrl: process.env.NUXT_PUBLIC_SUPABASE_URL ?? '',
       supabaseAnonKey: process.env.NUXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
     },

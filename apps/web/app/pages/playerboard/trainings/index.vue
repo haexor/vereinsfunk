@@ -61,7 +61,7 @@ const copiedTrainingId = ref<string | null>(null)
 const copyError = ref('')
 function publicTrainingUrl(training: PlayerboardTraining): string {
   if (!publicTrainingPath.value || !import.meta.client) return ''
-  const url = new URL(publicTrainingPath.value, window.location.origin)
+  const url = webUrl(publicTrainingPath.value)
   url.searchParams.set('training', training.id)
   return url.toString()
 }
