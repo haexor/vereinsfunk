@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LoaderCircle, MailCheck } from '@lucide/vue'
 import { z } from 'zod'
+import { continueSignedIn } from '../utils/continueSignedIn'
 import { forgetPendingCode, readPendingCode, rememberPendingCode, wasJustSent } from '../utils/emailCode'
 
 // Paket 057: Anmeldung per E-Mail statt Passwort (wie playerboard), mit Link oder Code. Ob es zur Adresse
@@ -26,11 +27,7 @@ onMounted(async () => {
     sentAt.value = pending.sentAt
   }
   const { data } = await useSupabaseClient().auth.getSession()
-  if (!data.session) return
-  forgetPendingCode()
-  // Dieser Tab haelt die Person noch fuer abgemeldet. Laden die Rechte nicht, meldet das die Zielseite.
-  await refreshSession().catch(() => undefined)
-  await navigateTo(target.value, { replace: true })
+  if (data.session) await continueSignedIn(target.value)
 })
 
 /** Schickt Link und Code; der Link fuehrt ueber /auth/callback zum urspruenglichen Ziel. Gibt die Fehlermeldung zurueck. */

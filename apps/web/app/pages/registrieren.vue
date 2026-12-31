@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LoaderCircle, MailCheck } from '@lucide/vue'
 import { z } from 'zod'
+import { continueSignedIn } from '../utils/continueSignedIn'
 import { forgetPendingCode, readPendingCode, rememberPendingCode, wasJustSent } from '../utils/emailCode'
 
 definePageMeta({ layout: 'auth' })
@@ -29,10 +30,7 @@ onMounted(async () => {
   // Konto angemeldet, bleibt der Code-Schritt.
   const { data } = await useSupabaseClient().auth.getSession()
   if (data.session?.user.email?.toLowerCase() !== pending.email.toLowerCase()) return
-  forgetPendingCode()
-  // Dieser Tab haelt die Person noch fuer abgemeldet. Laden die Rechte nicht, meldet das die Zielseite.
-  await refreshSession().catch(() => undefined)
-  await navigateTo(target.value, { replace: true })
+  await continueSignedIn(target.value)
 })
 
 /** Fordert Link und Code mit Anzeigenamen an und erhaelt das sichere Weiterleitungsziel. Gibt die Fehlermeldung zurueck. */
