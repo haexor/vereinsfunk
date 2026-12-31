@@ -28,7 +28,7 @@ Nur `service_role`. Liste aus `{ reason, organizationId, organizationName }`:
 |---|---|---|
 | `last_owner` | einzige unbefristete Inhaberschaft eines Vereins | Der Betreiber trägt eine andere Person ein; in der App lässt sich die Inhaberschaft nicht übergeben |
 | `responsible_person` | in `organization_profiles.responsible_person_profile_id` | andere Person eintragen |
-| `editorial_responsible` | in einem nicht archivierten Kanal für Inhalte verantwortlich, oder zuständig, wenn der Verein je Kanal eine zuständige Person verlangt | andere Person eintragen |
+| `editorial_responsible` | in einem nicht archivierten Kanal für Inhalte verantwortlich | andere Person eintragen |
 | `platform_admin` | Zeile in `platform_admins` (ohne Verein) | Betreiberrolle abgeben |
 
 ### `public.delete_account(target uuid, correlation uuid) returns void`
