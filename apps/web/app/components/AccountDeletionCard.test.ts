@@ -13,7 +13,7 @@ describe('AccountDeletionCard', () => {
   })
 
   it('sagt, was verschwindet, was beim Verein bleibt und was fuer geteilte Konten gilt', () => {
-    expect(card).toContain('Gelöscht werden dein Zugang, dein Anzeigename, deine Entwürfe und deine Gespräche mit dem Assistenten.')
+    expect(card).toContain('Gelöscht werden dein Zugang, dein Anzeigename, deine Gespräche mit dem Assistenten und Texte, aus denen noch kein Beitrag wurde.')
     expect(card).toContain('Beim Verein bleiben')
     expect(card).toContain('Nutzt ihr das Konto zu mehreren')
   })
@@ -25,7 +25,8 @@ describe('AccountDeletionCard', () => {
   })
 
   it('holt nach einem halben Erfolg nur den Rest nach', () => {
-    expect(card).toContain("isIncomplete.value ||= code === 'account_deletion_incomplete'")
+    expect(card).toContain("if (code === 'account_deletion_incomplete') {\n      isIncomplete.value = true")
+    expect(card).toContain('forgetDeviceTraces({ keepSession: true })')
     expect(card).toContain("isIncomplete ? 'Erneut versuchen' : 'Konto löschen'")
   })
 

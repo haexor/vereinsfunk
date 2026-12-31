@@ -7,11 +7,14 @@
 | Feld | Regel |
 |---|---|
 | `deleted_at timestamptz null` | gesetzt durch `delete_account`, nie zurückgesetzt |
-| `deleted_while_minor boolean not null default false` | hält fest, dass die Person beim Löschen minderjährig war; offene Beiträge brauchen dann weiter die Freigabe durch Erwachsene (`is_profile_minor`) |
 | `display_name` | nach dem Löschen „Gelöschtes Konto“ |
 | `avatar_path` | nach dem Löschen `null` |
 
 `profiles_update_self` verlangt zusätzlich `deleted_at is null`.
+
+### `deleted_minor_accounts`
+
+`organization_id`, `profile_id` (zusammen Schlüssel). Hält je Verein fest, dass eine Person beim Löschen minderjährig war. Offene Beiträge brauchen dann weiter die Freigabe durch Erwachsene (`is_profile_minor`). Nur `service_role`.
 
 ### `oauth_states` (erweitert)
 
@@ -25,7 +28,7 @@ Nur `service_role`. Liste aus `{ reason, organizationId, organizationName }`:
 |---|---|---|
 | `last_owner` | einzige unbefristete Inhaberschaft eines Vereins | Der Betreiber trägt eine andere Person ein; in der App lässt sich die Inhaberschaft nicht übergeben |
 | `responsible_person` | in `organization_profiles.responsible_person_profile_id` | andere Person eintragen |
-| `editorial_responsible` | in einem nicht archivierten Kanal | andere Person eintragen |
+| `editorial_responsible` | in einem nicht archivierten Kanal für Inhalte verantwortlich, oder zuständig, wenn der Verein je Kanal eine zuständige Person verlangt | andere Person eintragen |
 | `platform_admin` | Zeile in `platform_admins` (ohne Verein) | Betreiberrolle abgeben |
 
 ### `public.delete_account(target uuid, correlation uuid) returns void`
@@ -35,7 +38,7 @@ Nur `service_role`, eine Transaktion, wiederholbar:
 1. Profil sperren; ist `deleted_at` gesetzt, ohne Wirkung enden.
 2. Hindernisse prüfen; gibt es welche, Fehler `account_deletion_blocked`.
 3. Je betroffenem Verein ein `audit_events`-Eintrag `account.deleted`: `entity_id` ist die Kontokennung, `metadata` leer.
-4. Mitgliedschaften aller drei Ebenen löschen (Rechteanpassungen folgen), dazu persönliche Prüfer- und Vertrauenseinträge, Entwürfe der Textwerkstatt und Gespräche mit dem Assistenten. Zuständigkeiten für Kanäle leeren.
+4. Mitgliedschaften aller drei Ebenen löschen (Rechteanpassungen folgen), dazu persönliche Prüfer- und Vertrauenseinträge, Entwürfe der Textwerkstatt, Vorschläge ohne Beitrag und Gespräche mit dem Assistenten. Zuständigkeiten für Kanäle leeren.
 5. `directory_people.profile_id` leeren. Die Personen bleiben.
 6. Namen und Bild ersetzen, `deleted_at` setzen.
 
