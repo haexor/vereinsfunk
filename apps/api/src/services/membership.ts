@@ -12,9 +12,9 @@ import { toPermissionScope } from './scopeAuthorization.js'
 // hat weder department_id noch team_id, department_memberships kein team_id. Eine gemeinsame
 // Spaltenliste liess PostgREST fuer Vereins- und Abteilungsmitgliedschaften mit 42703 scheitern.
 const MEMBERSHIP_COLUMNS: Readonly<Record<ScopeLevel, string>> = {
-  organization: `organization_id, user_id, ${GRANT_COLUMNS}`,
-  department: `organization_id, department_id, user_id, ${GRANT_COLUMNS}`,
-  team: `organization_id, department_id, team_id, user_id, ${GRANT_COLUMNS}`,
+  organization: `organization_id, user_id, expires_at, ${GRANT_COLUMNS}`,
+  department: `organization_id, department_id, user_id, expires_at, ${GRANT_COLUMNS}`,
+  team: `organization_id, department_id, team_id, user_id, expires_at, ${GRANT_COLUMNS}`,
 }
 const MembershipRowSchema = z.object({
   organization_id: UuidSchema,
@@ -22,6 +22,7 @@ const MembershipRowSchema = z.object({
   team_id: UuidSchema.nullish(),
   user_id: UuidSchema,
   role: RoleSchema,
+  expires_at: z.string().nullish(),
   added_permissions: z.array(z.string()).optional(),
   removed_permissions: z.array(z.string()).optional(),
 })
@@ -47,6 +48,6 @@ export function createMembershipLoader({ requirePermission, roleProvider }: ApiR
     if (!(await requirePermission(request, reply, permission, scope))) return null
     const roles = await roleProvider.rolesForScope(request.auth!, scope)
     const scopeId = level === 'organization' ? row.organization_id : level === 'department' ? row.department_id! : row.team_id!
-    return { scope, scopeId, userId: row.user_id, role: row.role, grant: toGrant(row), added: row.added_permissions ?? [], removed: row.removed_permissions ?? [], roles }
+    return { scope, scopeId, userId: row.user_id, role: row.role, grant: toGrant(row), added: row.added_permissions ?? [], removed: row.removed_permissions ?? [], isExpired: Boolean(row.expires_at) && Date.parse(row.expires_at!) <= Date.now(), roles }
   }
 }

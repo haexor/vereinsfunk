@@ -47,8 +47,12 @@ describe('Rechte vergeben (specs/009)', () => {
     expect(page).toContain('if (isOwnAdmin && isForbidden.value) await router.push(')
   })
 
-  it('fragt vor dem Abgeben der eigenen Admin-Rolle und vor dem Vorlagenwechsel', () => {
-    expect(page).toContain('if (isOwnAdmin && !(await confirmAction(')
+  it('fragt, bevor man sich selbst ein Recht entzieht', () => {
+    expect(page).toContain('const isOwnLoss = current.userId === session.value?.userId && !isOn')
+    expect(page).toContain('if (isOwnLoss && !(await confirmAction(')
+  })
+
+  it('fragt vor dem Vorlagenwechsel', () => {
     expect(row).toContain('if (losesAdjustments && !(await confirmAction(')
   })
 })

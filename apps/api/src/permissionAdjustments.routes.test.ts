@@ -13,8 +13,8 @@ import {
 const PLAYER_ID = '10000000-0000-4000-8000-000000000099'
 const roles = (grants: Grant[]): RoleProvider => ({ rolesForScope: async () => grants })
 
-function membershipClients(rpcError: string | null, audits: Record<string, unknown>[] = [], calls: unknown[] = []): SupabaseClientFactory {
-  const row = { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, user_id: PLAYER_ID, role: 'player', added_permissions: [], removed_permissions: [] }
+function membershipClients(rpcError: string | null, audits: Record<string, unknown>[] = [], calls: unknown[] = [], expiresAt: string | null = null): SupabaseClientFactory {
+  const row = { organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, user_id: PLAYER_ID, role: 'player', added_permissions: [], removed_permissions: [], expires_at: expiresAt }
   return {
     forUser: () => ({
       from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }) }),
@@ -54,6 +54,13 @@ describe('PATCH /v1/memberships/:scope/:membershipId/permissions', () => {
   it('refuses a permission the actor lacks without calling the database', async () => {
     const calls: unknown[] = []
     const response = await patch([teamAdmin], change(['post.approve']), membershipClients(null, [], calls))
+    expect(response.statusCode).toBe(403)
+    expect(calls).toEqual([])
+  })
+
+  it('refuses to change an expired assignment', async () => {
+    const calls: unknown[] = []
+    const response = await patch([teamAdmin], change(['training.manage']), membershipClients(null, [], calls, '2020-01-01T00:00:00+00:00'))
     expect(response.statusCode).toBe(403)
     expect(calls).toEqual([])
   })
@@ -208,6 +215,13 @@ describe('GET /v1/memberships/:scope/:membershipId/permissions', () => {
     const body = (await get([teamAdmin], { added_permissions: ['post.approve'] })).json()
     expect(body.admin.lockedBecause).toBe('foreign_rights')
     expect(lockOf(body, 'training.view')).toBe('foreign_rights')
+  })
+
+  it('locks everything on an expired assignment', async () => {
+    const body = (await get([teamAdmin], { expires_at: '2020-01-01T00:00:00+00:00' })).json()
+    expect(body.admin.lockedBecause).toBe('expired')
+    expect(lockOf(body, 'training.view')).toBe('expired')
+    expect((await get([teamAdmin], { expires_at: '2999-01-01T00:00:00+00:00' })).json().admin.lockedBecause).toBeNull()
   })
 
   it('refuses a coach who is not an admin and hides what does not exist', async () => {

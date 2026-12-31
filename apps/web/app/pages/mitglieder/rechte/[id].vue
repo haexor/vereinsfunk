@@ -43,8 +43,12 @@ await ready
 async function change(permissions: Permission[], isOn: boolean) {
   const current = data.value
   if (!current || busy.value) return
-  const isOwnAdmin = current.userId === session.value?.userId && !isOn && permissions.includes(adminPermissions[0]!)
-  if (isOwnAdmin && !(await confirmAction({ title: 'Eigene Admin-Rolle abgeben?', description: 'Hast du sie nicht auch über eine andere Aufgabe, kannst du danach hier keine Rechte mehr vergeben und sie nicht selbst zurückholen.', action: 'Abgeben' }))) return
+  // Niemand vergibt, was er selbst nicht hat: ein eigenes Recht ist vielleicht nicht zurueckzuholen.
+  const isOwnLoss = current.userId === session.value?.userId && !isOn
+  const isOwnAdmin = isOwnLoss && permissions.includes(adminPermissions[0]!)
+  if (isOwnLoss && !(await confirmAction(isOwnAdmin
+    ? { title: 'Eigene Admin-Rolle abgeben?', description: 'Hast du sie nicht auch über eine andere Aufgabe, kannst du danach hier keine Rechte mehr vergeben und sie nicht selbst zurückholen.', action: 'Abgeben' }
+    : { title: 'Eigenes Recht abgeben?', description: 'Hast du es nicht auch über eine andere Aufgabe, kannst du es dir nicht selbst zurückgeben.', action: 'Abgeben' }))) return
 
   busy.value = true
   errorMessage.value = ''

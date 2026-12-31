@@ -128,7 +128,7 @@ export const MembershipScopesSchema = z.array(MembershipScopeSchema)
 export type MembershipScope = z.infer<typeof MembershipScopeSchema>
 
 // GET /v1/memberships/:scope/:membershipId/permissions: was schaltbar ist und warum nicht, sagt allein die API.
-export const PermissionLockSchema = z.enum(['owner', 'foreign_rights', 'module_off', 'not_held'])
+export const PermissionLockSchema = z.enum(['owner', 'expired', 'foreign_rights', 'module_off', 'not_held'])
 export const MembershipPermissionsSchema = z.object({
   membershipId: UuidSchema,
   scope: ScopeLevelSchema,

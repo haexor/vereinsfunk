@@ -37,6 +37,7 @@ export const adminLabels: Record<ScopeLevel, string> = { organization: 'Vereinsa
 export function lockText(lock: PermissionLock, moduleName: string): string {
   return {
     owner: 'Der Vereinsinhaber behält alle Rechte.',
+    expired: 'Diese Aufgabe ist abgelaufen.',
     foreign_rights: 'Diese Person hat Rechte, die du selbst nicht hast.',
     module_off: `${moduleName} ist in dieser Gruppe nicht aktiv.`,
     not_held: 'Du hast dieses Recht selbst nicht.',
