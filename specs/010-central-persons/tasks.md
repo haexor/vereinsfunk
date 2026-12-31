@@ -47,11 +47,11 @@ Tests stehen vor dem Code, den sie prüfen. Phasen 1 bis 4 sind ein PR (Zuordnun
 - [X] T021 [US2] `packages/contracts/src/playerboard.ts` und `routes/playerboard/players.ts` nach contracts/api.md; Migration `2026123106_drop_playerboard_create_player.sql`
 - [X] T022 [US2] `pages/playerboard/kader.vue`: Mehrfachauswahl aus Personen der Mannschaft, keine Personenfelder, Verweis "Person hinzufügen", ohne Adresse Verweis zur Person vor dem Einladen
 - [X] T023 [US2] `pages/mitglieder/neu.vue`: Mannschaft aus der Adresse vorausgewählt, Rückweg nur über `von=kader`
-- [ ] T024 [US2] quickstart.md Punkt 5, alle Befehle, `/code-review`; PR erst nach Freigabe
+- [X] T024 [US2] quickstart.md Punkt 5, alle Befehle, `/code-review`; PR erst nach Freigabe
 
 ## Danach
 
-- [ ] T025 specs/009 (Card Creator) im Branch `009-card-creator` auf Zuordnungen umstellen und Migrationsnummern hinter die neuen legen
+- [X] T025 specs/012 (Card Creator, vorher 009) im Branch `012-card-creator` auf Zuordnungen umstellen und Migrationsnummern hinter die neuen legen
 
 ## Abhängigkeiten
 

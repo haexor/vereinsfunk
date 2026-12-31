@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { UuidSchema } from './primitives.js'
 
-// specs/009-card-creator: Inhalt einer Sammelkarte. Name steht im Inhalt, Farben und Wappen kommen
+// specs/012-card-creator: Inhalt einer Sammelkarte. Name steht im Inhalt, Farben und Wappen kommen
 // beim Zeichnen aus der aktuellen Marke.
 
 export const PLAYER_CARD_TYPES = ['player', 'new_signing', 'man_of_match', 'top_scorer', 'jubilee', 'season_end'] as const

@@ -20,4 +20,4 @@ Zeichnung nutzen, und Fotos von Kindern duerfen keinen fremden Dienst erreichen.
 - Text laesst sich ohne DOM nicht messen; lange Zeilen werden nach Schaetzung gestaucht.
 - Die Regel "Spieler sehen nur die neueste Version" steht nur in der API.
 
-Einzelheiten: `specs/009-card-creator/research.md`.
+Einzelheiten: `specs/012-card-creator/research.md`.

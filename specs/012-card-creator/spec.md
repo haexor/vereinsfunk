@@ -1,6 +1,6 @@
 # Feature Specification: Card Creator
 
-**Feature Branch**: `009-card-creator`
+**Feature Branch**: `012-card-creator`
 
 **Created**: 2026-12-30
 
@@ -96,7 +96,7 @@ Ein Berechtigter lädt den JSON-Export des Studios hoch, ordnet die Spieler Pers
 - Eine Einwilligung wird widerrufen: Das Foto verschwindet aus Entwurf und allen Versionen; die Karte zeigt den Platzhalter. Bereits heruntergeladene Dateien kann Vereinsfunk nicht zurückholen.
 - Das Gerät kann nicht freistellen: Hinweis, und das Foto lässt sich unverändert oder als bereits freigestelltes Bild verwenden.
 - Zwei Trainer bearbeiten denselben Entwurf: Keine Änderung geht unbemerkt verloren.
-- Eine Person verlässt die Mannschaft: Ihre Karten sind für Spieler nicht mehr sichtbar.
+- Eine Person verlässt die Mannschaft oder tritt aus: Ihre Karten sind für Spieler nicht mehr sichtbar.
 - Eine Person wird gelöscht: Karten, Versionen und Fotos werden mitgelöscht.
 - Sehr lange Namen oder Anlasszeilen: Die Karte bleibt lesbar, nichts läuft über den Rand.
 - Das Modul wird abgeschaltet: Karten sind nicht erreichbar, bleiben aber erhalten.
@@ -156,7 +156,8 @@ Ein Berechtigter lädt den JSON-Export des Studios hoch, ordnet die Spieler Pers
 
 ## Assumptions
 
-- Aufbau auf specs/008 (Rechte je Person), das in `main` ist.
+- Aufbau auf specs/008 (Rechte je Person) und specs/010 (Personen nur im Verein), beide in `main`.
+- Eine Karte bekommt nur, wer der Mannschaft unter "Mitglieder" zugeordnet ist (specs/010); das gilt auch für Trainer und Betreuer. Der Card Creator legt keine Personen an.
 - Personen, Mannschaften, Marke, Einwilligungen und Medienablage kommen aus Vereinsfunk; der Import legt keine Personen an.
 - Der Import liest die Felder, die der JSON-Export des Studios heute schreibt.
 - Ein Entwicklungs-Skill beschreibt vor den ersten Designs Maße, Zonen, Farbregeln und die Prüfung am fertigen Bild; er ist Teil der Umsetzung, nicht des Produkts.

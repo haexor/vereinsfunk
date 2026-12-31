@@ -2,7 +2,7 @@ import type { PlayerPosition } from '@vereinsfunk/contracts'
 
 export type CardTier = 'bronze' | 'silver' | 'gold'
 
-// Gewichte in Prozent je Positionsgruppe (specs/009-card-creator/research.md).
+// Gewichte in Prozent je Positionsgruppe (specs/012-card-creator/research.md).
 const WEIGHTS = {
   keeper: [22, 18, 10, 25, 5, 20],
   defence: [15, 3, 12, 8, 38, 24],

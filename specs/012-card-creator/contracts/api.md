@@ -4,8 +4,8 @@ Alle Routen verlangen Anmeldung und das aktive Modul. Ohne `card.view` auf der M
 
 | Route | Recht | Zweck |
 |---|---|---|
-| `GET /v1/teams/:teamId/cards` | view | Mit `manage`: alle Personen der Mannschaft mit ihren Karten. Sonst: je Person die neueste Version jedes Typs |
-| `PUT /v1/teams/:teamId/cards/:personId/:type` | manage | Entwurf anlegen oder speichern; Body `{ content, expectedRevision, source? }`; `409 draft_conflict` |
+| `GET /v1/teams/:teamId/cards` | view | Mit `manage`: alle Personen der Mannschaft mit ihren Karten. Sonst: je Person, die der Mannschaft zugeordnet und nicht ausgetreten ist, die neueste Version jedes Typs |
+| `PUT /v1/teams/:teamId/cards/:personId/:type` | manage | Entwurf anlegen oder speichern; Body `{ content, expectedRevision, source? }`; `409 draft_conflict`, `409 person_not_in_team`, `409 person_left` |
 | `GET /v1/cards/:cardId` | view | Karte; Entwurf und ältere Versionen nur mit manage |
 | `POST /v1/cards/:cardId/versions` | manage | Entwurf als Version speichern |
 | `DELETE /v1/card-versions/:versionId` | manage | Version löschen |
