@@ -38,6 +38,21 @@ describe('auth middleware on the client', () => {
     expect(navigateTo).toHaveBeenCalledWith({ path: '/anmelden', query: { redirect: '/kanaele' } }, undefined)
   })
 
+  it('shows the page about deleting an account to everyone', async () => {
+    const navigateTo = vi.fn((target: unknown) => target)
+    const useSession = vi.fn()
+    vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
+    vi.stubGlobal('navigateTo', navigateTo)
+    vi.stubGlobal('useSession', useSession)
+    const { default: middleware } = await import('./auth.global')
+    const target = { path: '/konto-loeschen', fullPath: '/konto-loeschen' }
+
+    await middleware(target as never, target as never)
+
+    expect(navigateTo).not.toHaveBeenCalled()
+    expect(useSession).not.toHaveBeenCalled()
+  })
+
   // Der Server hat die angefragte Seite schon gerendert. Wechselt der Browser waehrend der Hydration
   // auf ein anderes Layout, passt das HTML nicht mehr und die Seite bleibt leer.
   describe.each([

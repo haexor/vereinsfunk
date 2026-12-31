@@ -1,6 +1,7 @@
 import { isAuthSessionMissingError } from '@supabase/supabase-js'
 import type { Grant } from '@vereinsfunk/authorization'
 import { MembershipScopesSchema, PlatformAdminStatusSchema } from '@vereinsfunk/contracts'
+import { forgetDeviceTraces } from '../utils/deviceTraces'
 
 export interface SessionTeam {
   id: string
@@ -141,13 +142,15 @@ export async function refreshSession() {
   return useSession()
 }
 
-// Abmelden endet immer auf /anmelden -- beide Shells (layouts/default.vue, layouts/admin.vue)
-// teilen sich diesen Ablauf.
-export async function signOut() {
+// Alle Shells teilen sich diesen Ablauf. Nur das Loeschen des Kontos endet nicht auf /anmelden.
+export async function signOut(target = '/anmelden') {
   const supabase = useSupabaseClient()
-  await supabase.auth.signOut()
+  // Ohne erreichbaren Dienst behaelt supabase-js eine abgelaufene Sitzung; forgetDeviceTraces()
+  // entfernt sie trotzdem.
+  await supabase.auth.signOut().catch(() => undefined)
   useSessionState().value = null
   useSessionLoad().value = null
+  forgetDeviceTraces()
   await forgetBrands()
-  await navigateTo('/anmelden')
+  await navigateTo(target)
 }

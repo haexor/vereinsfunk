@@ -105,6 +105,8 @@ const membershipGroups = computed(() =>
         </div>
         <p v-else class="text-xs text-[#9aa096]">Keine Vereinsmitgliedschaft vorhanden.</p>
       </section>
+
+      <AccountDeletionCard class="card mt-6 p-6" />
     </template>
   </div>
 </template>

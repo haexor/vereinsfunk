@@ -12,10 +12,11 @@ pnpm --filter @vereinsfunk/native tauri build  # App-Paket
 
 ## 1. Konto löschen (Browser)
 
-1. Als einzige Inhaberin unter „Profil“: Statt des Knopfs steht dort, dass die Verwaltung zuerst übergeben werden muss.
+1. Als einzige Inhaberin unter „Profil“: Statt des Knopfs steht dort, dass zuerst eine andere Person Vereinsinhaber werden muss.
 2. Mit einem Trainerkonto löschen und bestätigen: Die Person ist abgemeldet, eine neue Anmeldung geht nicht.
 3. Als Admin „Mitglieder“ öffnen: Die Person steht noch da, ohne Zugang. Ihre Beiträge sind unverändert.
 4. Mit derselben Adresse neu registrieren: ein leeres, neues Konto.
+5. Dieses Konto ohne Verein unter `/konto-loeschen` löschen: Die Seite bestätigt es.
 
 ## 2. Code-Anmeldung
 

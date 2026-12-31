@@ -36,15 +36,53 @@ describe('useSession', () => {
     await expect(useSession()).rejects.toThrow('network down')
   })
 
-  it('forgets the group branding on sign-out before leaving for the login page', async () => {
-    const steps: string[] = []
-    vi.stubGlobal('useState', <T>(_key: string, init: () => T) => ref(init()))
-    vi.stubGlobal('useSupabaseClient', () => ({ auth: { signOut: async () => { steps.push('signOut') } } }))
-    vi.stubGlobal('forgetBrands', async () => { steps.push('forgetBrands') })
-    vi.stubGlobal('navigateTo', async (path: string) => { steps.push(path) })
+  describe('sign-out', () => {
+    function fakeStorage(entries: Record<string, string>) {
+      const values = new Map(Object.entries(entries))
+      return {
+        values,
+        get length() { return values.size },
+        key: (index: number) => [...values.keys()][index] ?? null,
+        removeItem: (key: string) => { values.delete(key) },
+      }
+    }
 
-    await signOut()
+    function setup(signOutOfService: () => Promise<unknown>) {
+      const steps: string[] = []
+      const storage = fakeStorage({
+        'sb-127-auth-token': 'token',
+        'sb-127-auth-token-code-verifier': 'verifier',
+        'vf:text-draft:person:verein:org': 'Entwurf',
+        'vereinsfunk.veo.match-columns': '[]',
+        'andere-app': 'bleibt',
+      })
+      vi.stubGlobal('localStorage', storage)
+      vi.stubGlobal('useState', <T>(_key: string, init: () => T) => ref(init()))
+      vi.stubGlobal('useSupabaseClient', () => ({ auth: { signOut: async () => { steps.push('signOut'); return signOutOfService() } } }))
+      vi.stubGlobal('forgetBrands', async () => { steps.push('forgetBrands') })
+      vi.stubGlobal('navigateTo', async (path: string) => { steps.push(path) })
+      return { steps, storage }
+    }
 
-    expect(steps).toEqual(['signOut', 'forgetBrands', '/anmelden'])
+    it.each([
+      ['with a reachable service', async () => ({ error: null })],
+      ['when the service answers with an error', async () => ({ error: new Error('offline') })],
+      ['when the service cannot be reached', async () => { throw new Error('offline') }],
+    ])('leaves nothing personal on the device %s', async (_name, service) => {
+      const { steps, storage } = setup(service)
+
+      await signOut()
+
+      expect(steps).toEqual(['signOut', 'forgetBrands', '/anmelden'])
+      expect([...storage.values.keys()]).toEqual(['andere-app'])
+    })
+
+    it('can end on another page', async () => {
+      const { steps } = setup(async () => ({ error: null }))
+
+      await signOut('/konto-loeschen?geloescht=1')
+
+      expect(steps.at(-1)).toBe('/konto-loeschen?geloescht=1')
+    })
   })
 })
