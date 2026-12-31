@@ -86,6 +86,7 @@ export const areaDefinitions: readonly AreaDefinition[] = [
     },
   ]),
   moduleArea('matchspace', [{ label: 'Spiele', pages: ['/matchspace/spiele'] }]),
+  moduleArea('card_creator', [{ label: 'Karten', pages: ['/card-creator'] }]),
 ]
 
 const menuRoutes = areaDefinitions

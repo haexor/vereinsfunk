@@ -1,0 +1,39 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+// Ohne Seiten-Mount nur im Quelltext festzuhalten, dieselbe Bauart wie clubPages.test.ts.
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+describe('Card Creator', () => {
+  const editor = read('card-creator/[personId].vue')
+  const overview = read('card-creator/index.vue')
+  const photos = read('../components/CardPhotoEditor.vue')
+
+  it('speichert den Entwurf, bevor man die Seite oder den Kartentyp verlaesst', () => {
+    expect(editor).toContain('onBeforeRouteLeave(leaveCard)')
+    expect(editor).toContain('onBeforeRouteUpdate(leaveCard)')
+    expect(editor).toContain("window.addEventListener('beforeunload'")
+  })
+
+  it('bietet Bearbeiten nur an, wenn die API es erlaubt', () => {
+    expect(overview).toContain('v-if="cards.canManage"')
+    // resolveComponent('NuxtLink') findet die automatisch eingebundene Komponente nicht; die Karte war dann kein Link.
+    expect(overview).toContain(":is=\"cards.canManage ? NuxtLink : 'div'\"")
+    expect(editor).toContain("if (!loaded.canManage) return void navigateTo('/card-creator')")
+  })
+
+  it('fragt vor dem Loeschen einer Version und vor dem Verwerfen eigener Eingaben', () => {
+    expect(editor.match(/if \(!\(await confirmAction\(/g)).toHaveLength(2)
+  })
+
+  it('schickt kein Foto an einen fremden Dienst', () => {
+    const sources = [photos, read('../utils/cardPhoto.ts'), read('../workers/cutout.ts'), read('../utils/cardStage.ts')].join('\n')
+    expect(sources).not.toMatch(/https?:\/\//)
+  })
+
+  it('laedt nur ein Modell mit fester Revision und geprueftem Hash', () => {
+    const dockerfile = read('../../Dockerfile')
+    expect(dockerfile).toMatch(/ADD --checksum=sha256:07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9/)
+    expect(dockerfile).toContain('/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model.onnx')
+  })
+})

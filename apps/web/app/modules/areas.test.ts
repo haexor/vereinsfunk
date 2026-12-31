@@ -58,6 +58,7 @@ describe('areas', () => {
     ['/playerboard/trainings/neu', 'playerboard', 'Trainings'],
     ['/playerboard/spiele/42', 'playerboard', 'Spiele'],
     ['/matchspace/spiele/g1', 'matchspace', 'Spiele'],
+    ['/card-creator/p1', 'card_creator', 'Karten'],
   ])('finds the most specific entry for %s', (path, area, item) => {
     expect(menuForPath(path)).toEqual({ area, item })
   })
@@ -82,15 +83,17 @@ describe('areas', () => {
       'Social Media': ['Beiträge', 'Assistent', 'Auswertung', 'Einstellungen'],
       PlayerBoard: ['Rangliste', 'Trainings', 'Spiele', 'Kader', 'Einstellungen'],
       Matchspace: ['Spiele'],
+      'Card Creator': ['Karten'],
     })
   })
 
-  it('shows a player the calendar, the PlayerBoard and Matchspace', () => {
+  it('shows a player the calendar, the PlayerBoard, Matchspace and cards', () => {
     expect(areasFor({ team: ['player'] }, true)).toEqual({
       Start: ['Start'],
       Verein: ['Kalender'],
       PlayerBoard: ['Rangliste', 'Trainings', 'Spiele', 'Kader'],
       Matchspace: ['Spiele'],
+      'Card Creator': ['Karten'],
     })
   })
 

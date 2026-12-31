@@ -117,8 +117,8 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     key: 'card_creator',
     label: 'Card Creator',
     icon: IdCard,
-    // specs/012: Die Seiten folgen mit T022.
-    navigation: [],
+    // specs/012: Sammelkarten einer Mannschaft.
+    navigation: [{ label: 'Karten', to: '/card-creator', permissions: ['card.view'] }],
     managementNavigation: [],
     extraRoutes: [],
   },

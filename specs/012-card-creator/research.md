@@ -16,7 +16,8 @@
 ## Freistellen
 
 - **Entscheidung**: `onnxruntime-web` mit MODNet, lokal im Browser.
-- **Modell**: `model.onnx` aus `Xenova/modnet`, 25,9 MB, SHA-256 `07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9` (Datei des Studios). Wird beim Image-Bau mit fester Revision geladen und gegen den Hash geprüft, nicht ins Git gelegt. Es wird erst beim ersten Freistellen geladen.
+- **Modell**: `model.onnx` aus `Xenova/modnet`, 25,9 MB, SHA-256 `07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9` (Datei des Studios). Wird beim Image-Bau mit fester Revision geladen und gegen den Hash geprüft, nicht ins Git gelegt. Es wird erst beim ersten Freistellen geladen. Lokal einmal nach `apps/web/public/models/modnet.onnx` laden (Adresse im `apps/web/Dockerfile`); ohne die Datei verwendet der Editor das ganze Foto.
+- **Ablauf**: in einem Worker mit einem Thread, Foto höchstens 2048 Punkte, Modell an der kurzen Seite 512. Der Worker endet nach jedem Foto, damit der Speicher frei wird. Gemessen am Rechner: gut 2 Sekunden in Chromium, Firefox und WebKit; auf Handys noch nicht.
 - **Verworfen**: fremder Dienst (Kinderfotos verlassen den Verein); Freistellen im Worker (zusätzliche Warteschlange ohne Nutzen).
 
 ## Foto-Upload
