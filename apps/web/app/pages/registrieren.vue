@@ -30,7 +30,8 @@ onMounted(async () => {
   // Konto angemeldet, bleibt der Code-Schritt.
   const { data } = await useSupabaseClient().auth.getSession()
   if (data.session?.user.email?.toLowerCase() !== pending.email.toLowerCase()) return
-  await continueSignedIn(target.value)
+  errorMessage.value = await continueSignedIn(target.value)
+  sentAt.value = null
 })
 
 /** Fordert Link und Code mit Anzeigenamen an und erhaelt das sichere Weiterleitungsziel. Gibt die Fehlermeldung zurueck. */

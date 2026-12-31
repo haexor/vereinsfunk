@@ -27,7 +27,9 @@ onMounted(async () => {
     sentAt.value = pending.sentAt
   }
   const { data } = await useSupabaseClient().auth.getSession()
-  if (data.session) await continueSignedIn(target.value)
+  if (!data.session) return
+  errorMessage.value = await continueSignedIn(target.value)
+  sentAt.value = null
 })
 
 /** Schickt Link und Code; der Link fuehrt ueber /auth/callback zum urspruenglichen Ziel. Gibt die Fehlermeldung zurueck. */
