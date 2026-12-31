@@ -102,7 +102,7 @@ select lives_ok($$update public.playerboard_players set jersey_number = 7 where 
 select throws_ok($$select public.create_invitation('a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'a7000000-1200-4000-8000-000000000001', 'angreifer@pgtap-assign.local', 'player', 'pgtap-assign-invite', 'a7000000-2000-4000-8000-000000000002')$$,
   'P0001', 'directory_person_not_in_team', 'negative: the coach cannot invite an account for a person who left the team');
 
--- Kader waehlt nur aus (2026123105): kein Anlegen aus dem Kader, keine neue Aufnahme nach dem Austritt.
+-- Kader waehlt nur aus (2026123106): kein Anlegen aus dem Kader, keine neue Aufnahme nach dem Austritt.
 set local role postgres;
 select hasnt_function('public', 'playerboard_create_player', 'the squad cannot create people');
 update public.directory_people set status = 'left' where id = 'a7000000-2000-4000-8000-000000000001';
