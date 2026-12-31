@@ -10,7 +10,7 @@ const messages: Readonly<Record<string, string>> = {
   category_not_effective: 'Diese Kategorie gilt für die Mannschaft nicht (mehr).',
   point_value_out_of_range: 'Ein Wert liegt außerhalb des erlaubten Bereichs.',
   player_already_in_team: 'Diese Person steht bereits im Kader.',
-  person_left: 'Diese Person ist ausgetreten und kann nicht mehr in den Kader.',
+  person_left: 'Diese Person ist ausgetreten.',
   person_not_in_team: 'Diese Person gehört nicht mehr zur Mannschaft. Ordne sie ihr zuerst unter „Mitglieder“ wieder zu.',
   player_has_account: 'Der Spieler hat bereits ein Konto.',
   email_required: 'Für eine Einladung braucht es eine E-Mail-Adresse.',

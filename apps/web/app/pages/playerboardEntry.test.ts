@@ -47,9 +47,9 @@ describe('Kader', () => {
   it('schickt nur ab, was zur Wahl steht, und zeigt die Auswahl nur Trainern', () => {
     expect(page()).toContain('selected.value.filter((id) => candidates.value.some((person) => person.id === id))')
     expect(page()).toContain('<section v-if="adding && canManage"')
-    expect(page()).toContain('Dieser Mannschaft ist noch niemand zugeordnet.')
+    expect(page()).toContain('Für diese Mannschaft steht noch niemand zur Wahl.')
     expect(page()).toContain('Noch einmal versuchen')
-    expect(read('./mitglieder/neu.vue')).toContain('<Select v-model="group" :disabled="fromSquad">')
+    expect(read('./mitglieder/neu.vue')).toContain(`<Select v-model="group" :disabled="fromSquad && group.startsWith('team:')">`)
   })
 
   it('fuehrt zu "Person hinzufuegen" mit der Mannschaft und von dort zurueck', () => {
