@@ -6,37 +6,37 @@ Tests stehen vor dem Code, den sie prüfen. Phasen 1 bis 4 sind ein PR (Zuordnun
 
 ## Phase 1: Grundlage (blockiert alles Weitere)
 
-- [ ] T001 `supabase/tests/person_assignments.test.sql`: RLS positiv und negativ (Verein, Abteilung, Mannschaft, fremder Verein); Fremdschlüssel verbinden keine Vereine; keine Schreibrechte für `authenticated`; Löschen von Mannschaft und Abteilung nach research.md R6; Wächter gegen Funktionen, die noch die alten Spalten der Person lesen
-- [ ] T002 Test der Datenübernahme in derselben Datei oder unter `supabase/tests/`: Kader in zweiter Mannschaft (auch inaktiv), Person ohne Gruppe, nur Abteilung, Person aus einer Quelle; Kadereinträge und Punkte unverändert
-- [ ] T003 `supabase/migrations/2026123101_person_assignments.sql`: Tabelle, Indizes, RLS, Trigger, Datenübernahme, `authz.has_person_permission`, `authz.person_in_team`, alle Policies und Funktionen aus data-model.md (auch `playerboard_create_player`) umstellen, alte Spalten entfernen; bestehende pgTAP-Tests und `supabase/seed.sql` anpassen
-- [ ] T004 [P] Vertragstests in `packages/contracts/src/integrations.test.ts`: `assignments`, `hasOtherAssignments`, `allowDuplicate`, strikte Eingaben
-- [ ] T005 `packages/contracts/src/{integrations,people,personProfile}.ts` nach contracts/api.md; `packages/member-directory` und `packages/club-schedule` anpassen, soweit der Typecheck es verlangt
-- [ ] T006 `apps/api/src/services/personGroups.ts` (Zuordnungen laden und abbilden) und `requirePermissionInAnyScope` in `apps/api/src/auth.ts`, mit Tests
+- [X] T001 `supabase/tests/person_assignments.test.sql`: RLS positiv und negativ (Verein, Abteilung, Mannschaft, fremder Verein); Fremdschlüssel verbinden keine Vereine; keine Schreibrechte für `authenticated`; Löschen von Mannschaft und Abteilung nach research.md R6; Wächter gegen Funktionen, die noch die alten Spalten der Person lesen
+- [ ] T002 Test der Datenübernahme in derselben Datei oder unter `supabase/tests/`: Kader in zweiter Mannschaft (auch inaktiv), Person ohne Gruppe, nur Abteilung, Person aus einer Quelle; Kadereinträge und Punkte unverändert (offen: nur von Hand geprüft, kein dauerhafter Test – nach der Migration gibt es die alten Spalten nicht mehr)
+- [X] T003 `supabase/migrations/2026123101_person_assignments.sql`: Tabelle, Indizes, RLS, Trigger, Datenübernahme, `authz.has_person_permission`, `authz.person_in_team`, alle Policies und Funktionen aus data-model.md (auch `playerboard_create_player`) umstellen, alte Spalten entfernen; bestehende pgTAP-Tests und `supabase/seed.sql` anpassen
+- [X] T004 [P] Vertragstests in `packages/contracts/src/integrations.test.ts`: `assignments`, `hasOtherAssignments`, `allowDuplicate`, strikte Eingaben
+- [X] T005 `packages/contracts/src/{integrations,people,personProfile}.ts` nach contracts/api.md; `packages/member-directory` und `packages/club-schedule` anpassen, soweit der Typecheck es verlangt
+- [X] T006 `apps/api/src/services/personGroups.ts` (Zuordnungen laden und abbilden) und `requirePermissionInAnyScope` in `apps/api/src/auth.ts`, mit Tests
 
 ## Phase 2: US1 – mehrere Mannschaften (P1)
 
 **Unabhängiger Test**: Person zwei Mannschaften zuordnen, sie steht in beiden Listen.
 
-- [ ] T007 [US1] API-Tests: Liste, Zählung, Einzelabruf, Zuordnen, Entfernen (Kadereintrag inaktiv, Punkte bleiben), Audit, negative Fälle je Rolle und Verein
-- [ ] T008 [US1] `apps/api/src/routes/personAssignments.ts`: Zuordnen und Entfernen; in `server` einhängen
-- [ ] T009 [US1] `apps/api/src/routes/directory.ts`, `apiMappers.ts`, `services/personRecord.ts`: Filter und Rechte über Zuordnungen, `PATCH` ohne Gruppe und mit `import_identity_required`
-- [ ] T010 [US1] `services/sharedAccount.ts` auf mehrere Gruppen erweitern, mit den Aufrufern `services/peopleList.ts` (`loadClubPeople`, `loadPeopleList`, `loadGroupSizes`) und `services/personAccess.ts`; Tests
-- [ ] T011 [US1] Einwilligungen nach research.md R5: `services/consent.ts` (`departmentOfDirectoryPerson`, `resolveConsentValidityMonths`) mit den Aufrufern `routes/consent.ts`, `consentRequests.ts`, `consentPublic.ts`; `dataSubjects.ts`; Tests
-- [ ] T012 [US1] `services/sync/people.ts`: Zuordnungen mit Quelle schreiben, Wechsel ersetzt nur die eigene; Tests
-- [ ] T013 [US1] `apps/web/app/components/PersonGroupsCard.vue` mit Test, Einbau auf der Personenseite, Zeile in `DESIGN.md`; `PersonDetailsCard.vue` ohne "Gehört zu"
-- [ ] T014 [US1] Übrige Oberfläche auf `assignments` bzw. `groups`: `pages/mitglieder/index.vue`, `konto/[id].vue`, `utils/peopleList.ts`, `utils/personConsent.ts`, `PersonConsentCard.vue`, `PersonAccessCard.vue`, `pages/einstellungen/datenschutz/anfragen/neu.vue`
+- [X] T007 [US1] API-Tests: Liste, Zählung, Einzelabruf, Zuordnen, Entfernen (Kadereintrag inaktiv, Punkte bleiben), Audit, negative Fälle je Rolle und Verein
+- [X] T008 [US1] `apps/api/src/routes/personAssignments.ts`: Zuordnen und Entfernen; in `server` einhängen
+- [X] T009 [US1] `apps/api/src/routes/directory.ts`, `apiMappers.ts`, `services/personRecord.ts`: Filter und Rechte über Zuordnungen, `PATCH` ohne Gruppe und mit `import_identity_required`
+- [X] T010 [US1] `services/sharedAccount.ts` auf mehrere Gruppen erweitern, mit den Aufrufern `services/peopleList.ts` (`loadClubPeople`, `loadPeopleList`, `loadGroupSizes`) und `services/personAccess.ts`; Tests
+- [X] T011 [US1] Einwilligungen nach research.md R5: `services/consent.ts` (`departmentOfDirectoryPerson`, `resolveConsentValidityMonths`) mit den Aufrufern `routes/consent.ts`, `consentRequests.ts`, `consentPublic.ts`; `dataSubjects.ts`; Tests
+- [X] T012 [US1] `services/sync/people.ts`: Zuordnungen mit Quelle schreiben, Wechsel ersetzt nur die eigene; Tests
+- [X] T013 [US1] `apps/web/app/components/PersonGroupsCard.vue` mit Test, Einbau auf der Personenseite, Zeile in `DESIGN.md`; `PersonDetailsCard.vue` ohne "Gehört zu"
+- [X] T014 [US1] Übrige Oberfläche auf `assignments` bzw. `groups`: `pages/mitglieder/index.vue`, `konto/[id].vue`, `utils/peopleList.ts`, `utils/personConsent.ts`, `PersonConsentCard.vue`, `PersonAccessCard.vue`, `pages/einstellungen/datenschutz/anfragen/neu.vue`
 
 ## Phase 3: US3 – Trainer pflegt zentral (P2)
 
 **Unabhängiger Test**: Als Trainer anlegen; für eine fremde Mannschaft abgelehnt.
 
-- [ ] T015 [US3] API-Tests: Anlegen und Zuordnen als Trainer (eigene, fremde, ohne Mannschaft), `409 person_exists` ohne weitere Angaben, `allowDuplicate`
-- [ ] T016 [US3] Doppelprüfung in `POST .../directory-people` (`routes/directory.ts`)
-- [ ] T017 [US3] `pages/mitglieder/neu.vue`: Hinweis mit "Trotzdem anlegen"
+- [X] T015 [US3] API-Tests: Anlegen und Zuordnen als Trainer (eigene, fremde, ohne Mannschaft), `409 person_exists` ohne weitere Angaben, `allowDuplicate`
+- [X] T016 [US3] Doppelprüfung in `POST .../directory-people` (`routes/directory.ts`)
+- [X] T017 [US3] `pages/mitglieder/neu.vue`: Hinweis mit "Trotzdem anlegen"
 
 ## Phase 4: Abschluss erster PR
 
-- [ ] T018 Befehle aus quickstart.md ausführen; Abnahme Punkte 1–4, 6, 7 in der laufenden App
+- [X] T018 Befehle aus quickstart.md ausführen; Abnahme Punkte 1–4, 6, 7 in der laufenden App
 - [ ] T019 `/code-review`, Befunde beheben oder benennen; PR erst nach Freigabe durch den Betreiber
 
 ## Phase 5: US2 – PlayerBoard wählt nur aus (P1, zweiter PR)
