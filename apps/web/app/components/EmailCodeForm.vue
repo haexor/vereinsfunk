@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { emailCodeError, parseEmailCode } from '../utils/emailCode'
+import { emailCodeError, forgetPendingCode, parseEmailCode } from '../utils/emailCode'
 
 // specs/011: Zweiter Schritt von Anmeldung und Registrierung. Er sieht ohne Konto genauso aus, damit
 // niemand Konten erfragen kann.
@@ -7,7 +7,9 @@ const props = defineProps<{
   email: string
   /** Sicheres Ziel nach der Anmeldung. */
   target: string
-  /** Verschickt die Mail noch einmal und gibt eine Fehlermeldung zurueck, bei Erfolg ''. */
+  /** Wann die letzte Mail hinausging, in Millisekunden. */
+  sentAt: number
+  /** Verschickt die Mail noch einmal, setzt sentAt und gibt eine Fehlermeldung zurueck, bei Erfolg ''. */
   send: () => Promise<string>
 }>()
 
@@ -19,19 +21,13 @@ const codeError = ref('')
 const sendError = ref('')
 const notice = ref('')
 const busy = ref(false)
-const secondsLeft = ref(RESEND_SECONDS)
+const now = ref(props.sentAt)
+const secondsLeft = computed(() => Math.max(0, Math.ceil((props.sentAt - now.value) / 1000) + RESEND_SECONDS))
 let timer: ReturnType<typeof setInterval> | undefined
-
-function startWaiting() {
-  clearInterval(timer)
-  const end = Date.now() + RESEND_SECONDS * 1000
-  secondsLeft.value = RESEND_SECONDS
-  timer = setInterval(() => {
-    secondsLeft.value = Math.max(0, Math.ceil((end - Date.now()) / 1000))
-    if (!secondsLeft.value) clearInterval(timer)
-  }, 1000)
-}
-onMounted(startWaiting)
+onMounted(() => {
+  now.value = Date.now()
+  timer = setInterval(() => { now.value = Date.now() }, 1000)
+})
 onUnmounted(() => clearInterval(timer))
 
 async function submit() {
@@ -47,18 +43,17 @@ async function submit() {
   busy.value = true
   try {
     const { error } = await useSupabaseClient().auth.verifyOtp({ email: props.email, token, type: 'email' })
-    if (error) {
-      codeError.value = emailCodeError(error)
+    if (!error) {
+      forgetPendingCode()
+      // Neu laden wie auth/callback.vue: Im Speicher der App kann noch Stand der vorherigen Person liegen.
+      window.location.replace(props.target)
       return
     }
-    // Der Code ist jetzt verbraucht. Laden die Rechte nicht, meldet das die Zielseite.
-    await refreshSession().catch(() => undefined)
-    await navigateTo(props.target, { replace: true })
+    codeError.value = emailCodeError(error)
   } catch {
     codeError.value = emailCodeError({})
-  } finally {
-    busy.value = false
   }
+  busy.value = false
 }
 
 async function resend() {
@@ -68,9 +63,9 @@ async function resend() {
   try {
     sendError.value = await props.send()
     if (sendError.value) return
+    now.value = Date.now()
     code.value = ''
     notice.value = 'Ein neuer Code ist unterwegs. Der alte gilt nicht mehr.'
-    startWaiting()
   } finally {
     busy.value = false
   }

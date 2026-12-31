@@ -24,7 +24,7 @@ Tests stehen vor dem Code, den sie prüfen. Die Reihenfolge folgt der Lieferung 
 
 - [X] T010 [P] [US1] `apps/web/public/email-templates/magic-link.html` und `confirmation.html`: `{{ .Token }}` gut lesbar neben dem Link; Test, dass beide Vorlagen Code und Link enthalten
 - [X] T011 [US1] `apps/web/app/components/EmailCodeForm.vue` mit Test und Zeile in `DESIGN.md`: 6 bis 10 Ziffern, Leerzeichen erlaubt, `autocomplete="one-time-code"`, eine Meldung für falsch und abgelaufen, „Neuen Code schicken“, Mail-Limit
-- [X] T012 [US1] Code-Schritt in `apps/web/app/pages/anmelden.vue` und `registrieren.vue` (`verifyOtp`, `type: 'email'`), danach `refreshSession` und sicheres Ziel; dieselbe Anzeige ohne Konto; Einladungsziel bleibt erhalten; Tests
+- [X] T012 [US1] Code-Schritt in `apps/web/app/pages/anmelden.vue` und `registrieren.vue` (`verifyOtp`, `type: 'email'`), danach das sichere Ziel neu laden; dieselbe Anzeige ohne Konto; Einladungsziel bleibt erhalten; Tests
 - [X] T013 [US1] `apps/web/app/utils/webUrl.ts` mit Test und `NUXT_PUBLIC_WEB_BASE_URL` in `nuxt.config.ts` und `.env.example` (ohne Angabe der eigene Ursprung); Aufrufer umstellen: `anmelden.vue`, `registrieren.vue`, `playerboard/einstellungen.vue`, `playerboard/trainings/index.vue`
 - [ ] T014 [US1] Prüfbefehle und quickstart.md Abschnitt 2; `/code-review`; PR
 - [ ] T015 [US1] Nach dem Ausrollen: `GOTRUE_MAILER_OTP_LENGTH: 8` in der Ansible-Rolle `vereinsfunk-supabase` (eigener PR dort, Playbook-Lauf durch den Betreiber), danach eine echte Mail prüfen

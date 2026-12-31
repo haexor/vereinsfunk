@@ -45,6 +45,6 @@ describe('Erfolg und Fehler', () => {
   })
 
   it('verraet bei der Anmeldung nicht, ob es ein Konto gibt, und zeigt andere Fehler weiter', () => {
-    expect(page('anmelden.vue')).toContain("if (error && error.code !== 'otp_disabled') throw error")
+    expect(page('anmelden.vue')).toContain("if (error && !wasJustSent(error) && error.code !== 'otp_disabled') throw error")
   })
 })
