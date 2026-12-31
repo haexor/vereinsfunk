@@ -7,6 +7,9 @@ export const AccountDeletionBlockerSchema = z.object({
   reason: z.enum(['last_owner', 'responsible_person', 'editorial_responsible', 'platform_admin']),
   organizationId: UuidSchema.nullable(),
   organizationName: z.string().nullable(),
+  // Nur bei einem Kanal, der einer Abteilung gehoert.
+  departmentId: UuidSchema.nullable(),
+  departmentName: z.string().nullable(),
 })
 export type AccountDeletionBlocker = z.infer<typeof AccountDeletionBlockerSchema>
 

@@ -4,7 +4,7 @@ Fehler haben wie bisher die Form `{ error, correlationId }`. Schemas liegen in `
 
 ## `GET /v1/me/account-deletion`
 
-Angemeldet. `200 { blockers: [{ reason, organizationId | null, organizationName | null }] }`
+Angemeldet. `200 { blockers: [{ reason, organizationId | null, organizationName | null, departmentId | null, departmentName | null }] }`
 
 `reason`: `last_owner` | `responsible_person` | `editorial_responsible` | `platform_admin`
 

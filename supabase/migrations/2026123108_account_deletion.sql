@@ -44,10 +44,11 @@ alter policy profiles_update_self on public.profiles
 create function public.account_deletion_blockers(target uuid) returns jsonb
 language sql volatile security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-           'reason', blocker.reason, 'organizationId', blocker.organization_id, 'organizationName', organization.name
-         ) order by organization.name nulls first, blocker.organization_id, blocker.reason), '[]'::jsonb)
+           'reason', blocker.reason, 'organizationId', blocker.organization_id, 'organizationName', organization.name,
+           'departmentId', blocker.department_id, 'departmentName', department.name
+         ) order by organization.name nulls first, blocker.organization_id, blocker.reason, department.name nulls first, blocker.department_id), '[]'::jsonb)
     from (
-      select 'last_owner' as reason, own.organization_id
+      select 'last_owner' as reason, own.organization_id, null::uuid as department_id
         from public.organization_memberships own
        where own.user_id = target and own.role = 'organization_owner'
          and not exists (
@@ -56,19 +57,21 @@ language sql volatile security definer set search_path = public, pg_temp as $$
               and other.id <> own.id and other.expires_at is null
          )
       union
-      select 'responsible_person', profile.organization_id
+      select 'responsible_person', profile.organization_id, null
         from public.organization_profiles profile
        where profile.responsible_person_profile_id = target
       union
-      select 'editorial_responsible', connection.organization_id
+      -- Mit der Abteilung, der der Kanal gehoert: Nur dort darf ihn deren Leitung aendern.
+      select 'editorial_responsible', connection.organization_id, connection.owner_department_id
         from public.social_connections connection
        where connection.editorial_responsible_profile_id = target and connection.archived_at is null
       union
-      select 'platform_admin', null::uuid
+      select 'platform_admin', null, null
         from public.platform_admins admin
        where admin.user_id = target
     ) blocker
     left join public.organizations organization on organization.id = blocker.organization_id
+    left join public.departments department on department.id = blocker.department_id
 $$;
 
 create function public.delete_account(target uuid, correlation uuid) returns void

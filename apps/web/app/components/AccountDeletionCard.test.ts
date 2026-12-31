@@ -36,9 +36,8 @@ describe('AccountDeletionCard', () => {
     expect(read('../pages/konto-loeschen.vue')).toContain('/anmelden?redirect=/konto-loeschen')
   })
 
-  it('laedt die Rechte neu, wenn die App die Person noch fuer abgemeldet haelt', () => {
-    expect(card).toContain('session.value ?? (await refreshSession()).value')
-    expect(card.indexOf('refreshSession()')).toBeLessThan(card.indexOf("'/v1/me/account-deletion'"))
+  it('laedt die Rechte nur bei Hindernissen und neu, wenn die App die Person noch fuer abgemeldet haelt', () => {
+    expect(card).toContain('if (found.length) scopes.value = ((await useSession()).value ?? (await refreshSession()).value)')
   })
 
   it('ist auch ohne Verein und ohne Anmeldung zu finden', () => {

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(52);
 
 -- 2026123108: Eine Person loescht ihr Konto, der Verein behaelt seine Eintraege.
 -- 1 Inhaberin, 2 zweite Inhaberin (befristet), 3 Trainer, 4 Betreiber, 5 Inhaberin eines fremden Vereins.
@@ -81,6 +81,8 @@ update public.organization_profiles set responsible_person_profile_id = null whe
 insert into public.social_connections (id, organization_id, platform, external_account_id, display_name, owner_scope, editorial_responsible_profile_id) values
   ('a8000000-5000-4000-8000-000000000001', 'a8000000-1000-4000-8000-000000000001', 'instagram', 'ig-deletion', 'Instagram', 'organization', 'a8000000-0000-4000-8000-000000000003');
 select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), 'editorial_responsible:PGTAP Loeschen', 'the person responsible for a channel is needed');
+update public.social_connections set owner_scope = 'department', owner_department_id = 'a8000000-1100-4000-8000-000000000001' where id = 'a8000000-5000-4000-8000-000000000001';
+select is(public.account_deletion_blockers('a8000000-0000-4000-8000-000000000003') #>> '{0,departmentName}', 'Fussball', 'a channel of a department names the department');
 update public.social_connections set archived_at = now() where id = 'a8000000-5000-4000-8000-000000000001';
 select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), '', 'an archived channel needs nobody');
 insert into public.social_connections (id, organization_id, platform, external_account_id, display_name, owner_scope, responsible_profile_id) values

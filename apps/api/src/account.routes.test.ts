@@ -4,7 +4,7 @@ import { ORGANIZATION_ID, USER_ID, signAccessToken, startApp } from './testSuppo
 
 // specs/011: Kontoloeschung. Was die Datenbank dabei entfernt, prueft supabase/tests/account_deletion.test.sql.
 
-const BLOCKER = { reason: 'last_owner', organizationId: ORGANIZATION_ID, organizationName: 'SV Nordstadt' }
+const BLOCKER = { reason: 'last_owner', organizationId: ORGANIZATION_ID, organizationName: 'SV Nordstadt', departmentId: null, departmentName: null }
 const OTHER_ID = '10000000-0000-4000-8000-0000000000ff'
 
 function setup(options: { blockers?: unknown[]; rpcError?: string; authErrors?: ('returned' | 'thrown')[] } = {}) {
