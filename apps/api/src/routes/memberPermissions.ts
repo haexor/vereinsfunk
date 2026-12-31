@@ -48,7 +48,7 @@ export function registerMemberPermissionRoutes(app: FastifyInstance, context: Ap
     if (profile.error) throw profile.error
     if (own.error) throw own.error
 
-    const wholeLock: PermissionLock | null = role === 'organization_owner' ? 'owner' : isExpired ? 'expired' : canRemoveRole(roles, grant) ? null : 'foreign_rights'
+    const wholeLock: PermissionLock | null = isExpired ? 'expired' : role === 'organization_owner' ? 'owner' : canRemoveRole(roles, grant) ? null : 'foreign_rights'
     const lockFor = (changed: readonly Permission[]): PermissionLock | null => {
       if (wholeLock) return wholeLock
       const isModuleOff = changed.some((permission) => {

@@ -12,6 +12,6 @@ Keine Änderung an der Datenbank. Neu ist nur eine abgeleitete Sicht:
 | `permissions[].lockedBecause` | `null`, `owner`, `expired` (abgelaufene Aufgabe), `foreign_rights`, `not_held` oder `module_off` |
 | `otherAssignments` | die Person hat in derselben Gruppe weitere Aufgaben |
 
-`locked` gilt in dieser Reihenfolge: Inhaber; die Zuteilung enthält Rechte, die der Handelnde nicht hat; das Modul ist in der Gruppe nicht aktiv; der Handelnde hat das Recht selbst nicht.
+`locked` gilt in dieser Reihenfolge: abgelaufene Aufgabe; Inhaber; die Zuteilung enthält Rechte, die der Handelnde nicht hat; das Modul ist in der Gruppe nicht aktiv; der Handelnde hat das Recht selbst nicht.
 
 `withPermission(grant, p, on)`: einschalten nimmt `p` aus `removed` und ergänzt es in `added`, wenn die Vorlage es nicht enthält; ausschalten nimmt es aus `added` und ergänzt `removed`, wenn die Vorlage es enthält. Der Admin-Schalter wendet das auf beide Rechte an.
