@@ -4,7 +4,7 @@ import { ScopeLevelSchema } from './structure.js'
 
 // Paket 051: fachliche Module unter dem Rahmen. Gespiegelt in public.app_module, appModules
 // (packages/domain) und permissionModule (packages/authorization).
-export const AppModuleSchema = z.enum(['social_media', 'playerboard', 'matchspace'])
+export const AppModuleSchema = z.enum(['social_media', 'playerboard', 'matchspace', 'card_creator'])
 
 // Wo ein Modul ausgeschlossen wurde -- 'plan' heisst, der Tarif enthaelt es nicht.
 export const ModuleBlockSourceSchema = z.enum(['plan', 'organization', 'department', 'team'])

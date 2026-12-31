@@ -28,6 +28,9 @@ export const permissions = [
   'matchspace.view',
   'matchspace.manage',
   'matchspace.delete',
+  // specs/012: Modul Card Creator.
+  'card.view',
+  'card.manage',
 ] as const
 
 export type Permission = (typeof permissions)[number]
@@ -98,6 +101,9 @@ export const rolePermissions: Readonly<Record<Role, ReadonlySet<Permission>>> = 
     'matchspace.view',
     'matchspace.manage',
     'matchspace.delete',
+    // specs/012: Karten aller Mannschaften der Abteilung.
+    'card.view',
+    'card.manage',
   ]),
   editor: new Set(['post.create', 'post.edit', 'post.submit', 'analytics.view']),
   approver: new Set(['post.approve', 'analytics.view']),
@@ -125,9 +131,12 @@ export const rolePermissions: Readonly<Record<Role, ReadonlySet<Permission>>> = 
     'matchspace.view',
     'matchspace.manage',
     'matchspace.delete',
+    // specs/012: Karten der eigenen Mannschaft.
+    'card.view',
+    'card.manage',
   ]),
   // Paket 052: sieht gespeicherte Trainings, Punkte und Rangliste der eigenen Mannschaft.
-  player: new Set(['training.view', 'matchspace.view']),
+  player: new Set(['training.view', 'matchspace.view', 'card.view']),
 }
 
 // Paket 051: jede Permission gehoert genau einem Modul oder dem Rahmen ('core'). requirePermission
@@ -135,7 +144,7 @@ export const rolePermissions: Readonly<Record<Role, ReadonlySet<Permission>>> = 
 // public.app_module (Migration 2026100602_app_modules.sql) und appModules in packages/domain --
 // dieses Paket haengt bewusst von keinem anderen ab, ein Test in apps/api haelt die Listen
 // deckungsgleich. Record<Permission, ...> erzwingt zur Kompilierzeit, dass keine Permission fehlt.
-export type PermissionModule = 'core' | 'social_media' | 'playerboard' | 'matchspace'
+export type PermissionModule = 'core' | 'social_media' | 'playerboard' | 'matchspace' | 'card_creator'
 export const permissionModule: Readonly<Record<Permission, PermissionModule>> = {
   'organization.manage': 'core',
   'department.manage': 'core',
@@ -163,6 +172,8 @@ export const permissionModule: Readonly<Record<Permission, PermissionModule>> = 
   'matchspace.view': 'matchspace',
   'matchspace.manage': 'matchspace',
   'matchspace.delete': 'matchspace',
+  'card.view': 'card_creator',
+  'card.manage': 'card_creator',
 }
 
 // specs/008: eine Zuteilung ist eine Rolle (Vorlage), ggf. mit einzelnen Zusaetzen und Abzuegen.

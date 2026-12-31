@@ -29,6 +29,8 @@ export const permissionLabels: Record<Permission, string> = {
   'matchspace.view': 'Spielszenen ansehen',
   'matchspace.manage': 'Spielszenen bearbeiten',
   'matchspace.delete': 'Spielszenen löschen',
+  'card.view': 'Karten ansehen',
+  'card.manage': 'Karten bearbeiten',
 }
 
 export const adminLabels: Record<ScopeLevel, string> = { organization: 'Vereinsadmin', department: 'Abteilungsadmin', team: 'Mannschaftsadmin' }

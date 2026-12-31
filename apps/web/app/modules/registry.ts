@@ -1,4 +1,4 @@
-import { Megaphone, Rotate3d, Trophy } from '@lucide/vue'
+import { IdCard, Megaphone, Rotate3d, Trophy } from '@lucide/vue'
 import {
   hasPermission,
   permissionModule,
@@ -113,9 +113,18 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     managementNavigation: [],
     extraRoutes: [],
   },
+  card_creator: {
+    key: 'card_creator',
+    label: 'Card Creator',
+    icon: IdCard,
+    // specs/012: Die Seiten folgen mit T022.
+    navigation: [],
+    managementNavigation: [],
+    extraRoutes: [],
+  },
 }
 
-export const appModuleOrder: readonly AppModule[] = ['social_media', 'playerboard', 'matchspace']
+export const appModuleOrder: readonly AppModule[] = ['social_media', 'playerboard', 'matchspace', 'card_creator']
 
 function routesOf(definition: AppModuleDefinition): string[] {
   return [...definition.navigation, ...definition.managementNavigation]

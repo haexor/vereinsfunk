@@ -152,6 +152,16 @@ describe('Paket 052: PlayerBoard roles', () => {
     expect(permissionModule['matchspace.view']).toBe('matchspace')
   })
 
+  it('lets leadership and coaches edit cards and players only watch', () => {
+    for (const role of ['organization_owner', 'organization_admin', 'department_admin', 'team_manager'] as const)
+      for (const permission of ['card.view', 'card.manage'] as const) expect(hasPermission([role], permission)).toBe(true)
+    expect(hasPermission(['player'], 'card.view')).toBe(true)
+    expect(hasPermission(['player'], 'card.manage')).toBe(false)
+    expect(hasPermission(['viewer', 'social_manager', 'organization_viewer'], 'card.view')).toBe(false)
+    expect(permissionModule['card.view']).toBe('card_creator')
+    expect(permissionModule['card.manage']).toBe('card_creator')
+  })
+
   it('assigns the PlayerBoard permissions to the playerboard module', () => {
     expect(permissionModule['training.view']).toBe('playerboard')
     expect(permissionModule['training.manage']).toBe('playerboard')
