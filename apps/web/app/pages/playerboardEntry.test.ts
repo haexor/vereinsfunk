@@ -49,7 +49,9 @@ describe('Kader', () => {
     expect(page()).toContain('<section v-if="adding && canManage"')
     expect(page()).toContain('Für diese Mannschaft steht noch niemand zur Wahl.')
     expect(page()).toContain('Noch einmal versuchen')
-    expect(read('./mitglieder/neu.vue')).toContain(`<Select v-model="group" :disabled="fromSquad && group.startsWith('team:')">`)
+    expect(read('./mitglieder/neu.vue')).toContain('<Select v-model="group" :disabled="lockedToSquad">')
+    // Gesperrt nur auf der Mannschaft, die oben steht -- nicht auf dem, was gerade ausgewaehlt ist.
+    expect(read('./mitglieder/neu.vue')).toContain('fromSquad && !!scope.value?.teamId && group.value === toScopeSelection(scope.value)')
   })
 
   it('fuehrt zu "Person hinzufuegen" mit der Mannschaft und von dort zurueck', () => {
