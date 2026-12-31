@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from './apiClient'
-import { hasUnsavedDraft, opensItself, resolveStoredDraft, splitObservations, storedDraftText, textDraftKey } from './textWorkshopDraft'
+import { hasUnsavedDraft, markDraftSynced, opensItself, resolveStoredDraft, splitObservations, storedDraftText, textDraftKey } from './textWorkshopDraft'
 
 const DRAFT_ID = '10000000-1000-4000-8000-000000000001'
 const payload = { communicationGoal: 'inform', factsText: '', observation: 'lokal', selectedProfile: 'lebendig_sportlich', selectedPlatforms: ['instagram'], maxCharactersOverride: '' }
@@ -90,6 +90,22 @@ describe('opensItself', () => {
   it('opens nothing when nothing was requested here', () => {
     expect(opensItself({ id: 'angefragt', status: 'accepted' }, [])).toBe(false)
     expect(opensItself(null, own)).toBe(false)
+  })
+})
+
+describe('markDraftSynced', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([
+    ['the saved state', 'lokal', true],
+    ['not a state changed since', 'weitergeschrieben', false],
+  ])('marks %s', (_name, observation, synced) => {
+    const values = new Map([['key', JSON.stringify({ ...payload, observation, serverDraftId: DRAFT_ID, synced: false })]])
+    vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) })
+    markDraftSynced('key', DRAFT_ID, payload)
+    markDraftSynced('geloescht', DRAFT_ID, payload)
+    expect(JSON.parse(values.get('key')!).synced).toBe(synced)
+    expect([...values.keys()]).toEqual(['key'])
   })
 })
 

@@ -6,7 +6,7 @@ import { MaxCharactersSchema, TEXT_GENERATION_DEFAULT_TEMPERATURE, TextGeneratio
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
 import { optionalNumber } from '../utils/numberInput'
-import { CandidateSchema, CompositionSessionDraftSchema, draftScopeKey, opensItself, resolveStoredDraft, splitObservations, textDraftKey, type Candidate, type RestorableTextWorkshopDraft } from '../utils/textWorkshopDraft'
+import { CandidateSchema, CompositionSessionDraftSchema, draftScopeKey, markDraftSynced, opensItself, resolveStoredDraft, splitObservations, textDraftKey, type Candidate, type RestorableTextWorkshopDraft } from '../utils/textWorkshopDraft'
 import { occasionReference, occasionReferenceFromQuery, type ScheduleOccasionReference } from '../utils/scheduleOccasion'
 
 type Profile = { id: string | null; slug: string; kind: 'system' | 'persona' | 'custom'; name: string; description: string }
@@ -124,6 +124,7 @@ async function saveServerDraft({ required = false }: { required?: boolean } = {}
   // Die ID gehoert sofort in den lokalen Stand: ein Neuladen vor der Antwort legte sonst einen zweiten Entwurf an.
   if (!serverDraftId.value) { serverDraftId.value = crypto.randomUUID(); persistDraft() }
   const draftId = serverDraftId.value
+  const storedKey = draftKey.value
   const { organizationId, departmentId, teamId } = scope.value
   const payload = draftPayload()
   const saveNumber = ++latestServerDraftSave
@@ -135,6 +136,8 @@ async function saveServerDraft({ required = false }: { required?: boolean } = {}
     try {
       await api.request(`/v1/text-workshop/drafts/${draftId}`, { method: 'PUT', body: { organizationId, departmentId, teamId, payload } }, z.object({ draft: z.object({ id: z.string() }) }))
       if (serverDraftId.value === draftId) { savedPayload = JSON.stringify(payload); persistDraft(); if (saveNumber === latestServerDraftSave) draftSaveState.value = 'saved' }
+      // Inzwischen ist eine andere Gruppe gewaehlt: der Stand der vorherigen ist trotzdem gesichert.
+      else if (storedKey) markDraftSynced(storedKey, draftId, payload)
       return true
     } catch {
       if (serverDraftId.value === draftId && saveNumber === latestServerDraftSave) {
