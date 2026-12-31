@@ -3,13 +3,13 @@ import { adminPermissions, withPermission, type Permission, type Role } from '@v
 import { MembershipPermissionsSchema, ScopeLevelSchema, type MembershipPermissions } from '@vereinsfunk/contracts'
 import { roleLabels } from '../../../composables/roleLabels'
 import { ApiRequestError } from '../../../utils/apiClient'
-import { accessErrorMessage } from '../../../utils/personAccess'
+import { accessErrorMessage, placeLabel } from '../../../utils/personAccess'
 
 const route = useRoute()
 const router = useRouter()
 const api = useApiClient()
 const session = await useSession()
-const { organizationId, departmentId, teamId } = await useActiveScope()
+const { organizationId, departmentId, teamId, organization } = await useActiveScope()
 // Wer oben die Gruppe wechselt, will nicht weiter an der alten schalten. Der erste Aufruf von einer
 // Person aus darf eine andere Gruppe zeigen.
 watch(() => [organizationId.value, departmentId.value, teamId.value].join('|'), () => { void router.push('/mitglieder/rechte') })
@@ -68,13 +68,15 @@ async function change(permissions: Permission[], isOn: boolean) {
 <template>
   <div>
     <PageHeader :title="data?.displayName ?? 'Rechte'" back-to="/mitglieder/rechte" back-label="Alle Zuteilungen">
-      <template v-if="data">Vorlage: {{ roleLabels[data.role] }}</template>
+      <!-- Von einer Person aus kann es eine andere Gruppe sein als die oben gewaehlte: immer nennen. -->
+      <template v-if="data">{{ [placeLabel(organization, data.scope, data.scopeId), `Vorlage: ${roleLabels[data.role]}`].filter(Boolean).join(' · ') }}</template>
     </PageHeader>
 
     <p v-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
     <p v-if="errorMessage" role="alert" class="mb-4 text-sm text-destructive">{{ errorMessage }}</p>
     <template v-if="data">
       <p v-if="data.otherAssignments" class="mb-4 text-sm text-muted-foreground">Diese Person hat in dieser Gruppe mehrere Aufgaben. Ein Recht gilt, sobald eine davon es enthält.</p>
+      <p v-if="data.scope !== 'organization'" class="mb-4 text-sm text-muted-foreground">Hier steht nur diese Zuteilung. Rechte aus Verein oder Abteilung gelten zusätzlich.</p>
       <PermissionSwitches :data="data" :busy="busy" @change="change" />
     </template>
   </div>
