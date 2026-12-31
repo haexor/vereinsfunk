@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { AccountDeletionBlockersSchema, type AccountDeletionBlocker } from '@vereinsfunk/contracts'
+import type { SessionScope } from '../composables/useSession'
 import { deletionStep } from '../utils/accountDeletion'
 import { ApiRequestError } from '../utils/apiClient'
 import { forgetDeviceTraces } from '../utils/deviceTraces'
 
 // specs/011: Was entfernt wird, entscheidet die Datenbank (delete_account).
 const api = useApiClient()
-// Auf /konto-loeschen laedt sonst niemand die Rechte. Fehlen sie, bleibt der Hinweis auf die Vereinsverwaltung.
-const sessionLoad = useSession().catch(() => null)
 
 // null, solange nicht feststeht, ob etwas im Weg steht.
 const blockers = ref<AccountDeletionBlocker[] | null>(null)
+const scopes = ref<readonly SessionScope[]>([])
 const steps = computed(() => (blockers.value ?? []).map((blocker) => ({
   key: `${blocker.reason}-${blocker.organizationId}`,
-  ...deletionStep(blocker, (permission, organizationId) => useCan(permission, { organizationId })),
+  ...deletionStep(blocker, scopes.value),
 })))
 const busy = ref(false)
 const errorMessage = ref('')
@@ -23,7 +23,10 @@ const isIncomplete = ref(false)
 async function loadBlockers() {
   errorMessage.value = ''
   try {
-    await sessionLoad
+    // Auf /konto-loeschen laedt sonst niemand die Rechte, und nach einer Anmeldung in einem anderen Tab
+    // gilt die Person hier noch als abgemeldet.
+    const session = await useSession()
+    scopes.value = (session.value ?? (await refreshSession()).value)?.scopes ?? []
     blockers.value = (await api.request('/v1/me/account-deletion', {}, AccountDeletionBlockersSchema)).blockers
   } catch {
     blockers.value = null

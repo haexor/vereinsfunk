@@ -53,6 +53,12 @@ export function storedDraftText(raw: string | null): string {
   }
 }
 
+/** Merkt im Browser, dass der Server genau diesen Stand hat. Ein inzwischen geaenderter bleibt ungesichert. */
+export function markDraftSynced(key: string, serverDraftId: string, payload: object): void {
+  if (localStorage.getItem(key) !== JSON.stringify({ ...payload, serverDraftId, synced: false })) return
+  localStorage.setItem(key, JSON.stringify({ ...payload, serverDraftId, synced: true }))
+}
+
 /** Liegt ein angefangener Beitrag nur in diesem Browser? Abmelden loescht ihn (deviceTraces.ts). */
 export function hasUnsavedDraft(): boolean {
   try {
