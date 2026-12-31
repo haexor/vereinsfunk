@@ -2,7 +2,7 @@
 
 ## Person
 
-`DirectoryPerson`: `departmentId`, `teamId` entfallen; neu `assignments: { id, departmentId, teamId | null }[]` (nur sichtbare) und `hasOtherAssignments: boolean`.
+`DirectoryPerson`: `departmentId`, `teamId` entfallen; neu `assignments: { id, departmentId, teamId | null }[]` (nur sichtbare). `hasOtherAssignments: boolean` steht am `PersonRecord`, denn nur die Personenseite braucht es.
 `PeopleList`-Eintrag: statt `departmentId`, `teamId` `groups: { departmentId, teamId | null }[]` (nur sichtbare).
 
 ## Endpunkte
