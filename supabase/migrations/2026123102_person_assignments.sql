@@ -61,11 +61,13 @@ insert into public.directory_person_assignments (organization_id, person_id, dep
     left join public.teams team on team.organization_id = person.organization_id and team.id = person.team_id
    where coalesce(team.department_id, person.department_id) is not null;
 
--- Dazu jede Mannschaft, in deren Kader die Person steht (auch inaktiv).
+-- Dazu jede Mannschaft, in deren Kader die Person aktiv ist. Ein inaktiver Eintrag ist Geschichte; sonst
+-- saehen Trainer die Angaben Ehemaliger wieder.
 insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id)
   select distinct player.organization_id, player.directory_person_id, team.department_id, team.id
     from public.playerboard_players player
     join public.teams team on team.organization_id = player.organization_id and team.id = player.team_id
+   where player.active
   on conflict (person_id, department_id, team_id) do nothing;
 
 alter table public.directory_person_assignments enable row level security;

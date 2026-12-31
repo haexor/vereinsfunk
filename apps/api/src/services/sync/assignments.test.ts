@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createLocalGroupChooser, writeSourceAssignment } from './assignments.js'
+import { createLocalGroupChooser, createSourcePerson, writeSourceAssignment } from './assignments.js'
 
 const SOURCE = 'source'
 const row = (teamId: string | null, sourceId: string | null) => ({ department_id: 'football', team_id: teamId, source_id: sourceId })
@@ -23,28 +23,28 @@ describe('createLocalGroupChooser', () => {
   })
 })
 
-describe('writeSourceAssignment', () => {
+describe('source writes', () => {
   function fake(errorCode?: string) {
-    const filters: [string, unknown][] = []
-    const inserted: unknown[] = []
-    const builder = { eq: (column: string, value: unknown) => { filters.push([column, value]); return builder }, then: (done: (value: unknown) => unknown) => done({ error: null }) }
-    const service = { from: () => ({ delete: () => builder, insert: async (value: unknown) => { inserted.push(value); return { error: errorCode ? { code: errorCode } : null } } }) } as unknown as SupabaseClient
-    return { service, filters, inserted }
+    const calls: [string, unknown][] = []
+    const service = { rpc: async (name: string, args: unknown) => { calls.push([name, args]); return { error: errorCode ? { code: errorCode } : null } } } as unknown as SupabaseClient
+    return { service, calls }
   }
   const params = { organizationId: 'o', personId: 'p', sourceId: SOURCE, departmentId: 'football', teamId: 'D' }
 
-  it('removes only the assignment of this source before adding the new one', async () => {
-    const { service, filters, inserted } = fake()
+  it('replaces the assignment of this source in one call', async () => {
+    const { service, calls } = fake()
     await writeSourceAssignment(service, params)
-    expect(filters).toEqual([['person_id', 'p'], ['source_id', SOURCE]])
-    expect(inserted).toEqual([{ organization_id: 'o', person_id: 'p', department_id: 'football', team_id: 'D', source_id: SOURCE }])
+    expect(calls).toEqual([['set_source_assignment', { target_organization_id: 'o', target_person_id: 'p', target_source_id: SOURCE, target_department_id: 'football', target_team_id: 'D' }]])
   })
 
-  it('leaves an identical assignment set by hand alone', async () => {
-    await expect(writeSourceAssignment(fake('23505').service, params)).resolves.toBeUndefined()
+  it('creates a person together with its group', async () => {
+    const { service, calls } = fake()
+    await createSourcePerson(service, { first_name: 'Lena' }, { departmentId: 'football', teamId: null })
+    expect(calls).toEqual([['create_source_person', { person: { first_name: 'Lena' }, target_department_id: 'football', target_team_id: null }]])
   })
 
-  it('fails on any other error', async () => {
+  it('fails when the database rejects the write', async () => {
     await expect(writeSourceAssignment(fake('23503').service, params)).rejects.toMatchObject({ code: '23503' })
+    await expect(createSourcePerson(fake('23503').service, {}, { departmentId: null, teamId: null })).rejects.toMatchObject({ code: '23503' })
   })
 })

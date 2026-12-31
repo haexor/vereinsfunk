@@ -9,6 +9,9 @@ describe('Gruppen einer Person', () => {
 
   it('steht auf der Seite der Person und wechselt mit ihr', () => {
     expect(read('../pages/personen/[id].vue')).toContain('<PersonGroupsCard v-if="personOrganization" :key="`groups-${record.person.id}`"')
+    // Sonst zeigte „Mannschaften“ nach dem Entfernen noch den alten Stand.
+    expect(read('../pages/personen/[id].vue')).toContain('const reloadGroups = () => Promise.all([reloadRecord(), reloadProfile()])')
+    expect(read('../pages/personen/[id].vue')).toContain('@changed="reloadGroups"')
   })
 
   it('fragt, bevor jemand aus einer Gruppe entfernt wird', () => {

@@ -26,13 +26,17 @@ export function createLocalGroupChooser(incoming: readonly PersonExternal[], sou
   }
 }
 
-/** Ersetzt die Zuordnung dieser Quelle. Von Hand gesetzte und die anderer Quellen bleiben. */
+/** Ersetzt die Zuordnung dieser Quelle in einem Schritt (set_source_assignment). */
 export async function writeSourceAssignment(service: SupabaseClient, params: { organizationId: string; personId: string; sourceId: string; departmentId: string; teamId: string | null }): Promise<void> {
-  const removed = await service.from('directory_person_assignments').delete().eq('person_id', params.personId).eq('source_id', params.sourceId)
-  if (removed.error) throw removed.error
-  const added = await service.from('directory_person_assignments').insert({
-    organization_id: params.organizationId, person_id: params.personId, department_id: params.departmentId, team_id: params.teamId, source_id: params.sourceId,
+  const result = await service.rpc('set_source_assignment', {
+    target_organization_id: params.organizationId, target_person_id: params.personId, target_source_id: params.sourceId,
+    target_department_id: params.departmentId, target_team_id: params.teamId,
   })
-  // 23505: dieselbe Zuordnung ist schon von Hand gesetzt und bleibt das.
-  if (added.error && added.error.code !== '23505') throw added.error
+  if (result.error) throw result.error
+}
+
+/** Legt die Person samt Zuordnung an: beides oder nichts. */
+export async function createSourcePerson(service: SupabaseClient, person: Record<string, unknown>, group: { departmentId: string | null; teamId: string | null }): Promise<void> {
+  const result = await service.rpc('create_source_person', { person, target_department_id: group.departmentId, target_team_id: group.teamId })
+  if (result.error) throw result.error
 }

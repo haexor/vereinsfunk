@@ -33,7 +33,7 @@ export async function isInTeam(service: SupabaseClient, personId: string, teamId
 
 /** Alle Zuordnungen, auch die fuer die anfragende Person unsichtbaren. Nur mit dem Service-Client. */
 export async function loadAssignments(service: SupabaseClient, personId: string): Promise<AssignmentRow[]> {
-  const rows = await service.from('directory_person_assignments').select(ASSIGNMENT_COLUMNS).eq('person_id', personId).order('id')
+  const rows = await service.from('directory_person_assignments').select(ASSIGNMENT_COLUMNS).eq('person_id', personId).order('created_at').order('id')
   if (rows.error) throw rows.error
   return rows.data as AssignmentRow[]
 }

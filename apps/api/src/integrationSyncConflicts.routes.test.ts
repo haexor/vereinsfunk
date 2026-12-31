@@ -41,7 +41,16 @@ async function runSync(input: {
   const fingerprints: unknown[] = []
   const domainTable = { people: 'directory_people', teams: 'teams', fixtures: 'fixtures', events: 'club_events' }[domain]
   const service = {
-    rpc: async () => ({ data: [{ result: 'acquired', run_id: RUN_ID }], error: null }),
+    // Die Schreib-Funktionen des Personen-Abgleichs werden aufgezeichnet, alles andere ist die Laufsperre.
+    rpc: async (name: string, args: Row) => {
+      if (name === 'create_source_person') {
+        const person = args.person as Row
+        inserted.push(person)
+        if (args.target_department_id) assignments.push({ department_id: args.target_department_id, team_id: args.target_team_id, source_id: person.source_id })
+      } else if (name === 'set_source_assignment') assignments.push({ department_id: args.target_department_id, team_id: args.target_team_id, source_id: args.target_source_id })
+      else return { data: [{ result: 'acquired', run_id: RUN_ID }], error: null }
+      return { data: null, error: null }
+    },
     from: (table: string) => {
       if (table === domainTable) {
         return {
@@ -50,7 +59,6 @@ async function runSync(input: {
           update: (patch: Row) => { updates.push(patch); return chain({ data: null, error: null }) },
         }
       }
-      if (table === 'directory_person_assignments') return { delete: () => chain({ data: null, error: null }), insert: (row: Row) => { assignments.push(row); return chain({ data: null, error: null }) } }
       if (table === 'teams') return filteringTable(input.teams ?? [])
       if (table === 'departments') return filteringTable(input.departments ?? [{ id: DEPARTMENT_ID, name: 'Fußball', archived_at: null }])
       if (table === 'organizations') return chain({ data: { timezone: 'Europe/Berlin' }, error: null })

@@ -48,7 +48,7 @@ const periods: readonly { value: PersonProfilePeriod; label: string }[] = [
 ]
 const expandedTeamId = ref<string | null>(null)
 
-const { ready } = useScopedLoad(() => `${personId.value}:${period.value}`, async (_key, isLatest) => {
+const { ready, reload: reloadProfile } = useScopedLoad(() => `${personId.value}:${period.value}`, async (_key, isLatest) => {
   profileMissing.value = false
   loadError.value = ''
   try {
@@ -64,6 +64,9 @@ await Promise.all([recordReady, ready])
 // Beim Zeitraumwechsel bleibt das alte Profil stehen, bis das neue da ist; bei einer anderen Person
 // verschwindet es sofort, damit nie Name und Punkte verschiedener Personen zusammen erscheinen.
 watch(personId, () => { record.value = null; profile.value = null; expandedTeamId.value = null })
+
+// Eine geaenderte Gruppe aendert auch den Abschnitt „Mannschaften“.
+const reloadGroups = () => Promise.all([reloadRecord(), reloadProfile()])
 
 const person = computed(() => record.value?.person ?? profile.value)
 // Wer ausgetreten ist, braucht keine neue Einwilligung; eine geltende laesst sich weiter widerrufen.
@@ -108,7 +111,7 @@ function toggleTeam(teamId: string) {
         <PersonAccessCard v-if="record.access" :key="`access-${record.person.id}`" :access="record.access" :account-id="record.person.profileId" :person="record.person" :organization-id="record.person.organizationId" :organization="personOrganization" :timezone="personOrganization?.organizationTimezone ?? DEFAULT_ORGANIZATION_TIMEZONE" @changed="reloadRecord" />
       </div>
       <div class="grid gap-5">
-        <PersonGroupsCard v-if="personOrganization" :key="`groups-${record.person.id}`" :person="record.person" :organization="personOrganization" :has-other-assignments="record.hasOtherAssignments" @changed="reloadRecord" />
+        <PersonGroupsCard v-if="personOrganization" :key="`groups-${record.person.id}`" :person="record.person" :organization="personOrganization" :has-other-assignments="record.hasOtherAssignments" @changed="reloadGroups" />
         <PersonDetailsCard :key="`details-${record.person.id}`" :person="record.person" @changed="reloadRecord" />
       </div>
     </div>

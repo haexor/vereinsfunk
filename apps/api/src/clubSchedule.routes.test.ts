@@ -52,8 +52,8 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
     let mode = 'dry_run'
     let domain = 'teams'
     return {
-      rpc: async (_name: string, args: { target_mode?: string; target_domain?: string }) => {
-        mode = args.target_mode ?? mode
+      rpc: async (name: string, args: { target_mode?: string; target_domain?: string; person?: unknown }) => {
+        if (name === 'create_source_person') (tables.createdPeople as unknown[]).push(args.person); mode = args.target_mode ?? mode
         domain = args.target_domain ?? domain
         return { data: [{ result: 'acquired', run_id: RUN_ID }], error: null }
       },
@@ -304,7 +304,7 @@ describe('Paket 019: Mannschaften, Spielplaene, Ergebnisse und Veranstaltungen',
         forUser: () => sourceOnlyUserClient(integrationSource({ department_id: null, enabled_domains: ['people'], field_mapping: fieldMapping })),
         forService: () =>
           syncServiceClient({
-            directory_people: { ...chain({ data: [], error: null }), insert: (row: Record<string, unknown>) => { capturedInsertRows.push(...[row].flat()); return chain({ data: { id: '19000000-3000-4000-8000-000000000001' }, error: null }) } },
+            directory_people: chain({ data: [], error: null }), createdPeople: capturedInsertRows,
             departments: chain({ data: [], error: null }),
             teams: chain({ data: [], error: null }),
           }),

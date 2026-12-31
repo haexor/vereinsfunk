@@ -99,7 +99,9 @@ export function registerConsentPublicRoutes(app: FastifyInstance, context: ApiRo
       return reply.code(400).send({ error: 'guardian_required_for_minor', correlationId: request.id })
     }
     const signedAt = new Date().toISOString().slice(0, 10)
-    const validity = await computeConsentValidity(service, row.organization_id, departmentsOfPerson(await loadAssignments(service, row.directory_person_id)), signedAt)
+    // Hat die Person inzwischen keine Abteilung mehr, gilt weiter die Frist der anfragenden.
+    const departments = departmentsOfPerson(await loadAssignments(service, row.directory_person_id))
+    const validity = await computeConsentValidity(service, row.organization_id, departments.length > 0 ? departments : [row.department_id], signedAt)
     const { rawToken: revocationRawToken, tokenHash: revocationTokenHash } = generatePublicToken()
     const consentId = randomUUID()
     const consentInsert = await service

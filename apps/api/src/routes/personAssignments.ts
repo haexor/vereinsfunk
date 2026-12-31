@@ -44,7 +44,7 @@ export function registerPersonAssignmentRoutes(app: FastifyInstance, context: Ap
   app.delete('/v1/directory-people/:id/assignments/:assignmentId', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return
     const params = z.object({ id: UuidSchema, assignmentId: UuidSchema }).parse(request.params)
-    const person = await supabaseClients.forUser(request.auth!.accessToken).from('directory_people').select('organization_id, source_id').eq('id', params.id).maybeSingle()
+    const person = await supabaseClients.forUser(request.auth!.accessToken).from('directory_people').select('organization_id, source_id, source_updated_at').eq('id', params.id).maybeSingle()
     if (person.error) throw person.error
     if (!person.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const organizationId = person.data.organization_id as string
@@ -56,8 +56,9 @@ export function registerPersonAssignmentRoutes(app: FastifyInstance, context: Ap
     if (!(await requirePermission(request, reply, 'directory.read', toPermissionScope(organizationId, assignment.department_id, assignment.team_id)))) return
 
     // Sonst setzte ein aelterer Quellenstand die entfernte Zuordnung wieder, auch eine von Hand gesetzte, die
-    // die Quelle ebenso nennt. Ohne Zeitstempel in der Quelle gewinnt weiterhin die Quelle.
-    if (person.data.source_id) {
+    // die Quelle ebenso nennt. Nur bei Quellen mit Aenderungsdatum: Ohne eines ueberspraenge der Abgleich die
+    // markierte Person fuer immer, mit Name, Status und Mannschaft. Dort gewinnt weiterhin die Quelle.
+    if (person.data.source_id && person.data.source_updated_at) {
       const marked = await service.from('directory_people').update({ source_updated_at: new Date().toISOString() }).eq('id', params.id)
       if (marked.error) throw marked.error
     }
