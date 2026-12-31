@@ -3,11 +3,19 @@ begin;
 -- specs/011: Eine Person loescht ihr eigenes Konto. Die Profilzeile bleibt ohne Angaben stehen, weil
 -- Beitraege, Freigaben und das Protokoll des Vereins auf sie verweisen. Den Zugang selbst entfernt
 -- danach die API im Auth-Dienst.
-alter table public.profiles
-  add column deleted_at timestamptz,
-  -- Ob jemand minderjaehrig ist, steht nur im Vereinsverzeichnis. Nach dem Trennen braucht die
-  -- Freigabe eines noch offenen Beitrags diese Angabe weiterhin (is_profile_minor).
-  add column deleted_while_minor boolean not null default false;
+alter table public.profiles add column deleted_at timestamptz;
+
+-- Ob jemand minderjaehrig ist, steht nur im Verzeichnis des Vereins. Nach dem Trennen braucht die
+-- Freigabe eines noch offenen Beitrags diese Angabe weiterhin (is_profile_minor). Eigene Tabelle, weil
+-- jede Person ihre Profilzeile aendern darf und die Angabe nur fuer diesen Verein gilt.
+create table public.deleted_minor_accounts (
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  primary key (organization_id, profile_id)
+);
+alter table public.deleted_minor_accounts enable row level security;
+revoke all on public.deleted_minor_accounts from public, anon, authenticated;
+grant all privileges on public.deleted_minor_accounts to service_role;
 
 create or replace function authz.is_profile_minor(target_organization_id uuid, target_profile_id uuid)
 returns boolean
@@ -22,7 +30,8 @@ as $$
       and dp.profile_id = target_profile_id
       and dp.is_minor = true
   ) or exists (
-    select 1 from public.profiles profile where profile.id = target_profile_id and profile.deleted_while_minor
+    select 1 from public.deleted_minor_accounts deleted
+    where deleted.organization_id = target_organization_id and deleted.profile_id = target_profile_id
   );
 $$;
 
@@ -53,7 +62,15 @@ language sql volatile security definer set search_path = public, pg_temp as $$
       union
       select 'editorial_responsible', connection.organization_id
         from public.social_connections connection
-       where connection.editorial_responsible_profile_id = target and connection.archived_at is null
+       where connection.archived_at is null and (
+         connection.editorial_responsible_profile_id = target
+         -- Ohne zustaendige Person kaemen geplante Beitraege nicht heraus (channel_accepts_post).
+         or (connection.responsible_profile_id = target and exists (
+           select 1 from public.policy_settings policy
+            where policy.organization_id = connection.organization_id and policy.scope = 'organization'
+              and policy.require_channel_responsible
+         ))
+       )
       union
       select 'platform_admin', null::uuid
         from public.platform_admins admin
@@ -101,14 +118,16 @@ begin
   -- Beides sieht nur die Person selbst; Nachrichten und Vorschlaege des Assistenten folgen.
   delete from public.text_workshop_drafts where created_by = target;
   delete from public.agent_conversations where created_by = target;
-  -- Verlangt der Verein eine zustaendige Person, ruht der Kanal, bis er jemanden eintraegt.
+  -- Vorschlaege, aus denen kein Beitrag wurde. Beitraege gehoeren dem Verein, auch angefangene.
+  delete from public.composition_sessions where created_by = target and post_id is null;
   update public.social_connections set responsible_profile_id = null where responsible_profile_id = target;
   -- Nur noch an archivierten Kanaelen, sonst waere es ein Hindernis.
   update public.social_connections set editorial_responsible_profile_id = null where editorial_responsible_profile_id = target;
   update public.profiles
-     set display_name = 'Gelöschtes Konto', avatar_path = null, deleted_at = now(),
-         deleted_while_minor = exists (select 1 from public.directory_people where profile_id = target and is_minor)
+     set display_name = 'Gelöschtes Konto', avatar_path = null, deleted_at = now()
    where id = target;
+  insert into public.deleted_minor_accounts (organization_id, profile_id)
+    select distinct organization_id, target from public.directory_people where profile_id = target and is_minor;
   update public.directory_people set profile_id = null where profile_id = target;
 end;
 $$;
@@ -153,6 +172,13 @@ create trigger platform_admins_reject_deleted_account
 create trigger directory_people_reject_deleted_account
   before insert or update of profile_id on public.directory_people
   for each row execute function public.reject_deleted_account('profile_id');
+-- Ein zweites Geraet speichert vielleicht gerade noch.
+create trigger text_workshop_drafts_reject_deleted_account
+  before insert or update of created_by on public.text_workshop_drafts
+  for each row execute function public.reject_deleted_account('created_by');
+create trigger agent_conversations_reject_deleted_account
+  before insert or update of created_by on public.agent_conversations
+  for each row execute function public.reject_deleted_account('created_by');
 -- Wer gleichzeitig als verantwortlich eingetragen wird, faellt sonst durch die Pruefung der Hindernisse.
 create trigger organization_profiles_reject_deleted_account
   before insert or update of responsible_person_profile_id on public.organization_profiles

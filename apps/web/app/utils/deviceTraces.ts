@@ -1,14 +1,19 @@
 // Was die App im Browser zu einer Person ablegt: Sitzung (supabase-js), angefangene Beitraege
 // (textWorkshopDraft.ts) und Ansichten der Veo-Auswertung (playerboardVeoPlayers.ts).
 // Die Marke der Gruppe raeumt forgetBrands() auf.
-const PERSONAL_KEYS = [/^sb-.+-auth-token/, /^vf:text-draft:/, /^vereinsfunk\.veo\./]
+const SESSION_KEYS = /^sb-.+-auth-token/
+const PERSONAL_KEYS = /^(vf:text-draft:|vereinsfunk\.veo\.)/
 
-/** Beim Abmelden: Auf einem geteilten Geraet findet die naechste Person nichts von der vorherigen. */
-export function forgetDeviceTraces(storage: Storage | undefined = globalThis.localStorage): void {
+/**
+ * Beim Abmelden: Auf einem geteilten Geraet findet die naechste Person nichts von der vorherigen.
+ * Mit keepSession bleibt nur die Anmeldung, solange das Loeschen des Kontos noch einen Versuch braucht.
+ */
+export function forgetDeviceTraces({ keepSession = false } = {}): void {
   try {
+    const storage = globalThis.localStorage as Storage | undefined
     if (!storage) return
     const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? '')
-    for (const key of keys) if (PERSONAL_KEYS.some((pattern) => pattern.test(key))) storage.removeItem(key)
+    for (const key of keys) if (PERSONAL_KEYS.test(key) || (!keepSession && SESSION_KEYS.test(key))) storage.removeItem(key)
   } catch {
     // Gesperrter Speicher: dort liegt auch nichts.
   }

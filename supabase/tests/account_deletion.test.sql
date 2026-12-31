@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(51);
 
 -- 2026123108: Eine Person loescht ihr Konto, der Verein behaelt seine Eintraege.
 -- 1 Inhaberin, 2 zweite Inhaberin (befristet), 3 Trainer, 4 Betreiber, 5 Inhaberin eines fremden Vereins.
@@ -52,6 +52,9 @@ insert into public.text_workshop_drafts (id, organization_id, department_id, pay
 insert into public.agent_conversations (id, organization_id, created_by) values
   ('a8000000-7000-4000-8000-000000000001', 'a8000000-1000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000003'),
   ('a8000000-7000-4000-8000-000000000002', 'a8000000-1000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000001');
+insert into public.composition_sessions (id, organization_id, department_id, communication_goal, source_material, requested_formats, style_profile_snapshot, effective_config_snapshot, target_platforms, max_characters, source_revision, input_hash, created_by, post_id) values
+  ('a8000000-8000-4000-8000-000000000001', 'a8000000-1000-4000-8000-000000000001', 'a8000000-1100-4000-8000-000000000001', 'inform', '{"facts":{"title":"Training"},"observations":[],"quotes":[],"forbiddenTopics":[]}', '["text_post"]', '{}', '{}', '{instagram}', 2200, 1, repeat('a', 64), 'a8000000-0000-4000-8000-000000000003', null),
+  ('a8000000-8000-4000-8000-000000000002', 'a8000000-1000-4000-8000-000000000001', 'a8000000-1100-4000-8000-000000000001', 'inform', '{"facts":{"title":"Training"},"observations":[],"quotes":[],"forbiddenTopics":[]}', '["text_post"]', '{}', '{}', '{instagram}', 2200, 1, repeat('b', 64), 'a8000000-0000-4000-8000-000000000003', 'a8000000-3000-4000-8000-000000000001');
 insert into public.agent_messages (organization_id, conversation_id, role, content, retention_expires_at) values
   ('a8000000-1000-4000-8000-000000000001', 'a8000000-7000-4000-8000-000000000001', 'user', 'Privat', now() + interval '1 day');
 
@@ -82,6 +85,10 @@ update public.social_connections set archived_at = now() where id = 'a8000000-50
 select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), '', 'an archived channel needs nobody');
 insert into public.social_connections (id, organization_id, platform, external_account_id, display_name, owner_scope, responsible_profile_id) values
   ('a8000000-5000-4000-8000-000000000002', 'a8000000-1000-4000-8000-000000000001', 'facebook', 'fb-deletion', 'Facebook', 'organization', 'a8000000-0000-4000-8000-000000000003');
+update public.policy_settings set require_channel_responsible = true where organization_id = 'a8000000-1000-4000-8000-000000000001' and scope = 'organization';
+select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), 'editorial_responsible:PGTAP Loeschen', 'a channel that needs a responsible person is handed over first');
+update public.policy_settings set require_channel_responsible = false where organization_id = 'a8000000-1000-4000-8000-000000000001' and scope = 'organization';
+select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), '', 'a club without that rule does not hold anyone back');
 update public.directory_people set is_minor = true where id = 'a8000000-2000-4000-8000-000000000001';
 
 -- Loeschen
@@ -106,6 +113,8 @@ select results_eq(
 select is((select count(*)::int from public.organization_memberships where organization_id = 'a8000000-1000-4000-8000-000000000001'), 2, 'the other members stay');
 select is((select display_name from public.profiles where id = 'a8000000-0000-4000-8000-000000000005') <> 'Gelöschtes Konto', true, 'negative: other accounts are untouched');
 select ok(authz.has_minor_author('a8000000-3100-4000-8000-000000000001'), 'a post of a minor still needs the review by an adult');
+select ok(not authz.is_profile_minor('a8000000-1000-4000-8000-000000000002', 'a8000000-0000-4000-8000-000000000003'), 'negative: another club learns nothing about the age');
+select is((select string_agg(id::text, ',') from public.composition_sessions where created_by = 'a8000000-0000-4000-8000-000000000003'), 'a8000000-8000-4000-8000-000000000002', 'only the session of a post stays');
 select ok(not authz.is_profile_minor('a8000000-1000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000001'), 'negative: nobody else counts as a minor');
 select is((select string_agg(id::text, ',') from public.text_workshop_drafts where id::text like 'a8000000-6000-%'), 'a8000000-6000-4000-8000-000000000002', 'only the own drafts are gone');
 select is((select string_agg(id::text, ',') from public.agent_conversations where id::text like 'a8000000-7000-%'), 'a8000000-7000-4000-8000-000000000002', 'only the own conversations are gone');
@@ -128,6 +137,10 @@ select throws_ok($$insert into public.platform_admins (user_id) values ('a800000
 select throws_ok($$update public.directory_people set profile_id = 'a8000000-0000-4000-8000-000000000003' where id = 'a8000000-2000-4000-8000-000000000001'$$, 'P0001', 'account_deleted', 'negative: no person is linked again');
 select throws_ok($$update public.social_connections set responsible_profile_id = 'a8000000-0000-4000-8000-000000000003' where id = 'a8000000-5000-4000-8000-000000000002'$$, 'P0001', 'account_deleted', 'negative: not responsible for a channel again');
 select throws_ok($$update public.social_connections set editorial_responsible_profile_id = 'a8000000-0000-4000-8000-000000000003' where id = 'a8000000-5000-4000-8000-000000000002'$$, 'P0001', 'account_deleted', 'negative: nor for its content');
+select throws_ok($$insert into public.text_workshop_drafts (id, organization_id, department_id, payload, created_by) values
+  ('a8000000-6000-4000-8000-000000000003', 'a8000000-1000-4000-8000-000000000001', 'a8000000-1100-4000-8000-000000000001', '{}', 'a8000000-0000-4000-8000-000000000003')$$, 'P0001', 'account_deleted', 'negative: a late draft is refused');
+select throws_ok($$insert into public.agent_conversations (organization_id, created_by) values
+  ('a8000000-1000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000003')$$, 'P0001', 'account_deleted', 'negative: so is a late conversation');
 
 -- Rechte
 set local role authenticated;
@@ -137,6 +150,7 @@ select set_config('request.jwt.claim.sub', 'a8000000-0000-4000-8000-000000000005
 update public.profiles set display_name = 'Umbenannt' where id = 'a8000000-0000-4000-8000-000000000005';
 select throws_ok($$select public.delete_account('a8000000-0000-4000-8000-000000000005', gen_random_uuid())$$, '42501', null, 'negative: the browser cannot delete accounts');
 select throws_ok($$select public.account_deletion_blockers('a8000000-0000-4000-8000-000000000001')$$, '42501', null, 'negative: nor ask about other accounts');
+select throws_ok($$select * from public.deleted_minor_accounts$$, '42501', null, 'negative: who was a minor stays hidden');
 select throws_ok($$select public.pending_account_deletions()$$, '42501', null, 'negative: nor list pending deletions');
 set local role postgres;
 select is((select display_name from public.profiles where id = 'a8000000-0000-4000-8000-000000000003'), 'Gelöschtes Konto', 'negative: a deleted account cannot rename itself');

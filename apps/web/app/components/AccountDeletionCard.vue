@@ -2,6 +2,7 @@
 import { AccountDeletionBlockersSchema, type AccountDeletionBlocker } from '@vereinsfunk/contracts'
 import { deletionBlockerLinks, deletionBlockerText } from '../utils/accountDeletion'
 import { ApiRequestError } from '../utils/apiClient'
+import { forgetDeviceTraces } from '../utils/deviceTraces'
 
 // specs/011: Was entfernt wird, entscheidet die Datenbank (delete_account).
 const api = useApiClient()
@@ -38,7 +39,11 @@ async function remove() {
   } catch (error) {
     const code = error instanceof ApiRequestError ? error.code : undefined
     if (code === 'account_deletion_blocked') return await loadBlockers()
-    isIncomplete.value ||= code === 'account_deletion_incomplete'
+    if (code === 'account_deletion_incomplete') {
+      isIncomplete.value = true
+      // Vielleicht kommt niemand mehr zurueck: Entwuerfe verschwinden schon jetzt vom Geraet.
+      forgetDeviceTraces({ keepSession: true })
+    }
     if (code === 'rate_limited') errorMessage.value = 'Das waren zu viele Versuche. Warte zehn Minuten und versuche es noch einmal.'
     else if (isIncomplete.value) errorMessage.value = 'Deine Angaben sind gelöscht, dein Zugang noch nicht. Versuche es noch einmal, sonst entfernen wir ihn in den nächsten Minuten.'
     else errorMessage.value = 'Dein Konto konnte nicht gelöscht werden. Versuche es noch einmal.'
@@ -51,7 +56,7 @@ async function remove() {
 <template>
   <section aria-labelledby="account-deletion-heading">
     <h2 id="account-deletion-heading" class="font-display text-lg font-bold">Konto löschen</h2>
-    <p class="mt-1 text-sm text-muted-foreground">Gelöscht werden dein Zugang, dein Anzeigename, deine Entwürfe und deine Gespräche mit dem Assistenten. Nutzt ihr das Konto zu mehreren, verlieren alle den Zugang.</p>
+    <p class="mt-1 text-sm text-muted-foreground">Gelöscht werden dein Zugang, dein Anzeigename, deine Gespräche mit dem Assistenten und Texte, aus denen noch kein Beitrag wurde. Nutzt ihr das Konto zu mehreren, verlieren alle den Zugang.</p>
     <p class="mt-2 text-sm text-muted-foreground">Beim Verein bleiben deine Beiträge und das, was er unter „Mitglieder“ über dich eingetragen hat.</p>
 
     <template v-if="blockers?.length">
