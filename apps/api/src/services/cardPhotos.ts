@@ -1,0 +1,123 @@
+import type { CardContent, CardPhoto } from '@vereinsfunk/contracts'
+import { evaluateConsent } from '@vereinsfunk/domain'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { FastifyBaseLogger } from 'fastify'
+import { assertImageStyleInputSize, limitedSharp } from '../imageStyleInput.js'
+import { detectMediaMimeType } from '../mediaUpload.js'
+import { CONSENT_RECORD_SELECT, type ConsentRecordRow } from '../routes/shared.js'
+import { signStorageUrls } from './signedUrls.js'
+
+// specs/012-card-creator: Fotos auf Sammelkarten. Gespeichert und gezeigt nur mit gueltiger Einwilligung.
+
+export const CARD_PHOTO_BUCKET = 'card-photos'
+export const MAX_CARD_PHOTOS = 5
+const MAX_EDGE = 2048
+const URL_SECONDS = 600
+const PHOTO_COLUMNS = 'id, directory_person_id, original_path, cutout_path, width, height, created_at'
+
+export interface CardPhotoRow {
+  id: string; directory_person_id: string; original_path: string; cutout_path: string | null; width: number; height: number; created_at: string
+}
+
+/**
+ * Personen, deren Foto auf einer Karte erscheinen darf: Foto-Einwilligung fuer Social Media oder Website.
+ * departmentId null fragt, ob es irgendwo im Verein erlaubt ist.
+ */
+export async function peopleWithPhotoConsent(
+  service: SupabaseClient, scope: { organizationId: string; departmentId: string | null }, personIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (personIds.length === 0) return new Set()
+  const [people, consents] = await Promise.all([
+    service.from('directory_people').select('id, status, is_minor').eq('organization_id', scope.organizationId).in('id', personIds),
+    service.from('consent_records').select(CONSENT_RECORD_SELECT).eq('organization_id', scope.organizationId)
+      .in('directory_person_id', personIds).is('revoked_at', null).is('superseded_by', null),
+  ])
+  if (people.error) throw people.error
+  if (consents.error) throw consents.error
+  const personById = new Map((people.data as { id: string; status: string; is_minor: boolean }[]).map((row) => [row.id, row]))
+  const now = new Date()
+  const isAllowed = (row: ConsentRecordRow) => {
+    const person = row.directory_person_id ? personById.get(row.directory_person_id) : undefined
+    if (!person) return false
+    const record = {
+      guardianConfirmed: row.guardian_confirmed, signerRole: row.signer_role, subjectIsMinor: person.is_minor, supersededBy: row.superseded_by,
+      revokedAt: row.revoked_at, validFrom: row.valid_from, validUntil: row.valid_until, scopeStructured: row.scope_structured, personLeft: person.status === 'left',
+    }
+    return (['social_media', 'website'] as const).some((purpose) =>
+      evaluateConsent(record, now, { purpose, platform: null, mediaKind: 'photo', context: null, departmentId: scope.departmentId }, { consentExpiresOnLeave: true }).valid)
+  }
+  return new Set((consents.data as unknown as ConsentRecordRow[]).filter(isAllowed).map((row) => row.directory_person_id!))
+}
+
+export async function loadCardPhotos(service: SupabaseClient, organizationId: string, personIds: readonly string[]): Promise<CardPhotoRow[]> {
+  if (personIds.length === 0) return []
+  const photos = await service.from('card_photos').select(PHOTO_COLUMNS).eq('organization_id', organizationId).in('directory_person_id', personIds).order('created_at')
+  if (photos.error) throw photos.error
+  return photos.data as CardPhotoRow[]
+}
+
+/** Alles, was zum Ausliefern der Fotos noetig ist. Adressen gibt es nur fuer Personen mit Einwilligung. */
+export async function loadPhotoAccess(service: SupabaseClient, scope: { organizationId: string; departmentId: string }, personIds: readonly string[]) {
+  const [allowed, photos] = await Promise.all([peopleWithPhotoConsent(service, scope, personIds), loadCardPhotos(service, scope.organizationId, personIds)])
+  const shown = photos.filter((row) => allowed.has(row.directory_person_id))
+  const urls = await signStorageUrls(service, CARD_PHOTO_BUCKET, shown.flatMap((row) => [row.original_path, ...(row.cutout_path ? [row.cutout_path] : [])]), URL_SECONDS)
+
+  return {
+    allowed,
+    photosOf: (personId: string): CardPhoto[] => shown.filter((row) => row.directory_person_id === personId).flatMap((row) => {
+      const url = urls.get(row.original_path)
+      return url ? [{ id: row.id, url, cutoutUrl: (row.cutout_path && urls.get(row.cutout_path)) ?? null, width: row.width, height: row.height, createdAt: row.created_at }] : []
+    }),
+    /** Inhalt einer Karte mit der Adresse ihres Fotos. Ein geloeschtes Foto verschwindet auch aus dem Inhalt. */
+    withPhoto(personId: string, content: CardContent, canManage: boolean) {
+      const row = photos.find((photo) => photo.id === content.photo?.photoId && photo.directory_person_id === personId)
+      if (!content.photo || !row) return { content: { ...content, photo: null }, photoUrl: null, photoBlocked: false }
+      const path = content.photo.useCutout && row.cutout_path ? row.cutout_path : row.original_path
+      return { content, photoUrl: urls.get(path) ?? null, photoBlocked: canManage && !allowed.has(personId) }
+    },
+  }
+}
+
+/** Prueft, dreht, verkleinert und kodiert neu; Metadaten wie der Aufnahmeort fallen dabei weg. null: kein lesbares Bild. */
+export async function readCardImage(buffer: Buffer): Promise<{ data: Buffer; width: number; height: number } | null> {
+  // Vor sharp, das sonst auch SVG und andere Formate oeffnet.
+  if (!detectMediaMimeType(buffer)?.startsWith('image/')) return null
+  try {
+    await assertImageStyleInputSize(buffer)
+    const { data, info } = await limitedSharp(buffer).rotate()
+      .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: 'inside', withoutEnlargement: true }).webp({ quality: 90 }).toBuffer({ resolveWithObject: true })
+    return { data, width: info.width, height: info.height }
+  } catch {
+    return null
+  }
+}
+
+/** Erst die Dateien: Scheitert das, bleiben die Zeilen und damit die Pfade fuer einen neuen Versuch stehen. */
+export async function deleteCardPhotos(service: SupabaseClient, rows: readonly Pick<CardPhotoRow, 'id' | 'original_path' | 'cutout_path'>[]): Promise<void> {
+  if (rows.length === 0) return
+  const removed = await service.storage.from(CARD_PHOTO_BUCKET).remove(rows.flatMap((row) => [row.original_path, ...(row.cutout_path ? [row.cutout_path] : [])]))
+  if (removed.error) throw removed.error
+  const deleted = await service.from('card_photos').delete().in('id', rows.map((row) => row.id))
+  if (deleted.error) throw deleted.error
+}
+
+export async function purgeCardPhotos(service: SupabaseClient, organizationId: string, personId: string): Promise<void> {
+  await deleteCardPhotos(service, await loadCardPhotos(service, organizationId, [personId]))
+}
+
+/**
+ * Nach einem Widerruf: loescht die Fotos, wenn keine andere Einwilligung mehr traegt. Der Widerruf ist
+ * dann schon gespeichert und das Foto wird nicht mehr gezeigt, deshalb wird ein Fehler nur geloggt.
+ */
+export async function purgeCardPhotosAfterRevocation(
+  service: SupabaseClient, log: Pick<FastifyBaseLogger, 'error'>, consent: { organization_id: string; directory_person_id: string | null },
+): Promise<void> {
+  const { organization_id: organizationId, directory_person_id: personId } = consent
+  if (!personId) return
+  try {
+    if ((await peopleWithPhotoConsent(service, { organizationId, departmentId: null }, [personId])).has(personId)) return
+    await purgeCardPhotos(service, organizationId, personId)
+  } catch (error) {
+    log.error({ err: error, personId }, 'card photo removal after consent revocation failed')
+  }
+}

@@ -67,3 +67,71 @@ export function cardContentSchemaFor(type: CardType) {
 export function parseCardContent(type: CardType, value: unknown): CardContent {
   return cardContentSchemaFor(type).parse(value)
 }
+
+// --- API (contracts/api.md) ---
+
+// Anlasskarten enthalten alle Felder der Spielerkarte, deshalb genuegen zwei Formen zum Lesen.
+export const CardContentSchema: z.ZodType<CardContent> = z.union([OccasionContentSchema, RoleContentSchema])
+
+const TimestampSchema = z.iso.datetime({ offset: true })
+const RevisionSchema = z.number().int().positive()
+
+const cardState = {
+  content: CardContentSchema,
+  // null: kein Foto, geloescht oder ohne Einwilligung. Den Grund erfaehrt nur, wer Karten bearbeitet.
+  photoUrl: z.url().nullable(),
+  photoBlocked: z.boolean(),
+}
+
+export const CardDraftSchema = z.object({ ...cardState, revision: RevisionSchema, updatedAt: TimestampSchema })
+export const CardVersionSchema = z.object({ ...cardState, id: UuidSchema, number: z.number().int().positive(), createdAt: TimestampSchema })
+
+export const CardSchema = z.object({
+  id: UuidSchema,
+  personId: UuidSchema,
+  type: CardTypeSchema,
+  // null fuer alle, die Karten nur ansehen.
+  draft: CardDraftSchema.nullable(),
+  // Neueste zuerst; in der Uebersicht und beim Ansehen nur die neueste.
+  versions: z.array(CardVersionSchema),
+})
+
+export const CardPhotoSchema = z.object({
+  id: UuidSchema,
+  url: z.url(),
+  cutoutUrl: z.url().nullable(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  createdAt: TimestampSchema,
+})
+
+export const TeamCardsSchema = z.object({
+  canManage: z.boolean(),
+  people: z.array(z.object({
+    personId: UuidSchema,
+    firstName: z.string(),
+    lastName: z.string(),
+    // Beides nur fuer Personen, die Karten bearbeiten: sonst null und leer.
+    photoAllowed: z.boolean().nullable(),
+    photos: z.array(CardPhotoSchema),
+    cards: z.array(CardSchema),
+  })),
+})
+
+export const SaveCardDraftRequestSchema = z.strictObject({
+  // Geprueft mit cardContentSchemaFor(type), der Typ steht im Pfad.
+  content: z.unknown(),
+  // Der zuletzt gelesene Stand; null legt die Karte an.
+  expectedRevision: RevisionSchema.nullable(),
+  source: z.enum(['studio_import']).optional(),
+})
+export const SavedCardDraftSchema = z.object({ cardId: UuidSchema, revision: RevisionSchema, updatedAt: TimestampSchema })
+export const SaveCardVersionRequestSchema = z.strictObject({ expectedRevision: RevisionSchema })
+
+export type CardDraft = z.infer<typeof CardDraftSchema>
+export type CardVersion = z.infer<typeof CardVersionSchema>
+export type Card = z.infer<typeof CardSchema>
+export type CardPhoto = z.infer<typeof CardPhotoSchema>
+export type TeamCards = z.infer<typeof TeamCardsSchema>
+export type SaveCardDraftRequest = z.infer<typeof SaveCardDraftRequestSchema>
+export type SavedCardDraft = z.infer<typeof SavedCardDraftSchema>
