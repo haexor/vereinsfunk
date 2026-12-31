@@ -44,7 +44,7 @@ Tests stehen vor dem Code, den sie prüfen. Phasen 1 bis 4 sind ein PR (Zuordnun
 **Unabhängiger Test**: Kaderseite ohne Formular für neue Personen; zentral angelegte Person aufnehmen.
 
 - [X] T020 [US2] `apps/api/src/playerboard.routes.test.ts`: nur `directoryPersonId`, `409 person_not_in_team`, keine Personenfelder, Einladung ohne `email`, ausgetretene Person abgelehnt
-- [X] T021 [US2] `packages/contracts/src/playerboard.ts` und `routes/playerboard/players.ts` nach contracts/api.md; Migration `2026123105_drop_playerboard_create_player.sql`
+- [X] T021 [US2] `packages/contracts/src/playerboard.ts` und `routes/playerboard/players.ts` nach contracts/api.md; Migration `2026123106_drop_playerboard_create_player.sql`
 - [X] T022 [US2] `pages/playerboard/kader.vue`: Mehrfachauswahl aus Personen der Mannschaft, keine Personenfelder, Verweis "Person hinzufügen", ohne Adresse Verweis zur Person vor dem Einladen
 - [X] T023 [US2] `pages/mitglieder/neu.vue`: Mannschaft aus der Adresse vorausgewählt, Rückweg nur über `von=kader`
 - [ ] T024 [US2] quickstart.md Punkt 5, alle Befehle, `/code-review`; PR erst nach Freigabe
