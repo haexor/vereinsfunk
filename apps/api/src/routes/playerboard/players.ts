@@ -1,4 +1,4 @@
-import { isInTeam } from '../../services/personGroups.js'
+import { hasLeft, isInTeam } from '../../services/personGroups.js'
 import { hasPermission } from '@vereinsfunk/authorization'
 import {
   CreatePlayerboardPlayerRequestSchema,
@@ -55,12 +55,6 @@ function mapRosterRow(teamId: string, row: RosterRow, isSelf: boolean, trainerDa
 function trainerDataOf(teamId: string, person: PersonRow | undefined) {
   if (!person?.assignments?.some((assignment) => assignment.team_id === teamId)) return { email: null, birthYear: null, unavailable: 'not_in_team' as const }
   return { email: person.email ?? null, birthYear: person.birth_year ?? null, unavailable: person.status === 'left' ? 'left' as const : null }
-}
-
-async function hasLeft(service: SupabaseClient, personId: string): Promise<boolean> {
-  const person = await service.from('directory_people').select('status').eq('id', personId).single()
-  if (person.error) throw person.error
-  return person.data.status === 'left'
 }
 
 /** Registriert Kaderabfrage, Spielerpflege und Einladungen mit Scope- und Berechtigungspruefung. */

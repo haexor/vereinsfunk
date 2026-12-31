@@ -31,6 +31,12 @@ export async function isInTeam(service: SupabaseClient, personId: string, teamId
   return (await loadAssignments(service, personId)).some((row) => row.team_id === teamId)
 }
 
+export async function hasLeft(service: SupabaseClient, personId: string): Promise<boolean> {
+  const person = await service.from('directory_people').select('status').eq('id', personId).single()
+  if (person.error) throw person.error
+  return person.data.status === 'left'
+}
+
 /** Alle Zuordnungen, auch die fuer die anfragende Person unsichtbaren. Nur mit dem Service-Client. */
 export async function loadAssignments(service: SupabaseClient, personId: string): Promise<AssignmentRow[]> {
   const rows = await service.from('directory_person_assignments').select(ASSIGNMENT_COLUMNS).eq('person_id', personId).order('created_at').order('id')
