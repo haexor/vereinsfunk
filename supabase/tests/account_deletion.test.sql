@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(44);
 
 -- 2026123108: Eine Person loescht ihr Konto, der Verein behaelt seine Eintraege.
 -- 1 Inhaberin, 2 zweite Inhaberin (befristet), 3 Trainer, 4 Betreiber, 5 Inhaberin eines fremden Vereins.
@@ -44,6 +44,16 @@ insert into public.policy_reviewers (organization_id, policy_settings_id, kind, 
     from public.policy_settings where organization_id = 'a8000000-1000-4000-8000-000000000001' and scope = 'organization';
 insert into public.member_review_trust (organization_id, scope, user_id, granted_by) values
   ('a8000000-1000-4000-8000-000000000001', 'organization', 'a8000000-0000-4000-8000-000000000003', 'a8000000-0000-4000-8000-000000000001');
+insert into public.post_versions (id, organization_id, post_id, version_number, source_facts_snapshot, effective_config_snapshot, created_by_type, created_by_user_id) values
+  ('a8000000-3100-4000-8000-000000000001', 'a8000000-1000-4000-8000-000000000001', 'a8000000-3000-4000-8000-000000000001', 1, '{}', '{}', 'user', 'a8000000-0000-4000-8000-000000000003');
+insert into public.text_workshop_drafts (id, organization_id, department_id, payload, created_by) values
+  ('a8000000-6000-4000-8000-000000000001', 'a8000000-1000-4000-8000-000000000001', 'a8000000-1100-4000-8000-000000000001', '{}', 'a8000000-0000-4000-8000-000000000003'),
+  ('a8000000-6000-4000-8000-000000000002', 'a8000000-1000-4000-8000-000000000001', 'a8000000-1100-4000-8000-000000000001', '{}', 'a8000000-0000-4000-8000-000000000001');
+insert into public.agent_conversations (id, organization_id, created_by) values
+  ('a8000000-7000-4000-8000-000000000001', 'a8000000-1000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000003'),
+  ('a8000000-7000-4000-8000-000000000002', 'a8000000-1000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000001');
+insert into public.agent_messages (organization_id, conversation_id, role, content, retention_expires_at) values
+  ('a8000000-1000-4000-8000-000000000001', 'a8000000-7000-4000-8000-000000000001', 'user', 'Privat', now() + interval '1 day');
 
 create function pg_temp.reasons(account text) returns text language sql as $$
   select coalesce(string_agg((entry ->> 'reason') || ':' || coalesce(entry ->> 'organizationName', '-'), ','), '')
@@ -70,6 +80,9 @@ insert into public.social_connections (id, organization_id, platform, external_a
 select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), 'editorial_responsible:PGTAP Loeschen', 'the person responsible for a channel is needed');
 update public.social_connections set archived_at = now() where id = 'a8000000-5000-4000-8000-000000000001';
 select is(pg_temp.reasons('a8000000-0000-4000-8000-000000000003'), '', 'an archived channel needs nobody');
+insert into public.social_connections (id, organization_id, platform, external_account_id, display_name, owner_scope, responsible_profile_id) values
+  ('a8000000-5000-4000-8000-000000000002', 'a8000000-1000-4000-8000-000000000001', 'facebook', 'fb-deletion', 'Facebook', 'organization', 'a8000000-0000-4000-8000-000000000003');
+update public.directory_people set is_minor = true where id = 'a8000000-2000-4000-8000-000000000001';
 
 -- Loeschen
 select lives_ok($$select pg_temp.remove('a8000000-0000-4000-8000-000000000003')$$, 'the coach deletes the account');
@@ -92,6 +105,15 @@ select results_eq(
   'one audit entry per club, without personal data');
 select is((select count(*)::int from public.organization_memberships where organization_id = 'a8000000-1000-4000-8000-000000000001'), 2, 'the other members stay');
 select is((select display_name from public.profiles where id = 'a8000000-0000-4000-8000-000000000005') <> 'Gelöschtes Konto', true, 'negative: other accounts are untouched');
+select ok(authz.has_minor_author('a8000000-3100-4000-8000-000000000001'), 'a post of a minor still needs the review by an adult');
+select ok(not authz.is_profile_minor('a8000000-1000-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000001'), 'negative: nobody else counts as a minor');
+select is((select string_agg(id::text, ',') from public.text_workshop_drafts where id::text like 'a8000000-6000-%'), 'a8000000-6000-4000-8000-000000000002', 'only the own drafts are gone');
+select is((select string_agg(id::text, ',') from public.agent_conversations where id::text like 'a8000000-7000-%'), 'a8000000-7000-4000-8000-000000000002', 'only the own conversations are gone');
+select is((select count(*)::int from public.agent_messages where conversation_id = 'a8000000-7000-4000-8000-000000000001'), 0, 'with their messages');
+select is((select count(*)::int from public.social_connections where 'a8000000-0000-4000-8000-000000000003' in (responsible_profile_id, editorial_responsible_profile_id)), 0, 'no channel names the account');
+select is((select array_agg(id) from public.pending_account_deletions() id where id::text like 'a8000000-%'), array['a8000000-0000-4000-8000-000000000003'::uuid], 'the access is still to be removed');
+update auth.users set deleted_at = now() where id = 'a8000000-0000-4000-8000-000000000003';
+select is((select count(*)::int from public.pending_account_deletions() id where id::text like 'a8000000-%'), 0, 'and is done once the auth service removed it');
 select lives_ok($$select pg_temp.remove('a8000000-0000-4000-8000-000000000003')$$, 'a second call is harmless');
 select is((select count(*)::int from public.audit_events where action = 'account.deleted' and entity_id = 'a8000000-0000-4000-8000-000000000003'), 2, 'and logs nothing again');
 
@@ -104,6 +126,8 @@ select throws_ok($$insert into public.team_memberships (organization_id, departm
   ('a8000000-1000-4000-8000-000000000001', 'a8000000-1100-4000-8000-000000000001', 'a8000000-1200-4000-8000-000000000001', 'a8000000-0000-4000-8000-000000000003', 'team_manager')$$, 'P0001', 'account_deleted', 'negative: no new team membership');
 select throws_ok($$insert into public.platform_admins (user_id) values ('a8000000-0000-4000-8000-000000000003')$$, 'P0001', 'account_deleted', 'negative: no operator role');
 select throws_ok($$update public.directory_people set profile_id = 'a8000000-0000-4000-8000-000000000003' where id = 'a8000000-2000-4000-8000-000000000001'$$, 'P0001', 'account_deleted', 'negative: no person is linked again');
+select throws_ok($$update public.social_connections set responsible_profile_id = 'a8000000-0000-4000-8000-000000000003' where id = 'a8000000-5000-4000-8000-000000000002'$$, 'P0001', 'account_deleted', 'negative: not responsible for a channel again');
+select throws_ok($$update public.social_connections set editorial_responsible_profile_id = 'a8000000-0000-4000-8000-000000000003' where id = 'a8000000-5000-4000-8000-000000000002'$$, 'P0001', 'account_deleted', 'negative: nor for its content');
 
 -- Rechte
 set local role authenticated;
@@ -113,6 +137,7 @@ select set_config('request.jwt.claim.sub', 'a8000000-0000-4000-8000-000000000005
 update public.profiles set display_name = 'Umbenannt' where id = 'a8000000-0000-4000-8000-000000000005';
 select throws_ok($$select public.delete_account('a8000000-0000-4000-8000-000000000005', gen_random_uuid())$$, '42501', null, 'negative: the browser cannot delete accounts');
 select throws_ok($$select public.account_deletion_blockers('a8000000-0000-4000-8000-000000000001')$$, '42501', null, 'negative: nor ask about other accounts');
+select throws_ok($$select public.pending_account_deletions()$$, '42501', null, 'negative: nor list pending deletions');
 set local role postgres;
 select is((select display_name from public.profiles where id = 'a8000000-0000-4000-8000-000000000003'), 'Gelöschtes Konto', 'negative: a deleted account cannot rename itself');
 select is((select display_name from public.profiles where id = 'a8000000-0000-4000-8000-000000000005'), 'Umbenannt', 'an active account still can');

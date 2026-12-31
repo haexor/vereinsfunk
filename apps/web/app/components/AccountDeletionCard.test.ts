@@ -13,7 +13,7 @@ describe('AccountDeletionCard', () => {
   })
 
   it('sagt, was verschwindet, was beim Verein bleibt und was fuer geteilte Konten gilt', () => {
-    expect(card).toContain('Gelöscht werden deine E-Mail-Adresse, dein Anzeigename und alle deine Zugänge.')
+    expect(card).toContain('Gelöscht werden dein Zugang, dein Anzeigename, deine Entwürfe und deine Gespräche mit dem Assistenten.')
     expect(card).toContain('Beim Verein bleiben')
     expect(card).toContain('Nutzt ihr das Konto zu mehreren')
   })

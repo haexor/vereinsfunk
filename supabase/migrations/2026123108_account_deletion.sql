@@ -3,7 +3,28 @@ begin;
 -- specs/011: Eine Person loescht ihr eigenes Konto. Die Profilzeile bleibt ohne Angaben stehen, weil
 -- Beitraege, Freigaben und das Protokoll des Vereins auf sie verweisen. Den Zugang selbst entfernt
 -- danach die API im Auth-Dienst.
-alter table public.profiles add column deleted_at timestamptz;
+alter table public.profiles
+  add column deleted_at timestamptz,
+  -- Ob jemand minderjaehrig ist, steht nur im Vereinsverzeichnis. Nach dem Trennen braucht die
+  -- Freigabe eines noch offenen Beitrags diese Angabe weiterhin (is_profile_minor).
+  add column deleted_while_minor boolean not null default false;
+
+create or replace function authz.is_profile_minor(target_organization_id uuid, target_profile_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.directory_people dp
+    where dp.organization_id = target_organization_id
+      and dp.profile_id = target_profile_id
+      and dp.is_minor = true
+  ) or exists (
+    select 1 from public.profiles profile where profile.id = target_profile_id and profile.deleted_while_minor
+  );
+$$;
 
 -- Ein schon ausgestelltes Zugangstoken gilt nach dem Loeschen noch bis zu einer Stunde.
 alter policy profiles_update_self on public.profiles
@@ -77,11 +98,28 @@ begin
   delete from public.organization_memberships where user_id = target;
   delete from public.policy_reviewers where user_id = target;
   delete from public.member_review_trust where user_id = target;
-  update public.directory_people set profile_id = null where profile_id = target;
+  -- Beides sieht nur die Person selbst; Nachrichten und Vorschlaege des Assistenten folgen.
+  delete from public.text_workshop_drafts where created_by = target;
+  delete from public.agent_conversations where created_by = target;
+  -- Verlangt der Verein eine zustaendige Person, ruht der Kanal, bis er jemanden eintraegt.
+  update public.social_connections set responsible_profile_id = null where responsible_profile_id = target;
+  -- Nur noch an archivierten Kanaelen, sonst waere es ein Hindernis.
+  update public.social_connections set editorial_responsible_profile_id = null where editorial_responsible_profile_id = target;
   update public.profiles
-     set display_name = 'Gelöschtes Konto', avatar_path = null, deleted_at = now()
+     set display_name = 'Gelöschtes Konto', avatar_path = null, deleted_at = now(),
+         deleted_while_minor = exists (select 1 from public.directory_people where profile_id = target and is_minor)
    where id = target;
+  update public.directory_people set profile_id = null where profile_id = target;
 end;
+$$;
+
+-- Scheitert nach delete_account der Auth-Dienst, holt der Worker das Entfernen des Zugangs nach.
+create function public.pending_account_deletions() returns setof uuid
+language sql stable security definer set search_path = public, pg_temp as $$
+  select profile.id from public.profiles profile
+    join auth.users account on account.id = profile.id
+   where profile.deleted_at is not null and account.deleted_at is null
+   order by profile.deleted_at limit 100
 $$;
 
 -- Mit dem noch gueltigen Token laesst sich sonst eine Einladung annehmen oder ein Verein anlegen.
@@ -115,11 +153,23 @@ create trigger platform_admins_reject_deleted_account
 create trigger directory_people_reject_deleted_account
   before insert or update of profile_id on public.directory_people
   for each row execute function public.reject_deleted_account('profile_id');
+-- Wer gleichzeitig als verantwortlich eingetragen wird, faellt sonst durch die Pruefung der Hindernisse.
+create trigger organization_profiles_reject_deleted_account
+  before insert or update of responsible_person_profile_id on public.organization_profiles
+  for each row execute function public.reject_deleted_account('responsible_person_profile_id');
+create trigger social_connections_reject_deleted_responsible
+  before insert or update of responsible_profile_id on public.social_connections
+  for each row execute function public.reject_deleted_account('responsible_profile_id');
+create trigger social_connections_reject_deleted_editorial_responsible
+  before insert or update of editorial_responsible_profile_id on public.social_connections
+  for each row execute function public.reject_deleted_account('editorial_responsible_profile_id');
 
 revoke all on function public.account_deletion_blockers(uuid) from public, anon, authenticated;
 revoke all on function public.delete_account(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.pending_account_deletions() from public, anon, authenticated;
 revoke all on function public.reject_deleted_account() from public, anon, authenticated;
 grant execute on function public.account_deletion_blockers(uuid) to service_role;
 grant execute on function public.delete_account(uuid, uuid) to service_role;
+grant execute on function public.pending_account_deletions() to service_role;
 
 commit;

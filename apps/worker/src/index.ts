@@ -4,6 +4,7 @@ import { createLogger } from '@vereinsfunk/observability'
 import { WorkflowOutboxDispatcher } from '@vereinsfunk/orchestration'
 import { createEmailSender } from '@vereinsfunk/mailer'
 import { createSecretBox, parseSecretBoxKeys } from '@vereinsfunk/secrets'
+import { createAccountDeletionRunner } from './accountDeletion.js'
 import { createBrandWebsiteAnalysisRepository, createGenerationRecoveryRepository, createTextGenerationRepository, createVeoSyncRepository, createVisionProviderComparisonRepository, createWorkflowExecutionRepository, createWorkflowOutboxRepository } from './context.js'
 import { createDuePublicationRunner } from './duePublications.js'
 import { createHatchetClient, HatchetOrchestrator } from './hatchet.js'
@@ -98,7 +99,8 @@ async function main(): Promise<void> {
   const duePublications = createDuePublicationRunner(config, (fields, message) => logger.info(fields, message))
   if (!duePublications) logger.warn('API_INTERNAL_BASE_URL is not set, scheduled posts will not be published')
   const hatchet = createHatchetClient(config)
-  const createdWorker = await createHatchetWorker(hatchet, config, runs, executor, createGenerationRecoveryRepository(config), visionProviderComparison, veoSyncRepository, duePublications)
+  const createdWorker = await createHatchetWorker(hatchet, config, runs, executor, createGenerationRecoveryRepository(config), visionProviderComparison, veoSyncRepository, duePublications,
+    createAccountDeletionRunner(config, (fields, message) => logger.error(fields, message)))
   worker = createdWorker
   if (stopping) return stopWorker()
 
