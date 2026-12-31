@@ -87,7 +87,7 @@ async function addPerson(allowDuplicate = false) {
         </div>
         <UiInput v-model="email" label="E-Mail (freiwillig)" type="email" maxlength="254" autocomplete="off" />
         <label class="sm:col-span-2"><span class="mb-1 block text-sm font-semibold">Gruppe</span>
-          <Select v-model="group">
+          <Select v-model="group" :disabled="fromSquad">
             <SelectTrigger class="min-h-11"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem v-for="item in groups" :key="item.value" :value="item.value">{{ item.label }}</SelectItem></SelectContent>
           </Select>

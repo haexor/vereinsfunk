@@ -86,6 +86,13 @@ describe('Person in den Kader aufnehmen', () => {
     expect(writes).toEqual([])
   })
 
+  it('laedt Ausgetretene nicht ein', async () => {
+    const { call, audit } = await start({ status: 'left' })
+    const response = await call('POST', `/v1/playerboard/players/${PLAYER_ID}/invite`, {})
+    expect([response.statusCode, response.json().error]).toEqual([409, 'person_left'])
+    expect(audit).toEqual([])
+  })
+
   it('aktiviert Ausgetretene nicht wieder', async () => {
     const { call, writes } = await start({ status: 'left', active: false })
     const response = await call('PATCH', `/v1/playerboard/players/${PLAYER_ID}`, { active: true })

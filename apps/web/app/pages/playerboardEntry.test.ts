@@ -31,7 +31,7 @@ describe('Kader', () => {
   const page = () => read('./playerboard/kader.vue')
 
   it('zeigt das Formular erst auf Wunsch', () => {
-    expect(page()).toContain('<section v-if="adding"')
+    expect(page()).toContain('<section v-if="adding && canManage"')
     expect(page()).toContain('adding = true')
     // Die naechste Mannschaft beginnt wieder mit der Liste.
     expect(page()).toContain('adding.value = false')
@@ -42,6 +42,14 @@ describe('Kader', () => {
     expect(page()).toContain('v-model="selected" type="checkbox" :value="person.id"')
     expect(page()).not.toContain('Neu anlegen')
     for (const field of ['firstName', 'lastName', 'birthYear', 'email']) expect(page()).not.toContain(`Form.${field}`)
+  })
+
+  it('schickt nur ab, was zur Wahl steht, und zeigt die Auswahl nur Trainern', () => {
+    expect(page()).toContain('selected.value.filter((id) => candidates.value.some((person) => person.id === id))')
+    expect(page()).toContain('<section v-if="adding && canManage"')
+    expect(page()).toContain('Dieser Mannschaft ist noch niemand zugeordnet.')
+    expect(page()).toContain('Noch einmal versuchen')
+    expect(read('./mitglieder/neu.vue')).toContain('<Select v-model="group" :disabled="fromSquad">')
   })
 
   it('fuehrt zu "Person hinzufuegen" mit der Mannschaft und von dort zurueck', () => {

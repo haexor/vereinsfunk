@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(39);
 
 -- 2026123102/03: Eine Person kann mehreren Abteilungen und Mannschaften zugeordnet sein.
 set local role postgres;
@@ -118,6 +118,15 @@ select lives_ok($$insert into public.playerboard_players (organization_id, depar
   ('a7000000-1000-4000-8000-000000000001', 'a7000000-1100-4000-8000-000000000001', 'a7000000-1200-4000-8000-000000000001', 'a7000000-2000-4000-8000-000000000001')$$,
   'the coach adds a person of the team');
 set local role postgres;
+update public.playerboard_players set active = false where directory_person_id = 'a7000000-2000-4000-8000-000000000001';
+update public.directory_people set status = 'left' where id = 'a7000000-2000-4000-8000-000000000001';
+set local role authenticated;
+select throws_ok($$update public.playerboard_players set active = true where directory_person_id = 'a7000000-2000-4000-8000-000000000001'$$,
+  '42501', null, 'negative: someone who left the club is not reactivated, even without the API');
+select lives_ok($$update public.playerboard_players set jersey_number = 4 where directory_person_id = 'a7000000-2000-4000-8000-000000000001'$$,
+  'their squad entry stays editable');
+set local role postgres;
+update public.directory_people set status = 'active' where id = 'a7000000-2000-4000-8000-000000000001';
 delete from public.playerboard_players where directory_person_id = 'a7000000-2000-4000-8000-000000000001';
 
 -- Einwilligungsanfragen sieht jede Abteilung der Person.
