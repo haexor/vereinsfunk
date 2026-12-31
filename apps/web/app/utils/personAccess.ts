@@ -13,8 +13,9 @@ export function accessSummary(access: PersonAccess, { hasAccount, hasLeft }: { h
     if (hasLeft) return { title: 'Hat noch Zugang', text: 'Die Person ist ausgetreten. Entziehe ihr die Aufgaben, wenn sie nicht mehr mitarbeitet.' }
     return { title: 'Hat Zugang', text: access.roles.length ? '' : 'Aufgaben gibt es nur in anderen Gruppen.' }
   }
+  // Vor der offenen Einladung: Die Datenbank nimmt sie nach dem Austritt nicht mehr an.
+  if (hasLeft) return { title: 'Kein Zugang', text: access.invitations.length ? 'Die Person ist ausgetreten. Die offene Einladung gilt nicht mehr, du kannst sie zurückziehen.' : '' }
   if (access.invitations.length) return { title: 'Eingeladen', text: 'Der Zugang beginnt, sobald die Person die Einladung annimmt.' }
-  if (hasLeft) return { title: 'Kein Zugang', text: '' }
   if (access.roles.length) return { title: 'Kein Zugang', text: 'Die Frist ist abgelaufen.' }
   return { title: 'Kein Zugang', text: hasAccount ? 'Das Konto ist verbunden, hat aber keine Aufgabe.' : 'Die Person kann sich nicht anmelden. Für Fotos ist das nicht nötig.' }
 }

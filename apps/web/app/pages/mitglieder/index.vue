@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PeopleListResponseSchema, type PeopleFilter, type Invitation, type PeopleListResponse, type PersonListItem } from '@vereinsfunk/contracts'
+import { PeopleListResponseSchema, type PeopleFilter, type PeopleListResponse, type PersonListItem } from '@vereinsfunk/contracts'
 import { refDebounced } from '@vueuse/core'
 import { ApiRequestError } from '../../utils/apiClient'
 import { initialsOf } from '../../utils/initials'
@@ -14,7 +14,7 @@ const { organizationId, departmentId, teamId, organization, organizationTimezone
 const people = ref<PersonListItem[]>([])
 const counts = ref<PeopleListResponse['counts'] | null>(null)
 const hasMore = ref(false)
-const looseInvitations = ref<Invitation[]>([])
+const looseInvitations = ref<PeopleListResponse['looseInvitations']>([])
 // Zaehlt, was der Server geliefert hat, nicht die sichtbaren Zeilen: Doppelte fallen beim Nachladen heraus.
 const offset = ref(0)
 const loading = ref(true)
@@ -140,7 +140,7 @@ const emptyText = computed(() => {
     <section v-if="looseInvitations.length && !search.trim() && filter !== 'consent_open'" class="card mt-6 px-6 pb-2 pt-6" aria-labelledby="invitations-heading">
       <h2 id="invitations-heading" class="font-display text-lg font-bold">Weitere offene Einladungen</h2>
       <ul class="divide-y divide-border">
-        <OpenInvitation v-for="invitation in looseInvitations" :key="invitation.id" :invitation="invitation" :organization="organization" :timezone="organizationTimezone" @changed="reload" />
+        <OpenInvitation v-for="invitation in looseInvitations" :key="invitation.id" :invitation="invitation" :resend-blocked="invitation.personLeft" :organization="organization" :timezone="organizationTimezone" @changed="reload" />
       </ul>
     </section>
   </div>

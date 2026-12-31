@@ -288,11 +288,12 @@ describe('GET /v1/organizations/:id/people', () => {
 
       expect(invited(body)).toEqual(['Juna Becker'])
       expect(loose(body)).toEqual(['gast3@example.org'])
+      expect((body as unknown as { looseInvitations: Row[] }).looseInvitations).toMatchObject([{ personLeft: false }])
     })
 
     it('still lists the invitation of someone who left in the meantime', async () => {
       const { body } = await list('', { people: [person(1, 'Mia Weg', { status: 'left' })], service: { invitations: [invitation(1, { directory_person_id: id(1) })] } })
-      expect(loose(body)).toEqual(['gast1@example.org'])
+      expect((body as unknown as { looseInvitations: Row[] }).looseInvitations).toMatchObject([{ email: 'gast1@example.org', personLeft: true }])
     })
 
     it('shows a person invited into the chosen group although they belong to another one', async () => {
