@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiRequestError } from './apiClient'
+import { createCardDraftSaver, type DraftState } from './cardDraftSaver'
+
+const saved = (revision: number) => ({ cardId: 'karte', revision, updatedAt: '2027-01-01T10:00:00Z' })
+
+describe('Entwurf speichern', () => {
+  const save = vi.fn<(content: string, expectedRevision: number | null) => Promise<ReturnType<typeof saved>>>()
+  let states: DraftState[]
+  const create = (revision: number | null = 1) => createCardDraftSaver<string>({ revision, save, onState: (state) => states.push(state) })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    states = []
+    save.mockReset()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('wartet kurz und speichert nur den letzten Stand', async () => {
+    save.mockResolvedValue(saved(2))
+    const saver = create()
+    saver.change('a')
+    saver.change('ab')
+    await vi.runAllTimersAsync()
+    expect(save.mock.calls).toEqual([['ab', 1]])
+    expect(states).toEqual(['pending', 'saving', 'saved'])
+  })
+
+  it('speichert Aenderungen waehrend des Speicherns danach, mit der neuen Revision', async () => {
+    let finish!: (value: ReturnType<typeof saved>) => void
+    save.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve })).mockResolvedValueOnce(saved(3))
+    const saver = create()
+    saver.change('a')
+    await vi.advanceTimersByTimeAsync(2000)
+    saver.change('b')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(save).toHaveBeenCalledTimes(1)
+    finish(saved(2))
+    await vi.runAllTimersAsync()
+    expect(save.mock.calls).toEqual([['a', 1], ['b', 2]])
+    expect(states.at(-1)).toBe('saved')
+  })
+
+  it('flush speichert sofort und liefert den gespeicherten Stand', async () => {
+    save.mockResolvedValue(saved(1))
+    const saver = create(null)
+    saver.change('a')
+    await expect(saver.flush()).resolves.toEqual({ cardId: 'karte', revision: 1, updatedAt: '2027-01-01T10:00:00Z' })
+    await vi.runAllTimersAsync()
+    expect(save.mock.calls).toEqual([['a', null]])
+  })
+
+  it('flush ohne offene Aenderung fragt nicht noch einmal an', async () => {
+    const saver = create()
+    await expect(saver.flush()).resolves.toBeNull()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('haelt bei einem Konflikt an, bis die Person entscheidet', async () => {
+    save.mockRejectedValueOnce(new ApiRequestError('draft_conflict', 409)).mockResolvedValueOnce(saved(8))
+    const saver = create()
+    saver.change('meins')
+    await vi.runAllTimersAsync()
+    saver.change('meins neu')
+    await vi.runAllTimersAsync()
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(states.at(-1)).toBe('conflict')
+    expect(saver.hasUnsaved()).toBe(true)
+
+    await saver.overwrite(7)
+    expect(save.mock.calls[1]).toEqual(['meins neu', 7])
+    expect(states.at(-1)).toBe('saved')
+  })
+
+  it('behaelt nach einem Netzfehler die Eingabe und versucht es erneut', async () => {
+    save.mockRejectedValueOnce(new ApiRequestError('api_request_failed')).mockResolvedValueOnce(saved(2))
+    const saver = create()
+    saver.change('a')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(states.at(-1)).toBe('failed')
+    expect(saver.hasUnsaved()).toBe(true)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(save.mock.calls).toEqual([['a', 1], ['a', 1]])
+    expect(saver.hasUnsaved()).toBe(false)
+  })
+
+  it('wiederholt eine Ablehnung nicht von selbst', async () => {
+    save.mockRejectedValue(new ApiRequestError('person_not_in_team', 409))
+    const saver = create()
+    saver.change('a')
+    await vi.runAllTimersAsync()
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(states.at(-1)).toBe('failed')
+    await expect(saver.flush()).rejects.toMatchObject({ code: 'person_not_in_team' })
+  })
+
+  it('schickt ungueltige Eingaben nicht ab', async () => {
+    const saver = create()
+    saver.change('a')
+    saver.change(null)
+    await vi.runAllTimersAsync()
+    expect(save).not.toHaveBeenCalled()
+    expect(states.at(-1)).toBe('invalid')
+    expect(saver.hasUnsaved()).toBe(true)
+  })
+
+  it('verwirft offene Aenderungen auf Wunsch', async () => {
+    const saver = create()
+    saver.change('a')
+    saver.stop()
+    await vi.runAllTimersAsync()
+    expect(save).not.toHaveBeenCalled()
+    expect(saver.hasUnsaved()).toBe(false)
+  })
+})

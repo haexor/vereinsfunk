@@ -13,6 +13,10 @@ FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json turbo.json ./
 COPY packages ./packages
 COPY apps ./apps
+# Modell zum Freistellen von Kartenfotos im Browser (specs/012): MODNet, Apache-2.0. Feste Revision und
+# geprueftes Ergebnis; liegt wegen seiner Groesse (26 MB) nicht im Repository.
+ADD --checksum=sha256:07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9 --chmod=644 \
+  https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model.onnx apps/web/public/models/modnet.onnx
 RUN pnpm install --frozen-lockfile --filter @vereinsfunk/web...
 # nuxt.config.ts reads NUXT_PUBLIC_* at build time and bakes the values into runtimeConfig, but
 # they are deliberately left unset here: Nitro re-reads NUXT_PUBLIC_* from the environment on

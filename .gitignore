@@ -12,6 +12,8 @@ infrastructure/hatchet/keys/
 supabase/.temp
 graphify-out
 *.log
+# Fetched while the web image is built, see apps/web/Dockerfile.
+apps/web/public/models/*.onnx
 .DS_Store
 .playwright-mcp
 # Spec Kit agent skills are generated per developer by `spaex install`.

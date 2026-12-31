@@ -40,6 +40,13 @@ export function useGroupLogo() {
   }
 }
 
+/** Farben einer Gruppe. Solange die Marken laden oder wenn sie fehlen, gelten die zuletzt gezeigten. */
+export function useGroupColors() {
+  const rows = useBrandRows()
+  const remembered = parseBrandColors(useBrandCookie().value) ?? DEFAULT_BRAND
+  return (scope: ActiveScope): BrandColors => resolveGroupBrand(rows.value, scope) ?? remembered
+}
+
 async function fetchBrands(organizationIds: readonly string[]): Promise<GroupBrands> {
   const supabase = useSupabaseClient()
   const [organizations, departments, teams, logos] = await Promise.all([

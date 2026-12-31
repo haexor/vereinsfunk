@@ -36,18 +36,18 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 - [X] T017 [US1] Routentests `apps/api/src/cards.routes.test.ts` nach contracts/api.md: Rechte, 404 ohne `card.view`, `409 draft_conflict`, `409 consent_missing`, `409 person_not_in_team`, `409 person_left`
 - [X] T018 [US1] `apps/api/src/services/cardPhotos.ts`: `cardPhotoConsent` über `evaluateConsent`, `purgeCardPhotos`; Aufrufe in `routes/consent.ts`, `consentPublic.ts`, `dataSubjects.ts`
 - [X] T019 [US1] `apps/api/src/routes/cards/cards.ts` und `photos.ts`; Audit `card.version_saved`, `card.version_deleted`, `card_photo.uploaded`
-- [ ] T020 [US1] `apps/web`: `onnxruntime-web` und `utils/cutout.ts`; Modell mit fester Revision und SHA-256 im `apps/web/Dockerfile`
-- [ ] T021 [US1] `apps/web/app/components/PlayerCard.vue` (Wappen als SVG ohne `width`/`height` vor dem Zeichnen eine Größe geben) und `CardPhotoEditor.vue` mit Zeilen in `DESIGN.md`
-- [ ] T022 [US1] `apps/web/app/pages/card-creator/index.vue` und `[personId].vue`; Eintrag in `modules/registry.ts` und `modules/areas.ts`; PNG und MP4 aus `packages/card-renderer`
+- [X] T020 [US1] `apps/web`: `onnxruntime-web` und `utils/cutout.ts`; Modell mit fester Revision und SHA-256 im `apps/web/Dockerfile`
+- [X] T021 [US1] `apps/web/app/components/PlayerCard.vue` (Wappen als SVG ohne `width`/`height` vor dem Zeichnen eine Größe geben) und `CardPhotoEditor.vue` mit Zeilen in `DESIGN.md`
+- [X] T022 [US1] `apps/web/app/pages/card-creator/index.vue` und `[personId].vue`; Eintrag in `modules/registry.ts` und `modules/areas.ts`; PNG und MP4 aus `packages/card-renderer`
 
 ## Phase 4: US2 – Karten ansehen (P2)
 
 - [X] T023 [US2] Routentest: nur `card.view` sieht je Person die neueste Version, keine Entwürfe
-- [ ] T024 [US2] Lesende Ansicht in `pages/card-creator/index.vue` mit PNG-Download
+- [X] T024 [US2] Lesende Ansicht in `pages/card-creator/index.vue` mit PNG-Download
 
 ## Phase 5: US3 – Anlass- und Rollenkarten (P3)
 
-- [ ] T025 [US3] Typwahl und Felder `occasionLine`, `roleTitle`, `since` in `pages/card-creator/[personId].vue`
+- [X] T025 [US3] Typwahl und Felder `occasionLine`, `roleTitle`, `since` in `pages/card-creator/[personId].vue`
 
 ## Phase 6: US4 – Eigene Rahmen (P4)
 
