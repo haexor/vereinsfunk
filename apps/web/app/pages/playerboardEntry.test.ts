@@ -59,6 +59,11 @@ describe('Kader', () => {
     expect(page()).toContain('if (rejected.length) await reloadSquad(targetTeamId)')
   })
 
+  it('verliert keine Meldung, wenn nach einer Ablehnung noch etwas scheitert', () => {
+    expect(page()).toContain('actionError.value = [...rejected, ...failed].join')
+    expect(page()).toContain(':disabled="busyId !== null || creating"')
+  })
+
   it('fuehrt zu "Person hinzufuegen" mit der Mannschaft und von dort zurueck', () => {
     expect(page()).toContain("withScope('/mitglieder/neu?von=kader'")
     const create = read('./mitglieder/neu.vue')

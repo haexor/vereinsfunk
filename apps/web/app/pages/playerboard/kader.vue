@@ -120,6 +120,7 @@ async function addPlayers() {
   notice.value = ''
   let added = 0
   const rejected: string[] = []
+  const failed: string[] = []
   // Nacheinander. Betrifft die Ablehnung nur eine Person, geht es mit den uebrigen weiter; sonst
   // bleiben sie angehakt. Wer nicht mehr zur Wahl steht, wird nicht mitgeschickt.
   const chosen = selected.value.filter((id) => candidates.value.some((person) => person.id === id))
@@ -132,7 +133,7 @@ async function addPlayers() {
       if (teamId.value !== targetTeamId) break
       const message = `${person?.firstName ?? ''} ${person?.lastName ?? ''}: ${playerboardErrorMessage(error, 'Konnte nicht aufgenommen werden.')}`
       if (!(error instanceof ApiRequestError && rejectedForOnePerson.includes(error.code))) {
-        actionError.value = message
+        failed.push(message)
         break
       }
       rejected.push(message)
@@ -143,7 +144,7 @@ async function addPlayers() {
     selected.value = selected.value.filter((id) => id !== directoryPersonId)
     added += 1
   }
-  if (rejected.length && teamId.value === targetTeamId) actionError.value = rejected.join(' ')
+  if (teamId.value === targetTeamId) actionError.value = [...rejected, ...failed].join(' ')
   // Der Stand hat sich anderswo geaendert: Kader und Auswahl neu holen.
   if (rejected.length) await reloadSquad(targetTeamId)
   if (added && teamId.value === targetTeamId) notice.value = added === 1 ? 'Eine Person ist jetzt im Kader.' : `${added} Personen sind jetzt im Kader.`
@@ -309,7 +310,7 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
                 <div v-if="canManage && openId === player.id" class="border-t border-border px-4 py-4">
                   <div class="mb-3 flex flex-wrap items-center gap-3 text-sm">
                     <span class="font-semibold text-ink"><PersonLink :person-id="player.directoryPersonId">Zur Person</PersonLink></span>
-                    <ShadcnButton v-if="canInvite && !player.hasAccount && !player.unavailable && player.email" type="button" variant="outline" class="ml-auto min-h-11" :disabled="busyId !== null" @click="sendInvite(player)">
+                    <ShadcnButton v-if="canInvite && !player.hasAccount && !player.unavailable && player.email" type="button" variant="outline" class="ml-auto min-h-11" :disabled="busyId !== null || creating" @click="sendInvite(player)">
                       <Mail :size="15" /> Einladen
                     </ShadcnButton>
                   </div>
@@ -324,9 +325,9 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-muted-foreground'
                       <input v-model="editForm.active" type="checkbox" class="h-5 w-5 accent-primary" /> Aktiv im Kader
                     </label>
                     <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
-                      <ShadcnButton type="submit" class="min-h-11" :disabled="busyId !== null">Speichern</ShadcnButton>
+                      <ShadcnButton type="submit" class="min-h-11" :disabled="busyId !== null || creating">Speichern</ShadcnButton>
                       <ShadcnButton type="button" variant="outline" class="min-h-11" @click="openId = null">Abbrechen</ShadcnButton>
-                      <ShadcnButton type="button" variant="ghost" class="ml-auto min-h-11 text-destructive" :disabled="busyId !== null" @click="removePlayer(player)">
+                      <ShadcnButton type="button" variant="ghost" class="ml-auto min-h-11 text-destructive" :disabled="busyId !== null || creating" @click="removePlayer(player)">
                         <Trash2 :size="15" /> Aus dem Kader entfernen
                       </ShadcnButton>
                     </div>
