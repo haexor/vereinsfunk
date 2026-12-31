@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from './apiClient'
-import { opensItself, resolveStoredDraft, splitObservations, storedDraftText, textDraftKey } from './textWorkshopDraft'
+import { hasUnsavedDraft, opensItself, resolveStoredDraft, splitObservations, storedDraftText, textDraftKey } from './textWorkshopDraft'
 
 const DRAFT_ID = '10000000-1000-4000-8000-000000000001'
 const payload = { communicationGoal: 'inform', factsText: '', observation: 'lokal', selectedProfile: 'lebendig_sportlich', selectedPlatforms: ['instagram'], maxCharactersOverride: '' }
@@ -90,5 +90,29 @@ describe('opensItself', () => {
   it('opens nothing when nothing was requested here', () => {
     expect(opensItself({ id: 'angefragt', status: 'accepted' }, [])).toBe(false)
     expect(opensItself(null, own)).toBe(false)
+  })
+})
+
+describe('hasUnsavedDraft', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const stored = (entries: Record<string, unknown>) => vi.stubGlobal('localStorage', {
+    length: Object.keys(entries).length,
+    key: (index: number) => Object.keys(entries)[index] ?? null,
+    getItem: (key: string) => JSON.stringify(entries[key]),
+  })
+
+  it.each([
+    ['text the server never received', { 'vf:text-draft:p:v:a': { ...payload, synced: true }, 'vf:text-draft:p:v:org': { ...payload, synced: false } }, true],
+    ['only saved text', { 'vf:text-draft:p:v:org': { ...payload, synced: true } }, false],
+    ['an untouched form', { 'vf:text-draft:p:v:org': { ...payload, observation: ' ', synced: false } }, false],
+    ['entries of other features', { andere: { ...payload, synced: false } }, false],
+  ])('%s', (_name, entries, expected) => {
+    stored(entries)
+    expect(hasUnsavedDraft()).toBe(expected)
+  })
+
+  it('does not stop the sign-out when the storage is blocked', () => {
+    vi.stubGlobal('localStorage', { get length() { throw new Error('blocked') } })
+    expect(hasUnsavedDraft()).toBe(false)
   })
 })

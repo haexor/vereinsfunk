@@ -1,12 +1,22 @@
 <script setup lang="ts">
 import { LogOut, UserRound } from '@lucide/vue'
 import { initialsOf } from '../utils/initials'
+import { hasUnsavedDraft } from '../utils/textWorkshopDraft'
 
 defineProps<{
   displayName: string
   roleLabel: string
   showProfileLink?: boolean
 }>()
+
+async function leave() {
+  if (hasUnsavedDraft() && !(await confirmAction({
+    title: 'Trotzdem abmelden?',
+    description: 'Ein angefangener Beitrag ist nur auf diesem Gerät gespeichert. Beim Abmelden geht er verloren.',
+    action: 'Abmelden',
+  }))) return
+  await signOut()
+}
 </script>
 
 <template>
@@ -29,7 +39,7 @@ defineProps<{
       <ShadcnDropdownMenuItem v-if="showProfileLink" as-child>
         <NuxtLink to="/profil"><UserRound :size="16" /> Profil</NuxtLink>
       </ShadcnDropdownMenuItem>
-      <ShadcnDropdownMenuItem @select="signOut()"><LogOut :size="16" /> Abmelden</ShadcnDropdownMenuItem>
+      <ShadcnDropdownMenuItem @select="leave()"><LogOut :size="16" /> Abmelden</ShadcnDropdownMenuItem>
     </ShadcnDropdownMenuContent>
   </ShadcnDropdownMenu>
 </template>

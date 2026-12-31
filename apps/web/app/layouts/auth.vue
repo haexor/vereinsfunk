@@ -10,6 +10,7 @@
       <footer class="mt-6 flex justify-center gap-4 text-xs text-[#8a9089]">
         <NuxtLink to="/impressum" class="focus-ring hover:text-forest">Impressum</NuxtLink>
         <NuxtLink to="/datenschutz" class="focus-ring hover:text-forest">Datenschutz</NuxtLink>
+        <NuxtLink to="/konto-loeschen" class="focus-ring hover:text-forest">Konto löschen</NuxtLink>
       </footer>
     </div>
   </div>

@@ -19,7 +19,7 @@ describe('AccountDeletionCard', () => {
   })
 
   it('zeigt Hindernisse statt des Knopfs', () => {
-    expect(card).toContain('v-if="blockers?.length"')
+    expect(card).toContain('v-if="steps.length"')
     expect(card).toContain('v-else-if="blockers && !blockers.length"')
     expect(card).toContain("if (code === 'account_deletion_blocked') return await loadBlockers()")
   })
@@ -34,6 +34,11 @@ describe('AccountDeletionCard', () => {
     expect(read('../pages/profil.vue')).toContain('<AccountDeletionCard')
     expect(read('../pages/konto-loeschen.vue')).toContain('<AccountDeletionCard v-if="isSignedIn"')
     expect(read('../pages/konto-loeschen.vue')).toContain('/anmelden?redirect=/konto-loeschen')
+  })
+
+  it('ist auch ohne Verein und ohne Anmeldung zu finden', () => {
+    expect(read('../pages/onboarding/index.vue')).toContain('to="/konto-loeschen"')
+    expect(read('../layouts/auth.vue')).toContain('to="/konto-loeschen"')
   })
 
   it('bestaetigt das Loeschen auch dann, wenn es auf der oeffentlichen Seite selbst geschah', () => {

@@ -1,23 +1,29 @@
+import type { Permission } from '@vereinsfunk/authorization'
 import type { AccountDeletionBlocker } from '@vereinsfunk/contracts'
+import { withScope } from '../composables/useScope'
 
-/** Was vor dem Loeschen des Kontos zu tun ist, je Hindernis ein Satz. */
-export function deletionBlockerText({ reason, organizationName }: AccountDeletionBlocker): string {
+type Can = (permission: Permission, organizationId: string) => boolean
+export interface DeletionStep { text: string; link?: { to: string; label: string } }
+
+/** Was vor dem Loeschen des Kontos zu tun ist. Einen Link gibt es nur dorthin, wo die Person es selbst aendern darf. */
+export function deletionStep({ reason, organizationId, organizationName }: AccountDeletionBlocker, can: Can): DeletionStep {
   const club = organizationName ?? 'deinem Verein'
+  // Nur vereinsweit: Wem der Kanal gehoert, sagt das Hindernis nicht.
+  const handover = (duty: string, permission: Permission, path: string, label: string): DeletionStep =>
+    organizationId && can(permission, organizationId)
+      ? { text: `${duty} Dort muss zuerst jemand anderes stehen.`, link: { to: withScope(path, { organizationId, departmentId: null, teamId: null }), label } }
+      : { text: `${duty} Bitte die Vereinsverwaltung, jemand anderen einzutragen.` }
   switch (reason) {
     case 'last_owner':
-      return `Du bist der einzige Vereinsinhaber von ${club}. Bitte den Betreiber von Vereinsfunk, eine andere Person einzutragen.`
+      return {
+        text: `Du bist der einzige Vereinsinhaber von ${club}. Bitte den Betreiber von Vereinsfunk, eine andere Person einzutragen.`,
+        link: { to: '/impressum', label: 'Kontakt zum Betreiber' },
+      }
     case 'responsible_person':
-      return `Du stehst im Impressum von ${club} als verantwortliche Person. Dort muss zuerst jemand anderes stehen.`
+      return handover(`Du stehst im Impressum von ${club} als verantwortliche Person.`, 'organization.manage', '/einstellungen/impressum', 'Zum Impressum')
     case 'editorial_responsible':
-      return `Du bist für einen Kanal von ${club} verantwortlich. Dort muss zuerst jemand anderes stehen.`
+      return handover(`Du bist für einen Kanal von ${club} verantwortlich.`, 'social_account.manage', '/kanaele', 'Zu den Kanälen')
     case 'platform_admin':
-      return 'Du verwaltest die Plattform. Gib diese Rolle zuerst ab.'
+      return { text: 'Du verwaltest die Plattform. Gib diese Rolle zuerst ab.', link: { to: '/plattform-admin', label: 'Zur Verwaltung' } }
   }
-}
-
-export const deletionBlockerLinks: Record<AccountDeletionBlocker['reason'], { to: string; label: string }> = {
-  last_owner: { to: '/impressum', label: 'Kontakt zum Betreiber' },
-  responsible_person: { to: '/einstellungen/impressum', label: 'Zum Impressum' },
-  editorial_responsible: { to: '/kanaele', label: 'Zu den Kanälen' },
-  platform_admin: { to: '/plattform-admin', label: 'Zur Verwaltung' },
 }
