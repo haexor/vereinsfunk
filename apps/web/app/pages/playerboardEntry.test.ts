@@ -37,6 +37,20 @@ describe('Kader', () => {
     expect(page()).toContain('adding.value = false')
   })
 
+  // specs/010 US2: Personen entstehen und aendern sich allein unter "Mitglieder".
+  it('waehlt nur Personen der Mannschaft aus, mehrere auf einmal', () => {
+    expect(page()).toContain('v-model="selected" type="checkbox" :value="person.id"')
+    expect(page()).not.toContain('Neu anlegen')
+    for (const field of ['firstName', 'lastName', 'birthYear', 'email']) expect(page()).not.toContain(`Form.${field}`)
+  })
+
+  it('fuehrt zu "Person hinzufuegen" mit der Mannschaft und von dort zurueck', () => {
+    expect(page()).toContain("withScope('/mitglieder/neu?von=kader'")
+    const create = read('./mitglieder/neu.vue')
+    expect(create).toContain("const fromSquad = route.query.von === 'kader'")
+    expect(create).toContain("await navigateTo('/playerboard/kader?aufnehmen=1')")
+  })
+
   it('oeffnet Bearbeiten, Einladen und die Person ueber die Zeile', () => {
     expect(page()).toContain(':aria-expanded="canManage ? openId === player.id : undefined"')
     expect(page()).toContain('noch kein Konto')
@@ -57,8 +71,10 @@ describe('Speichern nur, was gemeint ist', () => {
     }
   })
 
-  it('behaelt die Adresse der Einladung im offenen Bearbeiten-Formular', () => {
-    expect(read('./playerboard/kader.vue')).toContain('if (openId.value === player.id) editForm.email = email')
+  it('laedt nur mit hinterlegter Adresse ein und verweist sonst zur Person', () => {
+    const page = read('./playerboard/kader.vue')
+    expect(page).toContain('v-if="canInvite && !player.hasAccount && player.email"')
+    expect(page).toContain('Für eine Einladung fehlt die E-Mail-Adresse.')
   })
 
   it('wechselt nicht die Kategorie, solange ein Wert ungueltig ist', () => {

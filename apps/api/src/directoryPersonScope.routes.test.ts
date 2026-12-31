@@ -55,6 +55,18 @@ describe('PATCH /v1/directory-people/:id -- Minderjaehrigkeit', () => {
   })
 })
 
+describe('PATCH /v1/directory-people/:id -- Importidentitaet', () => {
+  it.each([{ firstName: 'Mila' }, { lastName: 'Neu' }, { birthYear: 2015 }])('rejects %o for an import without an external ID before any writes', async (payload) => {
+    const result = await send({ method: 'PATCH', payload, stored: { source_id: 'source-1', external_id: null } })
+    expect([result.statusCode, result.error, result.written]).toEqual([409, 'import_identity_required', undefined])
+  })
+
+  it('allows the correction when the import has a stable external ID', async () => {
+    const result = await send({ method: 'PATCH', payload: { lastName: 'Neu' }, stored: { source_id: '14000000-3000-4000-8000-000000000051', external_id: 'member-1' } })
+    expect(result.statusCode).toBe(200)
+  })
+})
+
 describe('Verzeichnis mit reiner Mannschaftsrolle', () => {
   const target = { departmentId: DEPARTMENT_ID, teamId: TEAM_ID }
 

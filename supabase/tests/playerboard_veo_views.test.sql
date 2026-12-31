@@ -2,6 +2,21 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
 
+-- Testaufbau: Verzeichnisperson, Zuordnung und Kader-Eintrag in einem Schritt.
+create function pg_temp.new_player(target_team_id uuid, first_name text, last_name text, birth_year integer, is_minor boolean, email text, jersey_number integer, pos text, created_by uuid)
+returns public.playerboard_players language sql as $$
+  with team as (select * from public.teams where id = target_team_id),
+  person as (
+    insert into public.directory_people (organization_id, first_name, last_name, birth_year, is_minor, status, email)
+    select organization_id, btrim($2), btrim($3), $4, coalesce($5, false), 'active', nullif(lower(btrim($6)), '') from team returning *),
+  assignment as (
+    insert into public.directory_person_assignments (organization_id, person_id, department_id, team_id)
+    select person.organization_id, person.id, team.department_id, team.id from person, team returning person_id)
+  insert into public.playerboard_players (organization_id, department_id, team_id, directory_person_id, jersey_number, position, created_by)
+  select team.organization_id, team.department_id, team.id, assignment.person_id, $7, nullif(btrim($8), ''), $9 from team, assignment
+  returning *
+$$;
+
 set local role postgres;
 
 -- Paket 053, PR 3: Lesen, Zuordnen, oeffentliche Ausgabe, mehrdeutige Spiele (2026101301_playerboard_veo_views.sql).
@@ -29,8 +44,8 @@ set local role service_role;
 select set_config('request.jwt.claim.role', 'service_role', true);
 do $$
 begin
-  perform public.playerboard_create_player('53300000-1200-4000-8000-000000000001', 'Ada', 'Arnold', 2013, true, null, 7, null, '53300000-0000-4000-8000-000000000001');
-  perform public.playerboard_create_player('53300000-1200-4000-8000-000000000001', 'Ben', 'Berg', 2013, true, null, null, null, '53300000-0000-4000-8000-000000000001');
+  perform pg_temp.new_player('53300000-1200-4000-8000-000000000001', 'Ada', 'Arnold', 2013, true, null, 7, null, '53300000-0000-4000-8000-000000000001');
+  perform pg_temp.new_player('53300000-1200-4000-8000-000000000001', 'Ben', 'Berg', 2013, true, null, null, null, '53300000-0000-4000-8000-000000000001');
   perform public.playerboard_veo_link_team('53300000-1200-4000-8000-000000000001', '53300000-2000-4000-8000-000000000001', '\x01'::bytea, 'v1',
     'club', 'Testverein', 'u13', 'Testverein U13', '53300000-0000-4000-8000-000000000001');
 end;
