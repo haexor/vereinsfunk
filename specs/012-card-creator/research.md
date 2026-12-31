@@ -27,8 +27,9 @@
 
 ## Wer zur Mannschaft gehört
 
-- **Entscheidung**: die Regel der Personenliste. Eine Karte braucht eine Person im Verzeichnis, weil die Einwilligung daran hängt.
-- **Folge**: Konten ohne Verzeichnisperson bekommen keine Karte. Mehrere Mannschaften je Person bringt specs/010-central-persons; es wird vor dem Editor umgesetzt, die Regel zählt dann alle Zuordnungen.
+- **Entscheidung**: wer der Mannschaft unter "Mitglieder" zugeordnet und nicht ausgetreten ist (`directory_person_assignments`, specs/010). Dieselbe Regel wie im PlayerBoard-Kader.
+- **Folge**: Auch Trainer und Betreuer brauchen für ihre Karte diese Zuordnung; eine Aufgabe in der Mannschaft allein genügt nicht. Wer in zwei Mannschaften ist, hat in jeder eigene Karten. Endet die Zuordnung oder tritt jemand aus, bleiben die Karten gespeichert, sind aber für Spieler nicht sichtbar und nicht mehr änderbar.
+- **Verworfen**: zusätzlich Konten mit Aufgabe in der Mannschaft; das wäre eine zweite Regel neben specs/010.
 - **Verworfen**: `playerboard_players` als Kader. Der Card Creator soll ohne PlayerBoard funktionieren.
 
 ## Widerruf und Löschung

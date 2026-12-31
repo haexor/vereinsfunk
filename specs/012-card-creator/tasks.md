@@ -26,11 +26,11 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 **Unabhängiger Test**: Karte anlegen, speichern, als PNG laden.
 
 - [ ] T012 [US1] `supabase/tests/card_creator.test.sql`: `authenticated` kann keine Kartentabelle lesen oder schreiben; Fremdschlüssel verbinden keine Vereine; Versionen sind nicht änderbar
-- [ ] T013 [US1] `supabase/migrations/2026123101_card_creator_module.sql`: Enum-Wert `card_creator`
-- [ ] T014 [US1] `supabase/migrations/2026123102_card_creator.sql`: Tabellen und Trigger nach data-model.md, Buckets `card-photos`, `card-frames` privat, `authz.role_permissions` um `card.view`, `card.manage`, Modul in Tarife
+- [ ] T013 [US1] `supabase/migrations/<nächste freie Nummer>_card_creator_module.sql`: Enum-Wert `card_creator`
+- [ ] T014 [US1] `supabase/migrations/<Nummer danach>_card_creator.sql`: Tabellen und Trigger nach data-model.md, Buckets `card-photos`, `card-frames` privat, `authz.role_permissions` um `card.view`, `card.manage`, Modul in Tarife
 - [ ] T015 [US1] `card_creator` in `packages/domain/src/modules.ts`, `packages/contracts/src/modules.ts`, Rechte in `packages/authorization/src/index.ts`
-- [ ] T016 [US1] `apps/api/src/services/peopleList.ts`: Regel "gehört zur Mannschaft" exportieren und in `loadClubPeople` weiter verwenden; Test
-- [ ] T017 [US1] Routentests `apps/api/src/cards.routes.test.ts` nach contracts/api.md: Rechte, 404 ohne `card.view`, `409 draft_conflict`, `409 consent_missing`
+- [ ] T016 [US1] `hasLeft` aus `apps/api/src/routes/playerboard/players.ts` nach `apps/api/src/services/personGroups.ts` neben `isInTeam` verschieben
+- [ ] T017 [US1] Routentests `apps/api/src/cards.routes.test.ts` nach contracts/api.md: Rechte, 404 ohne `card.view`, `409 draft_conflict`, `409 consent_missing`, `409 person_not_in_team`, `409 person_left`
 - [ ] T018 [US1] `apps/api/src/services/cardPhotos.ts`: `cardPhotoConsent` über `evaluateConsent`, `purgeCardPhotos`; Aufrufe in `routes/consent.ts`, `consentPublic.ts`, `dataSubjects.ts`
 - [ ] T019 [US1] `apps/api/src/routes/cards/cards.ts` und `photos.ts`; Audit `card.version_saved`, `card.version_deleted`, `card_photo.uploaded`
 - [ ] T020 [US1] `apps/web`: `onnxruntime-web` und `utils/cutout.ts`; Modell mit fester Revision und SHA-256 im `apps/web/Dockerfile`

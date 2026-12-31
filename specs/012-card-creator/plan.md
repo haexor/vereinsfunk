@@ -1,6 +1,6 @@
 # Implementation Plan: Card Creator
 
-**Branch**: `009-card-creator` | **Date**: 2026-12-31 | **Spec**: [spec.md](spec.md)
+**Branch**: `012-card-creator` | **Date**: 2026-12-31 | **Spec**: [spec.md](spec.md)
 
 ## Summary
 
@@ -37,6 +37,7 @@ Geprüft gegen `.spaex/constitution.md` (`.specify/memory/constitution.md` ist e
 - Zuteilungen je Person aus specs/008
 - Einwilligung: `evaluateConsent` (`packages/domain/src/consent.ts:86`), Zweck `social_media` oder `website`, Medienart `photo`, Abteilung der Mannschaft
 - Audit: `createAuditRecorder` (`apps/api/src/routes/shared.ts:71`)
+- Zugehörigkeit zur Mannschaft: `isInTeam` (`apps/api/src/services/personGroups.ts:30`), in SQL `authz.person_in_team`
 - Mannschaftsbereich: `loadTeamScope` (`apps/api/src/routes/shared.ts`)
 - Marke: `useBrands` (`apps/web/app/composables/useBrands.ts:87`) für Farben und Wappen
 - Mannschaftswahl: `useModuleTeam`, `ModuleTeamChoice`
@@ -50,7 +51,7 @@ Geprüft gegen `.spaex/constitution.md` (`.specify/memory/constitution.md` ist e
 | `rolePermissions` und `authz.role_permissions` | `card.view`, `card.manage` | `apps/api/src/rolePermissions.test.ts` |
 | Tarife | Modul in `premium` und dem kostenlosen Testtarif | Migration |
 | `appModuleRegistry`, `areas.ts` | Modul "Card Creator" und Menü | Shell |
-| `apps/api/src/services/peopleList.ts` | exportierte Regel "wer gehört zur Mannschaft" (Verzeichnis-Mannschaft oder Konto mit Aufgabe dort) | Personenliste, Kartenrouten |
+| `apps/api/src/services/personGroups.ts` | `hasLeft` aus `routes/playerboard/players.ts` hierher verschoben | PlayerBoard-Kader, Kartenrouten |
 | Widerruf in `routes/consent.ts`, `routes/consentPublic.ts`, Löschung in `routes/dataSubjects.ts` | Aufruf `purgeCardPhotos(personId)` | die drei Routen |
 
 ### Neu
@@ -84,7 +85,7 @@ Rückmeldungen folgen Abschnitt 6 von `DESIGN.md`. Speicherstand des Entwurfs al
 ```text
 packages/card-renderer/src/     types, renderCard, designs/, text fitting
 packages/contracts/src/cards.ts
-supabase/migrations/            2026123101 (Enum), 2026123102 (Tabellen, Rechte, Tarife)
+supabase/migrations/            zwei neue nach der letzten auf main: Enum, dann Tabellen, Rechte, Tarife
 supabase/tests/card_creator.test.sql
 apps/api/src/routes/cards/      cards.ts, photos.ts, frames.ts
 apps/api/src/services/cardPhotos.ts
