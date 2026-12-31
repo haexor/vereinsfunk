@@ -15,6 +15,10 @@ describe('Gruppen einer Person', () => {
     expect(card).toContain('if (!(await confirmAction(')
   })
 
+  it('fuehrt zur Liste, wenn man die Person danach nicht mehr sieht', () => {
+    expect(card).toContain("losesSight ? () => navigateTo('/mitglieder') : undefined")
+  })
+
   it('bietet Entfernen und Hinzufuegen nur fuer die eigenen Gruppen an', () => {
     expect(card).toContain("useCan('directory.read', scope)")
     expect(card).toContain('v-if="row.canRemove"')

@@ -27,13 +27,13 @@ const chosen = ref('')
 const busy = ref(false)
 const errorMessage = ref('')
 
-async function run(request: () => Promise<unknown>, fallback: string) {
+async function run(request: () => Promise<unknown>, fallback: string, done: () => unknown = () => emit('changed')) {
   busy.value = true
   errorMessage.value = ''
   try {
     await request()
     chosen.value = ''
-    emit('changed')
+    await done()
   } catch (error) {
     const code = error instanceof ApiRequestError ? error.code : undefined
     if (code === 'assignment_exists') errorMessage.value = 'Dort ist die Person schon eingetragen.'
@@ -51,12 +51,18 @@ function add() {
 }
 
 async function remove(row: { id: string; label: string; isTeam: boolean }) {
+  // Ohne eine weitere eigene Gruppe verschwindet die Person mit dem Entfernen aus der eigenen Sicht.
+  const losesSight = !mayManage({ organizationId: props.person.organizationId }) && !rows.value.some((other) => other.id !== row.id && other.canRemove)
   if (!(await confirmAction({
     title: `${props.person.firstName} ${props.person.lastName} aus „${row.label}“ entfernen?`,
-    description: row.isTeam ? 'Die Person bleibt im Verein. Im Kader dieser Mannschaft wird sie inaktiv, ihre Punkte bleiben.' : 'Die Person bleibt im Verein.',
+    description: [
+      'Die Person bleibt im Verein.',
+      row.isTeam ? 'Im Kader dieser Mannschaft wird sie inaktiv, ihre Punkte bleiben.' : '',
+      losesSight ? 'Du siehst sie danach nicht mehr.' : '',
+    ].filter(Boolean).join(' '),
     action: 'Entfernen',
   }))) return
-  await run(() => api.request(`/v1/directory-people/${props.person.id}/assignments/${row.id}`, { method: 'DELETE' }), 'Die Person konnte nicht entfernt werden.')
+  await run(() => api.request(`/v1/directory-people/${props.person.id}/assignments/${row.id}`, { method: 'DELETE' }), 'Die Person konnte nicht entfernt werden.', losesSight ? () => navigateTo('/mitglieder') : undefined)
 }
 </script>
 
