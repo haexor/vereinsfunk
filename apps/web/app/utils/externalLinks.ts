@@ -5,7 +5,7 @@ export type LinkTarget = { in: 'app'; path: string } | { in: 'browser'; url: str
 
 // Seiten fuer Menschen ohne Konto. In der App fuehrte von dort kein Weg zurueck.
 function isPublicReadingPage(path: string): boolean {
-  return path === '/impressum' || path === '/datenschutz' || /^\/(impressum|einwilligung)\//.test(path) || isPublicTeamPagePath(path)
+  return path === '/app' || path === '/impressum' || path === '/datenschutz' || /^\/(impressum|einwilligung)\//.test(path) || isPublicTeamPagePath(path)
 }
 
 /** `page` ist die Adresse der App, `web` die der Browser-Version. */

@@ -7,7 +7,16 @@ async function createAppClient(url: string, key: string): Promise<SupabaseClient
   hasKeystore.value = found
   const supabase = createClient(url, key, { auth: { persistSession: true, detectSessionInUrl: false, storage } })
   if (found) keepSessionToken(supabase.auth)
-  if (token) await waitForSession(restoreNativeSession(supabase.auth, token))
+  const nuxtApp = useNuxtApp()
+  const router = useRouter()
+  const { problem } = useAppStart()
+  if (token) {
+    await waitForSession(restoreNativeSession(supabase.auth, token), () => nuxtApp.runWithContext(async () => {
+      await refreshSession()
+      problem.value = null
+      await router.replace({ ...router.currentRoute.value, force: true })
+    }))
+  }
   return supabase
 }
 

@@ -15,6 +15,8 @@ export default defineNuxtPlugin(() => {
     // Auf SVG-Links ist .href kein Text.
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null
     if (!link || event.button > 1) return
+    // Fotos oeffnet die Grossansicht (PhotoSwipe), nicht der Browser.
+    if (link.hasAttribute('data-pswp')) return event.preventDefault()
     const href = link.getAttribute('href')!
     // Gewoehnliche eigene Links bleiben beim Router.
     const isPlain = event.button === 0 && link.getAttribute('target') !== '_blank' && !/^https?:/i.test(href)

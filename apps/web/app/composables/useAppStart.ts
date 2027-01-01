@@ -17,13 +17,14 @@ export function useAppStart() {
   }
 }
 
-/** Wartet auf die Anmeldung, aber nicht ewig. Gelingt sie spaeter doch, laedt die Oberflaeche neu. */
-export async function waitForSession(restoring: Promise<SessionStart>): Promise<void> {
+/** Wartet auf die Anmeldung, aber nicht ewig. Gelingt sie spaeter doch, geht es mit `resume` weiter. */
+export async function waitForSession(restoring: Promise<SessionStart>, resume: () => Promise<void>): Promise<void> {
   const { problem } = useAppStart()
   const first = await Promise.race([restoring, new Promise<'late'>((resolve) => { setTimeout(() => resolve('late'), MAX_WAIT_MS) })])
   if (first === 'ready') return
   problem.value = 'offline'
-  if (first === 'late') void restoring.then((late) => { if (late === 'ready') window.location.reload() })
+  // Nicht neu laden: Ein langsames Netz brauchte dann jedes Mal wieder zu lange.
+  if (first === 'late') void restoring.then((late) => late === 'ready' ? resume() : undefined).catch(() => undefined)
 }
 
 /** Ob die API diese Version noch bedient. Ein Fehler haelt den Start nicht auf. */

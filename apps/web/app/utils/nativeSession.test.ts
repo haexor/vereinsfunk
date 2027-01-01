@@ -17,7 +17,10 @@ describe('nativeSession', () => {
     vi.resetAllMocks()
     native.writeSessionToken.mockResolvedValue(undefined)
     native.clearSessionToken.mockResolvedValue(undefined)
-    vi.stubGlobal('sessionStorage', { clear: vi.fn() })
+    for (const name of ['sessionStorage', 'localStorage']) {
+      const values = new Map<string, string>()
+      vi.stubGlobal(name, { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => { values.delete(key) }, clear: vi.fn(() => values.clear()) })
+    }
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
@@ -79,5 +82,30 @@ describe('nativeSession', () => {
     await forgetNativeSession()
     expect(await storage.getItem('sb-auth-token')).toBeNull()
     expect(sessionStorage.clear).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the session in the window when the keystore refuses to save', async () => {
+    native.readSessionToken.mockResolvedValue(null)
+    native.writeSessionToken.mockRejectedValue('unavailable')
+    const { storage } = await openNativeSession()
+    await storage.setItem('sb-auth-token', 'sitzung')
+    const { auth, emit } = fakeAuth()
+    keepSessionToken(auth)
+    await emit('SIGNED_IN', 'a')
+    expect(sessionStorage.getItem('sb-auth-token')).toBe('sitzung')
+    expect(await openNativeSession()).toEqual({ storage: sessionStorage, token: null, hasKeystore: false })
+    await forgetNativeSession()
+  })
+
+  it('never uses a token again that sign-out could not delete', async () => {
+    native.readSessionToken.mockResolvedValue('alt')
+    native.clearSessionToken.mockRejectedValue('unavailable')
+    await forgetNativeSession()
+    expect(await openNativeSession()).toMatchObject({ token: null })
+    expect(await openNativeSession()).toMatchObject({ token: null })
+    const { auth, emit } = fakeAuth()
+    keepSessionToken(auth)
+    await emit('SIGNED_IN', 'neu')
+    expect(await openNativeSession()).toMatchObject({ token: 'alt' })
   })
 })

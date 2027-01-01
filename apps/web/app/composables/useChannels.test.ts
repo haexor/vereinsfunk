@@ -22,7 +22,10 @@ describe('useChannels', () => {
     return {}
   })
 
+  const states = new Map<string, unknown>()
   beforeEach(() => {
+    states.clear()
+    vi.stubGlobal('useState', (key: string, init: () => unknown) => states.get(key) ?? states.set(key, ref(init())).get(key))
     scope = ref({ organizationId: 'A', departmentId: null })
     route.query = {}
     authorizationUrl = 'https://www.facebook.com/dialog/oauth'
@@ -139,6 +142,12 @@ describe('useChannels', () => {
       expect(request).toHaveBeenCalledWith('/v1/oauth-pending/claim', { method: 'POST', body: { organizationId: 'A', code: '123456' } }, expect.anything())
       expect(navigateTo).toHaveBeenCalledWith({ path: '/kanaele', query: { pending: PENDING_ID } })
       expect(channels.isAwaitingCode.value).toBe(false)
+    })
+
+    it('still asks for the code after someone looked at another page', async () => {
+      const first = await useChannels()
+      await first.connect('facebook', 'organization', null)
+      expect((await useChannels()).isAwaitingCode.value).toBe(true)
     })
 
     it('keeps the form after a wrong code', async () => {
