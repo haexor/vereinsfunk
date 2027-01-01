@@ -1,5 +1,6 @@
 import { hasPermission, type Grant, type Permission } from '@vereinsfunk/authorization'
 import { z } from 'zod'
+import { useDeviceState } from './useDeviceState'
 
 // Sowohl Nuxt-State als auch das Cookie koennen aus einem frueheren Client-Build oder einer
 // manipulierten Browser-Nutzlast stammen. Beide werden vor der Membership-Pruefung strikt
@@ -96,10 +97,10 @@ export function defaultScope(scopes: readonly ScopeCandidate[]): ActiveScope | n
 // Aktive Auswahl von Verein, Abteilung oder Mannschaft. Wird bei jedem Laden gegen useSession() validiert;
 // ein gespeicherter Bereich ohne Mitgliedschaft wird verworfen, nicht angezeigt.
 export async function useScope() {
-  // useState/useCookie muessen vor dem await stehen, sonst verlaesst der Aufruf das
+  // useState/useDeviceState muessen vor dem await stehen, sonst verlaesst der Aufruf das
   // synchrone Nuxt-Instance-Fenster und schlaegt serverseitig fehl (NUXT_E1001).
   const active = useState<ActiveScope | null>('vf-scope', () => null)
-  const remembered = useCookie<ActiveScope | null>('vf-scope-cookie', { default: () => null })
+  const remembered = useDeviceState<ActiveScope>('vf-scope-cookie')
   const session = await useSession()
   const scopes = session.value?.scopes ?? []
 

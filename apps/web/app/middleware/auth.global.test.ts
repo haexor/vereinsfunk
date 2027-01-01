@@ -38,14 +38,14 @@ describe('auth middleware on the client', () => {
     expect(navigateTo).toHaveBeenCalledWith({ path: '/anmelden', query: { redirect: '/kanaele' } }, undefined)
   })
 
-  it('shows the page about deleting an account to everyone', async () => {
+  it.each(['/konto-loeschen', '/zurueck-zur-app'])('shows %s to everyone', async (path) => {
     const navigateTo = vi.fn((target: unknown) => target)
     const useSession = vi.fn()
     vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
     vi.stubGlobal('navigateTo', navigateTo)
     vi.stubGlobal('useSession', useSession)
     const { default: middleware } = await import('./auth.global')
-    const target = { path: '/konto-loeschen', fullPath: '/konto-loeschen' }
+    const target = { path, fullPath: path }
 
     await middleware(target as never, target as never)
 
@@ -78,6 +78,29 @@ describe('auth middleware on the client', () => {
 
     it('stays in the app afterwards', async () => {
       expect(await redirect(false)).toHaveBeenCalledWith(destination, undefined)
+    })
+  })
+
+  describe('in the app', () => {
+    async function start(problem: string | null) {
+      const navigateTo = vi.fn((target: unknown) => target)
+      vi.stubGlobal('isTauri', true)
+      vi.stubGlobal('defineNuxtRouteMiddleware', (middleware: unknown) => middleware)
+      vi.stubGlobal('useNuxtApp', () => ({ isHydrating: true }))
+      vi.stubGlobal('navigateTo', navigateTo)
+      vi.stubGlobal('useAppStart', () => ({ problem: ref(problem) }))
+      vi.stubGlobal('useSession', async () => ref(null))
+      const { default: middleware } = await import('./auth.global')
+      await middleware(TARGET as never, TARGET as never)
+      return navigateTo
+    }
+
+    it('does not load the page anew, as no server has rendered it', async () => {
+      expect(await start(null)).toHaveBeenCalledWith({ path: '/anmelden', query: { redirect: '/kanaele' } }, undefined)
+    })
+
+    it('keeps the address while the start is held up', async () => {
+      expect(await start('offline')).not.toHaveBeenCalled()
     })
   })
 

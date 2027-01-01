@@ -1,6 +1,7 @@
 import { SocialPlatformSchema, SourceMaterialSchema, UuidSchema, type TextWorkshopDraftRowSchema } from '@vereinsfunk/contracts'
 import { z } from 'zod'
 import { ApiRequestError } from './apiClient'
+import { deviceStorage, type DeviceStorage } from './deviceStorage'
 
 // Geteilt von refreshSession() und loadDraftFromPost() (Wiedereinstieg aus der Beitraege-Liste) --
 // dieselbe Kandidaten-Antwortform, einmal benannt statt zweimal inline dupliziert.
@@ -55,14 +56,14 @@ export function storedDraftText(raw: string | null): string {
 
 /** Merkt im Browser, dass der Server genau diesen Stand hat. Ein inzwischen geaenderter bleibt ungesichert. */
 export function markDraftSynced(key: string, serverDraftId: string, payload: object): void {
-  if (localStorage.getItem(key) !== JSON.stringify({ ...payload, serverDraftId, synced: false })) return
-  localStorage.setItem(key, JSON.stringify({ ...payload, serverDraftId, synced: true }))
+  if (deviceStorage().getItem(key) !== JSON.stringify({ ...payload, serverDraftId, synced: false })) return
+  deviceStorage().setItem(key, JSON.stringify({ ...payload, serverDraftId, synced: true }))
 }
 
 /** Liegt ein angefangener Beitrag nur in diesem Browser? Abmelden loescht ihn (deviceTraces.ts). */
 export function hasUnsavedDraft(): boolean {
   try {
-    const storage = globalThis.localStorage as Storage | undefined
+    const storage = deviceStorage() as DeviceStorage | undefined
     if (!storage) return false
     return Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? '')
       .filter((key) => key.startsWith('vf:text-draft:'))

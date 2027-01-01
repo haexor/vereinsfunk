@@ -1,7 +1,10 @@
 import { isAuthSessionMissingError } from '@supabase/supabase-js'
 import type { Grant } from '@vereinsfunk/authorization'
 import { MembershipScopesSchema, PlatformAdminStatusSchema } from '@vereinsfunk/contracts'
+import { clearDeviceStorage } from '../utils/deviceStorage'
 import { forgetDeviceTraces } from '../utils/deviceTraces'
+import { isNativeApp } from '../utils/nativeApp'
+import { forgetNativeSession } from '../utils/nativeSession'
 
 export interface SessionTeam {
   id: string
@@ -152,5 +155,9 @@ export async function signOut(target = '/anmelden') {
   useSessionLoad().value = null
   forgetDeviceTraces()
   await forgetBrands()
+  if (isNativeApp()) {
+    await forgetNativeSession()
+    await clearDeviceStorage()
+  }
   await navigateTo(target)
 }

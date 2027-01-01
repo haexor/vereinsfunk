@@ -1,4 +1,5 @@
 import { forgetPendingCode, type PendingCode } from './emailCode'
+import { isNativeApp } from './nativeApp'
 
 /**
  * Weiter zum Ziel, wenn die Person inzwischen angemeldet ist, etwa ueber den Link in einem anderen Tab.
@@ -14,7 +15,8 @@ export async function continueSignedIn(target: string, pending: PendingCode | nu
     if (!(await refreshSession()).value) return true
     // Ohne den Cookie-Hinweis (plugins/supabase.client.ts) schickte der Server einen neuen Aufruf sofort
     // hierher zurueck, ohne Ende.
-    if (!/(^|; )sb-session=/.test(document.cookie)) {
+    // Die App hat keinen Server.
+    if (!isNativeApp() && !/(^|; )sb-session=/.test(document.cookie)) {
       await navigateTo(target, { replace: true })
       forgetPendingCode()
       return true

@@ -5,7 +5,7 @@ import type { ActiveScope } from '~/composables/useScope'
 // einmal pro App-Instanz registriert, unabhaengig davon, wie oft useScope() aufgerufen wird.
 export default defineNuxtPlugin(() => {
   const active = useState<ActiveScope | null>('vf-scope', () => null)
-  const remembered = useCookie<ActiveScope | null>('vf-scope-cookie', { default: () => null })
+  const remembered = useDeviceState<ActiveScope>('vf-scope-cookie')
 
   watch(active, (value) => {
     remembered.value = value

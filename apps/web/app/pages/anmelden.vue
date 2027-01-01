@@ -16,6 +16,7 @@ const loading = ref(false)
 const sentAt = ref<number | null>(null)
 // Angemeldet, aber die Rechte laden nicht.
 const isStuck = ref(false)
+const { hasKeystore } = useAppStart()
 const errorMessage = ref('')
 const target = computed(() => resolveSafeRedirect(route.query.redirect))
 const LoginInputSchema = z.object({ email: z.string().trim().pipe(z.email()) })
@@ -103,6 +104,9 @@ function startOver() {
           class="focus-ring w-full rounded-xl border border-[#dfe0d9] p-3 text-sm"
         />
       </label>
+      <p v-if="!hasKeystore" class="text-sm text-muted-foreground">
+        Auf diesem Gerät läuft kein Schlüsselbund. Du bleibst angemeldet, bis du die App beendest.
+      </p>
       <p v-if="errorMessage" class="text-sm text-amber-800" role="alert">{{ errorMessage }}</p>
       <button
         type="submit"

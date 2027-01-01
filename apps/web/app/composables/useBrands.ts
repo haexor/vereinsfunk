@@ -1,7 +1,9 @@
 import type { Ref } from 'vue'
+import { deviceStorage } from '../utils/deviceStorage'
 import { parseGroupBrands, resolveGroupBrand, type GroupBrand, type GroupBrands } from '../utils/groupBrands'
 import { clearLogoCache, loadLogo } from '../utils/logoCache'
 import { brandVariables, parseBrandColors, type BrandColors } from '../utils/sidebarBrand'
+import { useDeviceState } from './useDeviceState'
 import { toScopeSelection, type ActiveScope } from './useScope'
 import type { SessionState } from './useSession'
 
@@ -22,7 +24,7 @@ function useLogoUrls() {
 
 // Nur die zwei Farben der letzten Gruppe, damit schon das erste Bild vom Server stimmt.
 function useBrandCookie() {
-  return useCookie<BrandColors | null>('vf-brand', { default: () => null, sameSite: 'lax', maxAge: 400 * 24 * 60 * 60 })
+  return useDeviceState<BrandColors>('vf-brand', { sameSite: 'lax', maxAge: 400 * 24 * 60 * 60 })
 }
 
 function reportFailure(message: string, error: unknown) {
@@ -100,7 +102,7 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
   const rememberedColors = parseBrandColors(cookie.value)
   const initialBrand: GroupBrand = {
     ...(rememberedColors ?? DEFAULT_BRAND),
-    logoPath: import.meta.server ? null : localStorage.getItem(LOGO_PATH_KEY),
+    logoPath: import.meta.server ? null : deviceStorage().getItem(LOGO_PATH_KEY),
   }
   const loadedBrand = computed(() => resolveGroupBrand(rows.value, scope.value))
   const brand = computed<GroupBrand>((previous) => loadedBrand.value ?? previous ?? initialBrand)
@@ -188,8 +190,8 @@ export function useBrands(session: Ref<SessionState | null>, scope: Ref<ActiveSc
   watch(loadedBrand, (value) => {
     if (!value) return
     cookie.value = { primaryColor: value.primaryColor, accentColor: value.accentColor }
-    if (value.logoPath) localStorage.setItem(LOGO_PATH_KEY, value.logoPath)
-    else localStorage.removeItem(LOGO_PATH_KEY)
+    if (value.logoPath) deviceStorage().setItem(LOGO_PATH_KEY, value.logoPath)
+    else deviceStorage().removeItem(LOGO_PATH_KEY)
   }, { immediate: true })
   watch(() => brand.value.logoPath, (objectPath) => { void showLogo(objectPath) }, { immediate: true })
 
@@ -206,7 +208,7 @@ export async function forgetBrands() {
   useBrandCookie().value = null
   useBrandRows().value = null
   useState<string | null>('vf-brands-loaded-for', () => null).value = null
-  localStorage.removeItem(LOGO_PATH_KEY)
+  deviceStorage().removeItem(LOGO_PATH_KEY)
   for (const url of Object.values(logoUrls.value)) if (url) URL.revokeObjectURL(url)
   logoUrls.value = {}
   await clearLogoCache()

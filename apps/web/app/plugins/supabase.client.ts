@@ -1,7 +1,23 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-export default defineNuxtPlugin(() => {
+/** specs/011: dieselbe Anmeldung, aber das Token liegt im Schluesselspeicher statt im localStorage. */
+async function createAppClient(url: string, key: string): Promise<SupabaseClient> {
+  const { hasKeystore } = useAppStart()
+  const { storage, token, hasKeystore: found } = await openNativeSession()
+  hasKeystore.value = found
+  const supabase = createClient(url, key, { auth: { persistSession: true, detectSessionInUrl: false, storage } })
+  if (found) keepSessionToken(supabase.auth)
+  if (token) await waitForSession(restoreNativeSession(supabase.auth, token))
+  return supabase
+}
+
+export default defineNuxtPlugin(async () => {
   const config = useRuntimeConfig()
+  if (isNativeApp()) {
+    void checkAppVersion()
+    const supabase = await createAppClient(config.public.supabaseUrl, config.public.supabaseAnonKey)
+    return { provide: { supabase } }
+  }
   const supabase = createClient(config.public.supabaseUrl, config.public.supabaseAnonKey, {
     auth: { persistSession: true, detectSessionInUrl: true },
   })

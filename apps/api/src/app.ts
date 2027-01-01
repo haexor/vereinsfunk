@@ -38,6 +38,7 @@ import { createServiceClient, createUserClient } from './supabase.js'
 import { registerAccountRoutes } from './routes/account.js'
 import { registerAnalyticsRoutes } from './routes/analytics.js'
 import { registerAgentRoutes } from './routes/agent.js'
+import { NATIVE_APP_ORIGINS, registerAppVersionRoutes } from './routes/appVersion.js'
 import { registerApprovalRoutes } from './routes/approvals.js'
 import { registerChannelQuotaRoutes } from './routes/channelQuotas.js'
 import { registerBrandRoutes } from './routes/brand.js'
@@ -133,9 +134,6 @@ export interface BuildAppOptions {
   // daher weder einen API-Key noch einen ausgehenden HTTP-Aufruf.
   agentResponder?: AgentResponder
 }
-
-// Ursprung der Oberflaeche in der App (specs/011): Linux, macOS und iOS, dann Windows und Android.
-const NATIVE_APP_ORIGINS = ['tauri://localhost', 'http://tauri.localhost']
 
 // Form der embedded PostgREST-Abfrage in loadMetaConfiguration -- publishing_provider_secrets ist
 // null, solange fuer den Provider noch kein Secret hinterlegt wurde.
@@ -379,13 +377,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     createPublisherForConnection,
     ...(options.textGenerator ? { textGenerator: options.textGenerator } : {}),
   }
-  // Genau der eine Ursprung, unter dem das Frontend laeuft -- dieselbe Quelle wie fuer die
-  // Einladungslinks weiter unten. Vorher stand hier in Entwicklung Port 4200 fest verdrahtet
-  // (ein Dev-Server auf einem anderen Port scheiterte still an der Preflight-Pruefung) und in
-  // Produktion origin: false, was jeden Cross-Origin-Aufruf verbietet -- damit haette sich das
-  // ausgelieferte Frontend selbst ausgesperrt, sobald es nicht unter derselben Herkunft wie die
-  // API liegt. WEB_BASE_URL ist in Produktion Pflicht (packages/config), der Fallback greift
-  // also nur lokal. Ueber .origin, weil ein abschliessender Slash oder ein Pfad in der
+  // Der Ursprung des Frontends (dieselbe Quelle wie fuer die Einladungslinks weiter unten), dazu die der
+  // installierten App. Vorher stand hier in Entwicklung Port 4200 fest verdrahtet (ein Dev-Server auf
+  // einem anderen Port scheiterte still an der Preflight-Pruefung) und in Produktion origin: false, was
+  // jeden Cross-Origin-Aufruf verbietet. WEB_BASE_URL ist in Produktion Pflicht (packages/config), der
+  // Fallback greift also nur lokal. Ueber .origin, weil ein abschliessender Slash oder ein Pfad in der
   // Konfiguration sonst gegen den Origin-Header nie matcht und wieder still fehlschluege.
   await app.register(cors, {
     origin: [new URL(environment.WEB_BASE_URL ?? 'http://localhost:4200').origin, ...NATIVE_APP_ORIGINS],
@@ -438,6 +434,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerPlayerboardRoutes(app, context)
   registerMatchspaceRoutes(app, context)
   registerCardCreatorRoutes(app, context)
+  registerAppVersionRoutes(app)
   registerApprovalRoutes(app, context)
   registerPeopleRoutes(app, context)
   registerPostRoutes(app, context)

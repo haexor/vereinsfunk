@@ -1,3 +1,4 @@
+import { deviceStorage, type DeviceStorage } from './deviceStorage'
 import { voidPendingCodes } from './emailCode'
 
 // Was die App im Browser zu einer Person ablegt: Sitzung (supabase-js), angefangene Beitraege
@@ -13,7 +14,7 @@ const PERSONAL_KEYS = /^(vf:text-draft:|vereinsfunk\.veo\.)/
 export function forgetDeviceTraces({ keepSession = false } = {}): void {
   voidPendingCodes()
   try {
-    const storage = globalThis.localStorage as Storage | undefined
+    const storage = deviceStorage() as DeviceStorage | undefined
     if (!storage) return
     const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? '')
     for (const key of keys) if (PERSONAL_KEYS.test(key) || (!keepSession && SESSION_KEYS.test(key))) storage.removeItem(key)

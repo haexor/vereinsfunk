@@ -17,6 +17,8 @@
     "@matchspace/viewer": "github:haexor/matchspace#d93e282ecc4fa825a121c5124850b87c8c5df86d&path:/web/app/lib",
     "@supabase/supabase-js": "^2.55.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "@vereinsfunk/authorization": "workspace:*",
     "@vereinsfunk/card-renderer": "workspace:*",
     "@vereinsfunk/content-engine": "workspace:*",
