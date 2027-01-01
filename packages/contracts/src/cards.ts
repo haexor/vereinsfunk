@@ -89,6 +89,7 @@ export const CardVersionSchema = z.object({ ...cardState, id: UuidSchema, number
 export const CardSchema = z.object({
   id: UuidSchema,
   personId: UuidSchema,
+  teamId: UuidSchema,
   type: CardTypeSchema,
   // null fuer alle, die Karten nur ansehen.
   draft: CardDraftSchema.nullable(),

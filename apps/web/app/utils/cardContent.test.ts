@@ -8,7 +8,7 @@ import { ApiRequestError } from './apiClient'
 const person = { firstName: 'Kim', lastName: 'Beispiel' }
 const PHOTO = { photoId: '3f0c2b52-6a5b-4d0e-9a68-0d7f4a4f3c11', useCutout: true, x: 0, y: 0, scale: 1 }
 const card = (type: Card['type'], content: CardContent, version?: CardContent): Card => ({
-  id: 'k', personId: 'p', type,
+  id: 'k', personId: 'p', teamId: 't', type,
   draft: { content, photoUrl: null, photoBlocked: false, revision: 1, updatedAt: '2027-01-01T10:00:00Z' },
   versions: version ? [{ id: 'v', number: 3, content: version, photoUrl: null, photoBlocked: false, createdAt: '2027-01-01T10:00:00Z' }] : [],
 })
@@ -99,6 +99,11 @@ describe('Inhalt einer Karte', () => {
   it('macht aus dem Namen einen Dateinamen, der ueberall geht', () => {
     expect(cardFileName('player', 'Łukasz Müßig/Şahin', 'png')).toBe('karte-spieler-lukasz-muessig-sahin.png')
     expect(cardFileName('top_scorer', '王', 'mp4')).toBe('karte-torschuetzenkoenig.mp4')
+  })
+
+  it('nennt bei belegten Fotos auch die anderen Karten als Ursache', () => {
+    expect(cardErrorMessage(new ApiRequestError('photo_limit_reached', 409), 'x')).toContain('Karte')
+    expect(cardErrorMessage(new ApiRequestError('photo_limit_reached', 409), 'x')).toContain('ein anderes Foto')
   })
 
   it('erklaert Ablehnungen in Klartext', () => {

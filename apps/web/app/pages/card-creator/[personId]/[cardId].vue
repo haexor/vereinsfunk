@@ -57,8 +57,14 @@ function startSaver(cardType: CardType, owner: string, id: string, teamOfCard: s
   saver = current
 }
 
+function showDeleted() {
+  saver?.stop()
+  content.value = null
+  loadError.value = 'Diese Karte wurde inzwischen gelöscht.'
+}
 const loadRuns = useLatestRequest()
-async function load() {
+// mustExist: Die Karte war schon gespeichert. Fehlt sie jetzt, hat jemand sie geloescht, und ?typ= legt keine neue an.
+async function load(mustExist = false) {
   const isLatest = loadRuns.begin()
   const [ofTeam, ofScope, owner, wanted] = [teamId.value, scope.value, personId.value, cardId.value]
   content.value = null
@@ -70,6 +76,7 @@ async function load() {
     if (!isLatest()) return
     if (!loaded.canManage) return void navigateTo(`/card-creator/karte/${wanted}`, { replace: true })
     const card = loaded.cards.find((entry) => entry.id === wanted)
+    if (!card && mustExist) return showDeleted()
     const newType = CardTypeSchema.safeParse(route.query.typ)
     const cardType = card?.type ?? (newType.success ? newType.data : null)
     if (!cardType) {
@@ -114,7 +121,7 @@ watch(() => teamId.value, async (now) => {
   await navigateTo('/card-creator')
 })
 onUnmounted(() => { if (wantedScope) scope.value = wantedScope })
-onMounted(load)
+onMounted(() => load())
 watch(versions, (now) => now.forEach((version) => keepPhoto(version.photoUrl)))
 watch(photos, (now) => now.forEach((photo) => { keepPhoto(photo.url); keepPhoto(photo.cutoutUrl) }))
 
@@ -170,13 +177,15 @@ async function loadTheirs() {
   if (!(await confirmAction({ title: 'Deine Änderungen verwerfen?', description: 'Du siehst danach den Stand der anderen Person. Was du seit dem letzten Speichern geändert hast, ist weg.', action: 'Verwerfen' }))) return
   saver?.stop()
   content.value = null
-  await load()
+  await load(saved !== null)
 }
 async function keepMine() {
   resolving.value = true
   resolveError.value = ''
   try {
     const fresh = (await cards.ofPerson(cardScope!.teamId!, personId.value)).cards.find((card) => card.id === cardId.value)
+    // Von jemand anderem geloescht: Neu angelegt kaeme sie ohne ihren Verlauf zurueck.
+    if (!fresh && saved) return showDeleted()
     await saver?.overwrite(fresh?.draft?.revision ?? null)
   } catch (error) {
     resolveError.value = cardErrorMessage(error, 'Das hat nicht geklappt. Versuche es noch einmal.')
@@ -363,7 +372,7 @@ onBeforeUnmount(() => {
           </div>
           <CardVersionList v-if="versionLooks.length" :versions="versionLooks" :timezone="organizationTimezone" deletable @delete="deleteVersion" />
         </section>
-        <ShadcnButton v-if="isStored" type="button" variant="outline" class="min-h-11 justify-self-start" :disabled="busy" @click="deleteCard">Karte löschen</ShadcnButton>
+        <ShadcnButton v-if="isStored" type="button" variant="outline" class="min-h-11 justify-self-start" :disabled="busy || photoBusy" @click="deleteCard">Karte löschen</ShadcnButton>
       </div>
     </div>
   </div>
