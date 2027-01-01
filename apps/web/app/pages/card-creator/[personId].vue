@@ -188,18 +188,22 @@ const isUnchanged = computed(() => Boolean(versions.value[0] && content.value &&
 
 async function saveVersion() {
   if (!content.value || !saver) return
+  const [current, submitted] = [saver, content.value]
   saving.value = true
   versionError.value = ''
   try {
     // Eine neue Karte ohne Aenderung hat noch keinen Entwurf.
-    if (!saved) saver.change(content.value)
-    await saver.flush()
+    if (!saved) current.change(submitted)
+    await current.flush()
+    if (saver !== current) return
     const version = await cards.saveVersion(saved!.cardId, saved!.revision)
+    if (saver !== current) return
     versions.value = [version, ...versions.value]
     versionMessage.value = `Version ${version.number} ist gespeichert. Die Mannschaft sieht jetzt diese Karte.`
   } catch (error) {
+    if (saver !== current) return
     // Was zu tun ist, steht dann beim Konflikt.
-    if (error instanceof ApiRequestError && error.code === 'draft_conflict') saver.conflict(content.value)
+    if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(submitted)
     else versionError.value = cardErrorMessage(error, 'Die Version konnte nicht gespeichert werden. Versuche es noch einmal.')
   } finally {
     saving.value = false

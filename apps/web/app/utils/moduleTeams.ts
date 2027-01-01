@@ -1,3 +1,4 @@
+import type { Permission } from '@vereinsfunk/authorization'
 import { selectableTeams } from '../composables/useScope'
 import type { SessionScope } from '../composables/useSession'
 
@@ -11,11 +12,11 @@ export interface ModuleTeamOption {
   departmentName: string
 }
 
-/** Die waehlbaren Mannschaften des Vereins; ohne passenden Verein bleibt die Liste leer. */
-export function moduleTeams(scopes: readonly SessionScope[], organizationId: string | null): ModuleTeamOption[] {
+/** Die waehlbaren Mannschaften des Vereins, von sich aus die des PlayerBoards; ohne passenden Verein bleibt die Liste leer. */
+export function moduleTeams(scopes: readonly SessionScope[], organizationId: string | null, permissions: readonly Permission[] = ['training.view']): ModuleTeamOption[] {
   const organization = scopes.find((item) => item.organizationId === organizationId)
   if (!organization) return []
   return organization.departments.flatMap((department) =>
-    selectableTeams(organization, department).map((team) => ({ id: team.id, name: team.name, departmentId: department.id, departmentName: department.name })),
+    selectableTeams(organization, department, permissions).map((team) => ({ id: team.id, name: team.name, departmentId: department.id, departmentName: department.name })),
   )
 }

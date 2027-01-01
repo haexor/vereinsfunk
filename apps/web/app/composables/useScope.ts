@@ -1,4 +1,4 @@
-import { hasPermission, type Grant } from '@vereinsfunk/authorization'
+import { hasPermission, type Grant, type Permission } from '@vereinsfunk/authorization'
 import { z } from 'zod'
 
 // Sowohl Nuxt-State als auch das Cookie koennen aus einem frueheren Client-Build oder einer
@@ -18,15 +18,19 @@ export function parseActiveScope(candidate: unknown): ActiveScope | null {
   return parsed.success ? parsed.data : null
 }
 
+/** Wer eines davon ueber einer Mannschaft hat, kann sie als Arbeitsbereich waehlen. */
+export const WORKSPACE_PERMISSIONS: readonly Permission[] = ['training.view', 'card.view', 'card.manage']
+
 // Als Arbeitsbereich waehlbar: die eigenen Mannschaften, und fuer die Leitung einer Abteilung oder
 // des Vereins alle darunter -- PlayerBoard arbeitet je Mannschaft (Plan 063). Leitung ist, wer
 // darueber die Trainings oder die Karten sehen darf; eine Nebenrolle wie Redaktion zaehlt nicht.
 export function selectableTeams<T extends { roles: readonly unknown[] }>(
   organization: { organizationRoles: readonly unknown[] },
   department: { roles: readonly unknown[]; teams: readonly T[] },
+  permissions: readonly Permission[] = WORKSPACE_PERMISSIONS,
 ): T[] {
   const grants = [...organization.organizationRoles, ...department.roles] as Grant[]
-  const leads = (['training.view', 'card.view', 'card.manage'] as const).some((permission) => hasPermission(grants, permission))
+  const leads = permissions.some((permission) => hasPermission(grants, permission))
   return department.teams.filter((team) => leads || team.roles.length > 0)
 }
 
