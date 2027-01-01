@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "tauri": "node scripts/tauri.mjs",
-    "test": "node --test scripts/"
+    "test": "node --test \"scripts/*.test.mjs\""
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.0"

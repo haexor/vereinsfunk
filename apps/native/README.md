@@ -38,6 +38,8 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings &
 
 `cargo test real_keystore -- --ignored` benutzt den echten Schlüsselspeicher und löscht dort den Eintrag der App. Wer angemeldet ist, muss sich danach neu anmelden.
 
+**Bekannte Lücke:** Die Spielansicht (Matchspace) lädt in der App noch nicht, weil ihr Dienst nur die Web-Adresse als Ursprung erlaubt.
+
 Die Prüfliste zum Durchklicken steht in [quickstart.md](../../specs/011-app-shell/quickstart.md), Abschnitt 3.
 
 ## Mac und iPhone
