@@ -10,7 +10,8 @@ const { teams, teamId } = await useModuleTeam(props.permission)
 // Erst im Browser: die Wahl haengt am Arbeitsbereich, und der kann wechseln, waehrend die Frage steht.
 onMounted(() => {
   watch(teams, () => {
-    if (teams.value.length === 1) teamId.value = teams.value[0]!.id
+    // Steht oben schon eine andere Mannschaft, entscheidet die Person selbst.
+    if (!teamId.value && teams.value.length === 1) teamId.value = teams.value[0]!.id
   }, { immediate: true })
 })
 </script>
