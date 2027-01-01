@@ -20,18 +20,19 @@ async function readPhotoFiles(request: FastifyRequest): Promise<{ original?: Buf
   return files
 }
 
-// So lange kann ein anderer Upload noch laufen und sein Foto auf keiner Karte stehen.
+// So lange kann der Upload einer anderen Person noch laufen und ihr Foto auf keiner Karte stehen.
 const UPLOAD_MS = 60_000
 
 /** Hoechstens fuenf Fotos je Person: Das aelteste, das keine Karte verwendet, macht Platz. null: noch Platz; 'full': alle in Gebrauch. */
-async function photoToReplace(service: SupabaseClient, organizationId: string, personId: string, newPhotoId?: string): Promise<CardPhotoRow | null | 'full'> {
+async function photoToReplace(service: SupabaseClient, organizationId: string, personId: string, userId: string, newPhotoId?: string): Promise<CardPhotoRow | null | 'full'> {
   const photos = (await loadCardPhotos(service, organizationId, [personId])).filter((photo) => photo.id !== newPhotoId)
   if (photos.length < MAX_CARD_PHOTOS) return null
   const cards = await service.from('player_cards').select('draft, versions:player_card_versions(content)').eq('organization_id', organizationId).eq('directory_person_id', personId)
   if (cards.error) throw cards.error
   const used = new Set((cards.data as unknown as { draft: CardContent; versions: { content: CardContent }[] }[])
     .flatMap((card) => [card.draft, ...card.versions.map((version) => version.content)]).map((content) => content.photo?.photoId))
-  return photos.find((photo) => !used.has(photo.id) && Date.parse(photo.created_at) < Date.now() - UPLOAD_MS) ?? 'full'
+  const mayBeUploading = (photo: CardPhotoRow) => photo.created_by !== userId && Date.parse(photo.created_at) >= Date.now() - UPLOAD_MS
+  return photos.find((photo) => !used.has(photo.id) && !mayBeUploading(photo)) ?? 'full'
 }
 
 export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteContext): void {
@@ -59,7 +60,7 @@ export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteC
     // Beide liegen auf der Karte an derselben Stelle, das geht nur mit gleicher Groesse.
     const isMismatch = files.cutout && (cutout?.width !== original?.width || cutout?.height !== original?.height)
     if (!original || isMismatch) return refuse(422, 'invalid_photo')
-    const oldest = await photoToReplace(service, scope.organizationId, personId)
+    const oldest = await photoToReplace(service, scope.organizationId, personId, request.auth!.userId)
     if (oldest === 'full') return refuse(409, 'photo_limit_reached')
 
     const photoId = randomUUID()
@@ -90,7 +91,7 @@ export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteC
     }
     // Erst jetzt ist das neue Foto sicher da. Scheitert das Aufraeumen, gibt es eben ein Foto mehr.
     try {
-      const replaced = await photoToReplace(service, scope.organizationId, personId, photoId)
+      const replaced = await photoToReplace(service, scope.organizationId, personId, request.auth!.userId, photoId)
       if (replaced && replaced !== 'full') await deleteCardPhotos(service, [replaced])
     } catch (error) {
       request.log.error({ err: error, photoId }, 'no room made after a card photo upload')

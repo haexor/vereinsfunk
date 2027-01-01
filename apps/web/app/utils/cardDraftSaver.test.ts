@@ -107,6 +107,19 @@ describe('Entwurf speichern', () => {
     expect([states.at(-1), saver.hasUnsaved()]).toEqual(['saved', false])
   })
 
+  it('behaelt einen vielleicht gespeicherten Stand, solange die API nicht erreichbar ist', async () => {
+    save.mockRejectedValueOnce(new ApiRequestError('api_request_failed'))
+      .mockRejectedValueOnce(new ApiRequestError('api_request_failed', 503)).mockRejectedValueOnce(new ApiRequestError('api_request_failed', 502))
+      .mockRejectedValueOnce(new ApiRequestError('internal_error', 500)).mockResolvedValueOnce(saved(2)).mockResolvedValueOnce(saved(3))
+    const saver = create()
+    saver.change('a')
+    await vi.advanceTimersByTimeAsync(2000)
+    saver.change('ab')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(save.mock.calls).toEqual([['a', 1], ['a', 1], ['a', 1], ['a', 1], ['a', 1], ['ab', 2]])
+    expect([states.at(-1), saver.hasUnsaved()]).toEqual(['saved', false])
+  })
+
   it('haelt sich nicht an einem verlorenen Stand auf, den die API ablehnt', async () => {
     save.mockRejectedValueOnce(new ApiRequestError('internal_error', 500)).mockRejectedValueOnce(new ApiRequestError('photo_not_found', 422)).mockResolvedValueOnce(saved(2))
     const saver = create()
