@@ -8,7 +8,7 @@ describe.each([['Linux', 'tauri://localhost/mitglieder'], ['Windows', 'http://ta
     expect(target(href)).toEqual({ in: 'browser', url: href })
   })
 
-  it.each(['/impressum', '/impressum/1', '/datenschutz', '/einwilligung/abc', '/mannschaft/sv/handball/u13'])('opens the public page %s in the browser of the device', (path) => {
+  it.each(['/app', '/impressum', '/impressum/1', '/datenschutz', '/einwilligung/abc', '/mannschaft/sv/handball/u13'])('opens the public page %s in the browser of the device', (path) => {
     expect(target(path)).toEqual({ in: 'browser', url: `https://verein.example${path}` })
   })
 

@@ -85,7 +85,7 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
     }
   })
 
-  watch(organizationId, () => { actionError.value = ''; connectDepartmentId.value = ''; isAwaitingCode.value = false; returnCode.value = '' })
+  watch(organizationId, () => { actionError.value = ''; connectDepartmentId.value = ''; returnCode.value = '' })
 
   function departmentName(departmentId: string | null): string {
     if (!departmentId) return 'Verein'
@@ -124,7 +124,12 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
   }
 
   // Gesetzt, solange die App auf den Code aus dem Browser wartet.
-  const isAwaitingCode = ref(false)
+  // Ueber Seitenwechsel hinweg: Der Code aus dem Browser gilt zehn Minuten.
+  const awaitingFor = useState<string | null>('channel-code-for', () => null)
+  const isAwaitingCode = computed({
+    get: () => awaitingFor.value !== null && awaitingFor.value === organizationId.value,
+    set: (value: boolean) => { awaitingFor.value = value ? organizationId.value ?? null : null },
+  })
   const returnCode = ref('')
   const claiming = ref(false)
   async function claimConnection() {

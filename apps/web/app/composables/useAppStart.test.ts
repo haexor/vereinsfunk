@@ -6,16 +6,15 @@ const native = vi.hoisted(() => ({ nativeAppVersion: vi.fn() }))
 vi.mock('../utils/nativeApp', () => native)
 
 describe('useAppStart', () => {
-  const reload = vi.fn()
+  const resume = vi.fn(async () => undefined)
   beforeEach(() => {
-    reload.mockClear()
+    resume.mockClear()
     vi.useFakeTimers()
     const states = new Map<string, Ref<unknown>>()
     vi.stubGlobal('useState', (key: string, init: () => unknown) => {
       if (!states.has(key)) states.set(key, ref(init()))
       return states.get(key)
     })
-    vi.stubGlobal('window', { location: { reload } })
     vi.stubGlobal('useRuntimeConfig', () => ({ public: { apiBase: 'https://api.example' } }))
   })
   afterEach(() => {
@@ -24,22 +23,22 @@ describe('useAppStart', () => {
   })
 
   it('starts when the session is back and stops without a connection', async () => {
-    await waitForSession(Promise.resolve('ready'))
+    await waitForSession(Promise.resolve('ready'), resume)
     expect(useAppStart().problem.value).toBeNull()
-    await waitForSession(Promise.resolve('offline'))
+    await waitForSession(Promise.resolve('offline'), resume)
     expect(useAppStart().problem.value).toBe('offline')
   })
 
   it('does not wait forever, and continues by itself when the session comes late', async () => {
     let finish: (result: 'ready' | 'offline') => void = () => undefined
-    const waiting = waitForSession(new Promise((resolve) => { finish = resolve }))
+    const waiting = waitForSession(new Promise((resolve) => { finish = resolve }), resume)
     await vi.advanceTimersByTimeAsync(8000)
     await waiting
     expect(useAppStart().problem.value).toBe('offline')
-    expect(reload).not.toHaveBeenCalled()
+    expect(resume).not.toHaveBeenCalled()
     finish('ready')
     await vi.advanceTimersByTimeAsync(0)
-    expect(reload).toHaveBeenCalledOnce()
+    expect(resume).toHaveBeenCalledOnce()
   })
 
   it.each([
