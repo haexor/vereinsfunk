@@ -26,7 +26,8 @@ export function buildSettings(environment) {
             'script-src': "'self' 'wasm-unsafe-eval'",
             'worker-src': "'self' blob:",
             'style-src': "'self' 'unsafe-inline'",
-            'font-src': "'self' data:",
+            // Hochgeladene Vereinsschriften kommen signiert aus Supabase.
+            'font-src': ["'self'", 'data:', supabase].join(' '),
             // blob: auch hier, weil Three.js Texturen per fetch aus einer Blob-Adresse laedt.
             'connect-src': ["'self'", 'ipc:', 'http://ipc.localhost', 'blob:', 'data:', api, supabase, ...matchspace].join(' '),
             'img-src': ["'self'", 'blob:', 'data:', supabase, ...matchspace].join(' '),
@@ -42,4 +43,10 @@ export function buildSettings(environment) {
       },
     },
   }
+}
+
+/** Die Parameter eines Builds (auch `ios build`, `android build`) mit der Konfiguration, sonst null. */
+export function withBuildConfig(parameters, file) {
+  const length = parameters[0] === 'build' ? 1 : ['ios', 'android'].includes(parameters[0]) && parameters[1] === 'build' ? 2 : 0
+  return length ? [...parameters.slice(0, length), '--config', file, ...parameters.slice(length)] : null
 }
