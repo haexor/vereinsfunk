@@ -109,4 +109,47 @@ describe('useChannels', () => {
     expect(window.location.href).toBe('https://app.example/kanaele')
     expect(channels.actionError.value).toBe('Die Verbindung konnte nicht gestartet werden.')
   })
+
+  describe('in the app', () => {
+    const invoke = vi.fn(async (_command: string, _payload?: unknown) => undefined)
+    beforeEach(() => {
+      invoke.mockClear()
+      vi.stubGlobal('isTauri', true)
+      vi.stubGlobal('window', { location: { href: 'tauri://localhost/kanaele' }, __TAURI_INTERNALS__: { invoke } })
+      vi.stubGlobal('navigateTo', vi.fn(async ({ query }: { query: Record<string, string> }) => { route.query = query }))
+    })
+
+    it('asks for the consent in the browser of the device and waits for the code', async () => {
+      const channels = await useChannels()
+      await channels.connect('facebook', 'organization', null)
+
+      expect(request).toHaveBeenCalledWith('/v1/channels/connect/facebook/start', { query: expect.objectContaining({ client: 'app' }) }, expect.anything())
+      expect(invoke).toHaveBeenCalledWith('plugin:opener|open_url', expect.objectContaining({ url: authorizationUrl }), undefined)
+      expect(window.location.href).toBe('tauri://localhost/kanaele')
+      expect(channels.isAwaitingCode.value).toBe(true)
+    })
+
+    it('opens the choice of accounts with the code', async () => {
+      const channels = await useChannels()
+      request.mockResolvedValueOnce({ id: PENDING_ID })
+      channels.isAwaitingCode.value = true
+      channels.returnCode.value = '123 456'
+      await channels.claimConnection()
+
+      expect(request).toHaveBeenCalledWith('/v1/oauth-pending/claim', { method: 'POST', body: { organizationId: 'A', code: '123456' } }, expect.anything())
+      expect(navigateTo).toHaveBeenCalledWith({ path: '/kanaele', query: { pending: PENDING_ID } })
+      expect(channels.isAwaitingCode.value).toBe(false)
+    })
+
+    it('keeps the form after a wrong code', async () => {
+      const channels = await useChannels()
+      request.mockRejectedValueOnce(new Error('not found'))
+      channels.isAwaitingCode.value = true
+      channels.returnCode.value = '000000'
+      await channels.claimConnection()
+
+      expect(channels.actionError.value).toContain('falsch oder abgelaufen')
+      expect(channels.isAwaitingCode.value).toBe(true)
+    })
+  })
 })

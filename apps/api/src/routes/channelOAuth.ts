@@ -1,13 +1,13 @@
-import { ChannelConnectStartRequestSchema, ChannelOwnerScopeSchema, OAuthPlatformSchema, OAuthPendingConnectionSchema, SelectOAuthAccountRequestSchema, UuidSchema, type OAuthPlatform } from '@vereinsfunk/contracts'
+import { ChannelConnectStartRequestSchema, ChannelOwnerScopeSchema, ClaimedOAuthConnectionSchema, ClaimOAuthConnectionRequestSchema, OAuthPlatformSchema, OAuthPendingConnectionSchema, SelectOAuthAccountRequestSchema, UuidSchema, type OAuthPlatform } from '@vereinsfunk/contracts'
 import type { MetaPlatform } from '@vereinsfunk/publishing'
 import type { FastifyInstance } from 'fastify'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { oauthRedirectUri } from '../apiMappers.js'
 import { ciphertextToBytea } from '@vereinsfunk/secrets'
 import { createSecretBoxFromEnvironment } from '../secretBox.js'
 import type { ApiRouteContext } from './context.js'
-import { channelOwnerScope, createAuditRecorder, createExternalActionAuditRecorder, isDepartmentOwnedChannelAllowed, loadSocialConnectionResponse, SOCIAL_CONNECTION_COLUMNS } from './shared.js'
+import { channelOwnerScope, createAuditRecorder, createExternalActionAuditRecorder, createRateLimiter, isDepartmentOwnedChannelAllowed, loadSocialConnectionResponse, SOCIAL_CONNECTION_COLUMNS } from './shared.js'
 import { toPermissionScope } from '../services/scopeAuthorization.js'
 
 // Paket 045: welcher OAuth-Adapter eine Plattform bedient. Instagram/Facebook teilen sich weiterhin
@@ -33,6 +33,7 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
   const { requireAuth, requirePermission, supabaseClients, environment, getMetaOAuthClient, twitterOAuthClient, linkedinOAuthClient } = context
   const recordAuditEvent = createAuditRecorder(supabaseClients)
   const recordExternalActionAuditEvent = createExternalActionAuditRecorder(supabaseClients)
+  const claimLimiter = createRateLimiter()
 
   function redirectBaseUrlFor(provider: OAuthProvider): string | undefined {
     if (provider === 'meta') return environment.META_OAUTH_REDIRECT_URL
@@ -52,7 +53,7 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
     // angehaengt, und Fastify liest den als ''. Ohne diese Normalisierung scheiterte jeder
     // vereinseigene Verbindungsstart aus der Oberflaeche an der UUID-Pruefung (400).
     const query = z
-      .object({ organizationId: UuidSchema, ownerScope: ChannelOwnerScopeSchema, ownerDepartmentId: UuidSchema.or(z.literal('')).nullish() })
+      .object({ organizationId: UuidSchema, ownerScope: ChannelOwnerScopeSchema, ownerDepartmentId: UuidSchema.or(z.literal('')).nullish(), client: z.literal('app').optional() })
       .parse(request.query)
     // Die Bedingung zwischen ownerScope und ownerDepartmentId steht im Vertrag, nicht hier -- damit
     // gilt fuer diese Route dieselbe Regel wie fuer jeden anderen Aufrufer des Schemas.
@@ -105,6 +106,7 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
       code_verifier: codeVerifier,
       created_by: request.auth!.userId,
       expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      started_in_app: query.client === 'app',
     })
     if (insert.error) throw insert.error
     return reply.code(200).send({ authorizationUrl })
@@ -117,38 +119,41 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
     const params = z.object({ platform: OAuthPlatformSchema }).parse(request.params)
     const query = z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }).parse(request.query)
     const webBaseUrl = environment.WEB_BASE_URL ?? 'http://localhost:4200'
+    let isStartedInApp = false
+    // specs/011: Aus der App gestartet, endet der Weg im Browser auf einer oeffentlichen Seite.
+    const back = (result: string) => reply.redirect(`${webBaseUrl}/${isStartedInApp ? 'zurueck-zur-app' : 'kanaele'}?${result}`, 302)
 
-    if (query.error || !query.code || !query.state) {
-      return reply.redirect(`${webBaseUrl}/kanaele?oauthError=denied`, 302)
-    }
+    if (!query.state) return back('oauthError=denied')
     const service = supabaseClients.forService()
     const stateRow = await service
       .from('oauth_states')
-      .select('id, organization_id, platform, owner_scope, owner_department_id, created_by, expires_at, consumed_at, code_verifier')
+      .select('id, organization_id, platform, owner_scope, owner_department_id, created_by, expires_at, consumed_at, code_verifier, started_in_app')
       .eq('nonce', query.state)
       .maybeSingle()
     if (stateRow.error) throw stateRow.error
+    isStartedInApp = stateRow.data?.started_in_app === true
+    if (query.error || !query.code) return back('oauthError=denied')
     if (
       !stateRow.data ||
       stateRow.data.platform !== params.platform ||
       stateRow.data.consumed_at !== null ||
       new Date(stateRow.data.expires_at as string).getTime() < Date.now()
     ) {
-      return reply.redirect(`${webBaseUrl}/kanaele?oauthError=invalid_state`, 302)
+      return back('oauthError=invalid_state')
     }
     // .is('consumed_at', null): einmalig verbrauchbar, sonst koennte ein doppelt zugestelltes
     // Callback (Netzwerk-Retry, zwei Tabs) denselben Code zweimal einloesen.
     const consume = await service.from('oauth_states').update({ consumed_at: new Date().toISOString() }).eq('id', stateRow.data.id).is('consumed_at', null).select('id')
     if (consume.error) throw consume.error
-    if (consume.data.length === 0) return reply.redirect(`${webBaseUrl}/kanaele?oauthError=invalid_state`, 302)
+    if (consume.data.length === 0) return back('oauthError=invalid_state')
 
     const provider = OAUTH_PROVIDER_BY_PLATFORM[params.platform]
     const redirectBaseUrl = redirectBaseUrlFor(provider)
     if (environment.PUBLISHING_MODE === 'disabled') {
-      return reply.redirect(`${webBaseUrl}/kanaele?oauthError=publishing_disabled`, 302)
+      return back('oauthError=publishing_disabled')
     }
     if (!environment.PUBLISHING_PROVIDER.includes(provider) || !redirectBaseUrl) {
-      return reply.redirect(`${webBaseUrl}/kanaele?oauthError=${provider}_not_configured`, 302)
+      return back(`oauthError=${provider}_not_configured`)
     }
     const redirectUri = oauthRedirectUri(redirectBaseUrl, params.platform)
 
@@ -183,7 +188,7 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
         entityId: stateRow.data.id as string,
         metadata: { provider, outcome: 'failed' },
       })
-      return reply.redirect(`${webBaseUrl}/kanaele?oauthError=${provider}_exchange_failed`, 302)
+      return back(`oauthError=${provider}_exchange_failed`)
     }
     await recordExternalActionAuditEvent(request, stateRow.data.created_by as string, {
       organizationId: stateRow.data.organization_id as string,
@@ -192,9 +197,10 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
       entityId: stateRow.data.id as string,
       metadata: { provider, outcome: 'succeeded', availableAccountCount: availableAccounts.length },
     })
-    if (availableAccounts.length === 0) return reply.redirect(`${webBaseUrl}/kanaele?oauthError=no_accounts`, 302)
+    if (availableAccounts.length === 0) return back('oauthError=no_accounts')
 
     const pendingId = randomUUID()
+    const returnCode = isStartedInApp ? String(randomInt(1_000_000)).padStart(6, '0') : null
     const secretBox = createSecretBoxFromEnvironment(environment)
     // Jeder Konto-Token einzeln versiegelt (AAD = pendingId + externalAccountId) -- die Auswahl
     // entschluesselt spaeter nur den EINEN gewaehlten Token, nie die ganze Liste auf einmal.
@@ -216,9 +222,33 @@ export function registerChannelOAuthRoutes(app: FastifyInstance, context: ApiRou
       available_accounts: sealedAccounts,
       created_by: stateRow.data.created_by,
       expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      return_code: returnCode,
     })
     if (insert.error) throw insert.error
-    return reply.redirect(`${webBaseUrl}/kanaele?pending=${pendingId}`, 302)
+    return back(returnCode ? `code=${returnCode}` : `pending=${pendingId}`)
+  })
+
+  // specs/011: Die App holt ab, was die eigene Person im Browser bestaetigt hat. Der Code belegt, dass
+  // beides auf demselben Tisch liegt; ohne ihn liesse sich der Kanal einer anderen Person abholen, die
+  // nur einem zugeschickten Link gefolgt ist.
+  app.post('/v1/oauth-pending/claim', async (request, reply) => {
+    if (!(await requireAuth(request, reply))) return
+    const input = ClaimOAuthConnectionRequestSchema.parse(request.body)
+    if (!claimLimiter(request.auth!.userId, 10, 10 * 60_000)) return reply.code(429).send({ error: 'rate_limited', correlationId: request.id })
+    const pending = await supabaseClients.forService()
+      .from('oauth_pending_connections')
+      .select('id, organization_id, owner_scope, owner_department_id')
+      .eq('organization_id', input.organizationId)
+      .eq('created_by', request.auth!.userId)
+      .eq('return_code', input.code)
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (pending.error) throw pending.error
+    if (!pending.data) return reply.code(404).send({ error: 'not_found', correlationId: request.id })
+    if (!(await requirePermission(request, reply, 'social_account.manage', channelOwnerScope(pending.data)))) return
+    return reply.code(200).send(ClaimedOAuthConnectionSchema.parse({ id: pending.data.id }))
   })
 
   app.get('/v1/oauth-pending/:id', async (request, reply) => {

@@ -112,6 +112,9 @@ export const OAuthPendingConnectionSchema = z.object({
   platform: SocialPlatformSchema,
   availableAccounts: z.array(OAuthAvailableAccountSchema),
 })
+// specs/011: Kanal aus der App verbinden. Den Code zeigt der Browser nach der Zustimmung beim Anbieter.
+export const ClaimOAuthConnectionRequestSchema = z.object({ organizationId: UuidSchema, code: z.string().regex(/^\d{6}$/) })
+export const ClaimedOAuthConnectionSchema = z.object({ id: UuidSchema })
 export const SelectOAuthAccountRequestSchema = z.object({ externalAccountId: z.string() })
 
 export const AvailableChannelsResponseSchema = z.object({ socialConnectionIds: z.array(UuidSchema) })
