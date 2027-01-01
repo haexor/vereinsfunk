@@ -20,6 +20,17 @@ test('rejects agent rules mixed with other files and names them', () => {
   assert.match(result.stderr, /apps\/web\/AGENTS\.md/)
 })
 
+test('recognises nested rule folders, tool permissions and review instructions', () => {
+  for (const rule of ['apps/web/.claude/skills/deploy/SKILL.md', '.mcp.json', '.coderabbit.yaml', '.github/copilot-instructions.md']) {
+    assert.equal(run(rule, 'apps/web/app/app.vue').status, 1, rule)
+  }
+})
+
+test('guards its own workflow but lets action updates touch all workflows', () => {
+  assert.equal(run('.github/workflows/agent-rules.yml', 'apps/api/src/index.ts').status, 1)
+  assert.equal(run('.github/workflows/agent-rules.yml', '.github/workflows/ci.yml').status, 0)
+})
+
 test('lets shared configuration go with either side', () => {
   assert.equal(run('.code-checks.json', '.gitignore', 'AGENTS.md').status, 0)
   assert.equal(run('.code-checks.json', 'apps/api/src/index.ts').status, 0)

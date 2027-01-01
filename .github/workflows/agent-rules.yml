@@ -2,6 +2,8 @@ name: Agent rules
 
 on:
   pull_request:
+    # edited: Wechselt der Zielbranch, aendert sich der Umfang des Pull Requests.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
