@@ -13,7 +13,7 @@ export interface ModuleTeamOption {
 }
 
 /** Die waehlbaren Mannschaften des Vereins, von sich aus die des PlayerBoards; ohne passenden Verein bleibt die Liste leer. */
-export function moduleTeams(scopes: readonly SessionScope[], organizationId: string | null, permissions: readonly Permission[] = ['training.view']): ModuleTeamOption[] {
+export function moduleTeams(scopes: readonly SessionScope[], organizationId: string | null, permissions: readonly Permission[] = ['training.view', 'training.manage', 'playerboard.manage']): ModuleTeamOption[] {
   const organization = scopes.find((item) => item.organizationId === organizationId)
   if (!organization) return []
   return organization.departments.flatMap((department) =>

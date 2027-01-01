@@ -186,6 +186,7 @@ const versionMessage = ref('')
 const versionError = ref('')
 const isUnchanged = computed(() => Boolean(versions.value[0] && content.value && sameContent(versions.value[0].content, content.value)))
 
+let versionRun: Promise<void> | null = null
 async function saveVersion() {
   if (!content.value || !saver) return
   const [current, submitted] = [saver, content.value]
@@ -203,14 +204,14 @@ async function saveVersion() {
   } catch (error) {
     if (saver !== current) return
     // Was zu tun ist, steht dann beim Konflikt.
-    if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(submitted)
+    if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(content.value ?? submitted)
     else versionError.value = cardErrorMessage(error, 'Die Version konnte nicht gespeichert werden. Versuche es noch einmal.')
   } finally {
     saving.value = false
   }
 }
 usePageSaveFab({
-  label: 'Version speichern', save: saveVersion, saving,
+  label: 'Version speichern', save: () => (versionRun = saveVersion().finally(() => { versionRun = null })), saving,
   visible: computed(() => content.value !== null),
   disabled: computed(() => !isValid.value || isUnchanged.value || draftState.value === 'conflict'),
 })
@@ -231,6 +232,11 @@ const savedAt = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle:
 // --- Verlassen ---
 async function mayLeave(): Promise<boolean> {
   if (photoBusy.value && !(await confirmAction({ title: 'Ohne das neue Foto verlassen?', description: 'Das Foto ist noch nicht fertig. Wenn du jetzt gehst, kommt es nicht auf die Karte.', action: 'Verlassen' }))) return false
+  // Ob die Version gespeichert ist, soll sie noch auf dieser Karte erfahren.
+  if (versionRun) {
+    await versionRun
+    if (versionError.value) return false
+  }
   if (!saver?.hasUnsaved()) return true
   try {
     await saver.flush()

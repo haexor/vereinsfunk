@@ -26,6 +26,9 @@ describe('moduleTeams', () => {
     const department = { id: 'd', name: 'Fussball', roles: [{ role: 'contributor', added: ['card.view'], removed: [] }], teams: [{ id: 'u13', name: 'U13', roles: ['team_manager'] }, { id: 'u15', name: 'U15', roles: [] }] }
     const club = [{ organizationId: 'org', organizationRoles: [], departments: [department] }] as unknown as Parameters<typeof moduleTeams>[0]
     expect(moduleTeams(club, 'org').map((team) => team.id)).toEqual(['u13'])
+    // Wer das PlayerBoard einrichtet, waehlt dort auch ohne Blick in die Trainings eine Mannschaft.
+    department.roles[0]!.added.push('playerboard.manage')
+    expect(moduleTeams(club, 'org').map((team) => team.id)).toEqual(['u13', 'u15'])
     expect(moduleTeams(club, 'org', WORKSPACE_PERMISSIONS).map((team) => team.id)).toEqual(['u13', 'u15'])
   })
 })

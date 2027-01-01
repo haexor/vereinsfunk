@@ -59,9 +59,17 @@ describe('Card Creator', () => {
   })
 
   it('laesst einen Konflikt beim Speichern der Version loesen', () => {
-    expect(editor).toContain("if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(submitted)")
+    expect(editor).toContain("if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(content.value ?? submitted)")
     // Wer waehrenddessen zu einer anderen Karte gewechselt ist, bekommt den Konflikt der alten nicht ab.
     expect(editor.match(/if \(saver !== current\) return/g)).toHaveLength(4)
+  })
+
+  it('wartet beim Verlassen auf die Version und bleibt, wenn sie scheitert', () => {
+    expect(editor).toContain('if (versionRun) {\n    await versionRun\n    if (versionError.value) return false\n  }')
+  })
+
+  it('springt nicht von selbst zu einer anderen Mannschaft als der oben gewaehlten', () => {
+    expect(read('../components/ModuleTeamChoice.vue')).toContain('if (!teamId.value && teams.value.length === 1)')
   })
 
   it('nimmt ein neues Foto an, auch wenn das bisherige geloescht wurde', () => {
