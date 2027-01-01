@@ -13,6 +13,7 @@ async function createAppClient(url: string, key: string): Promise<SupabaseClient
   if (token) {
     await waitForSession(restoreNativeSession(supabase.auth, token), () => nuxtApp.runWithContext(async () => {
       await refreshSession()
+      if (problem.value !== 'offline') return
       problem.value = null
       await router.replace({ ...router.currentRoute.value, force: true })
     }))

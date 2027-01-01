@@ -125,10 +125,10 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
 
   // Gesetzt, solange die App auf den Code aus dem Browser wartet.
   // Ueber Seitenwechsel hinweg: Der Code aus dem Browser gilt zehn Minuten.
-  const awaitingFor = useState<string | null>('channel-code-for', () => null)
+  const awaiting = useState<{ organizationId: string; until: number } | null>('channel-code', () => null)
   const isAwaitingCode = computed({
-    get: () => awaitingFor.value !== null && awaitingFor.value === organizationId.value,
-    set: (value: boolean) => { awaitingFor.value = value ? organizationId.value ?? null : null },
+    get: () => awaiting.value !== null && awaiting.value.organizationId === organizationId.value && Date.now() < awaiting.value.until,
+    set: (value: boolean) => { awaiting.value = value && organizationId.value ? { organizationId: organizationId.value, until: Date.now() + 10 * 60_000 } : null },
   })
   const returnCode = ref('')
   const claiming = ref(false)

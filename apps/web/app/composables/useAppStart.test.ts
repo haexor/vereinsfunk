@@ -61,4 +61,10 @@ describe('useAppStart', () => {
     await checkAppVersion()
     expect(useAppStart().problem.value).toBeNull()
   })
+
+  it('keeps the notice about an old version when the session is slow', async () => {
+    useAppStart().problem.value = 'outdated'
+    await waitForSession(Promise.resolve('offline'), resume)
+    expect(useAppStart().problem.value).toBe('outdated')
+  })
 })

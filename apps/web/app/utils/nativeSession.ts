@@ -37,8 +37,10 @@ export async function openNativeSession(): Promise<{ storage: SupportedStorage; 
   if (sessionStorage.getItem(WINDOW_ONLY)) return withoutKeystore
   try {
     if (!localStorage.getItem(SIGNED_OUT)) return { storage: memoryStorage, token: await readSessionToken(), hasKeystore: true }
-    // Der letzte Abmeldeversuch blieb unvollstaendig: das alte Token nie benutzen.
-    await clearSessionToken().then(() => localStorage.removeItem(SIGNED_OUT), () => undefined)
+    // Der letzte Abmeldeversuch blieb unvollstaendig: das alte Token nie benutzen. Laesst es sich weiter
+    // nicht loeschen, gibt es auch keinen Speicher, auf den man sich verlassen kann.
+    await clearSessionToken()
+    localStorage.removeItem(SIGNED_OUT)
     return { storage: memoryStorage, token: null, hasKeystore: true }
   } catch {
     return withoutKeystore
@@ -54,6 +56,8 @@ export function keepSessionToken(auth: Auth): void {
     await writeSessionToken(kept).then(() => localStorage.removeItem(SIGNED_OUT), () => {
       console.error('Die Anmeldung konnte nicht im Schlüsselspeicher gesichert werden')
       keepInWindow()
+      // Das vorige Token gilt nicht mehr und darf beim naechsten Start nicht benutzt werden.
+      void clearSessionToken().catch(() => undefined)
     })
   })
 }
