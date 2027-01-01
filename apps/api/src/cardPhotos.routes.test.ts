@@ -117,16 +117,20 @@ describe('withdrawn consent and deleted people', () => {
   })
 
   it('deletes them when a new consent replaces the old one and no longer covers photos', async () => {
-    const supersede = async (mediaKinds: string[]) => {
+    const supersede = async (mediaKinds: string[], signedAt = '2026-06-01') => {
       const old = consent(MIA)
       const { call, tables } = await startCards({ app: { roleProvider: organizationManagerRoleProvider }, change: (given) => { given.consent_records = [old]; given.policy_settings = [] } })
       const { statusCode } = await call('POST', `/v1/consents/${old.id}/supersede`, {
-        scopeStructured: { ...old.scope_structured, mediaKinds }, signedAt: '2026-06-01', signerRole: 'guardian', guardianConfirmed: true,
+        scopeStructured: { ...old.scope_structured, mediaKinds }, signedAt, signerRole: 'guardian', guardianConfirmed: true,
       })
       return [statusCode, tables.card_photos!.length]
     }
     expect(await supersede(['video'])).toEqual([201, 1])
     expect(await supersede(['photo'])).toEqual([201, 2])
+    // Sie gilt erst spaeter: Die Fotos sind bis dahin ausgeblendet, aber nicht weg.
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+    expect(await supersede(['photo'], tomorrow)).toEqual([201, 2])
+    expect(await supersede(['video'], tomorrow)).toEqual([201, 1])
   })
 
   it('names cards and photos in the export for the person', async () => {
