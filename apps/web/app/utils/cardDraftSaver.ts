@@ -42,6 +42,7 @@ export function createCardDraftSaver<T>({ revision, save, onState }: {
   async function saveWaiting() {
     while (waiting && !isStopped) {
       const current: { content: T } = unanswered ?? waiting
+      const isRepeat = unanswered !== null
       if (current === waiting) waiting = null
       report('saving')
       try {
@@ -53,7 +54,8 @@ export function createCardDraftSaver<T>({ revision, save, onState }: {
         waiting ??= current
         const { code, statusCode } = error instanceof ApiRequestError ? error : { code: '', statusCode: undefined }
         const isUnanswered = statusCode === undefined || statusCode >= 500
-        unanswered = isUnanswered ? current : null
+        // Scheitert die API zweimal an demselben Stand, liegt es an ihm; ohne Verbindung sagt das nichts.
+        unanswered = isUnanswered && !(isRepeat && statusCode !== undefined) ? current : null
         report(code === 'draft_conflict' ? 'conflict' : 'failed')
         // Nur ohne Antwort oder bei einem Serverfehler lohnt ein weiterer Versuch.
         if (!isStopped && isUnanswered) schedule(RETRY_MS)

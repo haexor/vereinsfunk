@@ -96,6 +96,17 @@ describe('Entwurf speichern', () => {
     expect([states.at(-1), saver.hasUnsaved()]).toEqual(['saved', false])
   })
 
+  it('kommt an einem Stand vorbei, an dem die API immer wieder scheitert', async () => {
+    save.mockImplementation(async (content) => { if (content === 'kaputt') throw new ApiRequestError('internal_error', 500); return saved(2) })
+    const saver = create()
+    saver.change('kaputt')
+    await vi.advanceTimersByTimeAsync(2000)
+    saver.change('repariert')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(save.mock.calls.map(([content]) => content)).toEqual(['kaputt', 'kaputt', 'repariert'])
+    expect([states.at(-1), saver.hasUnsaved()]).toEqual(['saved', false])
+  })
+
   it('haelt sich nicht an einem verlorenen Stand auf, den die API ablehnt', async () => {
     save.mockRejectedValueOnce(new ApiRequestError('internal_error', 500)).mockRejectedValueOnce(new ApiRequestError('photo_not_found', 422)).mockResolvedValueOnce(saved(2))
     const saver = create()

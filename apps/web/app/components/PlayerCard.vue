@@ -4,7 +4,7 @@ import { addCardView, type CardLook } from '../utils/cardStage'
 import { cardTypeLabels } from '../utils/cardContent'
 
 // Eine gezeichnete Sammelkarte; fuellt die Breite. detail: Schaerfe von Schrift und Foto, 1 fuer eine grosse Karte.
-// movable: Ziehen verschiebt das Foto, gemeldet in den Einheiten der Karte (1000 breit). Mit dem Finger erst mit
+// movable: Ziehen verschiebt das Foto, gemeldet in den Einheiten der Karte (1000 breit). Mit Finger oder Stift erst mit
 // touchMovable, sonst liesse sich die Seite ueber der Karte nicht scrollen.
 const props = withDefaults(defineProps<{ look: CardLook; detail?: number; movable?: boolean; touchMovable?: boolean }>(), { detail: 1 })
 const emit = defineEmits<{ move: [x: number, y: number] }>()
@@ -78,7 +78,7 @@ const units = () => UNITS_ACROSS / (canvas.value?.clientWidth || 1)
 
 function onPointerDown(event: PointerEvent) {
   if (!props.movable || drag) return
-  if (event.pointerType === 'touch' && !props.touchMovable) return
+  if (event.pointerType !== 'mouse' && !props.touchMovable) return
   canvas.value?.setPointerCapture(event.pointerId)
   drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
 }

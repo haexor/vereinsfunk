@@ -95,6 +95,33 @@ describe('POST /v1/teams/:teamId/card-photos/:personId', () => {
     expect(tables.card_photos!.map((row) => String(row.id).at(-1))).toEqual(['1', '2', '3', '4', '5'])
   })
 
+  it('leaves a photo alone that someone else is uploading right now', async () => {
+    const { call, tables } = await startCards({ change: (given) => {
+      five(4).change(given)
+      given.card_photos![4]!.created_at = new Date().toISOString()
+    } })
+    const { statusCode, body } = await call('POST', photosUrl(), form({ original: jpeg }))
+    expect([statusCode, body.error]).toEqual([409, 'photo_limit_reached'])
+    expect(tables.card_photos).toHaveLength(5)
+  })
+
+  it('leaves no file behind when its entry disappeared during the upload', async () => {
+    const { call, client, files, tables } = await startCards({ change: (given) => { given.card_photos = [] } })
+    const from = client.storage.from.bind(client.storage)
+    client.storage.from = ((bucket: string) => ({ ...from(bucket), upload: async (path: string, body: Buffer) => { tables.card_photos = []; return from(bucket).upload(path, body) } })) as unknown as typeof client.storage.from
+    expect((await call('POST', photosUrl(), form({ original: jpeg }))).statusCode).toBe(409)
+    expect(files.size).toBe(0)
+  })
+
+  it('reports success when only making room fails', async () => {
+    let isBroken = false
+    const { call, client, tables } = await startCards(five(2))
+    const from = client.from.bind(client)
+    client.from = ((table: string) => { if (table === 'player_cards' && tables.card_photos!.length === 6) { isBroken = true; throw new Error('database down') } return from(table) }) as typeof client.from
+    expect((await call('POST', photosUrl(), form({ original: jpeg }))).statusCode).toBe(201)
+    expect([isBroken, tables.card_photos!.length]).toEqual([true, 6])
+  })
+
   it('refuses a photo when the storage of the club is used up', async () => {
     const { call, files, tables } = await startCards({ isStorageFull: true })
     const before = files.size

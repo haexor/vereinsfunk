@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(37);
 
 set local role postgres;
 
@@ -73,8 +73,9 @@ select is((select card_photos from public.storage_usage_breakdown('12000000-1000
 select is(public.storage_usage_bytes('12000000-1000-4000-8000-000000000001', '12000000-1100-4000-8000-000000000001'), 0::bigint, 'but not towards a department');
 insert into public.organization_subscriptions (organization_id, plan_key, storage_bytes_override, override_reason, override_by, override_at)
 values ('12000000-1000-4000-8000-000000000001', 'free', 1000, 'Test', '12000000-0000-4000-8000-000000000001', now());
-select lives_ok($$select public.add_card_photo('12000000-1600-4000-8000-000000000001', '12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'c.webp', null, 800, 1000, 300, null)$$, 'a photo may fill the storage');
-select throws_ok($$select public.add_card_photo('12000000-1600-4000-8000-000000000002', '12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'd.webp', null, 800, 1000, 1, null)$$, 'P0001', 'storage_limit_reached: organization/1000/1000', 'but not exceed it');
+select lives_ok($$select public.add_card_photo('12000000-1600-4000-8000-000000000001', '12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'c.webp', null, 800, 1000, 300, null, null)$$, 'a photo may fill the storage');
+select throws_ok($$select public.add_card_photo('12000000-1600-4000-8000-000000000002', '12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'd.webp', null, 800, 1000, 1, null, null)$$, 'P0001', 'storage_limit_reached: organization/1000/1000', 'but not exceed it');
+select lives_ok($$select public.add_card_photo('12000000-1600-4000-8000-000000000002', '12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'd.webp', null, 800, 1000, 200, null, '12000000-1600-4000-8000-000000000001')$$, 'unless it replaces a photo at least as large');
 
 -- Versionen sind unveraenderlich.
 select throws_ok($$update public.player_card_versions set content = '{"name":"Max"}'$$, 'P0001', 'card_version_immutable', 'the content of a version cannot change');
