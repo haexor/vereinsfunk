@@ -53,7 +53,10 @@ describe('Card Creator', () => {
   })
 
   it('nennt eine Karte einer anderen Mannschaft nicht geloescht', () => {
-    expect(editor).toContain("loadError.value = 'Diese Karte gehört zu einer anderen Mannschaft. Wähle sie oben aus.'")
+    // Nur wenn die Mannschaft wirklich eine andere ist.
+    expect(editor).toContain('elsewhere.teamId !== ofTeam')
+    // Ein Netzwerk- oder Serverfehler heisst nicht, dass es die Karte nicht gibt.
+    expect(editor).toContain("if (error instanceof ApiRequestError && error.code === 'not_found') return null\n      throw error")
   })
 
   it('zeigt beim Loeschen einer schon geloeschten Karte, dass sie weg ist', () => {
