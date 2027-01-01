@@ -16,7 +16,6 @@ import { confirmAction } from '../../utils/confirmAction'
 // specs/012: Karte einer Person bearbeiten. ?typ= waehlt den Kartentyp; je Typ gibt es eine Karte mit eigenem
 // Entwurf und eigenen Versionen. Der Entwurf speichert sich selbst, eine Version nur auf Knopfdruck.
 const route = useRoute()
-const router = useRouter()
 const { team, teamId, scope, organizationTimezone } = await useModuleTeam('card.manage')
 const cards = useCards()
 const lookOf = useCardLook(scope)
@@ -61,6 +60,7 @@ async function load() {
   const isLatest = loadRuns.begin()
   const [ofTeam, ofScope, owner] = [teamId.value, scope.value, personId.value]
   content.value = null
+  wantedScope = null
   loadError.value = ''
   if (!ofTeam) return
   try {
@@ -93,16 +93,19 @@ async function load() {
     if (isLatest()) loadError.value = cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
   }
 }
-// Eine Karte gehoert zu einer Mannschaft: wer oben etwas anderes waehlt, will deren Karten. Bleibt die Person wegen
-// ungespeicherter Eingaben hier, gilt oben wieder die Mannschaft dieser Karte.
+// Eine Karte gehoert zu einer Mannschaft: wer oben etwas anderes waehlt, will deren Karten. Die neue Wahl gilt erst,
+// wenn die Seite zu ist, denn wegen ungespeicherter Eingaben kann die Person noch hier bleiben.
 let cardScope: ActiveScope | null = null
+let wantedScope: ActiveScope | null = null
 watch(() => teamId.value, async (now) => {
   if (!content.value) return load()
   if (now === cardScope?.teamId) return
+  const wanted = wantedScope = scope.value
+  scope.value = cardScope
   const result = await navigateTo('/card-creator')
-  const isStillHere = router.currentRoute.value.params.personId === personId.value
-  if (isStillHere && isNavigationFailure(result, NavigationFailureType.aborted)) scope.value = cardScope
+  if (wantedScope === wanted && isNavigationFailure(result, NavigationFailureType.aborted)) wantedScope = null
 })
+onUnmounted(() => { if (wantedScope) scope.value = wantedScope })
 onMounted(() => {
   watch([personId, () => route.query.typ], load, { immediate: true })
 })
