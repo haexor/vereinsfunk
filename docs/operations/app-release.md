@@ -24,6 +24,9 @@ Bei einem Bruch:
 
 Schlägt die Abfrage fehl, startet die App normal.
 
+**Noch nicht anheben:** „Neue Version laden“ führt auf `/app`. Diese Seite kommt erst mit den Installationspaketen
+(specs/011, T043) und muss dann ohne Anmeldung erreichbar sein.
+
 ## Version der App
 
 Sie steht in `apps/native/package.json` und `apps/native/src-tauri/Cargo.toml`. Beide gleich halten.
