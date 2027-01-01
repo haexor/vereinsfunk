@@ -37,6 +37,13 @@ const draftError = ref('')
 let saver: ReturnType<typeof createCardDraftSaver<CardContent>> | null = null
 let saved: { cardId: string; revision: number } | null = null
 
+/** Nimmt ?typ= aus der Adresse, sobald es die Karte gibt: Ohne Navigation, die Seite bleibt, wie sie ist. */
+function forgetNewType() {
+  const url = new URL(window.location.href)
+  url.searchParams.delete('typ')
+  window.history.replaceState(window.history.state, '', url)
+}
+
 function startSaver(cardType: CardType, owner: string, id: string, teamOfCard: string) {
   saver?.stop()
   draftState.value = null
@@ -45,7 +52,7 @@ function startSaver(cardType: CardType, owner: string, id: string, teamOfCard: s
     async save(next, expectedRevision) {
       try {
         const result = await cards.saveDraft(teamOfCard, owner, id, cardType, next, expectedRevision)
-        if (saver === current) { saved = result; isStored.value = true }
+        if (saver === current) { saved = result; isStored.value = true; forgetNewType() }
         return result
       } catch (error) {
         draftError.value = cardErrorMessage(error, 'Die Änderungen sind noch nicht gespeichert. Wir versuchen es gleich noch einmal.')
@@ -60,11 +67,11 @@ function startSaver(cardType: CardType, owner: string, id: string, teamOfCard: s
 function showDeleted() {
   saver?.stop()
   content.value = null
+  photoBusy.value = false
   loadError.value = 'Diese Karte wurde inzwischen gelöscht.'
 }
 const loadRuns = useLatestRequest()
-// mustExist: Die Karte war schon gespeichert. Fehlt sie jetzt, hat jemand sie geloescht, und ?typ= legt keine neue an.
-async function load(mustExist = false) {
+async function load() {
   const isLatest = loadRuns.begin()
   const [ofTeam, ofScope, owner, wanted] = [teamId.value, scope.value, personId.value, cardId.value]
   content.value = null
@@ -76,7 +83,8 @@ async function load(mustExist = false) {
     if (!isLatest()) return
     if (!loaded.canManage) return void navigateTo(`/card-creator/karte/${wanted}`, { replace: true })
     const card = loaded.cards.find((entry) => entry.id === wanted)
-    if (!card && mustExist) return showDeleted()
+    // War sie schon gespeichert, hat jemand sie geloescht, und ?typ= legt keine neue an.
+    if (!card && isStored.value) return showDeleted()
     const newType = CardTypeSchema.safeParse(route.query.typ)
     const cardType = card?.type ?? (newType.success ? newType.data : null)
     if (!cardType) {
@@ -121,7 +129,7 @@ watch(() => teamId.value, async (now) => {
   await navigateTo('/card-creator')
 })
 onUnmounted(() => { if (wantedScope) scope.value = wantedScope })
-onMounted(() => load())
+onMounted(load)
 watch(versions, (now) => now.forEach((version) => keepPhoto(version.photoUrl)))
 watch(photos, (now) => now.forEach((photo) => { keepPhoto(photo.url); keepPhoto(photo.cutoutUrl) }))
 
@@ -177,7 +185,7 @@ async function loadTheirs() {
   if (!(await confirmAction({ title: 'Deine Änderungen verwerfen?', description: 'Du siehst danach den Stand der anderen Person. Was du seit dem letzten Speichern geändert hast, ist weg.', action: 'Verwerfen' }))) return
   saver?.stop()
   content.value = null
-  await load(saved !== null)
+  await load()
 }
 async function keepMine() {
   resolving.value = true
@@ -218,6 +226,7 @@ async function saveVersion() {
   } catch (error) {
     if (saver !== current) return
     // Was zu tun ist, steht dann beim Konflikt.
+    if (error instanceof ApiRequestError && error.code === 'not_found' && isStored.value) return showDeleted()
     if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(content.value ?? submitted)
     else versionError.value = cardErrorMessage(error, 'Die Version konnte nicht gespeichert werden. Versuche es noch einmal.')
   } finally {

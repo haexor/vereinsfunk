@@ -39,8 +39,13 @@ describe('Card Creator', () => {
 
   it('legt eine von anderen geloeschte Karte nicht ohne Verlauf wieder an', () => {
     expect(editor).toContain('if (!fresh && saved) return showDeleted()')
-    expect(editor).toContain('await load(saved !== null)')
-    expect(editor).toContain('if (!card && mustExist) return showDeleted()')
+    // Die Seite merkt es sich selbst: Auch ein spaeteres Neuladen, etwa nach einem Mannschaftswechsel, legt nichts an.
+    expect(editor).toContain('if (!card && isStored.value) return showDeleted()')
+    // Ohne ?typ= legt auch ein Neuladen im Browser keine gespeicherte Karte neu an.
+    expect(editor).toContain("url.searchParams.delete('typ')")
+    expect(editor).toContain("error.code === 'not_found' && isStored.value) return showDeleted()")
+    // Der abgebaute Foto-Baustein meldet sich nicht mehr, sonst fragte das Verlassen weiter nach dem Foto.
+    expect(editor).toContain('content.value = null\n  photoBusy.value = false')
   })
 
   it('zeichnet eine Karte nie mit den Farben einer anderen Mannschaft', () => {
