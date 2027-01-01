@@ -66,7 +66,7 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 
 ## Phase 9: Mehrere Karten je Person (FR-003a bis FR-003c)
 
-- [X] T032 Migration `2026123111_multiple_cards_per_person.sql`: Eindeutigkeit je Person und Typ entfällt; pgTAP angepasst
+- [X] T032 Migration `2027010102_multiple_cards_per_person.sql`: Eindeutigkeit je Person und Typ entfällt; pgTAP angepasst
 - [X] T033 Contracts und `routes/cards/cards.ts`: Übersicht zählt, Sammlung je Person, Speichern je Kartenkennung, Verlauf für alle, Karte löschen
 - [X] T034 `pages/card-creator/`: Personenliste mit Suche, Sammlung mit „Neue Karte“, Editor je Karte, Verlauf zum Ansehen
 
