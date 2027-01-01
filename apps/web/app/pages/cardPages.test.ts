@@ -64,7 +64,7 @@ describe('Card Creator', () => {
 
   it('laesst die Seite auf dem Handy ueber die Karte scrollen, bis jemand das Foto verschieben will', () => {
     const card = read('../components/PlayerCard.vue')
-    expect(card).toContain("if (event.pointerType === 'touch' && !props.touchMovable) return")
+    expect(card).toContain("if (event.pointerType !== 'mouse' && !props.touchMovable) return")
     expect(card).toContain("touchMovable ? 'touch-none' : 'touch-pan-y'")
   })
 

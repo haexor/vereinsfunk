@@ -20,6 +20,9 @@ async function readPhotoFiles(request: FastifyRequest): Promise<{ original?: Buf
   return files
 }
 
+// So lange kann ein anderer Upload noch laufen und sein Foto auf keiner Karte stehen.
+const UPLOAD_MS = 60_000
+
 /** Hoechstens fuenf Fotos je Person: Das aelteste, das keine Karte verwendet, macht Platz. null: noch Platz; 'full': alle in Gebrauch. */
 async function photoToReplace(service: SupabaseClient, organizationId: string, personId: string, newPhotoId?: string): Promise<CardPhotoRow | null | 'full'> {
   const photos = (await loadCardPhotos(service, organizationId, [personId])).filter((photo) => photo.id !== newPhotoId)
@@ -28,7 +31,7 @@ async function photoToReplace(service: SupabaseClient, organizationId: string, p
   if (cards.error) throw cards.error
   const used = new Set((cards.data as unknown as { draft: CardContent; versions: { content: CardContent }[] }[])
     .flatMap((card) => [card.draft, ...card.versions.map((version) => version.content)]).map((content) => content.photo?.photoId))
-  return photos.find((photo) => !used.has(photo.id)) ?? 'full'
+  return photos.find((photo) => !used.has(photo.id) && Date.parse(photo.created_at) < Date.now() - UPLOAD_MS) ?? 'full'
 }
 
 export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteContext): void {
@@ -56,7 +59,8 @@ export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteC
     // Beide liegen auf der Karte an derselben Stelle, das geht nur mit gleicher Groesse.
     const isMismatch = files.cutout && (cutout?.width !== original?.width || cutout?.height !== original?.height)
     if (!original || isMismatch) return refuse(422, 'invalid_photo')
-    if ((await photoToReplace(service, scope.organizationId, personId)) === 'full') return refuse(409, 'photo_limit_reached')
+    const oldest = await photoToReplace(service, scope.organizationId, personId)
+    if (oldest === 'full') return refuse(409, 'photo_limit_reached')
 
     const photoId = randomUUID()
     const path = (kind: string) => `organizations/${scope.organizationId}/people/${personId}/${photoId}-${kind}.webp`
@@ -64,7 +68,7 @@ export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteC
     // Zuerst die Zeile: Sie prueft den Speicher des Vereins und haelt die Pfade fest, falls danach etwas ausfaellt.
     const added = await service.rpc('add_card_photo', {
       photo_id: photoId, target_organization: scope.organizationId, target_person: personId, original_path: row.original_path, cutout_path: row.cutout_path,
-      width: original.width, height: original.height, size_bytes: original.data.length + (cutout?.data.length ?? 0), created_by: request.auth!.userId,
+      width: original.width, height: original.height, size_bytes: original.data.length + (cutout?.data.length ?? 0), created_by: request.auth!.userId, replaced_photo: oldest?.id ?? null,
     })
     if (added.error?.message.startsWith('storage_limit_reached')) return refuse(409, 'storage_limit_reached')
     if (added.error) throw added.error
@@ -78,15 +82,18 @@ export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteC
       await deleteCardPhotos(service, [row]).catch((cleanup: unknown) => request.log.error({ err: cleanup, photoId }, 'card photo cleanup failed'))
       throw error
     }
-    // Ein Widerruf waehrend des Hochladens hat dieses Foto noch nicht gesehen.
-    if (!(await hasConsent())) {
+    // Bei einem Widerruf waehrend des Hochladens fehlt die Zeile oder die Einwilligung; die Dateien liegen dann trotzdem da.
+    const isStored = (await loadCardPhotos(service, scope.organizationId, [personId])).some((photo) => photo.id === photoId)
+    if (!isStored || !(await hasConsent())) {
       await deleteCardPhotos(service, [row])
       return refuse(409, 'consent_missing')
     }
     // Erst jetzt ist das neue Foto sicher da. Scheitert das Aufraeumen, gibt es eben ein Foto mehr.
-    const replaced = await photoToReplace(service, scope.organizationId, personId, photoId)
-    if (replaced && replaced !== 'full') {
-      await deleteCardPhotos(service, [replaced]).catch((error: unknown) => request.log.error({ err: error, photoId: replaced.id }, 'replaced card photo could not be deleted'))
+    try {
+      const replaced = await photoToReplace(service, scope.organizationId, personId, photoId)
+      if (replaced && replaced !== 'full') await deleteCardPhotos(service, [replaced])
+    } catch (error) {
+      request.log.error({ err: error, photoId }, 'no room made after a card photo upload')
     }
     await recordAuditEvent(request, { organizationId: scope.organizationId, action: 'card_photo.uploaded', entityType: 'card_photos', entityId: photoId, metadata: { personId } })
     const photo = (await loadPhotoAccess(service, scope, [personId])).photosOf(personId).find((entry) => entry.id === photoId)

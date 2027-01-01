@@ -217,7 +217,7 @@ grant execute on function public.storage_usage_breakdown(uuid, uuid, uuid) to se
 -- Pruefung und Eintrag in einer Transaktion, mit derselben Sperre wie reserve_storage_upload().
 -- Nur fuer die API, die card.manage und die Einwilligung vorher selbst prueft.
 create function public.add_card_photo(
-  photo_id uuid, target_organization uuid, target_person uuid, original_path text, cutout_path text, width integer, height integer, size_bytes integer, created_by uuid
+  photo_id uuid, target_organization uuid, target_person uuid, original_path text, cutout_path text, width integer, height integer, size_bytes integer, created_by uuid, replaced_photo uuid
 ) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -227,7 +227,9 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(target_organization::text, 2));
   if exists (select 1 from public.organization_subscriptions where organization_id = target_organization) then
     select storage_bytes into limit_bytes from public.effective_limits(target_organization);
-    used := public.storage_usage_bytes(target_organization, null, null);
+    -- Das abgeloeste Foto loescht die API gleich nach dem Hochladen.
+    used := public.storage_usage_bytes(target_organization, null, null)
+      - coalesce((select photo.size_bytes from public.card_photos photo where photo.organization_id = target_organization and photo.id = replaced_photo), 0);
     if used + size_bytes > limit_bytes then
       raise exception 'storage_limit_reached: organization/%/%', limit_bytes, used;
     end if;
@@ -236,8 +238,8 @@ begin
   values (photo_id, target_organization, target_person, original_path, cutout_path, width, height, size_bytes, created_by);
 end;
 $$;
-revoke all on function public.add_card_photo(uuid, uuid, uuid, text, text, integer, integer, integer, uuid) from public, anon, authenticated;
-grant execute on function public.add_card_photo(uuid, uuid, uuid, text, text, integer, integer, integer, uuid) to service_role;
+revoke all on function public.add_card_photo(uuid, uuid, uuid, text, text, integer, integer, integer, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.add_card_photo(uuid, uuid, uuid, text, text, integer, integer, integer, uuid, uuid) to service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
   ('card-photos', 'card-photos', false, 15728640, array['image/jpeg', 'image/png', 'image/webp']),
