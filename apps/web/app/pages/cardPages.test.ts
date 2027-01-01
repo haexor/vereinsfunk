@@ -34,6 +34,21 @@ describe('Card Creator', () => {
     expect(editor).toContain('if (!content.value) return load()')
   })
 
+  it('laesst die Seite beim Wechsel des Kartentyps stehen und tauscht nur den Inhalt', () => {
+    expect(editor).toContain('const isSwitch = content.value !== null && person.value?.personId === owner && cardScope?.teamId === ofTeam')
+    expect(editor).toContain('if (isSwitch) switching.value = true')
+    // Bis die andere Karte da ist, laesst sich an der alten nichts mehr aendern.
+    expect(editor).toContain(':inert="switching"')
+    expect(editor).toContain(":class=\"switching && 'opacity-60'\"")
+    // Der verworfene Baustein meldet sich nicht mehr: sonst fragte das Verlassen weiter nach dem alten Foto.
+    expect(editor).toContain('watch(cardKey, () => { photoBusy.value = false })')
+    // Foto und Download gehoeren zur alten Karte: Schon der Wechsel selbst verwirft ihre Bausteine.
+    expect(editor.match(/:key="cardKey"/g)).toHaveLength(2)
+    expect(editor).toContain('if (saver !== current || cardKey.value !== startedFor) return')
+    // "Anderen Stand laden" baut die Seite neu auf, sonst liefe ein Foto unbemerkt weiter.
+    expect(editor).toContain('saver?.stop()\n  content.value = null\n  await load()')
+  })
+
   it('oeffnet auch mit dem Recht zum Bearbeiten allein', () => {
     expect(overview).toContain("useModuleTeam(['card.view', 'card.manage'])")
     expect(read('../modules/registry.ts')).toContain("to: '/card-creator', permissions: ['card.view', 'card.manage']")
@@ -61,7 +76,7 @@ describe('Card Creator', () => {
   it('laesst einen Konflikt beim Speichern der Version loesen', () => {
     expect(editor).toContain("if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(content.value ?? submitted)")
     // Wer waehrenddessen zu einer anderen Karte gewechselt ist, bekommt den Konflikt der alten nicht ab.
-    expect(editor.match(/if \(saver !== current\) return/g)).toHaveLength(4)
+    expect(editor.match(/if \(saver !== current\) return/g)).toHaveLength(3)
   })
 
   it('wartet beim Verlassen auf die Version und fragt, wenn sie scheitert', () => {
