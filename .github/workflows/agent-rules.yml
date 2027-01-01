@@ -1,0 +1,28 @@
+name: Agent rules
+
+on:
+  pull_request:
+    # edited: Wechselt der Zielbranch, aendert sich der Umfang des Pull Requests.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  separate-pull-request:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Ausdruecklich bash: nur so gilt pipefail, und ein Fehler von git faellt auf.
+        shell: bash
+    steps:
+      # Ausgecheckt ist der Merge-Commit; sein erster Elternteil ist der Zielbranch.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node --test scripts/check-agent-rules-pr.test.mjs
+      - run: git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD | node scripts/check-agent-rules-pr.mjs
