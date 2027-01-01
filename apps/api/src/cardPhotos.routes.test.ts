@@ -23,6 +23,7 @@ describe('POST /v1/teams/:teamId/card-photos/:personId', () => {
     expect(statusCode).toBe(201)
     expect(body).toMatchObject({ width: 600, height: 800, url: expect.stringContaining('card-photos'), cutoutUrl: expect.stringContaining('cutout') })
     expect(tables.card_photos).toMatchObject([{ directory_person_id: MIA }])
+    expect(tables.card_photos![0]!.size_bytes).toBe([...files.values()].reduce((sum, file) => sum + file.length, 0))
     expect(files.size).toBe(2)
     for (const file of files.values()) {
       const { format, exif } = await sharp(file).metadata()
@@ -86,6 +87,22 @@ describe('POST /v1/teams/:teamId/card-photos/:personId', () => {
     expect(tables.card_photos).toHaveLength(5)
   })
 
+  it('keeps the photo it would replace when the upload fails', async () => {
+    const { call, client, tables } = await startCards(five(2))
+    const from = client.storage.from.bind(client.storage)
+    client.storage.from = ((bucket: string) => ({ ...from(bucket), upload: async () => ({ data: null, error: new Error('storage down') }) })) as unknown as typeof client.storage.from
+    expect((await call('POST', photosUrl(), form({ original: jpeg }))).statusCode).toBe(500)
+    expect(tables.card_photos!.map((row) => String(row.id).at(-1))).toEqual(['1', '2', '3', '4', '5'])
+  })
+
+  it('refuses a photo when the storage of the club is used up', async () => {
+    const { call, files, tables } = await startCards({ isStorageFull: true })
+    const before = files.size
+    const { statusCode, body } = await call('POST', photosUrl(), form({ original: jpeg }))
+    expect([statusCode, body.error]).toEqual([409, 'storage_limit_reached'])
+    expect([files.size, tables.card_photos!.length]).toEqual([before, 2])
+  })
+
   it('keeps nothing when the consent is withdrawn during the upload', async () => {
     const { call, files, tables } = await startCards({
       change: (given) => { given.card_photos = [] },
@@ -134,6 +151,12 @@ describe('withdrawn consent and deleted people', () => {
     // Eine andere Einwilligung erlaubt sie heute noch.
     const today = consent(MIA, { valid_until: new Date(Date.now() + 60_000).toISOString() })
     expect(await supersede(['video'], new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10), [today])).toEqual([201, 2])
+  })
+
+  it('keeps them for another consent that starts later', async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString()
+    const { tables } = await revoke([consent(MIA), consent(MIA, { valid_from: tomorrow })])
+    expect(tables.card_photos).toHaveLength(2)
   })
 
   it('does not count another consent that has run out since the new one was signed', async () => {

@@ -6,6 +6,7 @@ import type { WorkerEnvironment } from '@vereinsfunk/config'
 import { WorkflowNameSchema, WorkflowPayloadSchema, type WorkflowName, type WorkflowPayload } from '@vereinsfunk/contracts'
 import type { OutboundFetchError } from '@vereinsfunk/outbound-fetch'
 import type { AccountDeletionRunner } from './accountDeletion.js'
+import type { CardPhotoCleanupRunner } from './cardPhotoCleanup.js'
 import type { DuePublicationRunner } from './duePublications.js'
 import { scanAndRecoverStaleCandidates, type GenerationRecoveryRepository } from './generationRecovery.js'
 import { drainPendingVisionProviderComparisons, type VisionProviderComparisonExecutor } from './visionProviderComparison.js'
@@ -231,6 +232,18 @@ export function createAccountDeletionWorkflow(client: HatchetClient<WorkflowPayl
   })
 }
 
+/** specs/012: loescht nachts Kartenfotos, fuer die keine Einwilligung mehr gilt. */
+export function createCardPhotoCleanupWorkflow(client: HatchetClient<WorkflowPayload>, cardPhotos: CardPhotoCleanupRunner) {
+  return client.task({
+    name: 'clean-up-card-photos',
+    onCrons: ['40 2 * * *'],
+    inputValidator: z.object({}),
+    executionTimeout: '30m',
+    concurrency: { expression: "'global'", maxRuns: 1, limitStrategy: ConcurrencyLimitStrategy.CANCEL_NEWEST },
+    fn: async () => { await cardPhotos.run() },
+  })
+}
+
 /** Creates a real SDK worker and registers all bounded technical workflow envelopes. */
 export async function createHatchetWorker(
   client: HatchetClient<WorkflowPayload>,
@@ -243,6 +256,7 @@ export async function createHatchetWorker(
   // null, solange die API-Adresse fehlt: dann erscheint nichts von selbst.
   duePublications: DuePublicationRunner | null,
   accountDeletions: AccountDeletionRunner,
+  cardPhotos: CardPhotoCleanupRunner,
 ): Promise<Worker> {
   // handleKill: false -- sonst registriert das SDK eigene SIGTERM/SIGINT-Handler, die nach seinem
   // Stopp process.exit(0) aufrufen und damit index.ts' shutdown() (laufender Outbox-Versand,
@@ -254,6 +268,7 @@ export async function createHatchetWorker(
     createVisionProviderComparisonScanWorkflow(client, visionComparisons),
     createVeoSyncScheduleWorkflow(client, veoSchedule),
     createAccountDeletionWorkflow(client, accountDeletions),
+    createCardPhotoCleanupWorkflow(client, cardPhotos),
     ...(duePublications ? [createDuePublicationWorkflow(client, duePublications)] : []),
   ])
   return worker

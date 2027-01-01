@@ -408,8 +408,8 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       return reply.code(409).send({ error: 'already_superseded', correlationId: request.id })
     }
     await recordAuditEvent(request, { organizationId: loaded.row.organization_id, action: 'consent.superseded', entityType: 'consent_records', entityId: newId, metadata: { supersedes: params.id } })
-    // Die neue Einwilligung kann Fotos ausschliessen. Gilt sie erst spaeter, zaehlt auch, was sie dann erlaubt.
-    await purgeCardPhotosAfterRevocation(service, request.log, loaded.row, new Date(validity.validFrom))
+    // Die neue Einwilligung kann Fotos ausschliessen.
+    await purgeCardPhotosAfterRevocation(service, request.log, loaded.row)
     return reply.code(201).send(mapConsentRecordRow(insert.data as ConsentRecordRow, new Date()))
   })
 }

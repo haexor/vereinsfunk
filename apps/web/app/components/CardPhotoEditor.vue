@@ -14,9 +14,12 @@ const props = defineProps<{
   // Laedt das Foto hoch und setzt es auf die Karte.
   upload: (photo: PreparedPhoto) => Promise<void>
 }>()
+// busy: Ein neues Foto ist noch nicht auf der Karte.
+const emit = defineEmits<{ busy: [isBusy: boolean] }>()
 const placement = defineModel<CardPhotoPlacement | null>({ required: true })
 
 const step = ref<'cutout' | 'upload' | null>(null)
+watch(step, (now) => emit('busy', now !== null), { flush: 'sync' })
 const errorMessage = ref('')
 const cutoutFailed = ref(false)
 const leaving = new AbortController()

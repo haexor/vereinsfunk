@@ -131,6 +131,7 @@ const messages: Readonly<Record<string, string>> = {
   consent_missing: 'Für diese Person liegt keine gültige Einwilligung für Fotos vor.',
   photo_not_found: 'Dieses Foto gibt es nicht mehr. Wähle ein anderes.',
   photo_limit_reached: 'Alle fünf Fotos dieser Person sind auf Karten in Gebrauch. Lösche zuerst eine alte Version.',
+  storage_limit_reached: 'Der Speicherplatz des Vereins ist aufgebraucht. Lösche alte Medien oder erweitere den Tarif.',
   invalid_photo: 'Dieses Bild lässt sich nicht verwenden. Nimm ein JPG oder PNG.',
   frame_not_found: 'Diesen Rahmen gibt es nicht mehr.',
 }

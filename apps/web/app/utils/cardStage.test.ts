@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { deviceTilt, latestOnly, nextView, sizedSvg } from './cardStage'
+import { describe, expect, it, vi } from 'vitest'
+import { deviceTilt, drawOrReport, latestOnly, nextView, sizedSvg } from './cardStage'
 
 const view = (name: string, state: { visible?: boolean; pointer?: [number, number] | null } = {}) => ({ name, visible: true, pointer: null, ...state })
 
@@ -20,6 +20,17 @@ describe('Karten zeichnen', () => {
     expect(deviceTilt({ gamma: 0, beta: 45 })).toEqual([0, 0])
     expect(deviceTilt({ gamma: 15, beta: 90 })).toEqual([0.5, 1])
     expect(deviceTilt({ gamma: null, beta: null })).toBeNull()
+  })
+})
+
+describe('eine Karte laesst sich nicht zeichnen', () => {
+  it('meldet den Fehler und nimmt nur diese Karte heraus', () => {
+    const dispose = vi.fn()
+    const onError = vi.fn()
+    const broken = { card: { dispose }, onError }
+    drawOrReport(broken, () => { throw new Error('card_shader_failed') })
+    expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('card_shader_failed'))
+    expect([broken.card, dispose.mock.calls.length]).toEqual([null, 1])
   })
 })
 

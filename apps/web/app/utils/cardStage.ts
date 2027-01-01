@@ -23,6 +23,7 @@ interface View {
   pointer: Tilt | null
   // Neuer Inhalt oder neue Groesse: sofort zeichnen, auch ohne Bewegung.
   isStale: boolean
+  onError: (error: unknown) => void
 }
 
 /** Karte des naechsten Bildes: die beruehrte, sonst reihum. */
@@ -67,6 +68,17 @@ export function latestOnly<T>(run: (value: T) => Promise<void>): (value: T) => P
     waiting = { value }
     running ??= runWaiting().finally(() => { running = null })
     return running
+  }
+}
+
+/** Ein Fehler beim Zeichnen nimmt nur diese Karte heraus; die uebrigen bewegen sich weiter. */
+export function drawOrReport(view: { card: { dispose(): void } | null; onError: (error: unknown) => void }, drawView: () => void): void {
+  try {
+    drawView()
+  } catch (error) {
+    view.card?.dispose()
+    view.card = null
+    view.onError(error)
   }
 }
 
@@ -143,7 +155,7 @@ function startDrawing(target: CardRenderer): void {
     if (view) {
       const isStill = reducedMotion.matches
       const tilt: Tilt = isStill ? [0.25, -0.2] : (view.pointer ?? tiltOfDevice ?? [Math.sin(time * 0.7) * 0.55, Math.cos(time * 0.55) * 0.35])
-      draw(target, view, view.card!.stillAt + (isStill ? 0 : time), tilt)
+      drawOrReport(view, () => draw(target, view, view.card!.stillAt + (isStill ? 0 : time), tilt))
       view.canvas.style.transform = isStill ? '' : `rotateY(${tilt[0] * 13}deg) rotateX(${-tilt[1] * 10}deg)`
     }
     frameRequest = requestAnimationFrame(tick)
@@ -166,8 +178,8 @@ function closeStage(): void {
 }
 
 /** Setzt eine Karte auf die Seite. */
-export function addCardView(canvas: HTMLCanvasElement, scale: number) {
-  const view: View = { canvas, card: null, visible: false, pointer: null, isStale: true }
+export function addCardView(canvas: HTMLCanvasElement, scale: number, onError: (error: unknown) => void) {
+  const view: View = { canvas, card: null, visible: false, pointer: null, isStale: true, onError }
   if (views.length === 0) addEventListener('deviceorientation', onDeviceOrientation)
   views.push(view)
   return {

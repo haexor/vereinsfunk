@@ -20,7 +20,7 @@ Eindeutig: (`team_id`, `directory_person_id`, `card_type`).
 
 ## card_photos
 
-`id`, `organization_id`, `directory_person_id` (Kaskade), `original_path`, `cutout_path` (optional), `width`, `height`, `created_by`, `created_at`. Höchstens fünf je Person.
+`id`, `organization_id`, `directory_person_id` (Kaskade), `original_path`, `cutout_path` (optional), `width`, `height`, `size_bytes` (beide Dateien zusammen), `created_by`, `created_at`. Höchstens fünf je Person. Die Größe zählt zum Speicher des Vereins, nicht zu einer Abteilung oder Mannschaft; `add_card_photo()` prüft die Grenze beim Eintragen.
 
 ## card_frames
 

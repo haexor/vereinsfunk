@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateConsent, isConsentRecordInvalid, isConsentScopeMismatch, scanTextForSensitiveData, type ConsentRecordForEvaluation, type ConsentScope, type LinkedPersonForTextScan, type RequiredConsent } from './index.js'
+import { allowsCardPhoto, evaluateConsent, isConsentRecordInvalid, isConsentScopeMismatch, mayKeepCardPhoto, scanTextForSensitiveData, type ConsentRecordForEvaluation, type ConsentScope, type LinkedPersonForTextScan, type RequiredConsent } from './index.js'
 
 describe('evaluateConsent (Paket 015)', () => {
   const scope: ConsentScope = {
@@ -189,3 +189,30 @@ describe('scanTextForSensitiveData (Paket 015)', () => {
   })
 })
 
+
+describe('allowsCardPhoto', () => {
+  const at = new Date('2027-01-01T12:00:00Z')
+  const record = (over: Partial<ConsentRecordForEvaluation> = {}, scope: Partial<ConsentScope> = {}): ConsentRecordForEvaluation => ({
+    guardianConfirmed: true, signerRole: 'guardian', subjectIsMinor: true, supersededBy: null, revokedAt: null, validFrom: '2026-01-01T00:00:00Z', validUntil: null, personLeft: false,
+    scopeStructured: { purposes: ['social_media'], platforms: null, mediaKinds: ['photo'], contexts: null, namingAllowed: true, departmentIds: null, ...scope }, ...over,
+  })
+
+  it('needs a photo consent for social media or the website', () => {
+    expect(allowsCardPhoto(record(), at, null)).toBe(true)
+    expect(allowsCardPhoto(record({}, { purposes: ['website'] }), at, null)).toBe(true)
+    expect(allowsCardPhoto(record({}, { purposes: ['internal'] }), at, null)).toBe(false)
+    expect(allowsCardPhoto(record({}, { mediaKinds: ['video'] }), at, null)).toBe(false)
+    expect(allowsCardPhoto(record({}, { departmentIds: ['a'] }), at, 'b')).toBe(false)
+  })
+
+  it('does not show the photo before the consent starts, but keeps it stored', () => {
+    const later = record({ validFrom: '2027-02-01T00:00:00Z' })
+    expect([allowsCardPhoto(later, at, null), mayKeepCardPhoto(later, at)]).toEqual([false, true])
+  })
+
+  it.each([
+    ['expired', { validUntil: '2026-12-01T00:00:00Z' }], ['revoked', { revokedAt: '2026-12-01T00:00:00Z' }], ['of a person who left', { personLeft: true }],
+  ])('neither shows nor keeps it when the consent is %s', (_case, over) => {
+    expect([allowsCardPhoto(record(over), at, null), mayKeepCardPhoto(record(over), at)]).toEqual([false, false])
+  })
+})

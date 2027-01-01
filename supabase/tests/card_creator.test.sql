@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(36);
 
 set local role postgres;
 
@@ -46,8 +46,8 @@ insert into public.player_cards (id, organization_id, department_id, team_id, di
 values ('12000000-1400-4000-8000-000000000001', '12000000-1000-4000-8000-000000000001', '12000000-1100-4000-8000-000000000001', '12000000-1200-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'player', '{}', '12000000-0000-4000-8000-000000000001');
 insert into public.player_card_versions (id, organization_id, card_id, number, content, created_by)
 values ('12000000-1500-4000-8000-000000000001', '12000000-1000-4000-8000-000000000001', '12000000-1400-4000-8000-000000000001', 1, '{"name":"Kim"}', '12000000-0000-4000-8000-000000000001');
-insert into public.card_photos (organization_id, directory_person_id, original_path, width, height)
-values ('12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'a.jpg', 800, 1000);
+insert into public.card_photos (organization_id, directory_person_id, original_path, width, height, size_bytes)
+values ('12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'a.jpg', 800, 1000, 700);
 insert into public.card_frames (organization_id, name, storage_path, font_color, rights_confirmed_by)
 values ('12000000-1000-4000-8000-000000000001', 'Pokal', 'a.png', '#ffffff', '12000000-0000-4000-8000-000000000001');
 
@@ -64,8 +64,17 @@ select throws_ok($$insert into public.player_cards (organization_id, department_
   values ('12000000-1000-4000-8000-000000000001', '12000000-1100-4000-8000-000000000002', '12000000-1200-4000-8000-000000000002', '12000000-1300-4000-8000-000000000001', 'player', '{}')$$, '23503', null, 'a card cannot belong to a team of another club');
 select throws_ok($$insert into public.player_card_versions (organization_id, card_id, number, content)
   values ('12000000-1000-4000-8000-000000000002', '12000000-1400-4000-8000-000000000001', 2, '{}')$$, '23503', null, 'a version stays in the club of its card');
-select throws_ok($$insert into public.card_photos (organization_id, directory_person_id, original_path, width, height)
-  values ('12000000-1000-4000-8000-000000000002', '12000000-1300-4000-8000-000000000001', 'b.jpg', 800, 1000)$$, '23503', null, 'a photo stays in the club of its person');
+select throws_ok($$insert into public.card_photos (organization_id, directory_person_id, original_path, width, height, size_bytes)
+  values ('12000000-1000-4000-8000-000000000002', '12000000-1300-4000-8000-000000000001', 'b.jpg', 800, 1000, 700)$$, '23503', null, 'a photo stays in the club of its person');
+
+-- Kartenfotos zaehlen zum Speicher des Vereins. Sie gehoeren zur Person, nicht zu einer Mannschaft.
+select is(public.storage_usage_bytes('12000000-1000-4000-8000-000000000001'), 700::bigint, 'card photos count towards the storage of the club');
+select is((select card_photos from public.storage_usage_breakdown('12000000-1000-4000-8000-000000000001')), 700::bigint, 'the breakdown names them');
+select is(public.storage_usage_bytes('12000000-1000-4000-8000-000000000001', '12000000-1100-4000-8000-000000000001'), 0::bigint, 'but not towards a department');
+insert into public.organization_subscriptions (organization_id, plan_key, storage_bytes_override, override_reason, override_by, override_at)
+values ('12000000-1000-4000-8000-000000000001', 'free', 1000, 'Test', '12000000-0000-4000-8000-000000000001', now());
+select lives_ok($$select public.add_card_photo('12000000-1600-4000-8000-000000000001', '12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'c.webp', null, 800, 1000, 300, null)$$, 'a photo may fill the storage');
+select throws_ok($$select public.add_card_photo('12000000-1600-4000-8000-000000000002', '12000000-1000-4000-8000-000000000001', '12000000-1300-4000-8000-000000000001', 'd.webp', null, 800, 1000, 1, null)$$, 'P0001', 'storage_limit_reached: organization/1000/1000', 'but not exceed it');
 
 -- Versionen sind unveraenderlich.
 select throws_ok($$update public.player_card_versions set content = '{"name":"Max"}'$$, 'P0001', 'card_version_immutable', 'the content of a version cannot change');

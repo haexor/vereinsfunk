@@ -84,6 +84,29 @@ describe('Entwurf speichern', () => {
     expect(saver.hasUnsaved()).toBe(false)
   })
 
+  it('schickt nach einer verlorenen Antwort erst denselben Stand noch einmal', async () => {
+    // Die API kann ihn schon gespeichert haben; ein neuerer Stand mit alter Revision saehe nach einem Konflikt aus.
+    save.mockRejectedValueOnce(new ApiRequestError('api_request_failed')).mockResolvedValueOnce(saved(2)).mockResolvedValueOnce(saved(3))
+    const saver = create()
+    saver.change('a')
+    await vi.advanceTimersByTimeAsync(2000)
+    saver.change('ab')
+    await vi.runAllTimersAsync()
+    expect(save.mock.calls).toEqual([['a', 1], ['a', 1], ['ab', 2]])
+    expect([states.at(-1), saver.hasUnsaved()]).toEqual(['saved', false])
+  })
+
+  it('haelt sich nicht an einem verlorenen Stand auf, den die API ablehnt', async () => {
+    save.mockRejectedValueOnce(new ApiRequestError('internal_error', 500)).mockRejectedValueOnce(new ApiRequestError('photo_not_found', 422)).mockResolvedValueOnce(saved(2))
+    const saver = create()
+    saver.change('geloeschtes Foto')
+    await vi.advanceTimersByTimeAsync(2000)
+    saver.change('anderes Foto')
+    await vi.runAllTimersAsync()
+    expect(save.mock.calls.at(-1)).toEqual(['anderes Foto', 1])
+    expect(states.at(-1)).toBe('saved')
+  })
+
   it('wiederholt eine Ablehnung nicht von selbst', async () => {
     save.mockRejectedValue(new ApiRequestError('person_not_in_team', 409))
     const saver = create()

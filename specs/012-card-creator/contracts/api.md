@@ -9,7 +9,7 @@ Alle Routen verlangen Anmeldung und das aktive Modul. Ohne `card.view` auf der M
 | `GET /v1/cards/:cardId` | view | Karte; Entwurf und ältere Versionen nur mit manage |
 | `POST /v1/cards/:cardId/versions` | manage | Entwurf als Version speichern; Body `{ expectedRevision }`, damit niemand einen ungesehenen Stand speichert; `409 draft_conflict` |
 | `DELETE /v1/card-versions/:versionId` | manage | Version löschen |
-| `POST /v1/teams/:teamId/card-photos/:personId` | manage | Multipart `original`, optional `cutout` in gleicher Größe; `409 consent_missing`, `409 photo_limit_reached`, `422 invalid_photo` |
+| `POST /v1/teams/:teamId/card-photos/:personId` | manage | Multipart `original`, optional `cutout` in gleicher Größe; `409 consent_missing`, `409 photo_limit_reached`, `409 storage_limit_reached`, `422 invalid_photo` |
 | `GET /v1/organizations/:id/card-frames` | view auf einer Mannschaft | verfügbare Rahmen |
 | `POST /v1/organizations/:id/card-frames` | manage auf Vereinsebene | Multipart Bild, `name`, `fontColor`, `rightsConfirmed=true`; `422 invalid_frame` |
 | `DELETE /v1/card-frames/:id` | manage auf Vereinsebene | außer Gebrauch nehmen |
@@ -18,7 +18,7 @@ Antworten enthalten für Fotos und Rahmen signierte URLs mit zehn Minuten Gülti
 
 Kommt dieselbe Speicherung eines Entwurfs noch einmal an (gleiche Person, gleicher Inhalt, die Revision ist genau um eins weiter), antwortet die API mit dem gespeicherten Stand statt mit `draft_conflict`. So kostet eine verlorene Antwort nichts.
 
-Wird eine Einwilligung widerrufen oder durch eine neue ersetzt, die keine Fotos mehr erlaubt, löscht die API die Kartenfotos. Die Auskunft über eine Person (`GET /v1/data-subjects/:personId/export`) enthält `cards` mit Entwurf und Versionen und `cardPhotos` mit den Angaben zu den Fotos.
+Wird eine Einwilligung widerrufen oder durch eine neue ersetzt, die keine Fotos mehr erlaubt, löscht die API die Kartenfotos. Beginnt eine Einwilligung für Fotos erst später, bleiben sie gespeichert, aber ausgeblendet. Abgelaufene Einwilligungen und Austritte räumt der Worker nachts auf. Die Auskunft über eine Person (`GET /v1/data-subjects/:personId/export`) enthält `cards` mit Entwurf und Versionen und `cardPhotos` mit den Angaben zu den Fotos.
 
 Je Person bleiben höchstens fünf Fotos. Ein weiteres ersetzt das älteste, das weder ein Entwurf noch eine Version verwendet; sind alle in Gebrauch, kommt `photo_limit_reached`.
 

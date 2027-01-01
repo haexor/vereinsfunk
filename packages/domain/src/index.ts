@@ -35,6 +35,8 @@ export {
   consentMediaKinds,
   consentContexts,
   consentBlockers,
+  allowsCardPhoto,
+  mayKeepCardPhoto,
   evaluateConsent,
   isConsentRecordInvalid,
   isConsentScopeMismatch,

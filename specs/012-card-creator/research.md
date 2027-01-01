@@ -43,7 +43,7 @@
 
 - **Entscheidung**: Jede Auslieferung prüft die Einwilligung; zusätzlich löschen Widerruf und Personenlöschung die Fotodateien.
 - **Gründe**: Die Prüfung beim Lesen deckt auch Ablauf und eingeschränkten Umfang ab, die Löschung erfüllt FR-011.
-- **Folge**: Läuft eine Einwilligung nur ab, bleiben die Dateien bis zur Löschung der Person liegen, werden aber nicht gezeigt.
+- **Folge**: Läuft eine Einwilligung ab oder tritt jemand aus, wird das Foto sofort nicht mehr gezeigt. Die Dateien löscht der Worker in der nächsten Nacht (`clean-up-card-photos`), ebenso, was nach einem Widerruf liegen blieb. Beginnt eine Einwilligung erst später, bleiben sie so lange.
 
 ## Import
 

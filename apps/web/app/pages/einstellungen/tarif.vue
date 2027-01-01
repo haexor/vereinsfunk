@@ -94,7 +94,7 @@ const planLines = (plan: SubscriptionPlan) => [
     `${MEDIA_ORIGIN_LABELS[origin]}${MEDIA_ORIGIN_AVAILABLE[origin] ? '' : ' (bald)'}: ${plan.contentLimits.find((limit) => limit.mediaOrigin === origin)?.maxPerMonth ?? 'unbegrenzt'} im Monat`),
 ]
 
-const STORAGE_SOURCES = [['ownUploads', 'Eigene Beiträge'], ['renderedMedia', 'Gerenderte Medien'], ['brandAssets', 'Marke'], ['trainingPhotos', 'Trainingsfotos']] as const
+const STORAGE_SOURCES = [['ownUploads', 'Eigene Beiträge'], ['renderedMedia', 'Gerenderte Medien'], ['brandAssets', 'Marke'], ['trainingPhotos', 'Trainingsfotos'], ['cardPhotos', 'Kartenfotos']] as const
 
 async function changePlan() {
   if (!canChangePlan.value || !organizationId.value || !summary.value || selectedPlanKey.value === summary.value.plan.key) return
