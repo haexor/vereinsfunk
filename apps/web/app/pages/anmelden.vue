@@ -14,6 +14,8 @@ const email = ref('')
 const loading = ref(false)
 // Wann die Mail hinausging; gesetzt zeigt die Seite den Code-Schritt.
 const sentAt = ref<number | null>(null)
+// Angemeldet, aber die Rechte laden nicht.
+const isStuck = ref(false)
 const errorMessage = ref('')
 const target = computed(() => resolveSafeRedirect(route.query.redirect))
 const LoginInputSchema = z.object({ email: z.string().trim().pipe(z.email()) })
@@ -26,10 +28,7 @@ onMounted(async () => {
     email.value = pending.email
     sentAt.value = pending.sentAt
   }
-  const { data } = await useSupabaseClient().auth.getSession()
-  if (!data.session) return
-  errorMessage.value = await continueSignedIn(target.value)
-  sentAt.value = null
+  isStuck.value = !(await continueSignedIn(target.value, pending))
 })
 
 /** Schickt Link und Code; der Link fuehrt ueber /auth/callback zum urspruenglichen Ziel. Gibt die Fehlermeldung zurueck. */
@@ -62,6 +61,7 @@ async function submit() {
   errorMessage.value = await send()
   loading.value = false
 }
+
 /** Zurueck zur Eingabe der Adresse. */
 function startOver() {
   forgetPendingCode()
@@ -70,45 +70,51 @@ function startOver() {
 </script>
 
 <template>
-  <div v-if="sentAt" class="text-center">
-    <MailCheck :size="28" class="mx-auto mb-3 text-forest" />
-    <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Schau in dein Postfach.</h1>
-    <p class="mt-2 text-sm text-[#6c756f]">
-      Wenn es zu {{ email }} ein Konto gibt, ist eine E-Mail unterwegs. Tippe den Code daraus hier
-      ein oder öffne den Link. Beides gilt eine Stunde und nur einmal.
+  <div>
+    <p v-if="isStuck" role="alert" class="mb-5 text-sm text-destructive">
+      Du bist angemeldet, aber deine Daten ließen sich nicht laden.
+      <a :href="target" class="focus-ring font-semibold underline">Noch einmal versuchen</a>
     </p>
-    <EmailCodeForm :email="email" :target="target" :sent-at="sentAt" :send="send" class="mt-5" @restart="startOver" />
-  </div>
-  <form v-else class="grid gap-4" @submit.prevent="submit">
-    <div>
-      <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Willkommen zurück.</h1>
-      <p class="mt-1 text-sm text-[#6c756f]">
-        Wir schicken dir einen Code und einen Link per E-Mail – kein Passwort nötig.
+    <div v-if="sentAt" class="text-center">
+      <MailCheck :size="28" class="mx-auto mb-3 text-forest" />
+      <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Schau in dein Postfach.</h1>
+      <p class="mt-2 text-sm text-[#6c756f]">
+        Wenn es zu {{ email }} ein Konto gibt, ist eine E-Mail unterwegs. Tippe den Code daraus hier
+        ein oder öffne den Link. Beides gilt eine Stunde und nur einmal.
       </p>
+      <EmailCodeForm :email="email" :target="target" :sent-at="sentAt" :send="send" class="mt-5" @restart="startOver" />
     </div>
-    <label
-      ><span class="mb-2 block text-xs font-semibold">E-Mail</span>
-      <input
-        v-model="email"
-        type="email"
-        autocomplete="email"
-        required
-        class="focus-ring w-full rounded-xl border border-[#dfe0d9] p-3 text-sm"
-      />
-    </label>
-    <p v-if="errorMessage" class="text-sm text-amber-800" role="alert">{{ errorMessage }}</p>
-    <button
-      type="submit"
-      :disabled="loading"
-      class="focus-ring flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
-    >
-      <LoaderCircle v-if="loading" :size="16" class="animate-spin" /> E-Mail schicken
-    </button>
-    <p class="text-center text-xs text-[#6c756f]">
-      Noch kein Konto?
-      <NuxtLink to="/registrieren" class="focus-ring font-semibold text-forest"
-        >Konto erstellen</NuxtLink
+    <form v-else class="grid gap-4" @submit.prevent="submit">
+      <div>
+        <h1 class="font-display text-xl font-extrabold tracking-[-.03em]">Willkommen zurück.</h1>
+        <p class="mt-1 text-sm text-[#6c756f]">
+          Wir schicken dir einen Code und einen Link per E-Mail – kein Passwort nötig.
+        </p>
+      </div>
+      <label
+        ><span class="mb-2 block text-xs font-semibold">E-Mail</span>
+        <input
+          v-model="email"
+          type="email"
+          autocomplete="email"
+          required
+          class="focus-ring w-full rounded-xl border border-[#dfe0d9] p-3 text-sm"
+        />
+      </label>
+      <p v-if="errorMessage" class="text-sm text-amber-800" role="alert">{{ errorMessage }}</p>
+      <button
+        type="submit"
+        :disabled="loading"
+        class="focus-ring flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
       >
-    </p>
-  </form>
+        <LoaderCircle v-if="loading" :size="16" class="animate-spin" /> E-Mail schicken
+      </button>
+      <p class="text-center text-xs text-[#6c756f]">
+        Noch kein Konto?
+        <NuxtLink to="/registrieren" class="focus-ring font-semibold text-forest"
+          >Konto erstellen</NuxtLink
+        >
+      </p>
+    </form>
+  </div>
 </template>

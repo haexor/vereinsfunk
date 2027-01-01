@@ -1,15 +1,21 @@
-import { forgetPendingCode } from './emailCode'
+import { forgetPendingCode, type PendingCode } from './emailCode'
 
-/** Weiter zum Ziel, wenn die Person inzwischen angemeldet ist, etwa ueber den Link in einem anderen Tab. Gibt eine Fehlermeldung zurueck, bei Erfolg ''. */
-export async function continueSignedIn(target: string): Promise<string> {
-  forgetPendingCode()
+/**
+ * Weiter zum Ziel, wenn die Person inzwischen angemeldet ist, etwa ueber den Link in einem anderen Tab.
+ * Wartet noch ein Code fuer eine andere Adresse, bleibt die Seite stehen. Gibt false zurueck, wenn die
+ * Person angemeldet ist, ihre Daten aber nicht laden; an der Seite aendert sich dann nichts.
+ */
+export async function continueSignedIn(target: string, pending: PendingCode | null): Promise<boolean> {
+  const { data } = await useSupabaseClient().auth.getSession()
+  if (!data.session) return true
+  if (pending && data.session.user.email?.toLowerCase() !== pending.email.toLowerCase()) return true
   try {
     // Dieser Tab haelt die Person noch fuer abgemeldet.
     await refreshSession()
     await navigateTo(target, { replace: true })
-    return ''
   } catch {
-    // Auf der Seite bleiben: Das Ziel zeigte nur einen Fehler, hier geht noch die Anmeldung mit einem anderen Konto.
-    return 'Du bist angemeldet, aber deine Daten ließen sich nicht laden. Lade die Seite neu.'
+    return false
   }
+  forgetPendingCode()
+  return true
 }
