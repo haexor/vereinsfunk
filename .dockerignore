@@ -13,3 +13,5 @@ npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+apps/native/src-tauri/target
+apps/native/src-tauri/gen

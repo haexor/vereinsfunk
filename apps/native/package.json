@@ -1,0 +1,13 @@
+{
+  "name": "@vereinsfunk/native",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "node scripts/tauri.mjs",
+    "test": "node --test scripts/"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.0"
+  }
+}
