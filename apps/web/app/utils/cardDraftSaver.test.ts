@@ -72,6 +72,17 @@ describe('Entwurf speichern', () => {
     expect(states.at(-1)).toBe('saved')
   })
 
+  it('laesst auch ohne eigene Aenderung entscheiden, wenn die Version auf einen Konflikt stoesst', async () => {
+    save.mockResolvedValueOnce(saved(8))
+    const saver = create(5)
+    saver.conflict('meins')
+    await vi.runAllTimersAsync()
+    expect([states.at(-1), save.mock.calls.length]).toEqual(['conflict', 0])
+    await saver.overwrite(7)
+    expect(save.mock.calls).toEqual([['meins', 7]])
+    expect(states.at(-1)).toBe('saved')
+  })
+
   it('behaelt nach einem Netzfehler die Eingabe und versucht es erneut', async () => {
     save.mockRejectedValueOnce(new ApiRequestError('api_request_failed')).mockResolvedValueOnce(saved(2))
     const saver = create()

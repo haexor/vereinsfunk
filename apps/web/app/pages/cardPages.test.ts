@@ -58,6 +58,18 @@ describe('Card Creator', () => {
     expect(editor).toContain('.catch(() => undefined)')
   })
 
+  it('laesst einen Konflikt beim Speichern der Version loesen', () => {
+    expect(editor).toContain("if (error instanceof ApiRequestError && error.code === 'draft_conflict') saver.conflict(content.value)")
+  })
+
+  it('nimmt ein neues Foto an, auch wenn das bisherige geloescht wurde', () => {
+    expect(editor).toContain("if (!(error instanceof ApiRequestError && error.code === 'photo_not_found')) throw error")
+  })
+
+  it('haelt die Karte nicht auf, wenn das Wappen keine Groesse hat', () => {
+    expect(read('../utils/cardStage.ts')).toContain("if (crest.naturalWidth === 0) throw new Error('crest_without_size')")
+  })
+
   it('zeigt, wenn sich ein Konflikt nicht loesen liess', () => {
     expect(editor).toContain('v-if="resolveError"')
   })

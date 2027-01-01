@@ -20,12 +20,13 @@ export function parseActiveScope(candidate: unknown): ActiveScope | null {
 
 // Als Arbeitsbereich waehlbar: die eigenen Mannschaften, und fuer die Leitung einer Abteilung oder
 // des Vereins alle darunter -- PlayerBoard arbeitet je Mannschaft (Plan 063). Leitung ist, wer
-// darueber die Trainings sehen darf; eine Nebenrolle wie Redaktion zaehlt nicht.
+// darueber die Trainings oder die Karten sehen darf; eine Nebenrolle wie Redaktion zaehlt nicht.
 export function selectableTeams<T extends { roles: readonly unknown[] }>(
   organization: { organizationRoles: readonly unknown[] },
   department: { roles: readonly unknown[]; teams: readonly T[] },
 ): T[] {
-  const leads = hasPermission([...organization.organizationRoles, ...department.roles] as Grant[], 'training.view')
+  const grants = [...organization.organizationRoles, ...department.roles] as Grant[]
+  const leads = (['training.view', 'card.view', 'card.manage'] as const).some((permission) => hasPermission(grants, permission))
   return department.teams.filter((team) => leads || team.roles.length > 0)
 }
 

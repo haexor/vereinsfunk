@@ -33,9 +33,10 @@ const PhotoRowsSchema = z.array(z.object({
   id: UuidSchema, original_path: z.string(), cutout_path: z.string().nullable(),
   person: z.object({ id: UuidSchema, status: z.string(), is_minor: z.boolean() }),
 }))
-const ConsentRowsSchema = z.array(z.object({
+// Alte Zeilen halten {}: Sie decken nichts ab, duerfen den Lauf aber nicht abbrechen.
+export const ConsentRowsSchema = z.array(z.object({
   directory_person_id: UuidSchema, guardian_confirmed: z.boolean(), signer_role: ConsentSignerRoleSchema.nullable(), superseded_by: z.string().nullable(), revoked_at: z.string().nullable(),
-  valid_from: z.string().nullable(), valid_until: z.string().nullable(), scope_structured: ConsentScopeSchema,
+  valid_from: z.string().nullable(), valid_until: z.string().nullable(), scope_structured: ConsentScopeSchema.partial(),
 }))
 
 export function createCardPhotoCleanupRunner(
