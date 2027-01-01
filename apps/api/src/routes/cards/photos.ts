@@ -25,14 +25,17 @@ const UPLOAD_MS = 60_000
 
 /** Hoechstens fuenf Fotos je Person: Das aelteste, das keine Karte verwendet, macht Platz. null: noch Platz; 'full': alle in Gebrauch. */
 async function photoToReplace(service: SupabaseClient, organizationId: string, personId: string, userId: string, newPhotoId?: string): Promise<CardPhotoRow | null | 'full'> {
-  const photos = (await loadCardPhotos(service, organizationId, [personId])).filter((photo) => photo.id !== newPhotoId)
-  if (photos.length < MAX_CARD_PHOTOS) return null
+  const photos = await loadCardPhotos(service, organizationId, [personId])
+  const isNew = (photo: CardPhotoRow) => photo.id === newPhotoId
+  if (photos.filter((photo) => !isNew(photo)).length < MAX_CARD_PHOTOS) return null
+  // Nur was aelter ist als das neue Foto: Zwei Uploads zugleich loeschen sich sonst gegenseitig.
+  const older = photos.some(isNew) ? photos.slice(0, photos.findIndex(isNew)) : photos
   const cards = await service.from('player_cards').select('draft, versions:player_card_versions(content)').eq('organization_id', organizationId).eq('directory_person_id', personId)
   if (cards.error) throw cards.error
   const used = new Set((cards.data as unknown as { draft: CardContent; versions: { content: CardContent }[] }[])
     .flatMap((card) => [card.draft, ...card.versions.map((version) => version.content)]).map((content) => content.photo?.photoId))
   const mayBeUploading = (photo: CardPhotoRow) => photo.created_by !== userId && Date.parse(photo.created_at) >= Date.now() - UPLOAD_MS
-  return photos.find((photo) => !used.has(photo.id) && !mayBeUploading(photo)) ?? 'full'
+  return older.find((photo) => !used.has(photo.id) && !mayBeUploading(photo)) ?? 'full'
 }
 
 export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteContext): void {

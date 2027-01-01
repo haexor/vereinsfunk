@@ -115,6 +115,18 @@ describe('POST /v1/teams/:teamId/card-photos/:personId', () => {
     expect(tables.card_photos).toHaveLength(5)
   })
 
+  it('never makes room by deleting a photo newer than its own', async () => {
+    const { call, client, tables } = await startCards({ change: (given) => {
+      five(4).change(given)
+      given.card_photos!.pop()
+    } })
+    const newer = photo('12000000-6000-4000-8000-000000000009', MIA, { created_at: new Date(Date.now() + 60_000).toISOString(), created_by: USER_ID })
+    const from = client.storage.from.bind(client.storage)
+    client.storage.from = ((bucket: string) => ({ ...from(bucket), upload: async (path: string, body: Buffer) => { tables.card_photos!.push(newer); return from(bucket).upload(path, body) } })) as unknown as typeof client.storage.from
+    expect((await call('POST', photosUrl(), form({ original: jpeg }))).statusCode).toBe(201)
+    expect(tables.card_photos!.some((row) => row.id === newer.id)).toBe(true)
+  })
+
   it('leaves no file behind when its entry disappeared during the upload', async () => {
     const { call, client, files, tables } = await startCards({ change: (given) => { given.card_photos = [] } })
     const from = client.storage.from.bind(client.storage)
