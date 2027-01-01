@@ -25,7 +25,12 @@ describe('Card Creator', () => {
   it('behaelt die Karte, bis das Verlassen nach einem Mannschaftswechsel feststeht', () => {
     // Ein Neuladen bei jedem Wechsel verwarf die Eingaben, waehrend die Rueckfrage noch offen war.
     expect(editor).not.toContain('watch([() => team.value?.id, personId')
-    expect(editor).toContain('if (await navigateTo(\'/card-creator\')) scope.value = cardScope')
+    // Nur wer den Wechsel abbricht, bekommt die alte Mannschaft zurueck; ein neuerer Wechsel gewinnt.
+    expect(editor).toContain('isNavigationFailure(result, NavigationFailureType.aborted)')
+  })
+
+  it('laedt die Karte an Ort und Stelle, solange noch keine zu sehen ist', () => {
+    expect(editor).toContain('if (!content.value) return load()')
   })
 
   it('oeffnet auch mit dem Recht zum Bearbeiten allein', () => {

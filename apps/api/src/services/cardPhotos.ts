@@ -24,7 +24,7 @@ export interface CardPhotoRow {
  * departmentId null fragt, ob es irgendwo im Verein erlaubt ist.
  */
 export async function peopleWithPhotoConsent(
-  service: SupabaseClient, scope: { organizationId: string; departmentId: string | null }, personIds: readonly string[],
+  service: SupabaseClient, scope: { organizationId: string; departmentId: string | null }, personIds: readonly string[], at = new Date(),
 ): Promise<ReadonlySet<string>> {
   if (personIds.length === 0) return new Set()
   const [people, consents] = await Promise.all([
@@ -35,7 +35,6 @@ export async function peopleWithPhotoConsent(
   if (people.error) throw people.error
   if (consents.error) throw consents.error
   const personById = new Map((people.data as { id: string; status: string; is_minor: boolean }[]).map((row) => [row.id, row]))
-  const now = new Date()
   const isAllowed = (row: ConsentRecordRow) => {
     const person = row.directory_person_id ? personById.get(row.directory_person_id) : undefined
     if (!person) return false
@@ -44,7 +43,7 @@ export async function peopleWithPhotoConsent(
       revokedAt: row.revoked_at, validFrom: row.valid_from, validUntil: row.valid_until, scopeStructured: row.scope_structured, personLeft: person.status === 'left',
     }
     return (['social_media', 'website'] as const).some((purpose) =>
-      evaluateConsent(record, now, { purpose, platform: null, mediaKind: 'photo', context: null, departmentId: scope.departmentId }, { consentExpiresOnLeave: true }).valid)
+      evaluateConsent(record, at, { purpose, platform: null, mediaKind: 'photo', context: null, departmentId: scope.departmentId }, { consentExpiresOnLeave: true }).valid)
   }
   return new Set((consents.data as unknown as ConsentRecordRow[]).filter(isAllowed).map((row) => row.directory_person_id!))
 }
@@ -108,16 +107,16 @@ export async function purgeCardPhotos(service: SupabaseClient, organizationId: s
 }
 
 /**
- * Nach einem Widerruf: loescht die Fotos, wenn keine andere Einwilligung mehr traegt. Der Widerruf ist
+ * Nach einem Widerruf: loescht die Fotos, wenn zum Zeitpunkt `at` keine andere Einwilligung mehr traegt. Der Widerruf ist
  * dann schon gespeichert und das Foto wird nicht mehr gezeigt, deshalb wird ein Fehler nur geloggt.
  */
 export async function purgeCardPhotosAfterRevocation(
-  service: SupabaseClient, log: Pick<FastifyBaseLogger, 'error'>, consent: { organization_id: string; directory_person_id: string | null },
+  service: SupabaseClient, log: Pick<FastifyBaseLogger, 'error'>, consent: { organization_id: string; directory_person_id: string | null }, at = new Date(),
 ): Promise<void> {
   const { organization_id: organizationId, directory_person_id: personId } = consent
   if (!personId) return
   try {
-    if ((await peopleWithPhotoConsent(service, { organizationId, departmentId: null }, [personId])).has(personId)) return
+    if ((await peopleWithPhotoConsent(service, { organizationId, departmentId: null }, [personId], at)).has(personId)) return
     await purgeCardPhotos(service, organizationId, personId)
   } catch (error) {
     log.error({ err: error, personId }, 'card photo removal after consent revocation failed')
