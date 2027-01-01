@@ -53,6 +53,12 @@ describe('api', () => {
     }
   })
 
+  it.each(['tauri://localhost', 'http://tauri.localhost'])('allows the app to call from %s', async (origin) => {
+    const app = await startApp()
+    const response = await app.inject({ method: 'OPTIONS', url: '/health', headers: { origin, 'access-control-request-method': 'GET' } })
+    expect(response.headers['access-control-allow-origin']).toBe(origin)
+  })
+
   it('falls back to the local dev origin when WEB_BASE_URL is unset', async () => {
     const app = await startApp()
     const response = await app.inject({

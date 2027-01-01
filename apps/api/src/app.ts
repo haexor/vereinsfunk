@@ -134,6 +134,9 @@ export interface BuildAppOptions {
   agentResponder?: AgentResponder
 }
 
+// Ursprung der Oberflaeche in der App (specs/011): Linux, macOS und iOS, dann Windows und Android.
+const NATIVE_APP_ORIGINS = ['tauri://localhost', 'http://tauri.localhost']
+
 // Form der embedded PostgREST-Abfrage in loadMetaConfiguration -- publishing_provider_secrets ist
 // null, solange fuer den Provider noch kein Secret hinterlegt wurde.
 const MetaProviderConfigurationRowSchema = z.object({
@@ -385,7 +388,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   // also nur lokal. Ueber .origin, weil ein abschliessender Slash oder ein Pfad in der
   // Konfiguration sonst gegen den Origin-Header nie matcht und wieder still fehlschluege.
   await app.register(cors, {
-    origin: [new URL(environment.WEB_BASE_URL ?? 'http://localhost:4200').origin],
+    origin: [new URL(environment.WEB_BASE_URL ?? 'http://localhost:4200').origin, ...NATIVE_APP_ORIGINS],
     // @fastify/cors' eigener Default ist 'GET,HEAD,POST' (die CORS-safelisted Methoden) --
     // jede PATCH/PUT/DELETE-Anfrage aus dem echten Browser scheiterte dadurch am Preflight
     // (Access-Control-Allow-Methods liess die angefragte Methode nie zu), obwohl die Route selbst

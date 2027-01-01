@@ -9,6 +9,8 @@ export default tseslint.config(
       '**/.nuxt/**',
       '**/.output/**',
       '**/dist/**',
+      '**/src-tauri/target/**',
+      '**/src-tauri/gen/**',
       '**/node_modules/**',
       '**/coverage/**',
       '**/supabase/.temp/**',
