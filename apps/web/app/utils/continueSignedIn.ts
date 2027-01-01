@@ -12,6 +12,13 @@ export async function continueSignedIn(target: string, pending: PendingCode | nu
   try {
     // Auf dem Server beendet: Der Code ist dann der Weg hinein.
     if (!(await refreshSession()).value) return true
+    // Ohne den Cookie-Hinweis (plugins/supabase.client.ts) schickte der Server einen neuen Aufruf sofort
+    // hierher zurueck, ohne Ende.
+    if (!/(^|; )sb-session=/.test(document.cookie)) {
+      await navigateTo(target, { replace: true })
+      forgetPendingCode()
+      return true
+    }
   } catch {
     return false
   }
