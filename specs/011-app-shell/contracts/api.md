@@ -27,11 +27,17 @@ Das Konto kommt immer aus dem Token, nie aus der Anfrage.
 
 ## `GET /v1/channels/connect/:platform/start`
 
-Neu: `client=app` (optional). Ohne Angabe wie bisher. Der Rückruf führt dann bei Erfolg und Fehler auf `/zurueck-zur-app`, im Fehlerfall mit `oauthError`.
+Neu: `client=app` (optional). Ohne Angabe wie bisher. Der Rückruf führt dann bei Erfolg und Fehler auf `/zurueck-zur-app`, bei Erfolg mit `code` (sechs Ziffern), im Fehlerfall mit `oauthError`.
 
-## `GET /v1/oauth-pending?organizationId=…`
+## `POST /v1/oauth-pending/claim`
 
-Angemeldet, `social_account.manage` im Geltungsbereich der Verbindung. Liefert die neueste offene, nicht abgelaufene Verbindung, die **die eigene Person** gestartet hat, oder `{ pending: null }`.
+Angemeldet, `social_account.manage` im Geltungsbereich der Verbindung. Inhalt `{ organizationId, code }`. Findet nur eine nicht abgelaufene Verbindung, die **die eigene Person** gestartet hat und zu der der Code gehört. Höchstens zehn Versuche je Person in zehn Minuten.
+
+| Antwort | Bedeutung |
+|---|---|
+| `200 { id }` | weiter mit `GET /v1/oauth-pending/:id` und `/select` |
+| `404` | Code falsch, abgelaufen oder von einer anderen Person |
+| `429 rate_limited` | später erneut |
 
 ## CORS
 

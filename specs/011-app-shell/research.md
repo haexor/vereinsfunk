@@ -38,8 +38,19 @@ Gemessen am 2026-12-31 gegen eine Wegwerf-Instanz mit den Migrationen dieses Bra
 
 - **Entscheidung**: Ein Client-Plugin fängt Klicks auf fremde Adressen und `window.open` ab und öffnet sie im Browser des Geräts. Verweise mit `target="_blank"` auf eigene geschützte Seiten öffnen in der App, öffentliche Seiten im Browser.
 - Dateien kommen heute ausschließlich über signierte Adressen. Der Browser des Geräts lädt sie herunter; die App braucht keinen Zugriff auf Dateien.
-- **Kanal verbinden**: Der Start merkt sich in `oauth_states.started_in_app`, dass die App ihn ausgelöst hat. Der Rückruf führt dann auf die öffentliche Seite `/zurueck-zur-app`. Die App fragt beim Zurückkehren `GET /v1/oauth-pending`, das nur offene Verbindungen der eigenen Person liefert.
+- **Kanal verbinden**: Der Start merkt sich in `oauth_states.started_in_app`, dass die App ihn ausgelöst hat. Der Rückruf führt dann auf die öffentliche Seite `/zurueck-zur-app`, die einen sechsstelligen Code zeigt. Die Person tippt ihn in der App ein.
+- **Warum ein Code**: Die App und der Browser sind zwei getrennte Anmeldungen. Ohne Code könnte jemand das Verbinden starten, den Zustimmungslink einer anderen Person schicken und deren Kanal im eigenen Verein abholen. Den Code sieht nur, wer zugestimmt hat.
 - **Verworfen**: eigenes Adressschema (`vereinsfunk://`). Ein AppImage meldet es nicht zuverlässig an, andere Programme können es übernehmen.
+
+## 5a. Prüfung der Oberfläche unter Linux (2027-01-01)
+
+Release-Build in WebKitGTK unter Xvfb mit der strengen CSP, gegen eine Wegwerf-Datenbank:
+
+| Teil | Ergebnis |
+|---|---|
+| Matchspace: Worker, WebGL, Laden in Teilstücken | geht; geprüft mit einer Ersatz-Szene, weil hier keine echte vorliegt |
+| Bildbearbeitung und Foto-Upload | geht, das Foto ist danach im Verein gespeichert |
+| CSP-Verstöße | keine, außer auf der Nuxt-Fehlerseite für unbekannte Adressen |
 
 ## 6. Konto löschen
 

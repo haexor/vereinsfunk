@@ -61,7 +61,7 @@ apps/native/src-tauri/src/{lib,store,store_migrations,session_token,commands}.rs
 apps/native/src-tauri/plugins/vereinsfunk-android/   # Schritt 5
 apps/native/src-tauri/gen/android/                   # eingecheckt, Schritt 5
 .github/workflows/{app-check,app-release}.yml
-docs/adr/ADR-016-native-app.md
+docs/adr/ADR-017-native-app.md
 docs/operations/app-release.md
 ```
 
@@ -94,7 +94,7 @@ docs/operations/app-release.md
 - `deviceStorage`, `nativeSession`, `nativeApp`, Rust-Module `store` und `session_token`. In Vereinsfunk gibt es keinen Kandidaten. In haex-vault geprüft: `haex-crdt` (siehe research.md 10) und der Umgang mit Einstellungen, der an dessen Tresor hängt.
 - `useDeviceState`. Verworfen: `useCookie` allein, weil Cookies in der App den Neustart nicht überdauern.
 - `routes/appVersion.ts`. Verworfen: `/health` (Betriebsprüfung mit festem Vertrag).
-- `GET /v1/oauth-pending` (offene Verbindung der eigenen Person). Verworfen: Rücksprung über ein eigenes Adressschema, siehe research.md.
+- `POST /v1/oauth-pending/claim` (Verbindung mit dem Code aus dem Browser abholen). Verworfen: Abfrage ohne Code und Rücksprung über ein eigenes Adressschema, siehe research.md.
 
 ## UI Building Blocks
 
@@ -103,7 +103,7 @@ docs/operations/app-release.md
 **Extended**
 
 - Seite `profil`: bekommt unten `AccountDeletionCard`.
-- Seite `kanaele`: In der App steht während des Verbindens „Im Browser fortfahren“ mit „Fertig, weiter“.
+- Seite `kanaele`: In der App steht während des Verbindens „Weiter im Browser“ mit Feld für den Code und „Fertig, weiter“.
 
 **New** (je eine Zeile in DESIGN.md)
 

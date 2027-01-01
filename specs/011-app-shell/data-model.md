@@ -20,6 +20,10 @@
 
 `started_in_app boolean not null default false`
 
+### `oauth_pending_connections` (erweitert)
+
+`return_code text null`, genau sechs Ziffern. Nur gesetzt, wenn die App die Verbindung gestartet hat. Nur `service_role`.
+
 ### `public.account_deletion_blockers(target uuid) returns jsonb`
 
 Nur `service_role`. Liste aus `{ reason, organizationId, organizationName, departmentId, departmentName }` (Abteilung nur bei einem Kanal, der ihr gehört):
