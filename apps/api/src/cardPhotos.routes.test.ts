@@ -136,6 +136,26 @@ describe('withdrawn consent and deleted people', () => {
     expect(await supersede(['video'], new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10), [today])).toEqual([201, 2])
   })
 
+  it('does not count another consent that has run out since the new one was signed', async () => {
+    const old = consent(MIA)
+    const expired = consent(MIA, { valid_until: '2026-07-01T00:00:00Z' })
+    const { call, tables } = await startCards({ app: { roleProvider: organizationManagerRoleProvider }, change: (given) => { given.consent_records = [old, expired]; given.policy_settings = [] } })
+    const { statusCode } = await call('POST', `/v1/consents/${old.id}/supersede`, {
+      scopeStructured: { ...old.scope_structured, mediaKinds: ['video'] }, signedAt: '2026-06-01', signerRole: 'guardian', guardianConfirmed: true,
+    })
+    expect([statusCode, tables.card_photos!.length]).toEqual([201, 1])
+  })
+
+  it('deletes them when a new paper form without photos is registered', async () => {
+    const old = consent(MIA)
+    const { call, tables } = await startCards({ app: { roleProvider: organizationManagerRoleProvider }, change: (given) => { given.consent_records = [old]; given.policy_settings = [] } })
+    const body = new FormData()
+    const fields = { organizationId: old.organization_id, directoryPersonId: MIA, scopeStructured: JSON.stringify({ ...old.scope_structured, mediaKinds: ['video'] }), signedAt: '2026-06-01', signerRole: 'guardian', guardianConfirmed: 'true' }
+    for (const [name, value] of Object.entries(fields)) body.append(name, value)
+    const { statusCode } = await call('POST', '/v1/consents', body)
+    expect([statusCode, tables.card_photos!.length]).toEqual([201, 1])
+  })
+
   it('names cards and photos in the export for the person', async () => {
     const { call, files } = await startCards({ app: { roleProvider: organizationManagerRoleProvider }, change: (given) => { given.face_regions = [] } })
     expect((await call('GET', `/v1/data-subjects/${MIA}/export`)).statusCode).toBe(200)

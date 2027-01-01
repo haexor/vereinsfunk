@@ -2,7 +2,6 @@
 import { attributeLabels, cardTier } from '@vereinsfunk/card-renderer'
 import { CardTypeSchema, PlayerPositionSchema, type CardContent, type CardPhotoPlacement, type CardType, type CardVersion, type TeamCards } from '@vereinsfunk/contracts'
 import { Trash2 } from '@lucide/vue'
-import { NavigationFailureType, isNavigationFailure } from 'vue-router'
 import { photoUrlOf } from '../../composables/useCards'
 import type { ActiveScope } from '../../composables/useScope'
 import { createCardDraftSaver, type DraftState } from '../../utils/cardDraftSaver'
@@ -100,10 +99,9 @@ let wantedScope: ActiveScope | null = null
 watch(() => teamId.value, async (now) => {
   if (!content.value) return load()
   if (now === cardScope?.teamId) return
-  const wanted = wantedScope = scope.value
+  wantedScope = scope.value
   scope.value = cardScope
-  const result = await navigateTo('/card-creator')
-  if (wantedScope === wanted && isNavigationFailure(result, NavigationFailureType.aborted)) wantedScope = null
+  await navigateTo('/card-creator')
 })
 onUnmounted(() => { if (wantedScope) scope.value = wantedScope })
 onMounted(() => {
@@ -212,6 +210,7 @@ const savedAt = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle:
 
 // --- Verlassen ---
 async function leaveCard(): Promise<boolean> {
+  const wanted = wantedScope
   if (!saver?.hasUnsaved()) return true
   try {
     await saver.flush()
@@ -219,6 +218,8 @@ async function leaveCard(): Promise<boolean> {
   } catch {
     const leaves = await confirmAction({ title: 'Ohne Speichern verlassen?', description: 'Deine letzten Änderungen an dieser Karte sind nicht gespeichert und gehen verloren.', action: 'Verlassen' })
     if (leaves) saver?.stop()
+    // Wer bleibt, bleibt auch in der Mannschaft. Wurde inzwischen noch einmal gewechselt, gilt die neuere Wahl.
+    else if (wantedScope === wanted) wantedScope = null
     return leaves
   }
 }

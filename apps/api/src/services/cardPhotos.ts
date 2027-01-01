@@ -107,7 +107,7 @@ export async function purgeCardPhotos(service: SupabaseClient, organizationId: s
 }
 
 /**
- * Nach einem Widerruf: loescht die Fotos, wenn weder jetzt noch zum Zeitpunkt `later` eine andere Einwilligung traegt. Der Widerruf ist
+ * Nach einem Widerruf: loescht die Fotos, wenn weder jetzt noch zum spaeteren Zeitpunkt `later` eine andere Einwilligung traegt. Der Widerruf ist
  * dann schon gespeichert und das Foto wird nicht mehr gezeigt, deshalb wird ein Fehler nur geloggt.
  */
 export async function purgeCardPhotosAfterRevocation(
@@ -116,7 +116,8 @@ export async function purgeCardPhotosAfterRevocation(
   const { organization_id: organizationId, directory_person_id: personId } = consent
   if (!personId) return
   try {
-    for (const at of [new Date(), ...(later ? [later] : [])]) {
+    const now = new Date()
+    for (const at of later && later > now ? [now, later] : [now]) {
       if ((await peopleWithPhotoConsent(service, { organizationId, departmentId: null }, [personId], at)).has(personId)) return
     }
     await purgeCardPhotos(service, organizationId, personId)

@@ -202,6 +202,7 @@ export function registerConsentRoutes(app: FastifyInstance, context: ApiRouteCon
       : []
 
     await recordAuditEvent(request, { organizationId: fields.organizationId, action: 'consent.registered', entityType: 'consent_records', entityId: consentId, metadata: { supersedes } })
+    if (supersedes.length > 0) await purgeCardPhotosAfterRevocation(service, request.log, insert.data as ConsentRecordRow)
     return reply.code(201).send(mapConsentRecordRow(insert.data as ConsentRecordRow, new Date()))
   })
 

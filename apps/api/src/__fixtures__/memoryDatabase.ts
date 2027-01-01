@@ -12,6 +12,15 @@ interface Options {
   beforeWrite?: (table: string, operation: 'insert' | 'update' | 'delete') => void
 }
 
+/** Bedingung aus `.or(...)`: `spalte.is.null`, `spalte.eq.wert`, `spalte.lt.wert` und `and(...)` davon. */
+function matchesCondition(row: Row, condition: string): boolean {
+  if (condition.startsWith('and(')) return condition.slice(4, -1).split(',').every((part) => matchesCondition(row, part))
+  const [, column, operator, value] = /^(\w+)\.(is|eq|lt)\.(.*)$/.exec(condition)!
+  const [actual, wanted] = [row[column!] ?? null, value!.replaceAll('"', '')]
+  if (operator === 'is') return actual === null
+  return actual !== null && (operator === 'eq' ? actual === wanted : String(actual) < wanted)
+}
+
 /**
  * Supabase-Fake, der Filter wirklich anwendet: Eine vergessene Bedingung faellt damit im Test auf.
  * Eingebettet wird nur `versions` einer Karte, sortiert und begrenzt wie in der Abfrage.
@@ -58,6 +67,8 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
       update: (row: Row) => { operation = 'update'; values = row; return builder },
       delete: () => { operation = 'delete'; return builder },
       eq: (column: string, value: unknown) => { filters.push((row) => row[column] === value); return builder },
+      neq: (column: string, value: unknown) => { filters.push((row) => row[column] !== value); return builder },
+      or: (conditions: string) => { const any = conditions.match(/and\([^)]*\)|[^,]+/g)!; filters.push((row) => any.some((condition) => matchesCondition(row, condition))); return builder },
       is: (column: string, value: unknown) => { filters.push((row) => (row[column] ?? null) === value); return builder },
       in: (column: string, list: unknown[]) => { filters.push((row) => list.includes(row[column])); return builder },
       order: (column: string, given: { ascending?: boolean; referencedTable?: string } = {}) => {
