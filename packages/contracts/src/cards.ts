@@ -92,7 +92,7 @@ export const CardSchema = z.object({
   type: CardTypeSchema,
   // null fuer alle, die Karten nur ansehen.
   draft: CardDraftSchema.nullable(),
-  // Neueste zuerst; in der Uebersicht und beim Ansehen nur die neueste.
+  // Neueste zuerst; in der Sammlung einer Person nur die neueste.
   versions: z.array(CardVersionSchema),
 })
 
@@ -105,21 +105,28 @@ export const CardPhotoSchema = z.object({
   createdAt: TimestampSchema,
 })
 
+const cardPerson = { personId: UuidSchema, firstName: z.string(), lastName: z.string() }
+
+// Die Uebersicht zaehlt nur: Gezeichnet werden Karten erst in der Sammlung einer Person.
 export const TeamCardsSchema = z.object({
   canManage: z.boolean(),
-  people: z.array(z.object({
-    personId: UuidSchema,
-    firstName: z.string(),
-    lastName: z.string(),
-    // Beides nur fuer Personen, die Karten bearbeiten: sonst null und leer.
-    photoAllowed: z.boolean().nullable(),
-    photos: z.array(CardPhotoSchema),
-    cards: z.array(CardSchema),
-  })),
+  people: z.array(z.object({ ...cardPerson, cardCount: z.number().int().nonnegative() })),
+})
+
+export const PersonCardsSchema = z.object({
+  canManage: z.boolean(),
+  ...cardPerson,
+  // Beides nur fuer Personen, die Karten bearbeiten: sonst null und leer.
+  photoAllowed: z.boolean().nullable(),
+  photos: z.array(CardPhotoSchema),
+  // Juengste zuerst.
+  cards: z.array(CardSchema),
 })
 
 export const SaveCardDraftRequestSchema = z.strictObject({
-  // Geprueft mit cardContentSchemaFor(type), der Typ steht im Pfad.
+  // Legt mit einer neuen Karte fest, welche es ist; danach muss er passen.
+  type: CardTypeSchema,
+  // Geprueft mit cardContentSchemaFor(type).
   content: z.unknown(),
   // Der zuletzt gelesene Stand; null legt die Karte an.
   expectedRevision: RevisionSchema.nullable(),
@@ -133,5 +140,6 @@ export type CardVersion = z.infer<typeof CardVersionSchema>
 export type Card = z.infer<typeof CardSchema>
 export type CardPhoto = z.infer<typeof CardPhotoSchema>
 export type TeamCards = z.infer<typeof TeamCardsSchema>
+export type PersonCards = z.infer<typeof PersonCardsSchema>
 export type SaveCardDraftRequest = z.infer<typeof SaveCardDraftRequestSchema>
 export type SavedCardDraft = z.infer<typeof SavedCardDraftSchema>

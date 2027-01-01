@@ -1,19 +1,22 @@
 import {
-  CardPhotoSchema, CardSchema, CardVersionSchema, SavedCardDraftSchema, TeamCardsSchema,
+  CardPhotoSchema, CardSchema, CardVersionSchema, PersonCardsSchema, SavedCardDraftSchema, TeamCardsSchema,
   type CardContent, type CardPhoto, type CardPhotoPlacement, type CardType,
 } from '@vereinsfunk/contracts'
 import type { PreparedPhoto } from '../utils/cardPhoto'
 import type { CardLook } from '../utils/cardStage'
 import type { ActiveScope } from './useScope'
 
-// specs/012: Karten einer Mannschaft (contracts/api.md).
+// specs/012: Karten der Personen einer Mannschaft (contracts/api.md).
 export function useCards() {
   const api = useApiClient()
   return {
     ofTeam: (teamId: string) => api.request(`/v1/teams/${teamId}/cards`, {}, TeamCardsSchema),
+    ofPerson: (teamId: string, personId: string) => api.request(`/v1/teams/${teamId}/cards/${personId}`, {}, PersonCardsSchema),
     card: (cardId: string) => api.request(`/v1/cards/${cardId}`, {}, CardSchema),
-    saveDraft: (teamId: string, personId: string, type: CardType, content: CardContent, expectedRevision: number | null) =>
-      api.request(`/v1/teams/${teamId}/cards/${personId}/${type}`, { method: 'PUT', body: { content, expectedRevision } }, SavedCardDraftSchema),
+    // Die Kennung einer neuen Karte kommt von hier; erst das erste Speichern legt sie an.
+    saveDraft: (teamId: string, personId: string, cardId: string, type: CardType, content: CardContent, expectedRevision: number | null) =>
+      api.request(`/v1/teams/${teamId}/cards/${personId}/${cardId}`, { method: 'PUT', body: { type, content, expectedRevision } }, SavedCardDraftSchema),
+    deleteCard: (cardId: string) => api.request(`/v1/cards/${cardId}`, { method: 'DELETE' }),
     saveVersion: (cardId: string, expectedRevision: number) => api.request(`/v1/cards/${cardId}/versions`, { method: 'POST', body: { expectedRevision } }, CardVersionSchema),
     deleteVersion: (versionId: string) => api.request(`/v1/card-versions/${versionId}`, { method: 'DELETE' }),
     uploadPhoto(teamId: string, personId: string, { original, cutout }: PreparedPhoto) {

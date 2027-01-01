@@ -44,12 +44,23 @@ export const occasionExamples: Readonly<Partial<Record<CardType, string>>> = {
 
 export const isRoleCard = (type: CardType): boolean => (ROLE_CARD_TYPES as readonly CardType[]).includes(type)
 
-/** Karte, die sich zuerst oeffnet. */
-export function startType(cards: readonly Pick<Card, 'type'>[]): CardType {
-  return cards.some((card) => card.type === 'player') ? 'player' : (cards[0]?.type ?? 'player')
+/** Woran man Karten einer Person unterscheidet: Typ und, falls angegeben, Anlass oder Funktion. */
+export function cardTitle(type: CardType, content: CardContent): string {
+  const label = cardTypeLabels[type]
+  const extra = isRoleCard(type) ? content.roleTitle : content.occasionLine
+  return extra && extra !== label ? `${label} · ${extra}` : label
 }
 
-/** Erster Inhalt einer neuen Karte. Werte und Foto kommen von einer vorhandenen Karte der Person. */
+/** Jedes Wort der Suche kommt im Vor- oder Nachnamen vor. */
+export function matchingPeople<T extends { firstName: string; lastName: string }>(people: readonly T[], query: string): T[] {
+  const words = query.toLocaleLowerCase('de').split(/\s+/).filter(Boolean)
+  return people.filter((person) => {
+    const name = `${person.firstName} ${person.lastName}`.toLocaleLowerCase('de')
+    return words.every((word) => name.includes(word))
+  })
+}
+
+/** Erster Inhalt einer neuen Karte. Werte und Foto kommen von der juengsten Karte der Person, die sie hat. */
 export function startContent(type: CardType, person: { firstName: string; lastName: string }, cards: readonly Card[]): CardContent {
   const drafts = cards.flatMap((card) => (card.draft ? [card.draft.content] : []))
   const shared = {
@@ -58,7 +69,7 @@ export function startContent(type: CardType, person: { firstName: string; lastNa
     frameId: null,
   }
   if (isRoleCard(type)) return { ...shared, roleTitle: cardTypeLabels[type] }
-  const played = cards.find((card) => card.type === 'player')?.draft?.content ?? drafts.find((draft) => draft.position)
+  const played = drafts.find((draft) => draft.position)
   return withSuggestion({
     ...shared,
     position: played?.position ?? 'ZM',

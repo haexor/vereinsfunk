@@ -1,5 +1,5 @@
 import {
-  CardSchema, CardTypeSchema, CardVersionSchema, SaveCardDraftRequestSchema, SaveCardVersionRequestSchema, SavedCardDraftSchema, TeamCardsSchema, UuidSchema,
+  CardSchema, CardVersionSchema, PersonCardsSchema, SaveCardDraftRequestSchema, SaveCardVersionRequestSchema, SavedCardDraftSchema, TeamCardsSchema, UuidSchema,
   parseCardContent, type CardContent, type CardType,
 } from '@vereinsfunk/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -7,6 +7,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { loadCardPhotos, loadPhotoAccess } from '../../services/cardPhotos.js'
+import { fetchAllRows } from '../../supabase.js'
 import type { ApiRouteContext } from '../context.js'
 import { createAuditRecorder, loadTeamScope } from '../shared.js'
 import { membershipProblem, requireCardAccess, type TeamScope } from './shared.js'
@@ -20,6 +21,7 @@ interface CardRow {
   card_type: CardType; draft: CardContent; draft_revision: number; updated_at: string; versions: VersionRow[]
 }
 type PhotoAccess = Awaited<ReturnType<typeof loadPhotoAccess>>
+interface CardAddress { cardId: string; teamId: string; personId: string; type: CardType }
 
 const scopeOfCard = (row: CardRow): TeamScope => ({ organizationId: row.organization_id, departmentId: row.department_id, teamId: row.team_id })
 
@@ -63,9 +65,9 @@ async function missingReference(service: SupabaseClient, scope: TeamScope, perso
 }
 
 /** Dieselbe Speicherung noch einmal: Die erste kam an, ihre Antwort aber nicht. */
-async function findRepeatedSave(service: SupabaseClient, card: { teamId: string; personId: string; type: CardType }, revision: number, draft: { draft: CardContent; updated_by: string }) {
+async function findRepeatedSave(service: SupabaseClient, card: CardAddress, revision: number, draft: { draft: CardContent; updated_by: string }) {
   const stored = await service.from('player_cards').select('id, draft, draft_revision, updated_at, updated_by')
-    .eq('team_id', card.teamId).eq('directory_person_id', card.personId).eq('card_type', card.type).eq('draft_revision', revision).maybeSingle()
+    .eq('id', card.cardId).eq('team_id', card.teamId).eq('directory_person_id', card.personId).eq('card_type', card.type).eq('draft_revision', revision).maybeSingle()
   if (stored.error) throw stored.error
   return stored.data && stored.data.updated_by === draft.updated_by && isDeepStrictEqual(stored.data.draft, draft.draft) ? stored.data : null
 }
@@ -85,31 +87,53 @@ export function registerCardRoutes(app: FastifyInstance, context: ApiRouteContex
     const { scope, canManage } = access
     const [people, cards] = await Promise.all([
       loadTeamPeople(service, scope),
-      service.from('player_cards').select(CARD_COLUMNS).eq('organization_id', scope.organizationId).eq('team_id', teamId).order('created_at')
-        .order('number', { referencedTable: 'versions', ascending: false }).limit(1, { referencedTable: 'versions' }),
+      // Seitenweise: Ein Verein kann mehr Karten haben, als die Datenbank auf einmal liefert.
+      fetchAllRows<{ directory_person_id: string; versions: { id: string }[] }>((from, to) =>
+        service.from('player_cards').select('directory_person_id, versions:player_card_versions(id)').eq('organization_id', scope.organizationId).eq('team_id', teamId)
+          .order('id').range(from, to).limit(1, { referencedTable: 'versions' })),
     ])
-    if (cards.error) throw cards.error
-    const rows = (cards.data as unknown as CardRow[]).filter((row) => canManage || row.versions.length > 0)
-    const shown = canManage ? people : people.filter((person) => rows.some((row) => row.directory_person_id === person.id))
-    const photos = await loadPhotoAccess(service, scope, shown.map((person) => person.id))
+    const counts = new Map<string, number>()
+    for (const card of cards) if (canManage || card.versions.length > 0) counts.set(card.directory_person_id, (counts.get(card.directory_person_id) ?? 0) + 1)
     return TeamCardsSchema.parse({
       canManage,
-      people: shown.map((person) => ({
-        personId: person.id, firstName: person.first_name, lastName: person.last_name,
-        photoAllowed: canManage ? photos.allowed.has(person.id) : null,
-        photos: canManage ? photos.photosOf(person.id) : [],
-        cards: rows.filter((row) => row.directory_person_id === person.id).map((row) => toCard(row, photos, canManage)),
-      })),
+      people: people.filter((person) => canManage || counts.has(person.id))
+        .map((person) => ({ personId: person.id, firstName: person.first_name, lastName: person.last_name, cardCount: counts.get(person.id) ?? 0 })),
     })
   })
 
-  app.put('/v1/teams/:teamId/cards/:personId/:type', async (request, reply) => {
+  app.get('/v1/teams/:teamId/cards/:personId', async (request, reply) => {
     if (!(await requireAuth(request, reply))) return reply
-    const { teamId, personId, type } = z.object({ teamId: UuidSchema, personId: UuidSchema, type: CardTypeSchema }).parse(request.params)
+    const { teamId, personId } = z.object({ teamId: UuidSchema, personId: UuidSchema }).parse(request.params)
+    const service = supabaseClients.forService()
+    const access = await requireCardAccess(context, request, reply, await loadTeamScope(service, teamId), 'card.view')
+    if (!access) return reply
+    const { scope, canManage } = access
+    const notFound = () => reply.code(404).send({ error: 'not_found', correlationId: request.id })
+    const person = (await loadTeamPeople(service, scope)).find((entry) => entry.id === personId)
+    if (!person) return notFound()
+    const cards = await service.from('player_cards').select(CARD_COLUMNS).eq('organization_id', scope.organizationId).eq('team_id', teamId).eq('directory_person_id', personId)
+      .order('created_at', { ascending: false }).order('id').order('number', { referencedTable: 'versions', ascending: false }).limit(1, { referencedTable: 'versions' })
+    if (cards.error) throw cards.error
+    const rows = (cards.data as unknown as CardRow[]).filter((row) => canManage || row.versions.length > 0)
+    if (!canManage && rows.length === 0) return notFound()
+    const photos = await loadPhotoAccess(service, scope, [personId])
+    return PersonCardsSchema.parse({
+      canManage, personId, firstName: person.first_name, lastName: person.last_name,
+      photoAllowed: canManage ? photos.allowed.has(personId) : null,
+      photos: canManage ? photos.photosOf(personId) : [],
+      cards: rows.map((row) => toCard(row, photos, canManage)),
+    })
+  })
+
+  app.put('/v1/teams/:teamId/cards/:personId/:cardId', async (request, reply) => {
+    if (!(await requireAuth(request, reply))) return reply
+    // Die Kennung einer neuen Karte waehlt der Client: So legt eine wiederholte Speicherung keine zweite an.
+    const { teamId, personId, cardId } = z.object({ teamId: UuidSchema, personId: UuidSchema, cardId: UuidSchema }).parse(request.params)
     const service = supabaseClients.forService()
     const access = await requireCardAccess(context, request, reply, await loadTeamScope(service, teamId), 'card.manage')
     if (!access) return reply
     const input = SaveCardDraftRequestSchema.parse(request.body)
+    const { type } = input
     const content = parseCardContent(type, input.content)
     const { scope } = access
     const problem = await membershipProblem(service, personId, teamId)
@@ -121,14 +145,14 @@ export function registerCardRoutes(app: FastifyInstance, context: ApiRouteContex
     // Die Revision in der Bedingung entscheidet zwischen zwei gleichzeitigen Speicherungen.
     const saved = input.expectedRevision === null
       ? await service.from('player_cards').insert({
-          ...draft, organization_id: scope.organizationId, department_id: scope.departmentId, team_id: teamId, directory_person_id: personId, card_type: type,
+          ...draft, id: cardId, organization_id: scope.organizationId, department_id: scope.departmentId, team_id: teamId, directory_person_id: personId, card_type: type,
         }).select('id, draft_revision, updated_at').maybeSingle()
       : await service.from('player_cards').update({ ...draft, draft_revision: input.expectedRevision + 1 })
-          .eq('team_id', teamId).eq('directory_person_id', personId).eq('card_type', type).eq('draft_revision', input.expectedRevision)
+          .eq('id', cardId).eq('team_id', teamId).eq('directory_person_id', personId).eq('card_type', type).eq('draft_revision', input.expectedRevision)
           .select('id, draft_revision, updated_at').maybeSingle()
     if (saved.error && saved.error.code !== '23505') throw saved.error
     if (!saved.data) {
-      const repeated = await findRepeatedSave(service, { teamId, personId, type }, (input.expectedRevision ?? 0) + 1, draft)
+      const repeated = await findRepeatedSave(service, { cardId, teamId, personId, type }, (input.expectedRevision ?? 0) + 1, draft)
       if (!repeated) return conflict(request, reply, 'draft_conflict')
       return SavedCardDraftSchema.parse({ cardId: repeated.id, revision: repeated.draft_revision, updatedAt: repeated.updated_at })
     }
@@ -150,7 +174,23 @@ export function registerCardRoutes(app: FastifyInstance, context: ApiRouteContex
     if (!canManage && (card.versions.length === 0 || (await membershipProblem(service, card.directory_person_id, card.team_id))))
       return reply.code(404).send({ error: 'not_found', correlationId: request.id })
     const photos = await loadPhotoAccess(service, scope, [card.directory_person_id])
-    return CardSchema.parse(toCard(canManage ? card : { ...card, versions: card.versions.slice(0, 1) }, photos, canManage))
+    return CardSchema.parse(toCard(card, photos, canManage))
+  })
+
+  app.delete('/v1/cards/:cardId', async (request, reply) => {
+    if (!(await requireAuth(request, reply))) return reply
+    const { cardId } = z.object({ cardId: UuidSchema }).parse(request.params)
+    const service = supabaseClients.forService()
+    const card = await loadCard(service, cardId, 1)
+    const access = await requireCardAccess(context, request, reply, card && scopeOfCard(card), 'card.manage')
+    if (!access || !card) return reply
+    // Die Versionen gehen mit (on delete cascade).
+    const deleted = await service.from('player_cards').delete().eq('organization_id', access.scope.organizationId).eq('id', cardId)
+    if (deleted.error) throw deleted.error
+    await recordAuditEvent(request, {
+      organizationId: access.scope.organizationId, action: 'card.deleted', entityType: 'player_cards', entityId: cardId, metadata: { type: card.card_type },
+    })
+    return reply.code(204).send()
   })
 
   app.post('/v1/cards/:cardId/versions', async (request, reply) => {

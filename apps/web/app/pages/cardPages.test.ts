@@ -5,21 +5,48 @@ import { describe, expect, it } from 'vitest'
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 describe('Card Creator', () => {
-  const editor = read('card-creator/[personId].vue')
+  const editor = read('card-creator/[personId]/[cardId].vue')
+  const collection = read('card-creator/[personId]/index.vue')
+  const viewer = read('card-creator/karte/[cardId].vue')
   const overview = read('card-creator/index.vue')
+  const versionList = read('../components/CardVersionList.vue')
   const photos = read('../components/CardPhotoEditor.vue')
 
-  it('speichert den Entwurf, bevor man die Seite oder den Kartentyp verlaesst', () => {
+  it('zeichnet auf der Startseite keine Karten, sondern eine durchsuchbare Liste mit Anzahl', () => {
+    expect(overview).not.toContain('PlayerCard')
+    expect(overview).toContain('matchingPeople(cards.value.people, query.value)')
+    expect(overview).toContain(':to="`/card-creator/${person.personId}`"')
+  })
+
+  it('legt von einer Karte beliebig viele an, jede mit eigener Kennung', () => {
+    expect(collection).toContain('crypto.randomUUID()')
+    expect(collection).toContain('CardTypeSchema.options')
+    // Der Typ steht beim Anlegen fest; im Editor laesst er sich nicht mehr umschalten.
+    expect(editor).not.toContain('Kartentyp</span>')
+  })
+
+  it('zeigt den Verlauf auch denen, die Karten nur ansehen', () => {
+    expect(viewer).toContain('<CardVersionList')
+    expect(viewer).not.toContain('deletable')
+    expect(editor).toContain('<CardVersionList')
+    expect(versionList).toContain('v-if="deletable"')
+  })
+
+  it('loescht eine ganze Karte erst nach Rueckfrage', () => {
+    expect(editor).toContain("title: 'Diese Karte löschen?'")
+    expect(editor).toContain('await cards.deleteCard(cardId.value)')
+  })
+
+  it('speichert den Entwurf, bevor man die Seite verlaesst', () => {
     expect(editor).toContain('onBeforeRouteLeave(leaveCard)')
     expect(editor).toContain('onBeforeRouteUpdate(leaveCard)')
     expect(editor).toContain("window.addEventListener('beforeunload'")
   })
 
   it('bietet Bearbeiten nur an, wenn die API es erlaubt', () => {
-    expect(overview).toContain('v-if="cards.canManage"')
-    // resolveComponent('NuxtLink') findet die automatisch eingebundene Komponente nicht; die Karte war dann kein Link.
-    expect(overview).toContain(":is=\"cards.canManage ? NuxtLink : 'div'\"")
-    expect(editor).toContain("if (!loaded.canManage) return void navigateTo('/card-creator')")
+    expect(collection).toContain('v-if="collection?.canManage"')
+    expect(collection).toContain('collection.value!.canManage ? `/card-creator/${personId.value}/${card.id}` : `/card-creator/karte/${card.id}`')
+    expect(editor).toContain('if (!loaded.canManage) return void navigateTo(`/card-creator/karte/${wanted}`, { replace: true })')
   })
 
   it('behaelt die Karte, bis das Verlassen nach einem Mannschaftswechsel feststeht', () => {
@@ -34,21 +61,6 @@ describe('Card Creator', () => {
     expect(editor).toContain('if (!content.value) return load()')
   })
 
-  it('laesst die Seite beim Wechsel des Kartentyps stehen und tauscht nur den Inhalt', () => {
-    expect(editor).toContain('const isSwitch = content.value !== null && person.value?.personId === owner && cardScope?.teamId === ofTeam')
-    expect(editor).toContain('if (isSwitch) switching.value = true')
-    // Bis die andere Karte da ist, laesst sich an der alten nichts mehr aendern.
-    expect(editor).toContain(':inert="switching"')
-    expect(editor).toContain(":class=\"switching && 'opacity-60'\"")
-    // Der verworfene Baustein meldet sich nicht mehr: sonst fragte das Verlassen weiter nach dem alten Foto.
-    expect(editor).toContain('watch(cardKey, () => { photoBusy.value = false })')
-    // Foto und Download gehoeren zur alten Karte: Schon der Wechsel selbst verwirft ihre Bausteine.
-    expect(editor.match(/:key="cardKey"/g)).toHaveLength(2)
-    expect(editor).toContain('if (saver !== current || cardKey.value !== startedFor) return')
-    // "Anderen Stand laden" baut die Seite neu auf, sonst liefe ein Foto unbemerkt weiter.
-    expect(editor).toContain('saver?.stop()\n  content.value = null\n  await load()')
-  })
-
   it('oeffnet auch mit dem Recht zum Bearbeiten allein', () => {
     expect(overview).toContain("useModuleTeam(['card.view', 'card.manage'])")
     expect(read('../modules/registry.ts')).toContain("to: '/card-creator', permissions: ['card.view', 'card.manage']")
@@ -59,7 +71,7 @@ describe('Card Creator', () => {
   })
 
   it('fragt vor dem Loeschen einer Version und vor dem Verwerfen eigener Eingaben', () => {
-    expect(editor.match(/if \(!\(await confirmAction\(/g)).toHaveLength(2)
+    expect(editor.match(/if \(!\(await confirmAction\(/g)).toHaveLength(3)
   })
 
   it('fragt nach, solange ein neues Foto noch nicht auf der Karte ist', () => {
@@ -76,7 +88,7 @@ describe('Card Creator', () => {
   it('laesst einen Konflikt beim Speichern der Version loesen', () => {
     expect(editor).toContain("if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(content.value ?? submitted)")
     // Wer waehrenddessen zu einer anderen Karte gewechselt ist, bekommt den Konflikt der alten nicht ab.
-    expect(editor.match(/if \(saver !== current\) return/g)).toHaveLength(3)
+    expect(editor.match(/if \(saver !== current\) return/g)).toHaveLength(4)
   })
 
   it('wartet beim Verlassen auf die Version und fragt, wenn sie scheitert', () => {
