@@ -1,0 +1,94 @@
+name: App
+
+# Nur, was die Huelle betrifft: Der Windows-Build dauert lange, und die Oberflaeche prueft ci.yml.
+on:
+  pull_request:
+    paths:
+      - apps/native/**
+      - apps/web/nuxt.config.ts
+      - apps/web/app/utils/native*
+      - apps/*/Dockerfile
+      - .dockerignore
+      - .github/workflows/app-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Platzhalter: Dieser Lauf prueft nur, ob sich die App bauen laesst und startet.
+env:
+  NUXT_PUBLIC_API_BASE: https://api.example.test
+  NUXT_PUBLIC_SUPABASE_URL: https://supabase.example.test
+  NUXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+  NUXT_PUBLIC_WEB_BASE_URL: https://example.test
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/native/src-tauri/target
+          key: app-${{ matrix.os }}-${{ hashFiles('apps/native/src-tauri/Cargo.lock') }}
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev patchelf xdg-utils
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @vereinsfunk/native test
+      - run: pnpm --filter "@vereinsfunk/web^..." build
+      # Tauri bettet die Oberflaeche ein und verlangt den Ordner schon beim Uebersetzen.
+      - run: mkdir -p apps/web/.output/public
+      - working-directory: apps/native/src-tauri
+        run: |
+          rustup component add clippy rustfmt
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - if: runner.os == 'Windows'
+        working-directory: apps/native/src-tauri
+        run: cargo test --locked real_keystore -- --ignored
+      - run: pnpm --filter @vereinsfunk/native tauri build
+      # Unter Windows kann hier sonst niemand sehen, ob die App ueberhaupt aufgeht.
+      - if: runner.os == 'Windows'
+        run: |
+          apps/native/src-tauri/target/release/vereinsfunk.exe &
+          app=$!
+          sleep 20
+          kill -0 "$app"
+          test -s "$(cygpath "$LOCALAPPDATA")/de.playerboard.vereinsfunk/device.db"
+          kill "$app"
+
+  # images.yml baut erst auf main. Das neue Paket liegt im Kontext aller drei Images.
+  images:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, api, worker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build --file "apps/$APP/Dockerfile" .
+        env:
+          APP: ${{ matrix.app }}
