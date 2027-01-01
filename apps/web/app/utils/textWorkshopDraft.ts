@@ -1,7 +1,7 @@
 import { SocialPlatformSchema, SourceMaterialSchema, UuidSchema, type TextWorkshopDraftRowSchema } from '@vereinsfunk/contracts'
 import { z } from 'zod'
 import { ApiRequestError } from './apiClient'
-import { deviceStorage, type DeviceStorage } from './deviceStorage'
+import { deviceStorage, deviceStorageLoadFailed, type DeviceStorage } from './deviceStorage'
 
 // Geteilt von refreshSession() und loadDraftFromPost() (Wiedereinstieg aus der Beitraege-Liste) --
 // dieselbe Kandidaten-Antwortform, einmal benannt statt zweimal inline dupliziert.
@@ -62,6 +62,7 @@ export function markDraftSynced(key: string, serverDraftId: string, payload: obj
 
 /** Liegt ein angefangener Beitrag nur in diesem Browser? Abmelden loescht ihn (deviceTraces.ts). */
 export function hasUnsavedDraft(): boolean {
+  if (deviceStorageLoadFailed()) return true
   try {
     const storage = deviceStorage() as DeviceStorage | undefined
     if (!storage) return false

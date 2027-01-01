@@ -150,12 +150,48 @@ describe('useChannels', () => {
       expect((await useChannels()).isAwaitingCode.value).toBe(true)
     })
 
-    it('stops asking when the code has expired', async () => {
+    it('lets the server decide whether a code has expired', async () => {
       const first = await useChannels()
       await first.connect('facebook', 'organization', null)
       vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10 * 60_000 + 1)
-      expect((await useChannels()).isAwaitingCode.value).toBe(false)
+      expect((await useChannels()).isAwaitingCode.value).toBe(true)
       vi.mocked(Date.now).mockRestore()
+    })
+
+    it('does not open a channel consent flow after switching clubs during the request', async () => {
+      let finishRequest!: () => void
+      const channels = await useChannels()
+      request.mockImplementationOnce(async (_path, _options, schema) => {
+        await new Promise<void>((resolve) => { finishRequest = resolve })
+        return schema!.parse({ authorizationUrl })
+      })
+      const connecting = channels.connect('facebook', 'organization', null)
+      scope.value = { organizationId: 'B', departmentId: null }
+      await nextTick()
+      finishRequest()
+      await connecting
+
+      expect(invoke).not.toHaveBeenCalled()
+      expect(channels.isAwaitingCode.value).toBe(false)
+    })
+
+    it('ignores a claim response after switching clubs', async () => {
+      let finishClaim!: () => void
+      const channels = await useChannels()
+      request.mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => { finishClaim = resolve })
+        return { id: PENDING_ID }
+      })
+      channels.isAwaitingCode.value = true
+      channels.returnCode.value = '123456'
+      const claim = channels.claimConnection()
+      scope.value = { organizationId: 'B', departmentId: null }
+      await nextTick()
+      finishClaim()
+      await claim
+
+      expect(navigateTo).not.toHaveBeenCalled()
+      expect(channels.isAwaitingCode.value).toBe(false)
     })
 
     it('keeps the form after a wrong code', async () => {

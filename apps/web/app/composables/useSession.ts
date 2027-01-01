@@ -157,7 +157,10 @@ export async function signOut(target = '/anmelden') {
   await forgetBrands()
   if (isNativeApp()) {
     await forgetNativeSession()
-    await clearDeviceStorage()
+    await clearDeviceStorage().catch(() => {
+      // The persisted marker prevents old club data from loading on the next app start.
+      console.error('Die lokalen Vereinsdaten werden beim nächsten App-Start gelöscht')
+    })
   }
   await navigateTo(target)
 }

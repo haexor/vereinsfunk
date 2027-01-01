@@ -35,7 +35,7 @@ Immer mit dem Build prüfen, nicht mit `tauri dev`: Dort läuft die Seite unter 
 
 ```bash
 pnpm --filter @vereinsfunk/native test
-cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cargo fmt --manifest-path apps/native/src-tauri/Cargo.toml --check && cargo clippy --manifest-path apps/native/src-tauri/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path apps/native/src-tauri/Cargo.toml
 ```
 
 `cargo test real_keystore -- --ignored` benutzt den echten Schlüsselspeicher und löscht dort den Eintrag der App. Wer angemeldet ist, muss sich danach neu anmelden.
