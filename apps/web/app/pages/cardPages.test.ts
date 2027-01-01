@@ -39,6 +39,9 @@ describe('Card Creator', () => {
     expect(editor).toContain('if (isSwitch) switching.value = true')
     // Bis die andere Karte da ist, laesst sich an der alten nichts mehr aendern.
     expect(editor).toContain(':inert="switching"')
+    expect(editor).toContain(":class=\"switching && 'opacity-60'\"")
+    // Der verworfene Baustein meldet sich nicht mehr: sonst fragte das Verlassen weiter nach dem alten Foto.
+    expect(editor).toContain('watch(cardKey, () => { photoBusy.value = false })')
     // Foto und Download gehoeren zur alten Karte: Schon der Wechsel selbst verwirft ihre Bausteine.
     expect(editor.match(/:key="cardKey"/g)).toHaveLength(2)
     expect(editor).toContain('if (saver !== current || cardKey.value !== startedFor) return')

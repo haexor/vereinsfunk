@@ -144,6 +144,7 @@ const look = computed(() => (drawnContent.value ? lookOf(type.value, drawnConten
 const versionLooks = computed(() => versions.value.map((version) => ({ ...version, look: lookOf(type.value, version.content, version.photoUrl) })))
 
 const photoBusy = ref(false)
+watch(cardKey, () => { photoBusy.value = false })
 // Mit Touchscreen erst auf Wunsch, sonst verschiebt schon das Scrollen das Foto. Ohne gilt es gleich, auch fuer einen Stift.
 const movesPhoto = ref(false)
 async function upload(prepared: PreparedPhoto) {
@@ -284,7 +285,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
     <ModuleTeamChoice v-if="!team && !content" module-name="Card Creator" permission="card.manage" />
     <p v-else-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
     <p v-else-if="!content || !person || !look" role="status" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
-    <div v-else :inert="switching" class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+    <div v-else :inert="switching" :aria-busy="switching" :class="switching && 'opacity-60'" class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <div class="lg:sticky lg:top-6">
         <PlayerCard class="mx-auto max-w-[19rem] lg:max-w-none" :look="look" :movable="canMovePhoto" :touch-movable="canMovePhoto && movesPhoto" @move="(x, y) => { if (photo) photo = movePhoto(photo, x, y) }" />
         <ShadcnButton v-if="canMovePhoto" type="button" variant="outline" class="mx-auto mt-3 hidden min-h-11 [@media(any-pointer:coarse)]:flex" :aria-pressed="movesPhoto" @click="movesPhoto = !movesPhoto">{{ movesPhoto ? 'Fertig verschoben' : 'Foto mit dem Finger verschieben' }}</ShadcnButton>
