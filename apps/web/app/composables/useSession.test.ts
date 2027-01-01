@@ -81,7 +81,7 @@ describe('useSession', () => {
       setup(async () => { throw new Error('offline') })
       vi.stubGlobal('isTauri', true)
       vi.stubGlobal('sessionStorage', { clear: vi.fn(), removeItem: vi.fn() })
-      const invoke = vi.fn(async (_command: string) => undefined)
+      const invoke = vi.fn<(command: string) => Promise<void>>(async () => undefined)
       vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke } })
 
       await signOut()

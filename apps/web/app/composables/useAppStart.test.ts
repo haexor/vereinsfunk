@@ -31,7 +31,7 @@ describe('useAppStart', () => {
   })
 
   it('does not wait forever, and continues by itself when the session comes late', async () => {
-    let finish = (_result: 'ready' | 'offline') => {}
+    let finish: (result: 'ready' | 'offline') => void = () => undefined
     const waiting = waitForSession(new Promise((resolve) => { finish = resolve }))
     await vi.advanceTimersByTimeAsync(8000)
     await waiting

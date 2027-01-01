@@ -111,7 +111,7 @@ describe('useChannels', () => {
   })
 
   describe('in the app', () => {
-    const invoke = vi.fn(async (_command: string, _payload?: unknown) => undefined)
+    const invoke = vi.fn<(command: string, payload?: unknown) => Promise<void>>(async () => undefined)
     beforeEach(() => {
       invoke.mockClear()
       vi.stubGlobal('isTauri', true)
