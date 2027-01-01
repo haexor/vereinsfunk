@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(43);
 
 set local role postgres;
 
@@ -230,6 +230,20 @@ select public.cleanup_expired_oauth_state();
 select is((select count(*)::integer from public.oauth_states where id = '65000000-9000-4000-8000-000000000001'), 0, 'cleanup_expired_oauth_state removes an expired oauth_states row');
 select is((select count(*)::integer from public.oauth_states where id = '65000000-9000-4000-8000-000000000002'), 1, 'cleanup_expired_oauth_state leaves a not-yet-expired oauth_states row');
 select is((select count(*)::integer from public.oauth_pending_connections where id = '65000000-9100-4000-8000-000000000001'), 0, 'cleanup_expired_oauth_state removes an expired oauth_pending_connections row');
+
+-- specs/011: Rueckweg in die App. Nur sechs Ziffern gelten als Code, und angemeldete Personen lesen ihn nie.
+select is((select started_in_app from public.oauth_states where id = '65000000-9000-4000-8000-000000000002'), false, 'a connection counts as started in the browser by default');
+select lives_ok(
+  $$insert into public.oauth_pending_connections (organization_id, platform, owner_scope, available_accounts, created_by, expires_at, return_code) values ('65000000-1000-4000-8000-000000000001', 'instagram', 'organization', '[]'::jsonb, '65000000-0000-4000-8000-000000000001', now() + interval '10 minutes', '012345')$$,
+  'a return code of six digits is accepted'
+);
+select throws_ok(
+  $$insert into public.oauth_pending_connections (organization_id, platform, owner_scope, available_accounts, created_by, expires_at, return_code) values ('65000000-1000-4000-8000-000000000001', 'instagram', 'organization', '[]'::jsonb, '65000000-0000-4000-8000-000000000001', now() + interval '10 minutes', '12345')$$,
+  '23514', null, 'a shorter return code is rejected'
+);
+set local role authenticated;
+select throws_ok($$select return_code from public.oauth_pending_connections$$, '42501', null, 'authenticated cannot read return codes');
+set local role postgres;
 
 -- 31: leere allowedChannelIds-Liste heisst "nichts erlaubt", nicht "keine Einschraenkung" (Plan 011,
 -- "Zusammenfuehrung der Ebenen"). C4 ist vereinsweit freigegeben, aktiv und hat eine verantwortliche
