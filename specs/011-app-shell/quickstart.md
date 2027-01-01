@@ -31,7 +31,7 @@ pnpm --filter @vereinsfunk/native tauri build  # App-Paket
 2. Flugmodus, App öffnen: „Keine Verbindung“. Netz an, „Erneut versuchen“: angemeldet.
 3. Linux ohne Schlüsselbund: Hinweis vor der Anmeldung, nach dem Neustart abgemeldet.
 4. Alle Menüpunkte öffnen, dazu Matchspace-Szene, Fotobearbeitung, Foto hochladen (Android: Kamera), Vertrag herunterladen.
-5. Kanal verbinden: Der Browser öffnet sich, zurück in der App erscheint die Kontoauswahl.
+5. Kanal verbinden: Der Browser öffnet sich und zeigt am Ende einen Code. Nach der Eingabe in der App erscheint die Kontoauswahl. Ein falscher Code wird abgelehnt.
 6. Angemeldet `device.db` mit `sqlite3` öffnen: Es steht kein Token darin.
 7. Abmelden: `device.db`, Schlüsselspeicher und `localStorage` sind leer.
 8. Den Eintrag im Schlüsselbund löschen, App öffnen: Anmeldung statt Fehler.

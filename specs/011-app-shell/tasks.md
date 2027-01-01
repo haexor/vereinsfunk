@@ -31,38 +31,38 @@ Tests stehen vor dem Code, den sie prüfen. Die Reihenfolge folgt der Lieferung 
 
 ## Phase 3: Grundlage der App (blockiert Phase 4 bis 7, PR 3)
 
-- [ ] T016 Rahmen aus `spike/tauri-shell` nach `apps/native` übernehmen, ohne `keystore_check` und ohne das Link-Feld in `anmelden.vue`: `package.json`, `README.md`, `src-tauri/`, ESLint-Ausnahmen, `ssr` über `VEREINSFUNK_APP_BUILD` in `apps/web/nuxt.config.ts`; Node-Skript für die Build-Variablen
-- [ ] T017 Matchspace-Szene, Bildbearbeitung und Foto-Upload im Rahmen unter Linux öffnen; Ergebnis in research.md; geht etwas nicht, vor T018 mit dem Betreiber klären
+- [X] T016 Rahmen aus `spike/tauri-shell` nach `apps/native` übernehmen, ohne `keystore_check` und ohne das Link-Feld in `anmelden.vue`: `package.json`, `README.md`, `src-tauri/`, ESLint-Ausnahmen, `ssr` über `VEREINSFUNK_APP_BUILD` in `apps/web/nuxt.config.ts`; Node-Skript für die Build-Variablen
+- [X] T017 Matchspace-Szene, Bildbearbeitung und Foto-Upload im Rahmen unter Linux öffnen; Ergebnis in research.md; geht etwas nicht, vor T018 mit dem Betreiber klären
 - [ ] T018 CSP und Berechtigungen nach contracts/native.md in `apps/native/src-tauri/tauri.conf.json` und `capabilities/default.json`, mit Skripten aus der App, WebAssembly und Workern; nur genannte Verbindungen
 - [ ] T019 [P] `apps/native/src-tauri/src/store.rs` und `store_migrations.rs` mit Rust-Tests: `device_values` (`key text primary key`, `value text not null`), `PRAGMA user_version`, `secure_delete`, beschädigte Datei neu anlegen
-- [ ] T020 [P] `apps/native/src-tauri/src/session_token.rs` mit Tests gegen einen Ersatzspeicher: ein fester Eintrag, `unavailable`, Löschen ohne Eintrag
-- [ ] T021 `commands.rs` und `lib.rs` nach contracts/native.md, Plugins `opener` und `single-instance`; Werte erscheinen in keiner Fehlermeldung
-- [ ] T022 [P] CORS in `apps/api/src/app.ts`: `tauri://localhost` und `http://tauri.localhost`; Test für erlaubte und fremde Ursprünge
-- [ ] T023 [P] `packages/contracts/src/appVersion.ts`, `apps/api/src/routes/appVersion.ts` (`GET /v1/app-version`, öffentlich) mit Tests, in `app.ts` einhängen
-- [ ] T024 `apps/web/app/utils/nativeApp.ts` als einzige Stelle mit `@tauri-apps/api`; Wächtertest gegen weitere Importe
+- [X] T020 [P] `apps/native/src-tauri/src/session_token.rs` mit Tests gegen einen Ersatzspeicher: ein fester Eintrag, `unavailable`, Löschen ohne Eintrag
+- [X] T021 `commands.rs` und `lib.rs` nach contracts/native.md, Plugins `opener` und `single-instance`; Werte erscheinen in keiner Fehlermeldung
+- [X] T022 [P] CORS in `apps/api/src/app.ts`: `tauri://localhost` und `http://tauri.localhost`; Test für erlaubte und fremde Ursprünge
+- [X] T023 [P] `packages/contracts/src/appVersion.ts`, `apps/api/src/routes/appVersion.ts` (`GET /v1/app-version`, öffentlich) mit Tests, in `app.ts` einhängen
+- [X] T024 `apps/web/app/utils/nativeApp.ts` als einzige Stelle mit `@tauri-apps/api`; Wächtertest gegen weitere Importe
 
 ## Phase 4: US1 – Angemeldet bleiben (P1, PR 3)
 
 **Unabhängiger Test**: quickstart.md, Abschnitt 3, Punkte 1, 3 und 6 bis 9.
 
-- [ ] T025 [US1] `apps/web/app/utils/deviceStorage.ts`, `plugins/00.deviceStorage.client.ts` und `composables/useDeviceState.ts` mit Tests: App nutzt SQLite, Browser Cookie und `localStorage`; Zod beim Lesen
-- [ ] T026 [US1] Aufrufer umstellen: `useScope.ts`, `plugins/scope-cookie-sync.client.ts`, `useBrands.ts`, `PostComposer.vue`, `PostStarters.vue`, `utils/playerboardVeoPlayers.ts`; vorhandene Tests bleiben grün
-- [ ] T027 [US1] `apps/web/app/utils/nativeSession.ts` mit Tests: Start mit Token, neues Token bei jedem Auth-Ereignis sichern, Netzfehler behält das Token, Ablehnung löscht es, `unavailable`
-- [ ] T028 [US1] `apps/web/app/plugins/supabase.client.ts`: in der App ohne `localStorage`, über `nativeSession`; im Browser unverändert
-- [ ] T029 [US1] `signOut`: in der App zusätzlich SQLite und Schlüsselspeicher leeren, auch ohne Netz; Hinweis ohne Schlüsselspeicher auf `anmelden.vue`; Tests
+- [X] T025 [US1] `apps/web/app/utils/deviceStorage.ts`, `plugins/00.deviceStorage.client.ts` und `composables/useDeviceState.ts` mit Tests: App nutzt SQLite, Browser Cookie und `localStorage`; Zod beim Lesen
+- [X] T026 [US1] Aufrufer umstellen: `useScope.ts`, `plugins/scope-cookie-sync.client.ts`, `useBrands.ts`, `PostComposer.vue`, `PostStarters.vue`, `utils/playerboardVeoPlayers.ts`; vorhandene Tests bleiben grün
+- [X] T027 [US1] `apps/web/app/utils/nativeSession.ts` mit Tests: Start mit Token, neues Token bei jedem Auth-Ereignis sichern, Netzfehler behält das Token, Ablehnung löscht es, `unavailable`
+- [X] T028 [US1] `apps/web/app/plugins/supabase.client.ts`: in der App ohne `localStorage`, über `nativeSession`; im Browser unverändert
+- [X] T029 [US1] `signOut`: in der App zusätzlich SQLite und Schlüsselspeicher leeren, auch ohne Netz; Hinweis ohne Schlüsselspeicher auf `anmelden.vue`; Tests
 
 ## Phase 5: US2 – Heutiger Funktionsstand (P1, PR 3)
 
 **Unabhängiger Test**: quickstart.md, Abschnitt 3, Punkte 2, 4 und 5.
 
-- [ ] T030 [US2] `apps/web/app/plugins/externalLinks.client.ts` mit Tests: fremde Adressen, `window.open` und öffentliche eigene Seiten im Browser des Geräts, geschützte eigene Seiten in der App, nur `https`, `mailto`, `tel`
-- [ ] T031 [US2] `apps/web/app/composables/useAppStart.ts` und `components/AppStartNotice.vue` mit Tests und Zeile in `DESIGN.md`: „Keine Verbindung“ mit „Erneut versuchen“, „Version zu alt“ mit dem Weg zum Update; ein Fehler von `/v1/app-version` hält den Start nicht auf
-- [ ] T032 [US2] API-Tests: `client=app` führt bei Erfolg und Fehler auf `/zurueck-zur-app`, ohne Angabe wie bisher; `GET /v1/oauth-pending` liefert nur eigene, nicht abgelaufene Verbindungen mit Recht im Geltungsbereich
-- [ ] T033 [US2] `supabase/migrations/<neu>_oauth_started_in_app.sql` (`started_in_app boolean not null default false`) und `apps/api/src/routes/channelOAuth.ts` nach contracts/api.md; wird die Datei zu groß, die Rückwege in ein eigenes Modul ziehen
-- [ ] T034 [US2] `apps/web/app/composables/useChannels.ts`, Seite `kanaele` und öffentliche Seite `pages/zurueck-zur-app.vue`: Browser öffnen, „Fertig, weiter“, Kontoauswahl in der App; Tests
-- [ ] T035 [US2] Test in `packages/contracts`: Antwort-Schemas von Sitzung, Profil und Start nehmen unbekannte Felder hin; Regeln für ältere Apps in `docs/operations/app-release.md`
-- [ ] T036 [P] [US2] `.github/workflows/app-check.yml`: Rust-Lint und -Tests, App-Build für Linux und Windows bei Änderungen an der App; Docker-Images von web, api und worker mit dem neuen Paket bauen
-- [ ] T037 [US2] `docs/adr/ADR-016-native-app.md`: SQLite ohne Verschlüsselung, Token im Schlüsselspeicher, kein Abgleich zwischen Geräten
+- [X] T030 [US2] `apps/web/app/plugins/externalLinks.client.ts` mit Tests: fremde Adressen, `window.open` und öffentliche eigene Seiten im Browser des Geräts, geschützte eigene Seiten in der App, nur `https`, `mailto`, `tel`
+- [X] T031 [US2] `apps/web/app/composables/useAppStart.ts` und `components/AppStartNotice.vue` mit Tests und Zeile in `DESIGN.md`: „Keine Verbindung“ mit „Erneut versuchen“, „Version zu alt“ mit dem Weg zum Update; ein Fehler von `/v1/app-version` hält den Start nicht auf
+- [X] T032 [US2] API-Tests: `client=app` führt bei Erfolg und Fehler auf `/zurueck-zur-app`, ohne Angabe wie bisher; `POST /v1/oauth-pending/claim` liefert nur eigene, nicht abgelaufene Verbindungen mit passendem Code und Recht im Geltungsbereich
+- [X] T033 [US2] `supabase/migrations/<neu>_oauth_started_in_app.sql` (`started_in_app boolean not null default false`, `return_code`) und `apps/api/src/routes/channelOAuth.ts` nach contracts/api.md; wird die Datei zu groß, die Rückwege in ein eigenes Modul ziehen
+- [X] T034 [US2] `apps/web/app/composables/useChannels.ts`, Seite `kanaele` und öffentliche Seite `pages/zurueck-zur-app.vue`: Browser öffnen, Code eingeben, „Fertig, weiter“, Kontoauswahl in der App; Tests
+- [X] T035 [US2] Test in `packages/contracts`: Antwort-Schemas von Sitzung, Profil und Start nehmen unbekannte Felder hin; Regeln für ältere Apps in `docs/operations/app-release.md`
+- [X] T036 [P] [US2] `.github/workflows/app-check.yml`: Rust-Lint und -Tests, App-Build für Linux und Windows bei Änderungen an der App; Docker-Images von web, api und worker mit dem neuen Paket bauen
+- [X] T037 [US2] `docs/adr/ADR-017-native-app.md`: SQLite ohne Verschlüsselung, Token im Schlüsselspeicher, kein Abgleich zwischen Geräten
 - [ ] T038 [US2] Prüfbefehle und quickstart.md Abschnitt 3 unter Linux und Windows; `/code-review`; PR
 
 ## Phase 6: US3 – Aktuell bleiben (P2, PR 4)
