@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildSettings, withBuildConfig } from './buildSettings.mjs'
+import { fetchModel } from './fetchModel.mjs'
 
 const parameters = process.argv.slice(2)
 const cli = createRequire(import.meta.url).resolve('@tauri-apps/cli/tauri.js')
@@ -19,6 +20,7 @@ if (!withBuildConfig(parameters, '')) {
   process.exitCode = run(parameters, { ...process.env, VEREINSFUNK_APP_BUILD: 'true' })
 } else {
   const { environment, config } = buildSettings(process.env)
+  await fetchModel()
   const directory = mkdtempSync(join(tmpdir(), 'vereinsfunk-app-'))
   const file = join(directory, 'tauri.build.json')
   writeFileSync(file, JSON.stringify(config))
