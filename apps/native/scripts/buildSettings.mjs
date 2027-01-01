@@ -47,6 +47,10 @@ export function buildSettings(environment) {
 
 /** Die Parameter eines Builds (auch `ios build`, `android build`) mit der Konfiguration, sonst null. */
 export function withBuildConfig(parameters, file) {
-  const length = parameters[0] === 'build' ? 1 : ['ios', 'android'].includes(parameters[0]) && parameters[1] === 'build' ? 2 : 0
-  return length ? [...parameters.slice(0, length), '--config', file, ...parameters.slice(length)] : null
+  let commandStart = 0
+  while (['--verbose', '-v'].includes(parameters[commandStart])) commandStart++
+  const command = parameters.slice(commandStart)
+  const length = command[0] === 'build' ? 1 : ['ios', 'android'].includes(command[0]) && command[1] === 'build' ? 2 : 0
+  const insertAt = commandStart + length
+  return length ? [...parameters.slice(0, insertAt), '--config', file, ...parameters.slice(insertAt)] : null
 }

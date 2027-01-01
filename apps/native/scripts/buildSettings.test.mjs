@@ -29,6 +29,8 @@ test('every build gets the configuration, also for phones', () => {
   assert.deepEqual(withBuildConfig(['build', '--no-bundle'], 'c'), ['build', '--config', 'c', '--no-bundle'])
   assert.deepEqual(withBuildConfig(['ios', 'build', '--debug'], 'c'), ['ios', 'build', '--config', 'c', '--debug'])
   assert.deepEqual(withBuildConfig(['android', 'build'], 'c'), ['android', 'build', '--config', 'c'])
+  assert.deepEqual(withBuildConfig(['--verbose', 'build', '--no-bundle'], 'c'), ['--verbose', 'build', '--config', 'c', '--no-bundle'])
+  assert.deepEqual(withBuildConfig(['-v', 'ios', 'build', '--debug'], 'c'), ['-v', 'ios', 'build', '--config', 'c', '--debug'])
   assert.equal(withBuildConfig(['ios', 'init'], 'c'), null)
   assert.equal(withBuildConfig(['dev'], 'c'), null)
 })
