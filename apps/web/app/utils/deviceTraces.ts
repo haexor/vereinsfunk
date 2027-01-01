@@ -1,4 +1,4 @@
-import { forgetPendingCode } from './emailCode'
+import { voidPendingCodes } from './emailCode'
 
 // Was die App im Browser zu einer Person ablegt: Sitzung (supabase-js), angefangene Beitraege
 // (textWorkshopDraft.ts), eine angeforderte Anmelde-Mail (emailCode.ts) und Ansichten der Veo-Auswertung (playerboardVeoPlayers.ts).
@@ -11,7 +11,7 @@ const PERSONAL_KEYS = /^(vf:text-draft:|vereinsfunk\.veo\.)/
  * Mit keepSession bleibt nur die Anmeldung, solange das Loeschen des Kontos noch einen Versuch braucht.
  */
 export function forgetDeviceTraces({ keepSession = false } = {}): void {
-  forgetPendingCode()
+  voidPendingCodes()
   try {
     const storage = globalThis.localStorage as Storage | undefined
     if (!storage) return

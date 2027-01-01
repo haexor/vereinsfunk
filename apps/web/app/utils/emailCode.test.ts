@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emailCodeError, forgetPendingCode, parseEmailCode, readPendingCode, rememberPendingCode, wasJustSent } from './emailCode'
+import { emailCodeError, forgetPendingCode, parseEmailCode, readPendingCode, rememberPendingCode, voidPendingCodes, wasJustSent } from './emailCode'
 
 describe('parseEmailCode', () => {
   it.each([['123456', '123456'], [' 1234 5678\n', '12345678'], ['1234567890', '1234567890']])('accepts %j', (input, code) => {
@@ -28,15 +28,20 @@ describe('wasJustSent', () => {
   })
 })
 
+function storage() {
+  const stored = new Map<string, string>()
+  return {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => { stored.set(key, value) },
+    removeItem: (key: string) => { stored.delete(key) },
+  }
+}
+
 describe('pending code', () => {
   const pending = { page: 'anmelden', email: 'lena@example.local', sentAt: 1_000_000 } as const
   beforeEach(() => {
-    const stored = new Map<string, string>()
-    vi.stubGlobal('sessionStorage', {
-      getItem: (key: string) => stored.get(key) ?? null,
-      setItem: (key: string, value: string) => { stored.set(key, value) },
-      removeItem: (key: string) => { stored.delete(key) },
-    })
+    vi.stubGlobal('sessionStorage', storage())
+    vi.stubGlobal('localStorage', storage())
     vi.useFakeTimers({ now: pending.sentAt })
   })
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
@@ -53,6 +58,16 @@ describe('pending code', () => {
     rememberPendingCode(pending)
     forgetPendingCode()
     expect(readPendingCode('anmelden')).toBeNull()
+  })
+
+  it('is void in every tab after a sign-out, but a later one counts', () => {
+    vi.setSystemTime(pending.sentAt + 1000)
+    voidPendingCodes()
+    rememberPendingCode(pending) // der andere Tab hat seinen eigenen sessionStorage
+    expect(readPendingCode('anmelden')).toBeNull()
+    const later = { ...pending, sentAt: pending.sentAt + 2000 }
+    rememberPendingCode(later)
+    expect(readPendingCode('anmelden')).toEqual(later)
   })
 
   it('starts over when the storage is broken or blocked', () => {

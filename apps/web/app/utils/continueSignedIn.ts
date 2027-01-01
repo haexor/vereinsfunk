@@ -10,12 +10,13 @@ export async function continueSignedIn(target: string, pending: PendingCode | nu
   if (!data.session) return true
   if (pending && data.session.user.email?.toLowerCase() !== pending.email.toLowerCase()) return true
   try {
-    // Dieser Tab haelt die Person noch fuer abgemeldet.
-    await refreshSession()
-    await navigateTo(target, { replace: true })
+    // Auf dem Server beendet: Der Code ist dann der Weg hinein.
+    if (!(await refreshSession()).value) return true
   } catch {
     return false
   }
   forgetPendingCode()
+  // Neu laden wie auth/callback.vue: Im Speicher der App kann noch Stand der vorherigen Person liegen.
+  window.location.replace(target)
   return true
 }
