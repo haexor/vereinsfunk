@@ -25,6 +25,8 @@ pnpm --filter "@vereinsfunk/web^..." build
 pnpm --filter @vereinsfunk/native tauri build
 ```
 
+Beim ersten Build wird das Modell zum Freistellen von Kartenfotos (26 MB) geladen; Adresse und Prüfsumme stehen im Dockerfile der Web-App.
+
 Die Pakete liegen danach unter `src-tauri/target/release/bundle`. `tauri build --no-bundle` baut nur das Programm und geht schneller.
 
 Immer mit dem Build prüfen, nicht mit `tauri dev`: Dort läuft die Seite unter `http://localhost` und verhält sich wie im Browser.
