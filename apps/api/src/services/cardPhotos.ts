@@ -13,10 +13,10 @@ export const CARD_PHOTO_BUCKET = 'card-photos'
 export const MAX_CARD_PHOTOS = 5
 const MAX_EDGE = 2048
 const URL_SECONDS = 600
-const PHOTO_COLUMNS = 'id, directory_person_id, original_path, cutout_path, width, height, created_at'
+const PHOTO_COLUMNS = 'id, directory_person_id, original_path, cutout_path, width, height, created_at, created_by'
 
 export interface CardPhotoRow {
-  id: string; directory_person_id: string; original_path: string; cutout_path: string | null; width: number; height: number; created_at: string
+  id: string; directory_person_id: string; original_path: string; cutout_path: string | null; width: number; height: number; created_at: string; created_by: string | null
 }
 
 /** Personen mit einer Einwilligung, die `accepts` genuegt. */

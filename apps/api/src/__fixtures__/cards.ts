@@ -31,7 +31,7 @@ export const consent = (personId: string, over: Record<string, unknown> = {}) =>
   superseded_by: null, pseudonymous_subject_ref: null, created_at: NOW, ...over,
 })
 export const photo = (photoId: string, personId: string, over: Record<string, unknown> = {}) => ({
-  id: photoId, organization_id: ORGANIZATION_ID, directory_person_id: personId, original_path: `${photoId}.webp`, cutout_path: `${photoId}-cutout.webp`, width: 800, height: 1000, created_at: NOW, ...over,
+  id: photoId, organization_id: ORGANIZATION_ID, directory_person_id: personId, original_path: `${photoId}.webp`, cutout_path: `${photoId}-cutout.webp`, width: 800, height: 1000, created_at: NOW, created_by: null, ...over,
 })
 const card = (cardId: string, personId: string, over: Record<string, unknown> = {}) => ({
   id: cardId, organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, directory_person_id: personId, card_type: 'player',

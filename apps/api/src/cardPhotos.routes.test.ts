@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { MIA, MIA_PHOTO, NOAH, OLE, OLE_PHOTO, consent, content, photo, startCards, withPhoto } from './__fixtures__/cards.js'
-import { TEAM_ID, organizationManagerRoleProvider } from './testSupport.js'
+import { TEAM_ID, USER_ID, organizationManagerRoleProvider } from './testSupport.js'
 
 // specs/012-card-creator: Kartenfotos liegen privat und nur mit gueltiger Einwilligung im Speicher.
 const photosUrl = (personId = MIA) => `/v1/teams/${TEAM_ID}/card-photos/${personId}`
@@ -102,6 +102,16 @@ describe('POST /v1/teams/:teamId/card-photos/:personId', () => {
     } })
     const { statusCode, body } = await call('POST', photosUrl(), form({ original: jpeg }))
     expect([statusCode, body.error]).toEqual([409, 'photo_limit_reached'])
+    expect(tables.card_photos).toHaveLength(5)
+  })
+
+  it('replaces a photo the same person uploaded a moment ago and no longer uses', async () => {
+    const { call, tables } = await startCards({ change: (given) => {
+      five(4).change(given)
+      Object.assign(given.card_photos![4]!, { created_at: new Date().toISOString(), created_by: USER_ID })
+    } })
+    expect((await call('POST', photosUrl(), form({ original: jpeg }))).statusCode).toBe(201)
+    expect(tables.card_photos!.map((row) => String(row.id).at(-1)).slice(0, 4)).toEqual(['1', '2', '3', '4'])
     expect(tables.card_photos).toHaveLength(5)
   })
 

@@ -89,7 +89,7 @@ async function load() {
     versionError.value = ''
     resolveError.value = ''
     photoBusy.value = false
-    movesPhoto.value = false
+    movesPhoto.value = !matchMedia('(any-pointer: coarse)').matches
     startSaver(cardType, owner, ofTeam)
   } catch (error) {
     if (isLatest()) loadError.value = cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
@@ -132,7 +132,7 @@ const look = computed(() => (drawnContent.value ? lookOf(type.value, drawnConten
 const versionLooks = computed(() => versions.value.map((version) => ({ ...version, look: lookOf(type.value, version.content, version.photoUrl) })))
 
 const photoBusy = ref(false)
-// Auf dem Handy erst auf Wunsch, sonst verschiebt schon das Scrollen das Foto.
+// Mit Touchscreen erst auf Wunsch, sonst verschiebt schon das Scrollen das Foto. Ohne gilt es gleich, auch fuer einen Stift.
 const movesPhoto = ref(false)
 async function upload(prepared: PreparedPhoto) {
   const [ofTeam, owner, current] = [cardScope!.teamId!, personId.value, saver]

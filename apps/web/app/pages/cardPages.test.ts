@@ -66,6 +66,8 @@ describe('Card Creator', () => {
     const card = read('../components/PlayerCard.vue')
     expect(card).toContain("if (event.pointerType !== 'mouse' && !props.touchMovable) return")
     expect(card).toContain("touchMovable ? 'touch-none' : 'touch-pan-y'")
+    // Ohne Touchscreen fehlt der Knopf; ein Stift am Zeichentablett zieht das Foto dann sofort.
+    expect(editor).toContain("movesPhoto.value = !matchMedia('(any-pointer: coarse)').matches")
   })
 
   it('schickt kein Foto an einen fremden Dienst', () => {
