@@ -59,7 +59,9 @@ describe('Card Creator', () => {
   })
 
   it('laesst einen Konflikt beim Speichern der Version loesen', () => {
-    expect(editor).toContain("if (error instanceof ApiRequestError && error.code === 'draft_conflict') saver.conflict(content.value)")
+    expect(editor).toContain("if (error instanceof ApiRequestError && error.code === 'draft_conflict') current.conflict(submitted)")
+    // Wer waehrenddessen zu einer anderen Karte gewechselt ist, bekommt den Konflikt der alten nicht ab.
+    expect(editor.match(/if \(saver !== current\) return/g)).toHaveLength(4)
   })
 
   it('nimmt ein neues Foto an, auch wenn das bisherige geloescht wurde', () => {
