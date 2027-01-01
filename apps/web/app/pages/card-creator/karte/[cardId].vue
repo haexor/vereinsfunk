@@ -19,8 +19,10 @@ async function load() {
     errorMessage.value = cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
   }
 }
-// Wappen und Farben kommen aus der gewaehlten Gruppe: Wer oben eine andere Mannschaft waehlt, will deren Personen.
-watch(() => teamId.value, (_now, before) => { if (before) navigateTo('/card-creator') })
+// Wappen und Farben kommen aus der gewaehlten Gruppe. Ein Link oder Neuladen kann eine andere Mannschaft treffen
+// als die der Karte; dann wird nichts gezeichnet. Wer von der Karte wegwaehlt, will die Personen der anderen.
+const isForeign = computed(() => card.value !== null && card.value.teamId !== teamId.value)
+watch(() => teamId.value, (_now, before) => { if (before && card.value?.teamId === before) navigateTo('/card-creator') })
 onMounted(load)
 
 const versions = computed(() => (card.value?.versions ?? []).map((version) => ({ ...version, look: lookOf(card.value!.type, version.content, version.photoUrl) })))
@@ -37,6 +39,7 @@ const newest = computed(() => versions.value[0])
     <ModuleTeamChoice v-if="!team" module-name="Card Creator" :permission="['card.view', 'card.manage']" />
     <p v-else-if="errorMessage" role="alert" class="text-sm text-destructive">{{ errorMessage }}</p>
     <p v-else-if="!card" role="status" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
+    <p v-else-if="isForeign" role="alert" class="card p-8 text-center text-sm text-muted-foreground">Diese Karte gehört zu einer anderen Mannschaft. Wähle sie oben aus.</p>
     <p v-else-if="!newest" class="card p-8 text-center text-sm text-muted-foreground">Von dieser Karte ist noch keine Version gespeichert.</p>
     <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <div class="lg:sticky lg:top-6">

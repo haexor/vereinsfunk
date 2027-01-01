@@ -62,7 +62,7 @@ describe('GET /v1/teams/:teamId/cards/:personId', () => {
     const { body } = await call('GET', collection())
     expect(body).toMatchObject({ canManage: false, photoAllowed: null, photos: [] })
     expect(body.cards).toEqual([{
-      id: MIA_CARD, personId: MIA, type: 'player', draft: null,
+      id: MIA_CARD, personId: MIA, teamId: TEAM_ID, type: 'player', draft: null,
       versions: [expect.objectContaining({ id: VERSION_2, number: 2, photoUrl: null, photoBlocked: false })],
     }])
     // Ein Verweis ohne Bild verriete, dass die Einwilligung fehlt.

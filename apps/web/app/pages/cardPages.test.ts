@@ -37,6 +37,21 @@ describe('Card Creator', () => {
     expect(editor).toContain('await cards.deleteCard(cardId.value)')
   })
 
+  it('legt eine von anderen geloeschte Karte nicht ohne Verlauf wieder an', () => {
+    expect(editor).toContain('if (!fresh && saved) return showDeleted()')
+    expect(editor).toContain('await load(saved !== null)')
+    expect(editor).toContain('if (!card && mustExist) return showDeleted()')
+  })
+
+  it('zeichnet eine Karte nie mit den Farben einer anderen Mannschaft', () => {
+    expect(viewer).toContain('card.value.teamId !== teamId.value')
+    expect(viewer).toContain('v-else-if="isForeign"')
+  })
+
+  it('loescht keine Karte, waehrend noch ein Foto hochlaedt', () => {
+    expect(editor).toContain(':disabled="busy || photoBusy" @click="deleteCard"')
+  })
+
   it('speichert den Entwurf, bevor man die Seite verlaesst', () => {
     expect(editor).toContain('onBeforeRouteLeave(leaveCard)')
     expect(editor).toContain('onBeforeRouteUpdate(leaveCard)')

@@ -31,6 +31,7 @@ const toVersion = (row: VersionRow, personId: string, photos: PhotoAccess, canMa
 const toCard = (row: CardRow, photos: PhotoAccess, canManage: boolean) => ({
   id: row.id,
   personId: row.directory_person_id,
+  teamId: row.team_id,
   type: row.card_type,
   draft: canManage ? { ...photos.withPhoto(row.directory_person_id, row.draft, canManage), revision: row.draft_revision, updatedAt: row.updated_at } : null,
   versions: row.versions.map((version) => toVersion(version, row.directory_person_id, photos, canManage)),
