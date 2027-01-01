@@ -1,33 +1,35 @@
 <script setup lang="ts">
 import { attributeLabels, cardTier } from '@vereinsfunk/card-renderer'
-import { CardTypeSchema, PlayerPositionSchema, type CardContent, type CardPhotoPlacement, type CardType, type CardVersion, type TeamCards } from '@vereinsfunk/contracts'
-import { Trash2 } from '@lucide/vue'
-import { photoUrlOf } from '../../composables/useCards'
-import type { ActiveScope } from '../../composables/useScope'
-import { ApiRequestError } from '../../utils/apiClient'
-import { createCardDraftSaver, type DraftState } from '../../utils/cardDraftSaver'
+import { CardTypeSchema, PlayerPositionSchema, type CardContent, type CardPhotoPlacement, type CardType, type CardVersion, type PersonCards } from '@vereinsfunk/contracts'
+import { photoUrlOf } from '../../../composables/useCards'
+import type { ActiveScope } from '../../../composables/useScope'
+import { ApiRequestError } from '../../../utils/apiClient'
+import { createCardDraftSaver, type DraftState } from '../../../utils/cardDraftSaver'
 import {
-  cardErrorMessage, cardProblems, cardTypeLabels, isRoleCard, movePhoto, occasionExamples, positionLabels, sameContent, startContent, startType, withPosition, withRating, withValue,
-} from '../../utils/cardContent'
-import type { PreparedPhoto } from '../../utils/cardPhoto'
-import { keepPhoto } from '../../utils/cardStage'
-import { confirmAction } from '../../utils/confirmAction'
+  cardErrorMessage, cardProblems, cardTitle, isRoleCard, movePhoto, occasionExamples, positionLabels, sameContent, startContent, withPosition, withRating, withValue,
+} from '../../../utils/cardContent'
+import type { PreparedPhoto } from '../../../utils/cardPhoto'
+import { keepPhoto } from '../../../utils/cardStage'
+import { confirmAction } from '../../../utils/confirmAction'
 
-// specs/012: Karte einer Person bearbeiten. ?typ= waehlt den Kartentyp; je Typ gibt es eine Karte mit eigenem
-// Entwurf und eigenen Versionen. Der Entwurf speichert sich selbst, eine Version nur auf Knopfdruck.
+// specs/012: eine Karte bearbeiten. Eine Person hat beliebig viele; bei einer neuen nennt ?typ= den Typ, der dann
+// feststeht. Der Entwurf speichert sich selbst, eine Version nur auf Knopfdruck.
 const route = useRoute()
 const { team, teamId, scope, organizationTimezone } = await useModuleTeam('card.manage')
 const cards = useCards()
 const lookOf = useCardLook(scope)
 const personId = computed(() => String(route.params.personId ?? ''))
+const cardId = computed(() => String(route.params.cardId ?? ''))
 
-const person = shallowRef<TeamCards['people'][number] | null>(null)
+const person = shallowRef<PersonCards | null>(null)
+// Erst eine gespeicherte Karte laesst sich loeschen.
+const isStored = ref(false)
 const type = ref<CardType>('player')
 const content = shallowRef<CardContent | null>(null)
 // Der letzte gueltige Stand: Ein halb getippter Wert soll nicht auf der Karte stehen.
 const drawnContent = shallowRef<CardContent | null>(null)
 const versions = shallowRef<CardVersion[]>([])
-const photos = shallowRef<TeamCards['people'][number]['photos']>([])
+const photos = shallowRef<PersonCards['photos']>([])
 const loadError = ref('')
 
 const draftState = ref<DraftState | null>(null)
@@ -35,15 +37,15 @@ const draftError = ref('')
 let saver: ReturnType<typeof createCardDraftSaver<CardContent>> | null = null
 let saved: { cardId: string; revision: number } | null = null
 
-function startSaver(cardType: CardType, owner: string, teamOfCard: string) {
+function startSaver(cardType: CardType, owner: string, id: string, teamOfCard: string) {
   saver?.stop()
   draftState.value = null
   const current = createCardDraftSaver<CardContent>({
     revision: saved?.revision ?? null,
     async save(next, expectedRevision) {
       try {
-        const result = await cards.saveDraft(teamOfCard, owner, cardType, next, expectedRevision)
-        if (saver === current) saved = result
+        const result = await cards.saveDraft(teamOfCard, owner, id, cardType, next, expectedRevision)
+        if (saver === current) { saved = result; isStored.value = true }
         return result
       } catch (error) {
         draftError.value = cardErrorMessage(error, 'Die Änderungen sind noch nicht gespeichert. Wir versuchen es gleich noch einmal.')
@@ -55,56 +57,49 @@ function startSaver(cardType: CardType, owner: string, teamOfCard: string) {
   saver = current
 }
 
-// Beim Wechsel des Kartentyps bleibt die bisherige Karte stehen, bis die andere da ist.
-const switching = ref(false)
-// Die gewaehlte Karte laut Adresse; sie wechselt, bevor die neue geladen ist.
-const cardKey = computed(() => `${personId.value}-${String(route.query.typ ?? '')}`)
 const loadRuns = useLatestRequest()
 async function load() {
   const isLatest = loadRuns.begin()
-  const [ofTeam, ofScope, owner] = [teamId.value, scope.value, personId.value]
-  const isSwitch = content.value !== null && person.value?.personId === owner && cardScope?.teamId === ofTeam
-  if (isSwitch) switching.value = true
-  else content.value = null
+  const [ofTeam, ofScope, owner, wanted] = [teamId.value, scope.value, personId.value, cardId.value]
+  content.value = null
   wantedScope = null
   loadError.value = ''
   if (!ofTeam) return
   try {
-    const loaded = await cards.ofTeam(ofTeam)
+    const loaded = await cards.ofPerson(ofTeam, owner)
     if (!isLatest()) return
-    if (!loaded.canManage) return void navigateTo('/card-creator')
-    const found = loaded.people.find((entry) => entry.personId === owner)
-    if (!found) {
-      content.value = null
-      loadError.value = 'Diese Person gehört nicht zur gewählten Mannschaft.'
+    if (!loaded.canManage) return void navigateTo(`/card-creator/karte/${wanted}`, { replace: true })
+    const card = loaded.cards.find((entry) => entry.id === wanted)
+    const newType = CardTypeSchema.safeParse(route.query.typ)
+    const cardType = card?.type ?? (newType.success ? newType.data : null)
+    if (!cardType) {
+      loadError.value = 'Diese Karte gibt es nicht mehr.'
       return
     }
-    const wanted = CardTypeSchema.safeParse(route.query.typ)
-    const cardType = wanted.success ? wanted.data : startType(found.cards)
-    const card = found.cards.find((entry) => entry.type === cardType)
-    // Die Uebersicht kennt nur die neueste Version.
+    // Die Sammlung kennt nur die neueste Version.
     const all = card?.versions.length ? (await cards.card(card.id)).versions : []
     if (!isLatest()) return
     cardScope = ofScope
-    person.value = found
+    person.value = loaded
     type.value = cardType
     versions.value = all
-    photos.value = found.photos
+    photos.value = loaded.photos
     saved = card?.draft ? { cardId: card.id, revision: card.draft.revision } : null
-    content.value = card?.draft?.content ?? startContent(cardType, found, found.cards)
+    isStored.value = saved !== null
+    content.value = card?.draft?.content ?? startContent(cardType, loaded, loaded.cards)
     drawnContent.value = content.value
     versionMessage.value = ''
     versionError.value = ''
     resolveError.value = ''
     photoBusy.value = false
     movesPhoto.value = !matchMedia('(any-pointer: coarse)').matches
-    startSaver(cardType, owner, ofTeam)
+    startSaver(cardType, owner, wanted, ofTeam)
   } catch (error) {
     if (!isLatest()) return
     content.value = null
-    loadError.value = cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
-  } finally {
-    if (isLatest()) switching.value = false
+    loadError.value = error instanceof ApiRequestError && error.code === 'not_found'
+      ? 'Diese Person gehört nicht zur gewählten Mannschaft.'
+      : cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
   }
 }
 // Eine Karte gehoert zu einer Mannschaft: wer oben etwas anderes waehlt, will deren Karten. Die neue Wahl gilt erst,
@@ -119,9 +114,7 @@ watch(() => teamId.value, async (now) => {
   await navigateTo('/card-creator')
 })
 onUnmounted(() => { if (wantedScope) scope.value = wantedScope })
-onMounted(() => {
-  watch([personId, () => route.query.typ], load, { immediate: true })
-})
+onMounted(load)
 watch(versions, (now) => now.forEach((version) => keepPhoto(version.photoUrl)))
 watch(photos, (now) => now.forEach((photo) => { keepPhoto(photo.url); keepPhoto(photo.cutoutUrl) }))
 
@@ -139,16 +132,15 @@ const numberFrom = (value: unknown) => (String(value ?? '').trim() === '' ? Numb
 const shownNumber = (value: number | undefined) => (value === undefined || Number.isNaN(value) ? '' : value)
 
 const photo = computed<CardPhotoPlacement | null>({ get: () => content.value?.photo ?? null, set: (value) => patch({ photo: value }) })
-const canMovePhoto = computed(() => photo.value !== null && person.value?.photoAllowed === true && !saving.value)
+const canMovePhoto = computed(() => photo.value !== null && person.value?.photoAllowed === true && !busy.value)
 const look = computed(() => (drawnContent.value ? lookOf(type.value, drawnContent.value, photoUrlOf(photos.value, drawnContent.value.photo)) : null))
 const versionLooks = computed(() => versions.value.map((version) => ({ ...version, look: lookOf(type.value, version.content, version.photoUrl) })))
 
 const photoBusy = ref(false)
-watch(cardKey, () => { photoBusy.value = false })
 // Mit Touchscreen erst auf Wunsch, sonst verschiebt schon das Scrollen das Foto. Ohne gilt es gleich, auch fuer einen Stift.
 const movesPhoto = ref(false)
 async function upload(prepared: PreparedPhoto) {
-  const [ofTeam, owner, current, startedFor] = [cardScope!.teamId!, personId.value, saver, cardKey.value]
+  const [ofTeam, owner, current] = [cardScope!.teamId!, personId.value, saver]
   // Beim fuenften Foto raeumt die API eines weg, das keine gespeicherte Karte verwendet.
   // Gibt es das bisherige Foto nicht mehr, ist ein neues gerade die Loesung.
   if (isValid.value) await saver?.flush().catch((error: unknown) => {
@@ -156,8 +148,8 @@ async function upload(prepared: PreparedPhoto) {
   })
   const added = await cards.uploadPhoto(ofTeam, owner, prepared)
   // Das Foto ist schon gespeichert; ohne neue Liste steht es eben zusaetzlich da.
-  const fresh = await cards.ofTeam(ofTeam).then(({ people }) => people.find((entry) => entry.personId === owner)?.photos).catch(() => undefined)
-  if (saver !== current || cardKey.value !== startedFor) return
+  const fresh = await cards.ofPerson(ofTeam, owner).then((loaded) => loaded.photos).catch(() => undefined)
+  if (saver !== current) return
   photos.value = fresh ?? [...photos.value, added]
   patch({ photo: { photoId: added.id, useCutout: added.cutoutUrl !== null, x: 0, y: 0, scale: 1 } })
 }
@@ -184,7 +176,7 @@ async function keepMine() {
   resolving.value = true
   resolveError.value = ''
   try {
-    const fresh = (await cards.ofTeam(cardScope!.teamId!)).people.find((entry) => entry.personId === personId.value)?.cards.find((card) => card.type === type.value)
+    const fresh = (await cards.ofPerson(cardScope!.teamId!, personId.value)).cards.find((card) => card.id === cardId.value)
     await saver?.overwrite(fresh?.draft?.revision ?? null)
   } catch (error) {
     resolveError.value = cardErrorMessage(error, 'Das hat nicht geklappt. Versuche es noch einmal.')
@@ -226,7 +218,7 @@ async function saveVersion() {
 usePageSaveFab({
   label: 'Version speichern', save: () => (versionRun = saveVersion().finally(() => { versionRun = null })), saving,
   visible: computed(() => content.value !== null),
-  disabled: computed(() => !isValid.value || isUnchanged.value || draftState.value === 'conflict' || switching.value),
+  disabled: computed(() => !isValid.value || isUnchanged.value || draftState.value === 'conflict' || deleting.value),
 })
 
 async function deleteVersion(version: CardVersion) {
@@ -240,7 +232,26 @@ async function deleteVersion(version: CardVersion) {
     versionError.value = cardErrorMessage(error, 'Die Version konnte nicht gelöscht werden. Versuche es noch einmal.')
   }
 }
-const savedAt = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: organizationTimezone.value }).format(new Date(value))
+
+// --- Karte loeschen ---
+const deleting = ref(false)
+const busy = computed(() => saving.value || deleting.value)
+async function deleteCard() {
+  if (!(await confirmAction({ title: 'Diese Karte löschen?', description: 'Mit ihr verschwinden alle Versionen. Das lässt sich nicht rückgängig machen. Bereits geladene Bilder und Videos bleiben bei den Leuten, die sie haben.', action: 'Löschen' }))) return
+  deleting.value = true
+  versionError.value = ''
+  try {
+    // Ein laufendes Speichern abwarten; was noch offen ist, geht ohnehin mit der Karte.
+    await saver?.flush().catch(() => undefined)
+    await cards.deleteCard(cardId.value)
+    saver?.stop()
+    await navigateTo(`/card-creator/${personId.value}`, { replace: true })
+  } catch (error) {
+    versionError.value = cardErrorMessage(error, 'Die Karte konnte nicht gelöscht werden. Versuche es noch einmal.')
+  } finally {
+    deleting.value = false
+  }
+}
 
 // --- Verlassen ---
 async function mayLeave(): Promise<boolean> {
@@ -275,21 +286,22 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', warnBeforeUnload)
   saver?.stop()
 })
-const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ: String(value) } }, { replace: true })
 </script>
 
 <template>
   <div>
-    <PageHeader :title="person ? `${person.firstName} ${person.lastName}` : 'Karte'" back-to="/card-creator" back-label="Alle Karten" />
+    <PageHeader :title="person ? `${person.firstName} ${person.lastName}` : 'Karte'" :back-to="`/card-creator/${personId}`" back-label="Alle Karten">
+      <template v-if="content">{{ cardTitle(type, content) }}</template>
+    </PageHeader>
 
     <ModuleTeamChoice v-if="!team && !content" module-name="Card Creator" permission="card.manage" />
     <p v-else-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
     <p v-else-if="!content || !person || !look" role="status" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
-    <div v-else :inert="switching" :aria-busy="switching" :class="switching && 'opacity-60'" class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+    <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <div class="lg:sticky lg:top-6">
         <PlayerCard class="mx-auto max-w-[19rem] lg:max-w-none" :look="look" :movable="canMovePhoto" :touch-movable="canMovePhoto && movesPhoto" @move="(x, y) => { if (photo) photo = movePhoto(photo, x, y) }" />
         <ShadcnButton v-if="canMovePhoto" type="button" variant="outline" class="mx-auto mt-3 hidden min-h-11 [@media(any-pointer:coarse)]:flex" :aria-pressed="movesPhoto" @click="movesPhoto = !movesPhoto">{{ movesPhoto ? 'Fertig verschoben' : 'Foto mit dem Finger verschieben' }}</ShadcnButton>
-        <CardDownloads :key="cardKey" class="mt-3" :look="look" :disabled="!isValid" />
+        <CardDownloads class="mt-3" :look="look" :disabled="!isValid" />
         <p role="status" class="mt-3 min-h-5 text-center text-xs text-muted-foreground">{{ stateText }}</p>
         <div v-if="draftState === 'conflict'" role="alert" class="mt-2 text-sm">
           <p class="text-destructive">Jemand anderes hat diese Karte gerade geändert. Deine Änderungen sind noch nicht gespeichert.</p>
@@ -305,16 +317,10 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
       </div>
 
       <div class="grid min-w-0 gap-5">
-        <fieldset class="grid min-w-0 gap-5" :disabled="saving">
+        <fieldset class="grid min-w-0 gap-5" :disabled="busy">
           <section class="card p-5 sm:p-6" aria-labelledby="content-heading">
             <h2 id="content-heading" class="font-display text-lg font-bold">Angaben</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2 [&_[data-slot=input-group]]:h-11">
-              <label class="block"><span class="mb-1 block text-sm font-semibold">Kartentyp</span>
-                <Select :model-value="type" @update:model-value="chooseType">
-                  <SelectTrigger class="min-h-11 w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem v-for="value in CardTypeSchema.options" :key="value" :value="value">{{ cardTypeLabels[value] }}</SelectItem></SelectContent>
-                </Select>
-              </label>
               <label v-if="content.position" class="block"><span class="mb-1 block text-sm font-semibold">Position</span>
                 <Select :model-value="content.position" @update:model-value="(value) => update(withPosition(content!, PlayerPositionSchema.parse(value)))">
                   <SelectTrigger class="min-h-11 w-full"><SelectValue /></SelectTrigger>
@@ -347,7 +353,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
             </div>
           </section>
 
-          <CardPhotoEditor :key="cardKey" v-model="photo" :photos="photos" :allowed="person.photoAllowed === true" :person-name="person.firstName" :consent-to="consentTo" :upload="upload" @busy="(isBusy) => { photoBusy = isBusy }" />
+          <CardPhotoEditor v-model="photo" :photos="photos" :allowed="person.photoAllowed === true" :person-name="person.firstName" :consent-to="consentTo" :upload="upload" @busy="(isBusy) => { photoBusy = isBusy }" />
         </fieldset>
 
         <section class="card" aria-labelledby="versions-heading">
@@ -355,15 +361,9 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
             <h2 id="versions-heading" class="font-display text-lg font-bold">Versionen</h2>
             <p class="mt-1 text-sm text-muted-foreground">{{ versions.length ? 'Die Mannschaft sieht immer die neueste.' : 'Noch keine. Erst mit „Version speichern“ sieht die Mannschaft diese Karte.' }}</p>
           </div>
-          <ul v-if="versionLooks.length" class="divide-y divide-border">
-            <li v-for="version in versionLooks" :key="version.id" class="flex flex-wrap items-center gap-4 px-5 py-3 sm:px-6">
-              <PlayerCard class="max-w-20 shrink-0" :look="version.look" :detail="0.3" />
-              <div class="min-w-24 flex-1"><p class="text-sm font-semibold">Version {{ version.number }}</p><p class="text-xs text-muted-foreground">{{ savedAt(version.createdAt) }}</p></div>
-              <CardDownloads :look="version.look" />
-              <ShadcnButton type="button" size="icon" variant="ghost" class="size-11" :aria-label="`Version ${version.number} löschen`" @click="deleteVersion(version)"><Trash2 :size="18" /></ShadcnButton>
-            </li>
-          </ul>
+          <CardVersionList v-if="versionLooks.length" :versions="versionLooks" :timezone="organizationTimezone" deletable @delete="deleteVersion" />
         </section>
+        <ShadcnButton v-if="isStored" type="button" variant="outline" class="min-h-11 justify-self-start" :disabled="busy" @click="deleteCard">Karte löschen</ShadcnButton>
       </div>
     </div>
   </div>

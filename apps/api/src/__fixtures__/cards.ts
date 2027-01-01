@@ -35,7 +35,7 @@ export const photo = (photoId: string, personId: string, over: Record<string, un
 })
 const card = (cardId: string, personId: string, over: Record<string, unknown> = {}) => ({
   id: cardId, organization_id: ORGANIZATION_ID, department_id: DEPARTMENT_ID, team_id: TEAM_ID, directory_person_id: personId, card_type: 'player',
-  draft: content(), draft_revision: 4, updated_at: NOW, ...over,
+  draft: content(), draft_revision: 4, created_at: NOW, updated_at: NOW, ...over,
 })
 const version = (versionId: string, cardId: string, number: number, value: unknown) => ({ id: versionId, organization_id: ORGANIZATION_ID, card_id: cardId, number, content: value, created_at: NOW })
 
@@ -51,7 +51,7 @@ const tables = (): MemoryTables => ({
   player_cards: [
     card(MIA_CARD, MIA, { draft: { ...withPhoto(), name: 'Mia Entwurf' } }),
     card(NOAH_CARD, NOAH),
-    card(MIA_UNSAVED_CARD, MIA, { card_type: 'jubilee' }),
+    card(MIA_UNSAVED_CARD, MIA, { card_type: 'jubilee', created_at: '2026-12-30T10:00:00+00:00' }),
   ],
   player_card_versions: [version(VERSION_1, MIA_CARD, 1, content()), version(VERSION_2, MIA_CARD, 2, withPhoto(MIA_PHOTO, true)), version(id(3, 3), NOAH_CARD, 1, content())],
   card_photos: [photo(MIA_PHOTO, MIA), photo(OLE_PHOTO, OLE)],
@@ -67,7 +67,7 @@ export async function startCards(options: { roles?: Role[]; change?: (tables: Me
       consent_records: () => ({ revoked_at: null, revoked_by: null, revocation_reason: null, superseded_by: null, source_id: null, created_at: NOW }),
       player_cards: () => ({ ...defaults(), draft_revision: 1 }), player_card_versions: defaults, card_photos: defaults,
     },
-    unique: { player_cards: ['team_id', 'directory_person_id', 'card_type'], player_card_versions: ['card_id', 'number'] },
+    unique: { player_cards: ['id'], player_card_versions: ['card_id', 'number'] },
     beforeWrite: (table) => options.beforeWrite?.(table, given),
     functions: {
       add_card_photo: async (client, { photo_id: photoId, target_organization: organizationId, target_person: personId, ...row }) => options.isStorageFull

@@ -37,7 +37,9 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
     let values: Row = {}
     let embedLimit = Infinity
     let embedAscending = false
-    let order: { column: string; ascending: boolean } | null = null
+    const orders: { column: string; ascending: boolean }[] = []
+    // Wie max_rows=1000 in supabase/config.toml: ohne range() kommt nie mehr zurueck.
+    let page = { from: 0, to: 999 }
 
     const run = (): { data: Row[]; error: { code: string; message: string } | null } => {
       if (operation !== 'select') options.beforeWrite?.(table, operation)
@@ -52,7 +54,8 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
       }
       if (operation === 'update') for (const row of matching) Object.assign(row, values)
       if (operation === 'delete') tables[table] = rows.filter((row) => !matching.includes(row))
-      const sorted = order ? [...matching].sort((a, b) => String(a[order!.column]).localeCompare(String(b[order!.column]), 'en', { numeric: true }) * (order!.ascending ? 1 : -1)) : matching
+      const compare = (a: Row, b: Row) => orders.reduce((result, { column, ascending }) => result || String(a[column]).localeCompare(String(b[column]), 'en', { numeric: true }) * (ascending ? 1 : -1), 0)
+      const sorted = [...matching].sort(compare).slice(page.from, page.to + 1)
       if (table !== 'player_cards') return { data: sorted, error: null }
       const versionsOf = (card: Row) => (tables.player_card_versions ?? []).filter((version) => version.card_id === card.id)
         .sort((a, b) => (Number(a.number) - Number(b.number)) * (embedAscending ? 1 : -1)).slice(0, embedLimit)
@@ -75,10 +78,11 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
       in: (column: string, list: unknown[]) => { filters.push((row) => list.includes(row[column])); return builder },
       order: (column: string, given: { ascending?: boolean; referencedTable?: string } = {}) => {
         if (given.referencedTable) embedAscending = given.ascending ?? true
-        else order = { column, ascending: given.ascending ?? true }
+        else orders.push({ column, ascending: given.ascending ?? true })
         return builder
       },
       limit: (count: number, given: { referencedTable?: string } = {}) => { if (given.referencedTable) embedLimit = count; return builder },
+      range: (from: number, to: number) => { page = { from, to: Math.min(to, from + 999) }; return builder },
       single: () => one(true),
       maybeSingle: () => one(false),
       then: (resolve: (result: unknown) => unknown) => resolve(run()),

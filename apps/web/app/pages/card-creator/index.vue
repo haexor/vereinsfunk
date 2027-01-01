@@ -1,24 +1,23 @@
 <script setup lang="ts">
-import { NuxtLink } from '#components'
 import type { TeamCards } from '@vereinsfunk/contracts'
 import { IdCard } from '@lucide/vue'
-import { cardErrorMessage, cardTypeLabels, draftNote } from '../../utils/cardContent'
-import { keepPhoto } from '../../utils/cardStage'
+import { cardErrorMessage, matchingPeople } from '../../utils/cardContent'
 
-// specs/012: die Karten der oben gewaehlten Mannschaft. Wer sie bearbeitet, sieht den Entwurf, alle anderen die
-// neueste gespeicherte Version; was jemand sieht, entscheidet die API.
-const { team, teamId, scope } = await useModuleTeam(['card.view', 'card.manage'])
+// specs/012: die Personen der oben gewaehlten Mannschaft mit der Zahl ihrer Karten. Gezeichnet werden Karten erst
+// in der Sammlung einer Person, sonst wird die Seite mit den Jahren unuebersichtlich.
+const { team, teamId } = await useModuleTeam(['card.view', 'card.manage'])
 const { ofTeam } = useCards()
-const lookOf = useCardLook(scope)
 
 const cards = shallowRef<TeamCards | null>(null)
 const errorMessage = ref('')
+const query = ref('')
 
 const loadRuns = useLatestRequest()
 async function load() {
   const isLatest = loadRuns.begin()
   cards.value = null
   errorMessage.value = ''
+  query.value = ''
   if (!teamId.value) return
   try {
     const loaded = await ofTeam(teamId.value)
@@ -31,17 +30,8 @@ onMounted(() => {
   watch(() => team.value?.id, load, { immediate: true })
 })
 
-const tiles = computed(() => (cards.value?.people ?? []).flatMap((person) => person.cards.flatMap((card) => {
-  const shown = card.draft ?? card.versions[0]
-  if (!shown) return []
-  return [{
-    id: card.id, name: `${person.firstName} ${person.lastName}`, look: lookOf(card.type, shown.content, shown.photoUrl),
-    detail: card.draft ? `${cardTypeLabels[card.type]} · ${draftNote(card)}` : cardTypeLabels[card.type],
-    to: `/card-creator/${person.personId}?typ=${card.type}`,
-  }]
-})))
-watch(tiles, (now) => now.forEach((tile) => keepPhoto(tile.look.photoUrl)))
-const withoutCard = computed(() => (cards.value?.canManage ? cards.value.people.filter((person) => person.cards.length === 0) : []))
+const found = computed(() => (cards.value ? matchingPeople(cards.value.people, query.value) : []))
+const countText = (count: number) => (count === 0 ? 'Noch keine Karte' : count === 1 ? '1 Karte' : `${count} Karten`)
 </script>
 
 <template>
@@ -54,25 +44,14 @@ const withoutCard = computed(() => (cards.value?.canManage ? cards.value.people.
     <section v-else-if="cards.people.length === 0" class="card">
       <EmptyState :icon="IdCard">{{ cards.canManage ? 'In dieser Mannschaft ist noch niemand. Ordne ihr zuerst unter „Mitglieder“ Personen zu.' : 'Hier erscheinen die Karten eurer Mannschaft, sobald welche gespeichert sind.' }}</EmptyState>
     </section>
-    <div v-else class="space-y-8">
-      <ul v-if="tiles.length" class="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4" aria-label="Karten">
-        <li v-for="tile in tiles" :key="tile.id" class="min-w-0">
-          <component :is="cards.canManage ? NuxtLink : 'div'" :to="cards.canManage ? tile.to : undefined" class="block rounded-2xl" :class="cards.canManage && 'focus-ring'">
-            <PlayerCard :look="tile.look" :detail="0.6" />
-            <span class="block break-words px-1 text-center text-sm font-semibold">{{ tile.name }}</span>
-            <span class="block px-1 text-center text-xs text-muted-foreground">{{ tile.detail }}</span>
-          </component>
-          <CardDownloads v-if="!cards.canManage" class="mt-3" :look="tile.look" />
+    <template v-else>
+      <ListFilterBar v-model:query="query" search-label="Name suchen" filter="" :options="[]" />
+      <EmptyState v-if="!found.length" class="card">Niemand in dieser Mannschaft heißt so.</EmptyState>
+      <ul v-else class="card divide-y divide-border" aria-label="Personen">
+        <li v-for="person in found" :key="person.personId">
+          <ListRow :to="`/card-creator/${person.personId}`" :title="`${person.firstName} ${person.lastName}`" :action="countText(person.cardCount)" />
         </li>
       </ul>
-      <section v-if="cards.canManage" v-show="withoutCard.length" aria-labelledby="without-card">
-        <h2 id="without-card" class="font-display text-lg font-bold">Noch ohne Karte</h2>
-        <ul class="card mt-3 divide-y divide-border">
-          <li v-for="person in withoutCard" :key="person.personId">
-            <ListRow :to="`/card-creator/${person.personId}`" :title="`${person.firstName} ${person.lastName}`" action="Karte erstellen" />
-          </li>
-        </ul>
-      </section>
-    </div>
+    </template>
   </div>
 </template>

@@ -52,8 +52,8 @@ insert into public.card_frames (organization_id, name, storage_path, font_color,
 values ('12000000-1000-4000-8000-000000000001', 'Pokal', 'a.png', '#ffffff', '12000000-0000-4000-8000-000000000001');
 
 select is((select draft_revision from public.player_cards), 1, 'a new draft starts at revision 1');
-select throws_ok($$insert into public.player_cards (organization_id, department_id, team_id, directory_person_id, card_type, draft)
-  select organization_id, department_id, team_id, directory_person_id, card_type, draft from public.player_cards$$, '23505', null, 'one card per team, person and type');
+select lives_ok($$insert into public.player_cards (organization_id, department_id, team_id, directory_person_id, card_type, draft)
+  select organization_id, department_id, team_id, directory_person_id, card_type, draft from public.player_cards$$, 'a person can have several cards of one type');
 select throws_ok($$insert into public.player_cards (organization_id, department_id, team_id, directory_person_id, card_type, draft)
   select organization_id, department_id, team_id, directory_person_id, 'icon', draft from public.player_cards$$, '23514', null, 'an unknown card type is refused');
 
@@ -97,7 +97,7 @@ select throws_ok('select 1 from public.card_photos', '42501', null, 'nor photos'
 select throws_ok('select 1 from public.card_frames', '42501', null, 'nor frames');
 select throws_ok('update public.player_cards set draft_revision = 2', '42501', null, 'nor write a card');
 set local role service_role;
-select is((select count(*)::integer from public.player_cards), 1, 'the API reads cards');
+select is((select count(*)::integer from public.player_cards), 2, 'the API reads cards');
 set local role postgres;
 
 select is((select array_agg(id order by id) from storage.buckets where id in ('card-frames', 'card-photos') and not public), array['card-frames', 'card-photos'], 'both buckets are private');

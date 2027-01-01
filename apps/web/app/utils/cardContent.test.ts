@@ -1,7 +1,7 @@
 import { CardTypeSchema, cardContentSchemaFor, type Card, type CardContent } from '@vereinsfunk/contracts'
 import { describe, expect, it } from 'vitest'
 import {
-  cardErrorMessage, cardFileName, cardProblems, cardTypeLabels, draftNote, movePhoto, startContent, startType, withPosition, withRating, withValue,
+  cardErrorMessage, cardFileName, cardProblems, cardTypeLabels, draftNote, movePhoto, cardTitle, matchingPeople, startContent, withPosition, withRating, withValue,
 } from './cardContent'
 import { ApiRequestError } from './apiClient'
 
@@ -37,9 +37,26 @@ describe('Inhalt einer Karte', () => {
     expect(role).toEqual({ name: 'Kim Beispiel', photo: PHOTO, frameId: null, roleTitle: 'Trainer' })
   })
 
-  it('oeffnet die vorhandene Karte, wenn die Person keine Spielerkarte hat', () => {
-    expect(startType([])).toBe('player')
-    expect(startType([card('coach', startContent('coach', person, []))])).toBe('coach')
+  it('uebernimmt von der juengsten Karte, die die Person hat', () => {
+    const older = { ...startContent('player', person, []), position: 'ST' as const }
+    const younger = { ...startContent('jubilee', person, []), position: 'IV' as const, name: 'Kimmi' }
+    // Die API liefert die juengste Karte zuerst.
+    expect(startContent('player', person, [card('jubilee', younger), card('player', older)])).toMatchObject({ position: 'IV', name: 'Kimmi' })
+  })
+
+  it('unterscheidet Karten desselben Typs an Anlass oder Funktion', () => {
+    expect(cardTitle('jubilee', { ...startContent('jubilee', person, []), occasionLine: '100 Spiele' })).toBe('Jubiläum · 100 Spiele')
+    expect(cardTitle('coach', { ...startContent('coach', person, []), roleTitle: 'Torwarttraining' })).toBe('Trainer · Torwarttraining')
+    expect(cardTitle('coach', startContent('coach', person, []))).toBe('Trainer')
+    expect(cardTitle('player', startContent('player', person, []))).toBe('Spieler')
+  })
+
+  it('findet Personen an Teilen von Vor- und Nachname in beliebiger Reihenfolge', () => {
+    const people = [{ firstName: 'Kim', lastName: 'Beispiel' }, { firstName: 'Ole', lastName: 'Öztürk' }]
+    expect(matchingPeople(people, ' beisp kim ')).toEqual([people[0]])
+    expect(matchingPeople(people, 'ÖZ')).toEqual([people[1]])
+    expect(matchingPeople(people, '')).toEqual(people)
+    expect(matchingPeople(people, 'zzz')).toEqual([])
   })
 
   it('schlaegt den Gesamtwert neu vor, solange er nicht von Hand gesetzt ist', () => {
