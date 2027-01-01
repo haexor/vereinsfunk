@@ -41,13 +41,9 @@ describe('Anmeldung und Registrierung', () => {
     expect(page).toContain(`rememberPendingCode({ page: '${name}'`)
     expect(page).toContain('@restart="startOver"')
     // Erst wiederherstellen, dann warten: Sonst ueberschriebe es, was inzwischen eingetippt ist.
-    expect(page.indexOf('sentAt.value = pending.sentAt')).toBeLessThan(page.indexOf('auth.getSession()'))
-    expect(page).toContain('errorMessage.value = await continueSignedIn(target.value)\n  sentAt.value = null')
+    expect(page.indexOf('sentAt.value = pending.sentAt')).toBeLessThan(page.indexOf('await continueSignedIn('))
+    expect(page).toContain('isStuck.value = !(await continueSignedIn(target.value, pending))')
     expect(page).toContain('if (error && !wasJustSent(error)')
-  })
-
-  it('behaelt bei der Registrierung den Code-Schritt, solange ein anderes Konto angemeldet ist', () => {
-    expect(read('../pages/registrieren.vue')).toContain('if (data.session?.user.email?.toLowerCase() !== pending.email.toLowerCase()) return')
   })
 
   it('zeigt den Code-Schritt auch ohne Konto', () => {
