@@ -57,6 +57,8 @@ function startSaver(cardType: CardType, owner: string, teamOfCard: string) {
 
 // Beim Wechsel des Kartentyps bleibt die bisherige Karte stehen, bis die andere da ist.
 const switching = ref(false)
+// Die gewaehlte Karte laut Adresse; sie wechselt, bevor die neue geladen ist.
+const cardKey = computed(() => `${personId.value}-${String(route.query.typ ?? '')}`)
 const loadRuns = useLatestRequest()
 async function load() {
   const isLatest = loadRuns.begin()
@@ -73,6 +75,7 @@ async function load() {
     if (!loaded.canManage) return void navigateTo('/card-creator')
     const found = loaded.people.find((entry) => entry.personId === owner)
     if (!found) {
+      content.value = null
       loadError.value = 'Diese Person gehört nicht zur gewählten Mannschaft.'
       return
     }
@@ -144,7 +147,7 @@ const photoBusy = ref(false)
 // Mit Touchscreen erst auf Wunsch, sonst verschiebt schon das Scrollen das Foto. Ohne gilt es gleich, auch fuer einen Stift.
 const movesPhoto = ref(false)
 async function upload(prepared: PreparedPhoto) {
-  const [ofTeam, owner, current] = [cardScope!.teamId!, personId.value, saver]
+  const [ofTeam, owner, current, startedFor] = [cardScope!.teamId!, personId.value, saver, cardKey.value]
   // Beim fuenften Foto raeumt die API eines weg, das keine gespeicherte Karte verwendet.
   // Gibt es das bisherige Foto nicht mehr, ist ein neues gerade die Loesung.
   if (isValid.value) await saver?.flush().catch((error: unknown) => {
@@ -153,7 +156,7 @@ async function upload(prepared: PreparedPhoto) {
   const added = await cards.uploadPhoto(ofTeam, owner, prepared)
   // Das Foto ist schon gespeichert; ohne neue Liste steht es eben zusaetzlich da.
   const fresh = await cards.ofTeam(ofTeam).then(({ people }) => people.find((entry) => entry.personId === owner)?.photos).catch(() => undefined)
-  if (saver !== current) return
+  if (saver !== current || cardKey.value !== startedFor) return
   photos.value = fresh ?? [...photos.value, added]
   patch({ photo: { photoId: added.id, useCutout: added.cutoutUrl !== null, x: 0, y: 0, scale: 1 } })
 }
@@ -173,6 +176,7 @@ const resolveError = ref('')
 async function loadTheirs() {
   if (!(await confirmAction({ title: 'Deine Änderungen verwerfen?', description: 'Du siehst danach den Stand der anderen Person. Was du seit dem letzten Speichern geändert hast, ist weg.', action: 'Verwerfen' }))) return
   saver?.stop()
+  content.value = null
   await load()
 }
 async function keepMine() {
@@ -280,11 +284,11 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
     <ModuleTeamChoice v-if="!team && !content" module-name="Card Creator" permission="card.manage" />
     <p v-else-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
     <p v-else-if="!content || !person || !look" role="status" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
-    <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+    <div v-else :inert="switching" class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <div class="lg:sticky lg:top-6">
         <PlayerCard class="mx-auto max-w-[19rem] lg:max-w-none" :look="look" :movable="canMovePhoto" :touch-movable="canMovePhoto && movesPhoto" @move="(x, y) => { if (photo) photo = movePhoto(photo, x, y) }" />
         <ShadcnButton v-if="canMovePhoto" type="button" variant="outline" class="mx-auto mt-3 hidden min-h-11 [@media(any-pointer:coarse)]:flex" :aria-pressed="movesPhoto" @click="movesPhoto = !movesPhoto">{{ movesPhoto ? 'Fertig verschoben' : 'Foto mit dem Finger verschieben' }}</ShadcnButton>
-        <CardDownloads class="mt-3" :look="look" :disabled="!isValid" />
+        <CardDownloads :key="cardKey" class="mt-3" :look="look" :disabled="!isValid" />
         <p role="status" class="mt-3 min-h-5 text-center text-xs text-muted-foreground">{{ stateText }}</p>
         <div v-if="draftState === 'conflict'" role="alert" class="mt-2 text-sm">
           <p class="text-destructive">Jemand anderes hat diese Karte gerade geändert. Deine Änderungen sind noch nicht gespeichert.</p>
@@ -300,7 +304,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
       </div>
 
       <div class="grid min-w-0 gap-5">
-        <fieldset class="grid min-w-0 gap-5" :disabled="saving || switching">
+        <fieldset class="grid min-w-0 gap-5" :disabled="saving">
           <section class="card p-5 sm:p-6" aria-labelledby="content-heading">
             <h2 id="content-heading" class="font-display text-lg font-bold">Angaben</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2 [&_[data-slot=input-group]]:h-11">
@@ -342,7 +346,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
             </div>
           </section>
 
-          <CardPhotoEditor :key="`${person.personId}-${type}`" v-model="photo" :photos="photos" :allowed="person.photoAllowed === true" :person-name="person.firstName" :consent-to="consentTo" :upload="upload" @busy="(isBusy) => { photoBusy = isBusy }" />
+          <CardPhotoEditor :key="cardKey" v-model="photo" :photos="photos" :allowed="person.photoAllowed === true" :person-name="person.firstName" :consent-to="consentTo" :upload="upload" @busy="(isBusy) => { photoBusy = isBusy }" />
         </fieldset>
 
         <section class="card" aria-labelledby="versions-heading">
