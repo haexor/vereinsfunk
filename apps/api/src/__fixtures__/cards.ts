@@ -72,7 +72,7 @@ export async function startCards(options: { roles?: Role[]; change?: (tables: Me
     functions: {
       add_card_photo: async (client, { photo_id: photoId, target_organization: organizationId, target_person: personId, ...row }) => options.isStorageFull
         ? { data: null, error: { code: 'P0001', message: 'storage_limit_reached: organization/100/100' } }
-        : client.from('card_photos').insert({ ...row, id: photoId, organization_id: organizationId, directory_person_id: personId }),
+        : client.from('card_photos').insert({ ...row, id: photoId, organization_id: organizationId, directory_person_id: personId, created_at: new Date().toISOString() }),
     },
   })
   for (const row of given.card_photos!) for (const path of [row.original_path, row.cutout_path]) if (path) database.files.set(`card-photos/${path as string}`, Buffer.from('x'))
