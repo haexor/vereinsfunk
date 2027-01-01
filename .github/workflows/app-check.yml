@@ -7,6 +7,11 @@ on:
       - apps/native/**
       - apps/web/nuxt.config.ts
       - apps/web/app/utils/native*
+      - apps/web/app/utils/deviceStorage*
+      - apps/web/app/utils/externalLinks*
+      - apps/web/app/plugins/**
+      - apps/web/package.json
+      - pnpm-lock.yaml
       - apps/*/Dockerfile
       - .dockerignore
       - .github/workflows/app-check.yml
