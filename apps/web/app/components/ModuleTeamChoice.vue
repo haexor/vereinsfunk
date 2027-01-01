@@ -4,8 +4,8 @@ import type { Permission } from '@vereinsfunk/authorization'
 
 // Plan 063: PlayerBoard und Matchspace zeigen immer eine Mannschaft. Steht oben der Verein oder eine
 // Abteilung, fragt die Seite und schaltet oben um; wer nur eine hat, wird nicht gefragt.
-// permission: nur Mannschaften anbieten, in denen die Person dieses Recht hat.
-const props = defineProps<{ moduleName: string; permission?: Permission }>()
+// permission: nur Mannschaften anbieten, in denen die Person dieses Recht (oder eines davon) hat.
+const props = defineProps<{ moduleName: string; permission?: Permission | readonly Permission[] }>()
 const { teams, teamId } = await useModuleTeam(props.permission)
 // Erst im Browser: die Wahl haengt am Arbeitsbereich, und der kann wechseln, waehrend die Frage steht.
 onMounted(() => {

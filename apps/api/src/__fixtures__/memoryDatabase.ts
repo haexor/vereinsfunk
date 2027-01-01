@@ -25,6 +25,7 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
     let operation: 'select' | 'insert' | 'update' | 'delete' = 'select'
     let values: Row = {}
     let embedLimit = Infinity
+    let embedAscending = false
     let order: { column: string; ascending: boolean } | null = null
 
     const run = (): { data: Row[]; error: { code: string; message: string } | null } => {
@@ -43,7 +44,7 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
       const sorted = order ? [...matching].sort((a, b) => String(a[order!.column]).localeCompare(String(b[order!.column]), 'en', { numeric: true }) * (order!.ascending ? 1 : -1)) : matching
       if (table !== 'player_cards') return { data: sorted, error: null }
       const versionsOf = (card: Row) => (tables.player_card_versions ?? []).filter((version) => version.card_id === card.id)
-        .sort((a, b) => Number(b.number) - Number(a.number)).slice(0, embedLimit)
+        .sort((a, b) => (Number(a.number) - Number(b.number)) * (embedAscending ? 1 : -1)).slice(0, embedLimit)
       return { data: sorted.map((row) => ({ ...row, versions: versionsOf(row) })), error: null }
     }
     const one = async (isRequired: boolean) => {
@@ -60,7 +61,8 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
       is: (column: string, value: unknown) => { filters.push((row) => (row[column] ?? null) === value); return builder },
       in: (column: string, list: unknown[]) => { filters.push((row) => list.includes(row[column])); return builder },
       order: (column: string, given: { ascending?: boolean; referencedTable?: string } = {}) => {
-        if (!given.referencedTable) order = { column, ascending: given.ascending ?? true }
+        if (given.referencedTable) embedAscending = given.ascending ?? true
+        else order = { column, ascending: given.ascending ?? true }
         return builder
       },
       limit: (count: number, given: { referencedTable?: string } = {}) => { if (given.referencedTable) embedLimit = count; return builder },
@@ -75,6 +77,7 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
     from: (bucket: string) => ({
       upload: async (path: string, body: Buffer) => { files.set(`${bucket}/${path}`, body); return { data: { path }, error: null } },
       remove: async (paths: string[]) => { for (const path of paths) files.delete(`${bucket}/${path}`); return { data: [], error: null } },
+      createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://storage.example/${bucket}/${path}?token=t` }, error: null }),
       createSignedUrls: async (paths: string[]) => ({
         data: paths.map((path) => ({ path, signedUrl: files.has(`${bucket}/${path}`) ? `https://storage.example/${bucket}/${path}?token=t` : null })), error: null,
       }),

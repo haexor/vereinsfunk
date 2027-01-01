@@ -45,11 +45,14 @@ export function createCardDraftSaver<T>({ revision, save, onState }: {
         lastSaved = await save(current.content, revision)
         revision = lastSaved.revision
       } catch (error) {
+        const hasNewer = waiting !== null
         waiting ??= current
         const { code, statusCode } = error instanceof ApiRequestError ? error : { code: '', statusCode: undefined }
         report(code === 'draft_conflict' ? 'conflict' : 'failed')
         // Nur ohne Antwort oder bei einem Serverfehler lohnt ein weiterer Versuch.
         if (!isStopped && (statusCode === undefined || statusCode >= 500)) schedule(RETRY_MS)
+        // Was waehrenddessen neu eingegeben wurde, hat die API noch nicht abgelehnt.
+        else if (hasNewer && code !== 'draft_conflict') schedule(DELAY_MS)
         throw error
       }
     }

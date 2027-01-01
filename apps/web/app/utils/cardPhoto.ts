@@ -1,10 +1,12 @@
 import type { CutoutReply, CutoutRequest } from '../workers/cutout'
 import { ApiRequestError } from './apiClient'
-import { applyMask, fitWithin, hasTransparency, modelInput, modelSize } from './cutout'
+import { applyMask, encodeWithin, fitWithin, hasTransparency, modelInput, modelSize } from './cutout'
 
 // specs/012: ein gewaehltes Bild fuer die Karte vorbereiten. Alles hier laeuft auf dem Geraet.
 
 const MAX_SIDE = 2048
+// Die API nimmt 8 MiB je Datei an; als PNG aus Safari kann ein Foto groesser werden.
+const MAX_BYTES = 7.5 * 1024 * 1024
 
 function drawn(source: CanvasImageSource, { width, height }: { width: number; height: number }): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas')
@@ -72,16 +74,20 @@ export async function prepareCardPhoto(file: File, signal: AbortSignal): Promise
   const image = await readImage(file)
   const size = fitWithin({ width: image.naturalWidth, height: image.naturalHeight }, MAX_SIDE)
   const [photo, context] = drawn(image, size)
-  if (hasTransparency(context.getImageData(0, 0, size.width, size.height).data)) {
-    const ready = await toFile(photo, 'image/webp')
-    return { original: ready, cutout: ready }
-  }
-  const original = await toFile(photo, 'image/jpeg')
-  try {
-    return { original, cutout: await toFile(await cutOut(photo, signal), 'image/webp') }
-  } catch (error) {
+  const isCutOut = hasTransparency(context.getImageData(0, 0, size.width, size.height).data)
+  const cutout = isCutOut ? photo : await cutOut(photo, signal).catch((error: unknown) => {
     signal.throwIfAborted()
     console.error('Foto konnte nicht freigestellt werden', error)
-    return { original, cutout: null }
+    return null
+  })
+  const encode = (canvas: HTMLCanvasElement, type: string, side: number) => {
+    const target = fitWithin(canvas, side)
+    return toFile(target.width === canvas.width ? canvas : drawn(canvas, target)[0], type)
   }
+  // Foto und freigestellte Fassung muessen gleich gross bleiben, deshalb werden sie gemeinsam verkleinert.
+  const [original, cutoutFile] = await encodeWithin(async (side) => Promise.all([
+    encode(photo, isCutOut ? 'image/webp' : 'image/jpeg', side),
+    ...(cutout ? [encode(cutout, 'image/webp', side)] : []),
+  ]), MAX_SIDE, MAX_BYTES)
+  return { original: original!, cutout: cutoutFile ?? null }
 }

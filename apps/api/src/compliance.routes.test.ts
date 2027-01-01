@@ -406,7 +406,7 @@ describe('Paket 020: Rechtliche Pflichten und Datenschutzbetrieb', () => {
             from: (table: string) => {
               if (table === 'consent_records') return chain({ data: [{ id: '1', scope: 'Fotos', origin: 'paper', signed_at: '2026-01-01', valid_until: null, revoked_at: null, superseded_by: null }], error: null })
               if (table === 'audit_events') return { ...chain({ data: [{ action: 'directory_person.created', created_at: '2026-01-01T00:00:00Z' }], error: null }), insert: async () => ({ error: null }) }
-              if (table === 'face_regions') return chain({ data: [], error: null })
+              if (['face_regions', 'player_cards', 'card_photos'].includes(table)) return chain({ data: [], error: null })
               throw new Error(`unexpected table: ${table}`)
             },
             storage: {

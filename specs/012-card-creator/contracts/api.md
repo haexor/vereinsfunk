@@ -14,7 +14,11 @@ Alle Routen verlangen Anmeldung und das aktive Modul. Ohne `card.view` auf der M
 | `POST /v1/organizations/:id/card-frames` | manage auf Vereinsebene | Multipart Bild, `name`, `fontColor`, `rightsConfirmed=true`; `422 invalid_frame` |
 | `DELETE /v1/card-frames/:id` | manage auf Vereinsebene | außer Gebrauch nehmen |
 
-Antworten enthalten für Fotos und Rahmen signierte URLs mit zehn Minuten Gültigkeit. Fehlt die Einwilligung, ist `photoUrl` `null`. `photoBlocked` ist dann `true`, aber nur mit `card.manage`: Spieler erfahren nicht, wem eine Einwilligung fehlt.
+Antworten enthalten für Fotos und Rahmen signierte URLs mit zehn Minuten Gültigkeit. Fehlt die Einwilligung, ist `photoUrl` `null`. `photoBlocked` ist dann `true`, aber nur mit `card.manage`. Ohne `card.manage` fehlt auch der Verweis `content.photo`: Spieler erfahren nicht, wem eine Einwilligung fehlt.
+
+Kommt dieselbe Speicherung eines Entwurfs noch einmal an (gleiche Person, gleicher Inhalt, die Revision ist genau um eins weiter), antwortet die API mit dem gespeicherten Stand statt mit `draft_conflict`. So kostet eine verlorene Antwort nichts.
+
+Wird eine Einwilligung widerrufen oder durch eine neue ersetzt, die keine Fotos mehr erlaubt, löscht die API die Kartenfotos. Die Auskunft über eine Person (`GET /v1/data-subjects/:personId/export`) enthält `cards` mit Entwurf und Versionen und `cardPhotos` mit den Angaben zu den Fotos.
 
 Je Person bleiben höchstens fünf Fotos. Ein weiteres ersetzt das älteste, das weder ein Entwurf noch eine Version verwendet; sind alle in Gebrauch, kommt `photo_limit_reached`.
 

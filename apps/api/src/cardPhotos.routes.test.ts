@@ -116,6 +116,28 @@ describe('withdrawn consent and deleted people', () => {
     expect(tables.card_photos).toHaveLength(2)
   })
 
+  it('deletes them when a new consent replaces the old one and no longer covers photos', async () => {
+    const supersede = async (mediaKinds: string[]) => {
+      const old = consent(MIA)
+      const { call, tables } = await startCards({ app: { roleProvider: organizationManagerRoleProvider }, change: (given) => { given.consent_records = [old]; given.policy_settings = [] } })
+      const { statusCode } = await call('POST', `/v1/consents/${old.id}/supersede`, {
+        scopeStructured: { ...old.scope_structured, mediaKinds }, signedAt: '2026-06-01', signerRole: 'guardian', guardianConfirmed: true,
+      })
+      return [statusCode, tables.card_photos!.length]
+    }
+    expect(await supersede(['video'])).toEqual([201, 1])
+    expect(await supersede(['photo'])).toEqual([201, 2])
+  })
+
+  it('names cards and photos in the export for the person', async () => {
+    const { call, files } = await startCards({ app: { roleProvider: organizationManagerRoleProvider }, change: (given) => { given.face_regions = [] } })
+    expect((await call('GET', `/v1/data-subjects/${MIA}/export`)).statusCode).toBe(200)
+    const bundle = JSON.parse([...files].find(([path]) => path.includes('/exports/'))![1].toString())
+    expect(bundle.cards).toHaveLength(2)
+    expect(bundle.cards[0]).toMatchObject({ type: 'player', draft: { name: 'Mia Entwurf' }, versions: [{ number: 1 }, { number: 2 }] })
+    expect(bundle.cardPhotos).toMatchObject([{ width: 800, height: 1000, hasCutout: true }])
+  })
+
   it('deletes the photos before the person is erased', async () => {
     const { call, files } = await startCards({ app: { roleProvider: organizationManagerRoleProvider } })
     const { statusCode, body } = await call('POST', `/v1/data-subjects/${MIA}/erase`)

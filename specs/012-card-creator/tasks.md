@@ -61,6 +61,7 @@ Tests stehen vor dem Code, den sie prüfen. Jede Phase ab Phase 2 ist ein eigene
 
 ## Phase 8: Abschluss
 
+- [ ] T031 Kartenfotos löschen, wenn eine Einwilligung abläuft oder eine Person austritt (FR-011); bis dahin sind sie nur ausgeblendet
 - [ ] T030 quickstart.md durchlaufen: `supabase test db`, `pnpm test`, `typecheck`, `lint`, `build`
 
 ## Abhängigkeiten

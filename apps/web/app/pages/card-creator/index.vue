@@ -7,7 +7,7 @@ import { keepPhoto } from '../../utils/cardStage'
 
 // specs/012: die Karten der oben gewaehlten Mannschaft. Wer sie bearbeitet, sieht den Entwurf, alle anderen die
 // neueste gespeicherte Version; was jemand sieht, entscheidet die API.
-const { team, teamId, scope } = await useModuleTeam('card.view')
+const { team, teamId, scope } = await useModuleTeam(['card.view', 'card.manage'])
 const { ofTeam } = useCards()
 const lookOf = useCardLook(scope)
 
@@ -48,7 +48,7 @@ const withoutCard = computed(() => (cards.value?.canManage ? cards.value.people.
   <div>
     <PageHeader title="Karten">Sammelkarten eurer Mannschaft, zum Laden als Bild oder Video.</PageHeader>
 
-    <ModuleTeamChoice v-if="!team" module-name="Card Creator" permission="card.view" />
+    <ModuleTeamChoice v-if="!team" module-name="Card Creator" :permission="['card.view', 'card.manage']" />
     <p v-else-if="errorMessage" role="alert" class="text-sm text-destructive">{{ errorMessage }}</p>
     <p v-else-if="!cards" role="status" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
     <section v-else-if="cards.people.length === 0" class="card">

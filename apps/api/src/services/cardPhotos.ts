@@ -71,7 +71,9 @@ export async function loadPhotoAccess(service: SupabaseClient, scope: { organiza
     /** Inhalt einer Karte mit der Adresse ihres Fotos. Ein geloeschtes Foto verschwindet auch aus dem Inhalt. */
     withPhoto(personId: string, content: CardContent, canManage: boolean) {
       const row = photos.find((photo) => photo.id === content.photo?.photoId && photo.directory_person_id === personId)
-      if (!content.photo || !row) return { content: { ...content, photo: null }, photoUrl: null, photoBlocked: false }
+      // Wer nur ansieht, darf am Verweis nicht erkennen, dass die Einwilligung fehlt.
+      const isHidden = !canManage && !allowed.has(personId)
+      if (!content.photo || !row || isHidden) return { content: { ...content, photo: null }, photoUrl: null, photoBlocked: false }
       const path = content.photo.useCutout && row.cutout_path ? row.cutout_path : row.original_path
       return { content, photoUrl: urls.get(path) ?? null, photoBlocked: canManage && !allowed.has(personId) }
     },
@@ -119,5 +121,22 @@ export async function purgeCardPhotosAfterRevocation(
     await purgeCardPhotos(service, organizationId, personId)
   } catch (error) {
     log.error({ err: error, personId }, 'card photo removal after consent revocation failed')
+  }
+}
+
+/** Karten und Kartenfotos einer Person fuer die Auskunft: alle Angaben, von den Fotos nur die Metadaten. */
+export async function loadCardExport(service: SupabaseClient, organizationId: string, personId: string) {
+  const [cards, photos] = await Promise.all([
+    service.from('player_cards').select('card_type, draft, updated_at, versions:player_card_versions(number, content, created_at)').eq('organization_id', organizationId).eq('directory_person_id', personId)
+      .order('number', { referencedTable: 'versions' }),
+    loadCardPhotos(service, organizationId, [personId]),
+  ])
+  if (cards.error) throw cards.error
+  type Row = { card_type: string; draft: CardContent; updated_at: string; versions: { number: number; content: CardContent; created_at: string }[] }
+  return {
+    cards: (cards.data as unknown as Row[]).map((row) => ({
+      type: row.card_type, draft: row.draft, updatedAt: row.updated_at, versions: row.versions.map((version) => ({ number: version.number, content: version.content, createdAt: version.created_at })),
+    })),
+    cardPhotos: photos.map((row) => ({ id: row.id, width: row.width, height: row.height, hasCutout: row.cutout_path !== null, createdAt: row.created_at })),
   }
 }

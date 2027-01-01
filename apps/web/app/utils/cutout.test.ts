@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMask, fitWithin, hasTransparency, modelInput, modelSize } from './cutout'
+import { applyMask, encodeWithin, fitWithin, hasTransparency, modelInput, modelSize } from './cutout'
 
 describe('Freistellen', () => {
   it('verkleinert nur Fotos, die groesser als erlaubt sind', () => {
@@ -25,6 +25,12 @@ describe('Freistellen', () => {
     const pixels = new Uint8ClampedArray([10, 20, 30, 255, 40, 50, 60, 255])
     applyMask(pixels, new Float32Array([1, 0.5]))
     expect([...pixels]).toEqual([10, 20, 30, 255, 40, 50, 60, 128])
+  })
+
+  it('verkleinert weiter, bis beide Dateien klein genug sind, und haelt sie gleich gross', async () => {
+    const encode = async (side: number) => [new Blob(['x'.repeat(side / 2)]), new Blob(['x'.repeat(side)])]
+    expect((await encodeWithin(encode, 2048, 1500)).map((blob) => blob.size)).toEqual([717, 1434])
+    expect((await encodeWithin(encode, 1000, 1500)).map((blob) => blob.size)).toEqual([500, 1000])
   })
 
   it('erkennt ein Bild, das schon freigestellt ist, aber nicht an einzelnen weichen Punkten', () => {

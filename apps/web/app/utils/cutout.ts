@@ -38,3 +38,9 @@ export function hasTransparency(pixels: Uint8ClampedArray): boolean {
   for (let index = 3; index < pixels.length; index += 4) if (pixels[index]! < 128) clear++
   return clear / (pixels.length / 4) > 0.02
 }
+
+/** Verkleinert so lange, bis jede Datei hoechstens `limit` Bytes hat. `encode` liefert alle Dateien zu einer langen Seite. */
+export async function encodeWithin<T extends readonly Blob[]>(encode: (side: number) => Promise<T>, side: number, limit: number): Promise<T> {
+  const files = await encode(side)
+  return files.every((file) => file.size <= limit) ? files : encodeWithin(encode, Math.round(side * 0.7), limit)
+}

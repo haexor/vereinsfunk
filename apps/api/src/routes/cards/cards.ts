@@ -4,6 +4,7 @@ import {
 } from '@vereinsfunk/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { loadCardPhotos, loadPhotoAccess } from '../../services/cardPhotos.js'
 import type { ApiRouteContext } from '../context.js'
@@ -59,6 +60,14 @@ async function missingReference(service: SupabaseClient, scope: TeamScope, perso
     if (!frame.data) return 'frame_not_found'
   }
   return null
+}
+
+/** Dieselbe Speicherung noch einmal: Die erste kam an, ihre Antwort aber nicht. */
+async function findRepeatedSave(service: SupabaseClient, card: { teamId: string; personId: string; type: CardType }, revision: number, draft: { draft: CardContent; updated_by: string }) {
+  const stored = await service.from('player_cards').select('id, draft, draft_revision, updated_at, updated_by')
+    .eq('team_id', card.teamId).eq('directory_person_id', card.personId).eq('card_type', card.type).eq('draft_revision', revision).maybeSingle()
+  if (stored.error) throw stored.error
+  return stored.data && stored.data.updated_by === draft.updated_by && isDeepStrictEqual(stored.data.draft, draft.draft) ? stored.data : null
 }
 
 /** specs/012-card-creator: Entwuerfe und Versionen der Sammelkarten. An die Tabellen kommt nur der Service-Client. */
@@ -118,7 +127,11 @@ export function registerCardRoutes(app: FastifyInstance, context: ApiRouteContex
           .eq('team_id', teamId).eq('directory_person_id', personId).eq('card_type', type).eq('draft_revision', input.expectedRevision)
           .select('id, draft_revision, updated_at').maybeSingle()
     if (saved.error && saved.error.code !== '23505') throw saved.error
-    if (!saved.data) return conflict(request, reply, 'draft_conflict')
+    if (!saved.data) {
+      const repeated = await findRepeatedSave(service, { teamId, personId, type }, (input.expectedRevision ?? 0) + 1, draft)
+      if (!repeated) return conflict(request, reply, 'draft_conflict')
+      return SavedCardDraftSchema.parse({ cardId: repeated.id, revision: repeated.draft_revision, updatedAt: repeated.updated_at })
+    }
     if (input.source === 'studio_import') {
       await recordAuditEvent(request, { organizationId: scope.organizationId, action: 'card.imported', entityType: 'player_cards', entityId: saved.data.id as string })
     }

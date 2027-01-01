@@ -94,6 +94,19 @@ describe('Entwurf speichern', () => {
     await expect(saver.flush()).rejects.toMatchObject({ code: 'person_not_in_team' })
   })
 
+  it('speichert nach einer Ablehnung, was inzwischen neu eingegeben wurde', async () => {
+    let refuse!: (error: Error) => void
+    save.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject })).mockResolvedValueOnce(saved(2))
+    const saver = create()
+    saver.change('geloeschtes Foto')
+    await vi.advanceTimersByTimeAsync(2000)
+    saver.change('anderes Foto')
+    refuse(new ApiRequestError('photo_not_found', 422))
+    await vi.runAllTimersAsync()
+    expect(save.mock.calls[1]).toEqual(['anderes Foto', 1])
+    expect(states.at(-1)).toBe('saved')
+  })
+
   it('schickt ungueltige Eingaben nicht ab', async () => {
     const saver = create()
     saver.change('a')
