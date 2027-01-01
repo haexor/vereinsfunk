@@ -89,11 +89,15 @@ async function load() {
     // War sie schon gespeichert, hat jemand sie geloescht, und ?typ= legt keine neue an.
     if (!card && isStored.value) return showDeleted()
     // Nicht in dieser Sammlung heisst nicht neu: Die Person kann in mehreren Mannschaften sein.
-    if (!card && (await cards.card(wanted).catch(() => null))) {
-      if (isLatest()) loadError.value = 'Diese Karte gehört zu einer anderen Mannschaft. Wähle sie oben aus.'
+    const elsewhere = card ? null : await cards.card(wanted).catch((error: unknown) => {
+      if (error instanceof ApiRequestError && error.code === 'not_found') return null
+      throw error
+    })
+    if (!isLatest()) return
+    if (elsewhere) {
+      loadError.value = elsewhere.teamId !== ofTeam ? 'Diese Karte gehört zu einer anderen Mannschaft. Wähle sie oben aus.' : 'Die Adresse passt nicht zu dieser Karte. Öffne sie über die Sammlung.'
       return
     }
-    if (!isLatest()) return
     const newType = CardTypeSchema.safeParse(route.query.typ)
     const cardType = card?.type ?? (newType.success ? newType.data : null)
     if (!cardType) {
