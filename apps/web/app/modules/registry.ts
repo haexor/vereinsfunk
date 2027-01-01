@@ -118,7 +118,7 @@ export const appModuleRegistry: Readonly<Record<AppModule, AppModuleDefinition>>
     label: 'Card Creator',
     icon: IdCard,
     // specs/012: Sammelkarten einer Mannschaft.
-    navigation: [{ label: 'Karten', to: '/card-creator', permissions: ['card.view'] }],
+    navigation: [{ label: 'Karten', to: '/card-creator', permissions: ['card.view', 'card.manage'] }],
     managementNavigation: [],
     extraRoutes: [],
   },

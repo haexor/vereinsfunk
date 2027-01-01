@@ -19,6 +19,8 @@ describe('GET /v1/teams/:teamId/cards', () => {
       id: MIA_CARD, personId: MIA, type: 'player', draft: null,
       versions: [expect.objectContaining({ id: VERSION_2, number: 2, photoUrl: null, photoBlocked: false })],
     }])
+    // Ein Verweis ohne Bild verriete, dass die Einwilligung fehlt.
+    expect(body.people[0].cards[0].versions[0].content.photo).toBeNull()
   })
 
   it('gives a coach everyone in the team who has not left, with drafts and photos', async () => {
@@ -73,6 +75,27 @@ describe('PUT /v1/teams/:teamId/cards/:personId/:type', () => {
     expect(statusCode).toBe(200)
     expect(body).toMatchObject({ cardId: MIA_CARD, revision: 5 })
     expect(tables.player_cards![0]).toMatchObject({ draft: { name: 'Mia K.' }, draft_revision: 5 })
+  })
+
+  it('answers a repeated save whose first answer got lost', async () => {
+    const { call, tables } = await startCards()
+    const change = save({ content: content({ name: 'Mia K.' }) })
+    await call('PUT', draftUrl(), change)
+    const repeated = await call('PUT', draftUrl(), change)
+    expect([repeated.statusCode, repeated.body.revision]).toEqual([200, 5])
+    expect(tables.player_cards![0]).toMatchObject({ draft_revision: 5 })
+
+    const created = save({ content: { name: 'Mia', photo: null, frameId: null, roleTitle: 'Trainerin' }, expectedRevision: null })
+    await call('PUT', draftUrl(MIA, 'coach'), created)
+    expect((await call('PUT', draftUrl(MIA, 'coach'), created)).body).toMatchObject({ revision: 1 })
+  })
+
+  it('reports a conflict when someone else saved the same content', async () => {
+    const { call, tables } = await startCards()
+    const change = save({ content: content({ name: 'Mia K.' }) })
+    await call('PUT', draftUrl(), change)
+    tables.player_cards![0]!.updated_by = OLE
+    expect((await call('PUT', draftUrl(), change)).statusCode).toBe(409)
   })
 
   it('creates a card of another type', async () => {

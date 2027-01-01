@@ -3,6 +3,7 @@ import { attributeLabels, cardTier } from '@vereinsfunk/card-renderer'
 import { CardTypeSchema, PlayerPositionSchema, type CardContent, type CardPhotoPlacement, type CardType, type CardVersion, type TeamCards } from '@vereinsfunk/contracts'
 import { Trash2 } from '@lucide/vue'
 import { photoUrlOf } from '../../composables/useCards'
+import type { ActiveScope } from '../../composables/useScope'
 import { createCardDraftSaver, type DraftState } from '../../utils/cardDraftSaver'
 import {
   cardErrorMessage, cardProblems, cardTypeLabels, isRoleCard, movePhoto, occasionExamples, positionLabels, sameContent, startContent, startType, withPosition, withRating, withValue,
@@ -60,6 +61,7 @@ async function load() {
   content.value = null
   loadError.value = ''
   if (!ofTeam) return
+  cardScope = scope.value
   try {
     const loaded = await cards.ofTeam(ofTeam)
     if (!isLatest()) return
@@ -89,16 +91,18 @@ async function load() {
     if (isLatest()) loadError.value = cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
   }
 }
-// Eine Karte gehoert zu einer Mannschaft: wer oben eine andere waehlt, will deren Karten.
-let shownTeam = team.value?.id
-watch(() => team.value?.id, (now) => {
-  if (!now) return
-  if (shownTeam && now !== shownTeam) void navigateTo('/card-creator')
-  shownTeam = now
+// Eine Karte gehoert zu einer Mannschaft: wer oben etwas anderes waehlt, will deren Karten. Bleibt die Person wegen
+// ungespeicherter Eingaben hier, gilt oben wieder die Mannschaft dieser Karte.
+let cardScope: ActiveScope | null = null
+watch(() => teamId.value, async (now) => {
+  if (!cardScope) return load()
+  if (now === cardScope.teamId) return
+  if (await navigateTo('/card-creator')) scope.value = cardScope
 })
 onMounted(() => {
-  watch([() => team.value?.id, personId, () => route.query.typ], load, { immediate: true })
+  watch([personId, () => route.query.typ], load, { immediate: true })
 })
+watch(versions, (now) => now.forEach((version) => keepPhoto(version.photoUrl)))
 watch(photos, (now) => now.forEach((photo) => { keepPhoto(photo.url); keepPhoto(photo.cutoutUrl) }))
 
 const problems = computed(() => (content.value ? cardProblems(type.value, content.value) : {}))
@@ -119,7 +123,7 @@ const look = computed(() => (drawnContent.value ? lookOf(type.value, drawnConten
 const versionLooks = computed(() => versions.value.map((version) => ({ ...version, look: lookOf(type.value, version.content, version.photoUrl) })))
 
 async function upload(prepared: PreparedPhoto) {
-  const [ofTeam, owner, current] = [teamId.value!, personId.value, saver]
+  const [ofTeam, owner, current] = [cardScope!.teamId!, personId.value, saver]
   // Beim fuenften Foto raeumt die API eines weg, das keine gespeicherte Karte verwendet.
   if (isValid.value) await saver?.flush()
   const added = await cards.uploadPhoto(ofTeam, owner, prepared)
@@ -148,7 +152,7 @@ async function loadTheirs() {
 async function keepMine() {
   resolving.value = true
   try {
-    const fresh = (await cards.ofTeam(teamId.value!)).people.find((entry) => entry.personId === personId.value)?.cards.find((card) => card.type === type.value)
+    const fresh = (await cards.ofTeam(cardScope!.teamId!)).people.find((entry) => entry.personId === personId.value)?.cards.find((card) => card.type === type.value)
     await saver?.overwrite(fresh?.draft?.revision ?? null)
   } catch (error) {
     draftError.value = cardErrorMessage(error, 'Das hat nicht geklappt. Versuche es noch einmal.')
@@ -226,7 +230,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
   <div>
     <PageHeader :title="person ? `${person.firstName} ${person.lastName}` : 'Karte'" back-to="/card-creator" back-label="Alle Karten" />
 
-    <ModuleTeamChoice v-if="!team" module-name="Card Creator" permission="card.manage" />
+    <ModuleTeamChoice v-if="!team && !content" module-name="Card Creator" permission="card.manage" />
     <p v-else-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
     <p v-else-if="!content || !person || !look" role="status" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
     <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">

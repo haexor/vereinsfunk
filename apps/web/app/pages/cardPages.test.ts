@@ -22,6 +22,21 @@ describe('Card Creator', () => {
     expect(editor).toContain("if (!loaded.canManage) return void navigateTo('/card-creator')")
   })
 
+  it('behaelt die Karte, bis das Verlassen nach einem Mannschaftswechsel feststeht', () => {
+    // Ein Neuladen bei jedem Wechsel verwarf die Eingaben, waehrend die Rueckfrage noch offen war.
+    expect(editor).not.toContain('watch([() => team.value?.id, personId')
+    expect(editor).toContain('if (await navigateTo(\'/card-creator\')) scope.value = cardScope')
+  })
+
+  it('oeffnet auch mit dem Recht zum Bearbeiten allein', () => {
+    expect(overview).toContain("useModuleTeam(['card.view', 'card.manage'])")
+    expect(read('../modules/registry.ts')).toContain("to: '/card-creator', permissions: ['card.view', 'card.manage']")
+  })
+
+  it('haelt auch die Fotos der Versionen bereit, ihre Adressen laufen ab', () => {
+    expect(editor).toContain('keepPhoto(version.photoUrl)')
+  })
+
   it('fragt vor dem Loeschen einer Version und vor dem Verwerfen eigener Eingaben', () => {
     expect(editor.match(/if \(!\(await confirmAction\(/g)).toHaveLength(2)
   })

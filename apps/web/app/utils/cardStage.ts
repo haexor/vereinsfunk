@@ -48,6 +48,28 @@ export function sizedSvg(svg: string): string {
   })
 }
 
+/** Immer nur ein Lauf; kommen waehrenddessen neue Werte, folgt nur der letzte. Ein Fehler zaehlt nur, wenn nichts Neueres wartet. */
+export function latestOnly<T>(run: (value: T) => Promise<void>): (value: T) => Promise<void> {
+  let waiting: { value: T } | null = null
+  let running: Promise<void> | null = null
+  async function runWaiting() {
+    while (waiting) {
+      const { value }: { value: T } = waiting
+      waiting = null
+      try {
+        await run(value)
+      } catch (error) {
+        if (!waiting) throw error
+      }
+    }
+  }
+  return (value) => {
+    waiting = { value }
+    running ??= runWaiting().finally(() => { running = null })
+    return running
+  }
+}
+
 const views: View[] = []
 const images = new Map<string, Promise<CardImage>>()
 let renderer: CardRenderer | null = null
@@ -148,13 +170,10 @@ export function addCardView(canvas: HTMLCanvasElement, scale: number) {
   const view: View = { canvas, card: null, visible: false, pointer: null, isStale: true }
   if (views.length === 0) addEventListener('deviceorientation', onDeviceOrientation)
   views.push(view)
-  let wanted: CardLook | null = null
-  let running: Promise<void> | null = null
-
-  async function prepareWanted() {
-    while (wanted) {
-      const look = wanted
-      wanted = null
+  return {
+    view,
+    /** Zeigt diesen Stand. Beim Ziehen kommen viele hintereinander. */
+    show: latestOnly<CardLook>(async (look) => {
       const input = await toInput(look)
       if (!views.includes(view)) return
       const target = openRenderer()
@@ -164,17 +183,7 @@ export function addCardView(canvas: HTMLCanvasElement, scale: number) {
       view.card = card
       view.isStale = true
       startDrawing(target)
-    }
-  }
-
-  return {
-    view,
-    /** Zeigt diesen Stand. Kommen beim Ziehen viele hintereinander, wird nur der jeweils letzte gezeichnet. */
-    show(look: CardLook): Promise<void> {
-      wanted = look
-      running ??= prepareWanted().finally(() => { running = null })
-      return running
-    },
+    }),
     remove() {
       views.splice(views.indexOf(view), 1)
       view.card?.dispose()

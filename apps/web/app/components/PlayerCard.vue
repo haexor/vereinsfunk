@@ -21,7 +21,8 @@ const label = computed(() => {
 })
 
 let stage: ReturnType<typeof addCardView> | null = null
-let dragFrom: [number, number] | null = null
+// Der Finger, der das Foto zieht; ein zweiter zaehlt nicht.
+let drag: { pointerId: number; x: number; y: number } | null = null
 
 async function show() {
   try {
@@ -42,9 +43,10 @@ onMounted(() => {
   const { view } = stage
   const resize = new ResizeObserver(() => {
     const width = Math.min(MAX_PIXELS, Math.round(element.clientWidth * Math.min(devicePixelRatio, 2)))
-    if (width === element.width) return
+    const height = Math.round(width / CARD_ASPECT)
+    if (width === element.width && height === element.height) return
     element.width = width
-    element.height = Math.round(width / CARD_ASPECT)
+    element.height = height
     view.isStale = true
   })
   resize.observe(element)
@@ -70,24 +72,26 @@ onMounted(() => {
 const units = () => UNITS_ACROSS / (canvas.value?.clientWidth || 1)
 
 function onPointerDown(event: PointerEvent) {
-  if (!props.movable) return
+  if (!props.movable || drag) return
   canvas.value?.setPointerCapture(event.pointerId)
-  dragFrom = [event.clientX, event.clientY]
+  drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
 }
 function onPointerMove(event: PointerEvent) {
   if (!stage) return
-  if (dragFrom) {
+  if (drag) {
+    if (event.pointerId !== drag.pointerId) return
     // Beim Ziehen liegt die Karte flach, sonst liefe das Foto dem Finger davon.
     stage.view.pointer = [0, 0]
-    emit('move', (event.clientX - dragFrom[0]) * units(), (event.clientY - dragFrom[1]) * units())
-    dragFrom = [event.clientX, event.clientY]
+    emit('move', (event.clientX - drag.x) * units(), (event.clientY - drag.y) * units())
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
     return
   }
   const box = canvas.value!.parentElement!.getBoundingClientRect()
   stage.view.pointer = [((event.clientX - box.left) / box.width) * 2 - 1, ((event.clientY - box.top) / box.height) * 2 - 1]
 }
-function onPointerEnd() {
-  dragFrom = null
+function onPointerEnd(event: PointerEvent) {
+  if (drag && event.pointerId !== drag.pointerId) return
+  drag = null
   if (stage) stage.view.pointer = null
 }
 </script>

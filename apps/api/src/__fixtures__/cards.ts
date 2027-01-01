@@ -63,7 +63,10 @@ export async function startCards(options: { roles?: Role[]; change?: (tables: Me
   options.change?.(given)
   const defaults = () => ({ id: randomUUID(), created_at: NOW, updated_at: NOW })
   const database = memoryDatabase(given, {
-    defaults: { player_cards: () => ({ ...defaults(), draft_revision: 1 }), player_card_versions: defaults, card_photos: defaults },
+    defaults: {
+      consent_records: () => ({ revoked_at: null, revoked_by: null, revocation_reason: null, superseded_by: null, source_id: null, created_at: NOW }),
+      player_cards: () => ({ ...defaults(), draft_revision: 1 }), player_card_versions: defaults, card_photos: defaults,
+    },
     unique: { player_cards: ['team_id', 'directory_person_id', 'card_type'], player_card_versions: ['card_id', 'number'] },
     beforeWrite: (table) => options.beforeWrite?.(table, given),
   })

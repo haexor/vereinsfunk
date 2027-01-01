@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { ApiRouteContext } from './context.js'
 import { createAuditRecorder } from './shared.js'
-import { purgeCardPhotos } from '../services/cardPhotos.js'
+import { loadCardExport, purgeCardPhotos } from '../services/cardPhotos.js'
 import { toPermissionScope } from '../services/scopeAuthorization.js'
 
 export function registerDataSubjectRoutes(app: FastifyInstance, context: ApiRouteContext): void {
@@ -147,13 +147,14 @@ export function registerDataSubjectRoutes(app: FastifyInstance, context: ApiRout
     if (!(await requirePermission(request, reply, 'organization.manage', toPermissionScope(organizationId)))) return
 
     const service = supabaseClients.forService()
-    const [consents, accessLog] = await Promise.all([
+    const [consents, accessLog, cardExport] = await Promise.all([
       service.from('consent_records').select('id, scope, origin, signed_at, valid_until, revoked_at, superseded_by').eq('organization_id', organizationId).eq('directory_person_id', params.personId),
       // organization_id-Filter zusaetzlich zu entity_id, obwohl heute jeder Schreiber mit
       // entityType='directory_people' die Organisation bereits korrekt aus der Personenzeile
       // ableitet (adversariale Pruefung: kein aktuell ausnutzbarer Pfad, aber diese Zeile soll ihre
       // Mandantensicherheit nicht von der Korrektheit einer fremden Route abhaengig machen).
       service.from('audit_events').select('action, created_at').eq('organization_id', organizationId).eq('entity_type', 'directory_people').eq('entity_id', params.personId).order('created_at', { ascending: false }).limit(500),
+      loadCardExport(service, organizationId, params.personId),
     ])
     if (consents.error) throw consents.error
     if (accessLog.error) throw accessLog.error
@@ -175,6 +176,7 @@ export function registerDataSubjectRoutes(app: FastifyInstance, context: ApiRout
       },
       consents: consents.data.map((row) => ({ id: row.id, scope: row.scope, origin: row.origin, signedAt: row.signed_at, validUntil: row.valid_until, revokedAt: row.revoked_at, supersededBy: row.superseded_by })),
       mediaUsages: mediaUsages.map((row) => ({ mediaAssetId: row.media_asset_id, decision: row.decision, obscuringStyle: row.obscuring_style, createdAt: row.created_at })),
+      ...cardExport,
       accessLog: accessLog.data.map((row) => ({ action: row.action, occurredAt: row.created_at })),
     }
     const objectPath = `organizations/${organizationId}/exports/${randomUUID()}.json`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deviceTilt, nextView, sizedSvg } from './cardStage'
+import { deviceTilt, latestOnly, nextView, sizedSvg } from './cardStage'
 
 const view = (name: string, state: { visible?: boolean; pointer?: [number, number] | null } = {}) => ({ name, visible: true, pointer: null, ...state })
 
@@ -20,6 +20,18 @@ describe('Karten zeichnen', () => {
     expect(deviceTilt({ gamma: 0, beta: 45 })).toEqual([0, 0])
     expect(deviceTilt({ gamma: 15, beta: 90 })).toEqual([0.5, 1])
     expect(deviceTilt({ gamma: null, beta: null })).toBeNull()
+  })
+})
+
+describe('viele Aenderungen hintereinander', () => {
+  it('zeichnet nur die letzte, auch wenn die vorige scheitert', async () => {
+    const drawn: string[] = []
+    const show = latestOnly<string>(async (look) => { await Promise.resolve(); if (look === 'kaputt') throw new Error(look); drawn.push(look) })
+    await Promise.all([show('a'), show('b'), show('c')])
+    expect(drawn).toEqual(['a', 'c'])
+    await Promise.all([show('kaputt'), show('gut')])
+    expect(drawn).toEqual(['a', 'c', 'gut'])
+    await expect(show('kaputt')).rejects.toThrow('kaputt')
   })
 })
 
