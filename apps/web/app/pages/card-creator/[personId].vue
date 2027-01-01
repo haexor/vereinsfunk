@@ -55,11 +55,15 @@ function startSaver(cardType: CardType, owner: string, teamOfCard: string) {
   saver = current
 }
 
+// Beim Wechsel des Kartentyps bleibt die bisherige Karte stehen, bis die andere da ist.
+const switching = ref(false)
 const loadRuns = useLatestRequest()
 async function load() {
   const isLatest = loadRuns.begin()
   const [ofTeam, ofScope, owner] = [teamId.value, scope.value, personId.value]
-  content.value = null
+  const isSwitch = content.value !== null && person.value?.personId === owner && cardScope?.teamId === ofTeam
+  if (isSwitch) switching.value = true
+  else content.value = null
   wantedScope = null
   loadError.value = ''
   if (!ofTeam) return
@@ -93,7 +97,11 @@ async function load() {
     movesPhoto.value = !matchMedia('(any-pointer: coarse)').matches
     startSaver(cardType, owner, ofTeam)
   } catch (error) {
-    if (isLatest()) loadError.value = cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
+    if (!isLatest()) return
+    content.value = null
+    loadError.value = cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
+  } finally {
+    if (isLatest()) switching.value = false
   }
 }
 // Eine Karte gehoert zu einer Mannschaft: wer oben etwas anderes waehlt, will deren Karten. Die neue Wahl gilt erst,
@@ -213,7 +221,7 @@ async function saveVersion() {
 usePageSaveFab({
   label: 'Version speichern', save: () => (versionRun = saveVersion().finally(() => { versionRun = null })), saving,
   visible: computed(() => content.value !== null),
-  disabled: computed(() => !isValid.value || isUnchanged.value || draftState.value === 'conflict'),
+  disabled: computed(() => !isValid.value || isUnchanged.value || draftState.value === 'conflict' || switching.value),
 })
 
 async function deleteVersion(version: CardVersion) {
@@ -292,7 +300,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
       </div>
 
       <div class="grid min-w-0 gap-5">
-        <fieldset class="grid min-w-0 gap-5" :disabled="saving">
+        <fieldset class="grid min-w-0 gap-5" :disabled="saving || switching">
           <section class="card p-5 sm:p-6" aria-labelledby="content-heading">
             <h2 id="content-heading" class="font-display text-lg font-bold">Angaben</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2 [&_[data-slot=input-group]]:h-11">
@@ -334,7 +342,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
             </div>
           </section>
 
-          <CardPhotoEditor v-model="photo" :photos="photos" :allowed="person.photoAllowed === true" :person-name="person.firstName" :consent-to="consentTo" :upload="upload" @busy="(isBusy) => { photoBusy = isBusy }" />
+          <CardPhotoEditor :key="`${person.personId}-${type}`" v-model="photo" :photos="photos" :allowed="person.photoAllowed === true" :person-name="person.firstName" :consent-to="consentTo" :upload="upload" @busy="(isBusy) => { photoBusy = isBusy }" />
         </fieldset>
 
         <section class="card" aria-labelledby="versions-heading">

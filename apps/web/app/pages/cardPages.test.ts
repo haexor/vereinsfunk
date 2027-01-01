@@ -34,6 +34,15 @@ describe('Card Creator', () => {
     expect(editor).toContain('if (!content.value) return load()')
   })
 
+  it('laesst die Seite beim Wechsel des Kartentyps stehen und tauscht nur den Inhalt', () => {
+    expect(editor).toContain('const isSwitch = content.value !== null && person.value?.personId === owner && cardScope?.teamId === ofTeam')
+    expect(editor).toContain('if (isSwitch) switching.value = true')
+    // Bis die andere Karte da ist, laesst sich an der alten nichts mehr aendern.
+    expect(editor).toContain(':disabled="saving || switching"')
+    // Ein laufendes Foto gehoert zur alten Karte: Der neue Baustein bricht es ab.
+    expect(editor).toContain(':key="`${person.personId}-${type}`"')
+  })
+
   it('oeffnet auch mit dem Recht zum Bearbeiten allein', () => {
     expect(overview).toContain("useModuleTeam(['card.view', 'card.manage'])")
     expect(read('../modules/registry.ts')).toContain("to: '/card-creator', permissions: ['card.view', 'card.manage']")
