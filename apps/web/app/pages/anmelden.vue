@@ -47,6 +47,8 @@ async function send(): Promise<string> {
     // So antwortet der Dienst bei shouldCreateUser: false auf eine Adresse ohne Konto -- die Seite
     // bestaetigt trotzdem gleich, damit niemand Konten erfragen kann.
     if (error && !wasJustSent(error) && error.code !== 'otp_disabled') throw error
+    // Das Feld blieb waehrend der Anfrage bedienbar; der Code gilt fuer die verschickte Adresse.
+    email.value = input.email
     sentAt.value = Date.now()
     rememberPendingCode({ page: 'anmelden', email: input.email, sentAt: sentAt.value })
     return ''

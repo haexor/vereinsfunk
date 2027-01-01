@@ -3,11 +3,11 @@ import { continueSignedIn } from './continueSignedIn'
 
 const pending = { page: 'anmelden', email: 'Lena@example.local', sentAt: 1 } as const
 
-function setup(email: string | null, refreshSession: () => Promise<unknown> = async () => undefined) {
-  const mocks = { refreshSession: vi.fn(refreshSession), navigateTo: vi.fn(async () => undefined), removeItem: vi.fn() }
+function setup(email: string | null, refreshSession: () => Promise<unknown> = async () => ({ value: {} })) {
+  const mocks = { replace: vi.fn(), removeItem: vi.fn() }
   vi.stubGlobal('useSupabaseClient', () => ({ auth: { getSession: async () => ({ data: { session: email ? { user: { email } } : null } }) } }))
-  vi.stubGlobal('refreshSession', mocks.refreshSession)
-  vi.stubGlobal('navigateTo', mocks.navigateTo)
+  vi.stubGlobal('refreshSession', refreshSession)
+  vi.stubGlobal('window', { location: { replace: mocks.replace } })
   vi.stubGlobal('sessionStorage', { removeItem: mocks.removeItem })
   return mocks
 }
@@ -15,25 +15,22 @@ function setup(email: string | null, refreshSession: () => Promise<unknown> = as
 describe('continueSignedIn', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it.each([pending, null])('loads the session afresh, opens the target and forgets the code (%j)', async (waiting) => {
-    const { refreshSession, navigateTo, removeItem } = setup('lena@example.local')
+  it.each([pending, null])('loads the target afresh and forgets the code (%j)', async (waiting) => {
+    const { replace, removeItem } = setup('lena@example.local')
     expect(await continueSignedIn('/kalender', waiting)).toBe(true)
-    expect(refreshSession.mock.invocationCallOrder[0]).toBeLessThan(navigateTo.mock.invocationCallOrder[0]!)
-    expect(navigateTo).toHaveBeenCalledWith('/kalender', { replace: true })
+    expect(replace).toHaveBeenCalledWith('/kalender')
     expect(removeItem).toHaveBeenCalledWith('vf:pending-code')
   })
 
-  it.each([null, 'jonas@example.local'])('keeps the code step while signed in as %j', async (email) => {
-    const { navigateTo, removeItem } = setup(email)
-    expect(await continueSignedIn('/kalender', pending)).toBe(true)
-    expect(navigateTo).not.toHaveBeenCalled()
-    expect(removeItem).not.toHaveBeenCalled()
-  })
-
-  it('reports a session that does not load and keeps the code for the next try', async () => {
-    const { navigateTo, removeItem } = setup('lena@example.local', async () => { throw new Error('offline') })
-    expect(await continueSignedIn('/kalender', pending)).toBe(false)
-    expect(navigateTo).not.toHaveBeenCalled()
+  it.each([
+    ['signed out', null, async () => ({ value: null }), true],
+    ['signed in with another account', 'jonas@example.local', async () => ({ value: {} }), true],
+    ['signed out on the server', 'lena@example.local', async () => ({ value: null }), true],
+    ['unable to load the session', 'lena@example.local', async () => { throw new Error('offline') }, false],
+  ] as const)('keeps the code step while %s', async (_case, email, refreshSession, result) => {
+    const { replace, removeItem } = setup(email, refreshSession)
+    expect(await continueSignedIn('/kalender', pending)).toBe(result)
+    expect(replace).not.toHaveBeenCalled()
     expect(removeItem).not.toHaveBeenCalled()
   })
 })

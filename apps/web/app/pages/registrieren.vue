@@ -55,6 +55,8 @@ async function send(): Promise<string> {
     if (error?.status === 429 && !wasJustSent(error))
       return 'Gerade wurden zu viele E-Mails verschickt. Bitte versuche es in ein paar Minuten erneut.'
     if (error && !wasJustSent(error)) throw error
+    // Das Feld blieb waehrend der Anfrage bedienbar; der Code gilt fuer die verschickte Adresse.
+    email.value = input.email
     sentAt.value = Date.now()
     rememberPendingCode({ page: 'registrieren', email: input.email, displayName: input.displayName, sentAt: sentAt.value })
     return ''

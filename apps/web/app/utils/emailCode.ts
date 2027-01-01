@@ -23,6 +23,7 @@ export function wasJustSent(error: { status?: number | undefined; message: strin
 }
 
 const PENDING_KEY = 'vf:pending-code'
+const SIGNED_OUT_KEY = 'vf:signed-out-at'
 const PENDING_MS = 60 * 60 * 1000
 const PendingCodeSchema = z.object({
   page: z.enum(['anmelden', 'registrieren']),
@@ -45,6 +46,7 @@ export function rememberPendingCode(pending: PendingCode): void {
 export function readPendingCode(page: PendingCode['page']): PendingCode | null {
   try {
     const pending = PendingCodeSchema.parse(JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null'))
+    if (pending.sentAt <= Number(localStorage.getItem(SIGNED_OUT_KEY))) return null
     return pending.page === page && Date.now() - pending.sentAt < PENDING_MS ? pending : null
   } catch {
     return null
@@ -54,6 +56,16 @@ export function readPendingCode(page: PendingCode['page']): PendingCode | null {
 export function forgetPendingCode(): void {
   try {
     sessionStorage.removeItem(PENDING_KEY)
+  } catch {
+    // Gesperrter Speicher: dort liegt auch nichts.
+  }
+}
+
+/** Beim Abmelden: Andere Tabs haben einen eigenen Speicher, deshalb gilt auch dort keine aeltere Mail mehr. */
+export function voidPendingCodes(): void {
+  forgetPendingCode()
+  try {
+    localStorage.setItem(SIGNED_OUT_KEY, String(Date.now()))
   } catch {
     // Gesperrter Speicher: dort liegt auch nichts.
   }
