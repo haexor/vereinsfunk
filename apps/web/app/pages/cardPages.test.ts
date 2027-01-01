@@ -47,6 +47,27 @@ describe('Card Creator', () => {
     expect(editor.match(/if \(!\(await confirmAction\(/g)).toHaveLength(2)
   })
 
+  it('fragt nach, solange ein neues Foto noch nicht auf der Karte ist', () => {
+    expect(editor).toContain('if (photoBusy.value && !(await confirmAction({')
+    expect(editor).toContain('@busy="(isBusy) => { photoBusy = isBusy }"')
+    expect(editor).toContain('if (photoBusy.value || saver?.hasUnsaved()) event.preventDefault()')
+    expect(photos).toContain("watch(step, (now) => emit('busy', now !== null)")
+  })
+
+  it('setzt ein hochgeladenes Foto auch ohne neue Liste auf die Karte', () => {
+    expect(editor).toContain('.catch(() => undefined)')
+  })
+
+  it('zeigt, wenn sich ein Konflikt nicht loesen liess', () => {
+    expect(editor).toContain('v-if="resolveError"')
+  })
+
+  it('laesst die Seite auf dem Handy ueber die Karte scrollen, bis jemand das Foto verschieben will', () => {
+    const card = read('../components/PlayerCard.vue')
+    expect(card).toContain("if (event.pointerType === 'touch' && !props.touchMovable) return")
+    expect(card).toContain("touchMovable ? 'touch-none' : 'touch-pan-y'")
+  })
+
   it('schickt kein Foto an einen fremden Dienst', () => {
     const sources = [photos, read('../utils/cardPhoto.ts'), read('../workers/cutout.ts'), read('../utils/cardStage.ts')].join('\n')
     expect(sources).not.toMatch(/https?:\/\//)

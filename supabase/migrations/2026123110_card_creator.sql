@@ -85,6 +85,8 @@ create table public.card_photos (
   cutout_path text unique,
   width integer not null check (width > 0),
   height integer not null check (height > 0),
+  -- Foto und freigestellte Fassung zusammen.
+  size_bytes integer not null check (size_bytes > 0),
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   unique (organization_id, id),
@@ -117,6 +119,125 @@ begin
     execute format('grant all privileges on public.%I to service_role', table_name);
   end loop;
 end $$;
+
+-- Kartenfotos zaehlen zum Speicher des Vereins. Sie gehoeren zur Person, deshalb nicht zu einer Abteilung
+-- oder Mannschaft. Volle Kopien aus 2026122502, ergaenzt um card_photos.
+create or replace function public.storage_usage_bytes(
+  target_organization uuid, target_department uuid default null, target_team uuid default null
+) returns bigint
+language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce((
+    select sum(asset.byte_size) from public.media_assets asset
+     where asset.organization_id = target_organization
+       and target_team is null
+       and (target_department is null or asset.department_id = target_department)
+       and asset.upload_status <> 'deleted'
+  ), 0)
+  + coalesce((
+    select sum(derivative.byte_size)
+      from public.media_derivatives derivative
+      join public.media_assets asset
+        on asset.organization_id = derivative.organization_id and asset.id = derivative.media_asset_id
+     where derivative.organization_id = target_organization
+       and target_team is null
+       and (target_department is null or asset.department_id = target_department)
+       and asset.upload_status <> 'deleted'
+  ), 0)
+  + coalesce((
+    select sum(brand.byte_size) from public.brand_assets brand
+     where brand.organization_id = target_organization
+       and brand.status <> 'deleted'
+       and (target_department is null or brand.department_id = target_department)
+       and (target_team is null or brand.team_id = target_team)
+  ), 0)
+  + coalesce((
+    select sum(photo.size_bytes)
+      from public.playerboard_training_photos photo
+      join public.playerboard_trainings training
+        on training.organization_id = photo.organization_id and training.id = photo.training_id
+     where photo.organization_id = target_organization
+       and (target_department is null or training.department_id = target_department)
+       and (target_team is null or training.team_id = target_team)
+  ), 0)
+  + coalesce((
+    select sum(photo.size_bytes) from public.card_photos photo
+     where photo.organization_id = target_organization
+       and target_department is null and target_team is null
+  ), 0);
+$$;
+
+drop function public.storage_usage_breakdown(uuid, uuid, uuid);
+create function public.storage_usage_breakdown(
+  target_organization uuid, target_department uuid default null, target_team uuid default null
+) returns table (own_uploads bigint, rendered_media bigint, brand_assets bigint, training_photos bigint, card_photos bigint)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select
+    coalesce((
+      select sum(asset.byte_size) from public.media_assets asset
+       where asset.organization_id = target_organization
+         and target_team is null
+         and (target_department is null or asset.department_id = target_department)
+         and asset.upload_status <> 'deleted'
+    ), 0),
+    coalesce((
+      select sum(derivative.byte_size)
+        from public.media_derivatives derivative
+        join public.media_assets asset
+          on asset.organization_id = derivative.organization_id and asset.id = derivative.media_asset_id
+       where derivative.organization_id = target_organization
+         and target_team is null
+         and (target_department is null or asset.department_id = target_department)
+         and asset.upload_status <> 'deleted'
+    ), 0),
+    coalesce((
+      select sum(brand.byte_size) from public.brand_assets brand
+       where brand.organization_id = target_organization
+         and brand.status <> 'deleted'
+         and (target_department is null or brand.department_id = target_department)
+         and (target_team is null or brand.team_id = target_team)
+    ), 0),
+    coalesce((
+      select sum(photo.size_bytes)
+        from public.playerboard_training_photos photo
+        join public.playerboard_trainings training
+          on training.organization_id = photo.organization_id and training.id = photo.training_id
+       where photo.organization_id = target_organization
+         and (target_department is null or training.department_id = target_department)
+         and (target_team is null or training.team_id = target_team)
+    ), 0),
+    coalesce((
+      select sum(photo.size_bytes) from public.card_photos photo
+       where photo.organization_id = target_organization
+         and target_department is null and target_team is null
+    ), 0);
+$$;
+revoke all on function public.storage_usage_breakdown(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.storage_usage_breakdown(uuid, uuid, uuid) to service_role;
+
+-- Pruefung und Eintrag in einer Transaktion, mit derselben Sperre wie reserve_storage_upload().
+-- Nur fuer die API, die card.manage und die Einwilligung vorher selbst prueft.
+create function public.add_card_photo(
+  photo_id uuid, target_organization uuid, target_person uuid, original_path text, cutout_path text, width integer, height integer, size_bytes integer, created_by uuid
+) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  limit_bytes bigint;
+  used bigint;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(target_organization::text, 2));
+  if exists (select 1 from public.organization_subscriptions where organization_id = target_organization) then
+    select storage_bytes into limit_bytes from public.effective_limits(target_organization);
+    used := public.storage_usage_bytes(target_organization, null, null);
+    if used + size_bytes > limit_bytes then
+      raise exception 'storage_limit_reached: organization/%/%', limit_bytes, used;
+    end if;
+  end if;
+  insert into public.card_photos (id, organization_id, directory_person_id, original_path, cutout_path, width, height, size_bytes, created_by)
+  values (photo_id, target_organization, target_person, original_path, cutout_path, width, height, size_bytes, created_by);
+end;
+$$;
+revoke all on function public.add_card_photo(uuid, uuid, uuid, text, text, integer, integer, integer, uuid) from public, anon, authenticated;
+grant execute on function public.add_card_photo(uuid, uuid, uuid, text, text, integer, integer, integer, uuid) to service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
   ('card-photos', 'card-photos', false, 15728640, array['image/jpeg', 'image/png', 'image/webp']),

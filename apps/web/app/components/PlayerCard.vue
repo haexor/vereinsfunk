@@ -4,8 +4,9 @@ import { addCardView, type CardLook } from '../utils/cardStage'
 import { cardTypeLabels } from '../utils/cardContent'
 
 // Eine gezeichnete Sammelkarte; fuellt die Breite. detail: Schaerfe von Schrift und Foto, 1 fuer eine grosse Karte.
-// movable: Ziehen verschiebt das Foto, gemeldet in den Einheiten der Karte (1000 breit).
-const props = withDefaults(defineProps<{ look: CardLook; detail?: number; movable?: boolean }>(), { detail: 1 })
+// movable: Ziehen verschiebt das Foto, gemeldet in den Einheiten der Karte (1000 breit). Mit dem Finger erst mit
+// touchMovable, sonst liesse sich die Seite ueber der Karte nicht scrollen.
+const props = withDefaults(defineProps<{ look: CardLook; detail?: number; movable?: boolean; touchMovable?: boolean }>(), { detail: 1 })
 const emit = defineEmits<{ move: [x: number, y: number] }>()
 
 // Um die Karte (1200 von 1488 Punkten) liegt der Lichtschein.
@@ -24,22 +25,26 @@ let stage: ReturnType<typeof addCardView> | null = null
 // Der Finger, der das Foto zieht; ein zweiter zaehlt nicht.
 let drag: { pointerId: number; x: number; y: number } | null = null
 
+function showError(error: unknown) {
+  console.error('Karte konnte nicht gezeichnet werden', error)
+  errorMessage.value = error instanceof Error && error.message === 'webgl2_unavailable'
+    ? 'Dieser Browser kann die Karten nicht zeichnen. Versuche es mit einem aktuellen Browser oder einem anderen Gerät.'
+    : 'Die Karte konnte nicht gezeichnet werden. Lade die Seite neu.'
+}
+
 async function show() {
   try {
     await stage?.show(props.look)
     errorMessage.value = ''
     drawnOnce.value = true
   } catch (error) {
-    console.error('Karte konnte nicht gezeichnet werden', error)
-    errorMessage.value = error instanceof Error && error.message === 'webgl2_unavailable'
-      ? 'Dieser Browser kann die Karten nicht zeichnen. Versuche es mit einem aktuellen Browser oder einem anderen Gerät.'
-      : 'Die Karte konnte nicht gezeichnet werden. Lade die Seite neu.'
+    showError(error)
   }
 }
 
 onMounted(() => {
   const element = canvas.value!
-  stage = addCardView(element, props.detail)
+  stage = addCardView(element, props.detail, showError)
   const { view } = stage
   const resize = new ResizeObserver(() => {
     const width = Math.min(MAX_PIXELS, Math.round(element.clientWidth * Math.min(devicePixelRatio, 2)))
@@ -73,6 +78,7 @@ const units = () => UNITS_ACROSS / (canvas.value?.clientWidth || 1)
 
 function onPointerDown(event: PointerEvent) {
   if (!props.movable || drag) return
+  if (event.pointerType === 'touch' && !props.touchMovable) return
   canvas.value?.setPointerCapture(event.pointerId)
   drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
 }
@@ -99,7 +105,7 @@ function onPointerEnd(event: PointerEvent) {
 <template>
   <div class="relative w-full [perspective:900px]" :style="{ aspectRatio: CARD_ASPECT }">
     <canvas
-      ref="canvas" role="img" :aria-label="label" class="block h-full w-full" :class="movable ? 'cursor-grab touch-none active:cursor-grabbing' : 'touch-pan-y'"
+      ref="canvas" role="img" :aria-label="label" class="block h-full w-full" :class="[touchMovable ? 'touch-none' : 'touch-pan-y', movable && 'cursor-grab active:cursor-grabbing']"
       @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerEnd" @pointercancel="onPointerEnd" @pointerleave="onPointerEnd"
     />
     <p v-if="errorMessage" role="alert" class="absolute inset-0 grid place-items-center p-3 text-center text-xs text-destructive">{{ errorMessage }}</p>

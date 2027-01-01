@@ -5,7 +5,7 @@ import { WorkflowNameSchema } from '@vereinsfunk/contracts'
 import { ConcurrencyLimitStrategy } from '@hatchet-dev/typescript-sdk/v1/task.js'
 import type { GenerationRecoveryRepository } from './generationRecovery.js'
 import type { VisionProviderComparisonExecutor } from './visionProviderComparison.js'
-import { concurrency, createAccountDeletionWorkflow, createDuePublicationWorkflow, createGenerationRecoveryScanWorkflow, createHatchetWorker, createVisionProviderComparisonScanWorkflow, createWorkflowDefinitions, keepLeaseAlive, WorkflowExecutionError, type ProductWorkflowExecutor, type WorkflowExecutionRepository } from './workflows.js'
+import { concurrency, createAccountDeletionWorkflow, createCardPhotoCleanupWorkflow, createDuePublicationWorkflow, createGenerationRecoveryScanWorkflow, createHatchetWorker, createVisionProviderComparisonScanWorkflow, createWorkflowDefinitions, keepLeaseAlive, WorkflowExecutionError, type ProductWorkflowExecutor, type WorkflowExecutionRepository } from './workflows.js'
 
 const payload: WorkflowPayload = {
   entityId: '11111111-1111-4111-8111-111111111111', organizationId: '22222222-2222-4222-8222-222222222222',
@@ -175,7 +175,7 @@ describe('worker process integration', () => {
     const worker = vi.spyOn(hatchet, 'worker').mockResolvedValue({ registerWorkflows: vi.fn() } as never)
     const recovery: GenerationRecoveryRepository = { claimStalledCandidates: vi.fn(), loadSessionForRecovery: vi.fn(), createRecoveryAttempt: vi.fn(), finalizeRecovery: vi.fn() }
     const runs: WorkflowExecutionRepository = { begin: vi.fn(), renew: vi.fn(), succeed: vi.fn(), fail: vi.fn() }
-    await createHatchetWorker(hatchet, { HATCHET_WORKER_SLOTS: 4 }, runs, { execute: vi.fn() }, recovery, {} as VisionProviderComparisonExecutor, { enqueueScheduled: vi.fn() }, null, { run: vi.fn() })
+    await createHatchetWorker(hatchet, { HATCHET_WORKER_SLOTS: 4 }, runs, { execute: vi.fn() }, recovery, {} as VisionProviderComparisonExecutor, { enqueueScheduled: vi.fn() }, null, { run: vi.fn() }, { run: vi.fn() })
     expect(worker).toHaveBeenCalledWith('vereinsfunk-worker', expect.objectContaining({ handleKill: false }))
   })
 
@@ -189,6 +189,14 @@ describe('worker process integration', () => {
     const run = vi.fn()
     const declaration = createAccountDeletionWorkflow(client(), { run })
     expect(declaration.definition.onCrons).toEqual(['*/5 * * * *'])
+    await declaration.definition._tasks[0]!.fn!({}, {} as never)
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  it('deletes card photos without a consent every night', async () => {
+    const run = vi.fn()
+    const declaration = createCardPhotoCleanupWorkflow(client(), { run })
+    expect(declaration.definition.onCrons).toEqual(['40 2 * * *'])
     await declaration.definition._tasks[0]!.fn!({}, {} as never)
     expect(run).toHaveBeenCalledOnce()
   })

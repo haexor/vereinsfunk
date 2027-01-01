@@ -86,6 +86,13 @@ denen der Auth-Dienst aber ausgefallen war (`public.pending_account_deletions()`
 als `account deletion: auth user could not be removed` mit der Kontokennung im Log; der nächste Lauf
 versucht es wieder.
 
+## Kartenfotos ohne Einwilligung löschen (`clean-up-card-photos`)
+
+Jede Nacht um 2:40 Uhr (UTC) löscht der Worker Kartenfotos, für die keine Einwilligung mehr gilt: nach
+Ablauf, nach einem Austritt oder wenn das Löschen beim Widerruf gescheitert war. Gezeigt werden sie
+schon vorher nicht mehr. Ein Fehler steht als `card photo without consent could not be deleted` mit der
+Fotokennung im Log; der nächste Lauf versucht es wieder.
+
 ## Recovery-Scan (`generation-recovery-scan`)
 
 Ein einziger, deklarativ per `onCrons: ['*/5 * * * *']` geplanter Workflow

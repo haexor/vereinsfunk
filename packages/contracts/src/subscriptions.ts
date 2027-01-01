@@ -106,6 +106,8 @@ export const StorageUsageBreakdownSchema = z.object({
   brandAssets: z.int().min(0),
   // Paket 052: Trainingsfotos aus PlayerBoard.
   trainingPhotos: z.int().min(0).default(0),
+  // specs/012: Fotos der Sammelkarten; sie zaehlen nur auf Vereinsebene.
+  cardPhotos: z.int().min(0).default(0),
 })
 export const StorageUsageResponseSchema = z.object({
   usedBytes: z.int().min(0),

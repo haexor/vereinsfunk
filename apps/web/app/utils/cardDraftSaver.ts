@@ -17,6 +17,9 @@ export function createCardDraftSaver<T>({ revision, save, onState }: {
   onState: (state: DraftState) => void
 }) {
   let waiting: { content: T } | null = null
+  // Abgeschickt, aber ohne Antwort: Die API kann ihn gespeichert haben. Nur denselben Stand erkennt sie wieder,
+  // deshalb geht er vor einem neueren noch einmal hin.
+  let unanswered: { content: T } | null = null
   let running: Promise<void> | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let lastSaved: SavedCardDraft | null = null
@@ -38,19 +41,22 @@ export function createCardDraftSaver<T>({ revision, save, onState }: {
 
   async function saveWaiting() {
     while (waiting && !isStopped) {
-      const current: { content: T } = waiting
-      waiting = null
+      const current: { content: T } = unanswered ?? waiting
+      if (current === waiting) waiting = null
       report('saving')
       try {
         lastSaved = await save(current.content, revision)
         revision = lastSaved.revision
+        unanswered = null
       } catch (error) {
         const hasNewer = waiting !== null
         waiting ??= current
         const { code, statusCode } = error instanceof ApiRequestError ? error : { code: '', statusCode: undefined }
+        const isUnanswered = statusCode === undefined || statusCode >= 500
+        unanswered = isUnanswered ? current : null
         report(code === 'draft_conflict' ? 'conflict' : 'failed')
         // Nur ohne Antwort oder bei einem Serverfehler lohnt ein weiterer Versuch.
-        if (!isStopped && (statusCode === undefined || statusCode >= 500)) schedule(RETRY_MS)
+        if (!isStopped && isUnanswered) schedule(RETRY_MS)
         // Was waehrenddessen neu eingegeben wurde, hat die API noch nicht abgelehnt.
         else if (hasNewer && code !== 'draft_conflict') schedule(DELAY_MS)
         throw error

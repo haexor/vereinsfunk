@@ -87,6 +87,9 @@ async function load() {
     drawnContent.value = content.value
     versionMessage.value = ''
     versionError.value = ''
+    resolveError.value = ''
+    photoBusy.value = false
+    movesPhoto.value = false
     startSaver(cardType, owner, ofTeam)
   } catch (error) {
     if (isLatest()) loadError.value = cardErrorMessage(error, 'Die Karte konnte nicht geladen werden. Lade die Seite neu.')
@@ -124,15 +127,20 @@ const numberFrom = (value: unknown) => (String(value ?? '').trim() === '' ? Numb
 const shownNumber = (value: number | undefined) => (value === undefined || Number.isNaN(value) ? '' : value)
 
 const photo = computed<CardPhotoPlacement | null>({ get: () => content.value?.photo ?? null, set: (value) => patch({ photo: value }) })
+const canMovePhoto = computed(() => photo.value !== null && person.value?.photoAllowed === true && !saving.value)
 const look = computed(() => (drawnContent.value ? lookOf(type.value, drawnContent.value, photoUrlOf(photos.value, drawnContent.value.photo)) : null))
 const versionLooks = computed(() => versions.value.map((version) => ({ ...version, look: lookOf(type.value, version.content, version.photoUrl) })))
 
+const photoBusy = ref(false)
+// Auf dem Handy erst auf Wunsch, sonst verschiebt schon das Scrollen das Foto.
+const movesPhoto = ref(false)
 async function upload(prepared: PreparedPhoto) {
   const [ofTeam, owner, current] = [cardScope!.teamId!, personId.value, saver]
   // Beim fuenften Foto raeumt die API eines weg, das keine gespeicherte Karte verwendet.
   if (isValid.value) await saver?.flush()
   const added = await cards.uploadPhoto(ofTeam, owner, prepared)
-  const fresh = (await cards.ofTeam(ofTeam)).people.find((entry) => entry.personId === owner)?.photos
+  // Das Foto ist schon gespeichert; ohne neue Liste steht es eben zusaetzlich da.
+  const fresh = await cards.ofTeam(ofTeam).then(({ people }) => people.find((entry) => entry.personId === owner)?.photos).catch(() => undefined)
   if (saver !== current) return
   photos.value = fresh ?? [...photos.value, added]
   patch({ photo: { photoId: added.id, useCutout: added.cutoutUrl !== null, x: 0, y: 0, scale: 1 } })
@@ -149,6 +157,7 @@ const stateText = computed(() => {
 
 // --- Konflikt: Zwei Personen bearbeiten dieselbe Karte ---
 const resolving = ref(false)
+const resolveError = ref('')
 async function loadTheirs() {
   if (!(await confirmAction({ title: 'Deine Änderungen verwerfen?', description: 'Du siehst danach den Stand der anderen Person. Was du seit dem letzten Speichern geändert hast, ist weg.', action: 'Verwerfen' }))) return
   saver?.stop()
@@ -156,11 +165,12 @@ async function loadTheirs() {
 }
 async function keepMine() {
   resolving.value = true
+  resolveError.value = ''
   try {
     const fresh = (await cards.ofTeam(cardScope!.teamId!)).people.find((entry) => entry.personId === personId.value)?.cards.find((card) => card.type === type.value)
     await saver?.overwrite(fresh?.draft?.revision ?? null)
   } catch (error) {
-    draftError.value = cardErrorMessage(error, 'Das hat nicht geklappt. Versuche es noch einmal.')
+    resolveError.value = cardErrorMessage(error, 'Das hat nicht geklappt. Versuche es noch einmal.')
   } finally {
     resolving.value = false
   }
@@ -209,8 +219,8 @@ async function deleteVersion(version: CardVersion) {
 const savedAt = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: organizationTimezone.value }).format(new Date(value))
 
 // --- Verlassen ---
-async function leaveCard(): Promise<boolean> {
-  const wanted = wantedScope
+async function mayLeave(): Promise<boolean> {
+  if (photoBusy.value && !(await confirmAction({ title: 'Ohne das neue Foto verlassen?', description: 'Das Foto ist noch nicht fertig. Wenn du jetzt gehst, kommt es nicht auf die Karte.', action: 'Verlassen' }))) return false
   if (!saver?.hasUnsaved()) return true
   try {
     await saver.flush()
@@ -218,14 +228,19 @@ async function leaveCard(): Promise<boolean> {
   } catch {
     const leaves = await confirmAction({ title: 'Ohne Speichern verlassen?', description: 'Deine letzten Änderungen an dieser Karte sind nicht gespeichert und gehen verloren.', action: 'Verlassen' })
     if (leaves) saver?.stop()
-    // Wer bleibt, bleibt auch in der Mannschaft. Wurde inzwischen noch einmal gewechselt, gilt die neuere Wahl.
-    else if (wantedScope === wanted) wantedScope = null
     return leaves
   }
 }
+async function leaveCard(): Promise<boolean> {
+  const wanted = wantedScope
+  const leaves = await mayLeave()
+  // Wer bleibt, bleibt auch in der Mannschaft. Wurde inzwischen noch einmal gewechselt, gilt die neuere Wahl.
+  if (!leaves && wantedScope === wanted) wantedScope = null
+  return leaves
+}
 onBeforeRouteLeave(leaveCard)
 onBeforeRouteUpdate(leaveCard)
-const warnBeforeUnload = (event: BeforeUnloadEvent) => { if (saver?.hasUnsaved()) event.preventDefault() }
+const warnBeforeUnload = (event: BeforeUnloadEvent) => { if (photoBusy.value || saver?.hasUnsaved()) event.preventDefault() }
 onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', warnBeforeUnload)
@@ -243,7 +258,8 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
     <p v-else-if="!content || !person || !look" role="status" class="p-8 text-center text-sm text-muted-foreground">Wird geladen …</p>
     <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <div class="lg:sticky lg:top-6">
-        <PlayerCard class="mx-auto max-w-[19rem] lg:max-w-none" :look="look" :movable="Boolean(photo) && person.photoAllowed === true && !saving" @move="(x, y) => { if (photo) photo = movePhoto(photo, x, y) }" />
+        <PlayerCard class="mx-auto max-w-[19rem] lg:max-w-none" :look="look" :movable="canMovePhoto" :touch-movable="canMovePhoto && movesPhoto" @move="(x, y) => { if (photo) photo = movePhoto(photo, x, y) }" />
+        <ShadcnButton v-if="canMovePhoto" type="button" variant="outline" class="mx-auto mt-3 hidden min-h-11 [@media(any-pointer:coarse)]:flex" :aria-pressed="movesPhoto" @click="movesPhoto = !movesPhoto">{{ movesPhoto ? 'Fertig verschoben' : 'Foto mit dem Finger verschieben' }}</ShadcnButton>
         <CardDownloads class="mt-3" :look="look" :disabled="!isValid" />
         <p role="status" class="mt-3 min-h-5 text-center text-xs text-muted-foreground">{{ stateText }}</p>
         <div v-if="draftState === 'conflict'" role="alert" class="mt-2 text-sm">
@@ -252,6 +268,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
             <ShadcnButton type="button" variant="outline" class="min-h-11" :disabled="resolving" @click="loadTheirs">Anderen Stand laden</ShadcnButton>
             <ShadcnButton type="button" variant="outline" class="min-h-11" :disabled="resolving || !isValid" @click="keepMine">Meinen Stand behalten</ShadcnButton>
           </div>
+          <p v-if="resolveError" class="mt-2 text-destructive">{{ resolveError }}</p>
         </div>
         <p v-else-if="draftState === 'failed'" role="alert" class="mt-2 text-sm text-destructive">{{ draftError }}</p>
         <p v-if="versionError" role="alert" class="mt-2 text-sm text-destructive">{{ versionError }}</p>
@@ -301,7 +318,7 @@ const chooseType = (value: unknown) => navigateTo({ query: { ...route.query, typ
             </div>
           </section>
 
-          <CardPhotoEditor v-model="photo" :photos="photos" :allowed="person.photoAllowed === true" :person-name="person.firstName" :consent-to="consentTo" :upload="upload" />
+          <CardPhotoEditor v-model="photo" :photos="photos" :allowed="person.photoAllowed === true" :person-name="person.firstName" :consent-to="consentTo" :upload="upload" @busy="(isBusy) => { photoBusy = isBusy }" />
         </fieldset>
 
         <section class="card" aria-labelledby="versions-heading">

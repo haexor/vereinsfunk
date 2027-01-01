@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { CARD_PHOTO_BUCKET, MAX_CARD_PHOTOS, deleteCardPhotos, loadCardPhotos, loadPhotoAccess, peopleWithPhotoConsent, readCardImage } from '../../services/cardPhotos.js'
+import { CARD_PHOTO_BUCKET, MAX_CARD_PHOTOS, deleteCardPhotos, loadCardPhotos, loadPhotoAccess, peopleWithPhotoConsent, readCardImage, type CardPhotoRow } from '../../services/cardPhotos.js'
 import type { ApiRouteContext } from '../context.js'
 import { createAuditRecorder, loadTeamScope } from '../shared.js'
 import { membershipProblem, requireCardAccess } from './shared.js'
@@ -20,18 +20,15 @@ async function readPhotoFiles(request: FastifyRequest): Promise<{ original?: Buf
   return files
 }
 
-/** Hoechstens fuenf Fotos je Person: Das aelteste, das keine Karte verwendet, macht Platz. false: Alle sind in Gebrauch. */
-async function makeRoom(service: SupabaseClient, organizationId: string, personId: string): Promise<boolean> {
-  const photos = await loadCardPhotos(service, organizationId, [personId])
-  if (photos.length < MAX_CARD_PHOTOS) return true
+/** Hoechstens fuenf Fotos je Person: Das aelteste, das keine Karte verwendet, macht Platz. null: noch Platz; 'full': alle in Gebrauch. */
+async function photoToReplace(service: SupabaseClient, organizationId: string, personId: string, newPhotoId?: string): Promise<CardPhotoRow | null | 'full'> {
+  const photos = (await loadCardPhotos(service, organizationId, [personId])).filter((photo) => photo.id !== newPhotoId)
+  if (photos.length < MAX_CARD_PHOTOS) return null
   const cards = await service.from('player_cards').select('draft, versions:player_card_versions(content)').eq('organization_id', organizationId).eq('directory_person_id', personId)
   if (cards.error) throw cards.error
   const used = new Set((cards.data as unknown as { draft: CardContent; versions: { content: CardContent }[] }[])
     .flatMap((card) => [card.draft, ...card.versions.map((version) => version.content)]).map((content) => content.photo?.photoId))
-  const unused = photos.find((photo) => !used.has(photo.id))
-  if (!unused) return false
-  await deleteCardPhotos(service, [unused])
-  return true
+  return photos.find((photo) => !used.has(photo.id)) ?? 'full'
 }
 
 export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteContext): void {
@@ -59,21 +56,24 @@ export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteC
     // Beide liegen auf der Karte an derselben Stelle, das geht nur mit gleicher Groesse.
     const isMismatch = files.cutout && (cutout?.width !== original?.width || cutout?.height !== original?.height)
     if (!original || isMismatch) return refuse(422, 'invalid_photo')
-    if (!(await makeRoom(service, scope.organizationId, personId))) return refuse(409, 'photo_limit_reached')
+    if ((await photoToReplace(service, scope.organizationId, personId)) === 'full') return refuse(409, 'photo_limit_reached')
 
     const photoId = randomUUID()
     const path = (kind: string) => `organizations/${scope.organizationId}/people/${personId}/${photoId}-${kind}.webp`
     const row = { id: photoId, original_path: path('original'), cutout_path: cutout ? path('cutout') : null }
+    // Zuerst die Zeile: Sie prueft den Speicher des Vereins und haelt die Pfade fest, falls danach etwas ausfaellt.
+    const added = await service.rpc('add_card_photo', {
+      photo_id: photoId, target_organization: scope.organizationId, target_person: personId, original_path: row.original_path, cutout_path: row.cutout_path,
+      width: original.width, height: original.height, size_bytes: original.data.length + (cutout?.data.length ?? 0), created_by: request.auth!.userId,
+    })
+    if (added.error?.message.startsWith('storage_limit_reached')) return refuse(409, 'storage_limit_reached')
+    if (added.error) throw added.error
     try {
       for (const [target, image] of [[row.original_path, original], [row.cutout_path, cutout]] as const) {
         if (!target || !image) continue
         const upload = await service.storage.from(CARD_PHOTO_BUCKET).upload(target, image.data, { contentType: 'image/webp' })
         if (upload.error) throw upload.error
       }
-      const insert = await service.from('card_photos').insert({
-        ...row, organization_id: scope.organizationId, directory_person_id: personId, width: original.width, height: original.height, created_by: request.auth!.userId,
-      })
-      if (insert.error) throw insert.error
     } catch (error) {
       await deleteCardPhotos(service, [row]).catch((cleanup: unknown) => request.log.error({ err: cleanup, photoId }, 'card photo cleanup failed'))
       throw error
@@ -82,6 +82,11 @@ export function registerCardPhotoRoutes(app: FastifyInstance, context: ApiRouteC
     if (!(await hasConsent())) {
       await deleteCardPhotos(service, [row])
       return refuse(409, 'consent_missing')
+    }
+    // Erst jetzt ist das neue Foto sicher da. Scheitert das Aufraeumen, gibt es eben ein Foto mehr.
+    const replaced = await photoToReplace(service, scope.organizationId, personId, photoId)
+    if (replaced && replaced !== 'full') {
+      await deleteCardPhotos(service, [replaced]).catch((error: unknown) => request.log.error({ err: error, photoId: replaced.id }, 'replaced card photo could not be deleted'))
     }
     await recordAuditEvent(request, { organizationId: scope.organizationId, action: 'card_photo.uploaded', entityType: 'card_photos', entityId: photoId, metadata: { personId } })
     const photo = (await loadPhotoAccess(service, scope, [personId])).photosOf(personId).find((entry) => entry.id === photoId)

@@ -6,6 +6,7 @@ import { createEmailSender } from '@vereinsfunk/mailer'
 import { createSecretBox, parseSecretBoxKeys } from '@vereinsfunk/secrets'
 import { createAccountDeletionRunner } from './accountDeletion.js'
 import { createBrandWebsiteAnalysisRepository, createGenerationRecoveryRepository, createTextGenerationRepository, createVeoSyncRepository, createVisionProviderComparisonRepository, createWorkflowExecutionRepository, createWorkflowOutboxRepository } from './context.js'
+import { createCardPhotoCleanupRunner } from './cardPhotoCleanup.js'
 import { createDuePublicationRunner } from './duePublications.js'
 import { createHatchetClient, HatchetOrchestrator } from './hatchet.js'
 import { concurrency, createHatchetWorker, WorkflowExecutionError, type ProductWorkflowExecutor } from './workflows.js'
@@ -100,7 +101,8 @@ async function main(): Promise<void> {
   if (!duePublications) logger.warn('API_INTERNAL_BASE_URL is not set, scheduled posts will not be published')
   const hatchet = createHatchetClient(config)
   const createdWorker = await createHatchetWorker(hatchet, config, runs, executor, createGenerationRecoveryRepository(config), visionProviderComparison, veoSyncRepository, duePublications,
-    createAccountDeletionRunner(config, (fields, message) => logger.error(fields, message)))
+    createAccountDeletionRunner(config, (fields, message) => logger.error(fields, message)),
+    createCardPhotoCleanupRunner(config, (fields, message) => logger.error(fields, message)))
   worker = createdWorker
   if (stopping) return stopWorker()
 

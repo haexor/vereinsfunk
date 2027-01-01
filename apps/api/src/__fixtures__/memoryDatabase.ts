@@ -10,6 +10,8 @@ interface Options {
   unique?: Record<string, string[]>
   /** Laeuft vor jedem Schreibvorgang, etwa um eine gleichzeitige Aenderung nachzustellen. */
   beforeWrite?: (table: string, operation: 'insert' | 'update' | 'delete') => void
+  /** Datenbankfunktionen, die der Test braucht. */
+  functions?: Record<string, (client: SupabaseClient, parameters: Row) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>>
 }
 
 /** Bedingung aus `.or(...)`: `spalte.is.null`, `spalte.eq.wert`, `spalte.lt.wert` und `and(...)` davon. */
@@ -94,5 +96,9 @@ export function memoryDatabase(tables: MemoryTables, options: Options = {}) {
       }),
     }),
   }
-  return { client: { from: query, storage } as unknown as SupabaseClient, tables, files }
+  const client = {
+    from: query, storage,
+    rpc: async (name: string, parameters: Row) => await options.functions![name]!(client, parameters),
+  } as unknown as SupabaseClient
+  return { client, tables, files }
 }

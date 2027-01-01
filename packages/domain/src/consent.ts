@@ -118,6 +118,18 @@ export function evaluateConsent(
   return { valid: reasons.length === 0, reasons }
 }
 
+/** Sammelkarten (specs/012): erlaubt ist ein Foto mit Einwilligung fuer Social Media oder Website. departmentId null = irgendwo im Verein. */
+export function allowsCardPhoto(record: ConsentRecordForEvaluation, at: Date, departmentId: string | null): boolean {
+  return (['social_media', 'website'] as const).some((purpose) =>
+    evaluateConsent(record, at, { purpose, platform: null, mediaKind: 'photo', context: null, departmentId }, { consentExpiresOnLeave: true }).valid)
+}
+
+/** Gespeichert bleiben darf es auch, wenn die Einwilligung erst spaeter beginnt. */
+export function mayKeepCardPhoto(record: ConsentRecordForEvaluation, now: Date): boolean {
+  const start = record.validFrom === null ? now : new Date(record.validFrom)
+  return allowsCardPhoto(record, start > now ? start : now, null)
+}
+
 export interface LinkedPersonForTextScan {
   firstName: string
   lastName: string

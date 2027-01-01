@@ -58,7 +58,7 @@ const tables = (): MemoryTables => ({
   audit_events: [],
 })
 
-export async function startCards(options: { roles?: Role[]; change?: (tables: MemoryTables) => void; beforeWrite?: (table: string, tables: MemoryTables) => void; app?: Parameters<typeof startApp>[0] } = {}) {
+export async function startCards(options: { roles?: Role[]; change?: (tables: MemoryTables) => void; beforeWrite?: (table: string, tables: MemoryTables) => void; isStorageFull?: boolean; app?: Parameters<typeof startApp>[0] } = {}) {
   const given = tables()
   options.change?.(given)
   const defaults = () => ({ id: randomUUID(), created_at: NOW, updated_at: NOW })
@@ -69,6 +69,11 @@ export async function startCards(options: { roles?: Role[]; change?: (tables: Me
     },
     unique: { player_cards: ['team_id', 'directory_person_id', 'card_type'], player_card_versions: ['card_id', 'number'] },
     beforeWrite: (table) => options.beforeWrite?.(table, given),
+    functions: {
+      add_card_photo: async (client, { photo_id: photoId, target_organization: organizationId, target_person: personId, ...row }) => options.isStorageFull
+        ? { data: null, error: { code: 'P0001', message: 'storage_limit_reached: organization/100/100' } }
+        : client.from('card_photos').insert({ ...row, id: photoId, organization_id: organizationId, directory_person_id: personId }),
+    },
   })
   for (const row of given.card_photos!) for (const path of [row.original_path, row.cutout_path]) if (path) database.files.set(`card-photos/${path as string}`, Buffer.from('x'))
   // Rechte nur an dieser einen Mannschaft.
