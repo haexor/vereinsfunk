@@ -99,16 +99,18 @@ describe('nativeSession', () => {
   })
 
   it('never uses a token again that sign-out could not delete', async () => {
-    native.readSessionToken.mockResolvedValue('alt')
+    let storedToken: string | null = 'alt'
+    native.readSessionToken.mockImplementation(async () => storedToken)
+    native.writeSessionToken.mockImplementation(async (token: string) => { storedToken = token })
     native.clearSessionToken.mockRejectedValue('unavailable')
     await forgetNativeSession()
     expect(await openNativeSession()).toMatchObject({ token: null, hasKeystore: false })
-    native.clearSessionToken.mockResolvedValueOnce(undefined)
+    native.clearSessionToken.mockImplementation(async () => { storedToken = null })
     expect(await openNativeSession()).toMatchObject({ token: null, hasKeystore: true })
     await forgetNativeSession()
     const { auth, emit } = fakeAuth()
     keepSessionToken(auth)
     await emit('SIGNED_IN', 'neu')
-    expect(await openNativeSession()).toMatchObject({ token: 'alt' })
+    expect(await openNativeSession()).toMatchObject({ token: 'neu' })
   })
 })

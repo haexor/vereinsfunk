@@ -42,6 +42,8 @@ describe('useSession', () => {
       return {
         values,
         get length() { return values.size },
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => { values.set(key, value) },
         key: (index: number) => [...values.keys()][index] ?? null,
         removeItem: (key: string) => { values.delete(key) },
       }
@@ -74,7 +76,7 @@ describe('useSession', () => {
       await signOut()
 
       expect(steps).toEqual(['signOut', 'forgetBrands', '/anmelden'])
-      expect([...storage.values.keys()]).toEqual(['andere-app'])
+      expect([...storage.values.keys()]).toEqual(['andere-app', 'vf:signed-out-at'])
     })
 
     it('also clears the file and the keystore of the app, even without a network', async () => {
@@ -87,6 +89,22 @@ describe('useSession', () => {
       await signOut()
 
       expect(invoke.mock.calls.map(([command]) => command)).toEqual(['session_token_clear', 'device_values_clear'])
+    })
+
+    it('finishes sign-out when file cleanup fails and leaves cleanup pending', async () => {
+      const { steps } = setup(async () => ({ error: null }))
+      vi.stubGlobal('isTauri', true)
+      vi.stubGlobal('sessionStorage', { clear: vi.fn(), removeItem: vi.fn() })
+      const invoke = vi.fn<(command: string) => Promise<void>>(async (command) => {
+        if (command === 'device_values_clear') throw new Error('device store unavailable')
+      })
+      vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke } })
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+      await signOut()
+
+      expect(steps.at(-1)).toBe('/anmelden')
+      expect(localStorage.getItem('vf-device-clear-pending')).toBe('1')
     })
 
     it('can end on another page', async () => {

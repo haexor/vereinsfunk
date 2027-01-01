@@ -14,8 +14,9 @@ beschreibt `apps/native/README.md`.
 
 ## Mindestversion
 
-`GET /v1/app-version` nennt die älteste Version, die noch funktioniert. Ältere Apps zeigen beim Start
-„Version zu alt“ und laden nichts weiter.
+`GET /v1/app-version` nennt die älteste Version, die noch funktioniert. Die App startet diese Prüfung
+ohne sie abzuwarten; Sitzungs-, Profil- und Vereinsdaten können daher schon geladen werden, bevor eine
+alte Version den Hinweis „Version zu alt“ zeigt. Der Hinweis blockiert anschließend weitere Bedienung.
 
 Bei einem Bruch:
 

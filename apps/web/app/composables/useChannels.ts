@@ -25,6 +25,7 @@ const AuthorizationUrlSchema = z.object({ authorizationUrl: z.url({ protocol: /^
 export async function useChannels() {
   const api = useApiClient()
   const route = useRoute()
+  const awaiting = useState<{ organizationId: string } | null>('channel-code', () => null)
   // Watcher und der Latest-wins-Schutz muessen mit der Seite enden. Der Effekt-Scope der Komponente
   // ist aber nur bis zum ersten await aktiv -- danach angelegte Watcher hingen an keinem Scope und
   // luden nach dem Verlassen der Seite bei jedem Vereinswechsel weiter. Der Kind-Scope entsteht
@@ -34,14 +35,14 @@ export async function useChannels() {
   // Endete die Seite schon waehrend des await, ist auch der Kind-Scope gestoppt; der Zustand
   // entsteht dann in einem sofort beendeten Scope, damit kein Watcher weiterlaeuft.
   const owner = lifetime.active ? lifetime : effectScope(true)
-  const { ready, loadPending, ...channelsState } = owner.run(() => createChannelsState(api, route, scope))!
+  const { ready, loadPending, ...channelsState } = owner.run(() => createChannelsState(api, route, scope, awaiting))!
   if (owner !== lifetime) owner.stop()
   await ready
   await loadPending()
   return channelsState
 }
 
-function createChannelsState(api: ReturnType<typeof useApiClient>, route: ReturnType<typeof useRoute>, scope: Ref<ActiveScope | null>) {
+function createChannelsState(api: ReturnType<typeof useApiClient>, route: ReturnType<typeof useRoute>, scope: Ref<ActiveScope | null>, awaiting: Ref<{ organizationId: string } | null>) {
   const organizationId = computed(() => scope.value?.organizationId ?? null)
 
   const loading = ref(true)
@@ -85,7 +86,7 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
     }
   })
 
-  watch(organizationId, () => { actionError.value = ''; connectDepartmentId.value = ''; returnCode.value = '' })
+  let claimGeneration = 0
 
   function departmentName(departmentId: string | null): string {
     if (!departmentId) return 'Verein'
@@ -102,53 +103,60 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
 
   const connecting = ref<SocialPlatform | null>(null)
   async function connect(platform: SocialPlatform, ownerScope: ChannelOwnerScope, ownerDepartmentId: string | null) {
-    if (!organizationId.value) return
+    const requestedOrganizationId = organizationId.value
+    if (!requestedOrganizationId) return
     connecting.value = platform
     actionError.value = ''
     try {
       const response = await api.request(`/v1/channels/connect/${platform}/start`, {
-        query: { organizationId: organizationId.value, ownerScope, ownerDepartmentId, ...(isNativeApp() && { client: 'app' }) },
+        query: { organizationId: requestedOrganizationId, ownerScope, ownerDepartmentId, ...(isNativeApp() && { client: 'app' }) },
       }, AuthorizationUrlSchema)
+      if (organizationId.value !== requestedOrganizationId) return
       if (!isNativeApp()) {
         window.location.href = response.authorizationUrl
         return
       }
       // specs/011: Die Zustimmung laeuft im Browser des Geraets, zurueck kommt nur ein Code.
       await openInBrowser(response.authorizationUrl)
-      isAwaitingCode.value = true
+      if (organizationId.value === requestedOrganizationId) isAwaitingCode.value = true
       connecting.value = null
     } catch {
-      actionError.value = 'Die Verbindung konnte nicht gestartet werden.'
-      connecting.value = null
+      if (organizationId.value === requestedOrganizationId) {
+        actionError.value = 'Die Verbindung konnte nicht gestartet werden.'
+        connecting.value = null
+      }
     }
   }
 
   // Gesetzt, solange die App auf den Code aus dem Browser wartet.
-  // Ueber Seitenwechsel hinweg: Der Code aus dem Browser gilt zehn Minuten.
-  const awaiting = useState<{ organizationId: string; until: number } | null>('channel-code', () => null)
+  // Ueber Seitenwechsel hinweg bleibt die Eingabe sichtbar; der Server prueft die Code-Frist.
   const isAwaitingCode = computed({
-    get: () => awaiting.value !== null && awaiting.value.organizationId === organizationId.value && Date.now() < awaiting.value.until,
-    set: (value: boolean) => { awaiting.value = value && organizationId.value ? { organizationId: organizationId.value, until: Date.now() + 10 * 60_000 } : null },
+    get: () => awaiting.value !== null && awaiting.value.organizationId === organizationId.value,
+    set: (value: boolean) => { awaiting.value = value && organizationId.value ? { organizationId: organizationId.value } : null },
   })
   const returnCode = ref('')
   const claiming = ref(false)
   async function claimConnection() {
-    if (!organizationId.value) return
+    const requestedOrganizationId = organizationId.value
+    if (!requestedOrganizationId) return
+    const generation = ++claimGeneration
     claiming.value = true
     actionError.value = ''
     try {
       const code = returnCode.value.replace(/\s/g, '')
-      const { id } = await api.request('/v1/oauth-pending/claim', { method: 'POST', body: { organizationId: organizationId.value, code } }, ClaimedOAuthConnectionSchema)
+      const { id } = await api.request('/v1/oauth-pending/claim', { method: 'POST', body: { organizationId: requestedOrganizationId, code } }, ClaimedOAuthConnectionSchema)
+      if (generation !== claimGeneration || organizationId.value !== requestedOrganizationId) return
       isAwaitingCode.value = false
       returnCode.value = ''
       await navigateTo({ path: '/kanaele', query: { pending: id } })
       await loadPending()
     } catch (error) {
+      if (generation !== claimGeneration || organizationId.value !== requestedOrganizationId) return
       actionError.value = error instanceof ApiRequestError && error.statusCode === 429
         ? 'Das waren zu viele Versuche. Warte ein paar Minuten und starte die Verbindung neu.'
         : 'Der Code ist falsch oder abgelaufen. Prüfe die Ziffern oder starte die Verbindung neu.'
     } finally {
-      claiming.value = false
+      if (generation === claimGeneration) claiming.value = false
     }
   }
 
@@ -199,6 +207,15 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
   const pendingConnection = ref<z.infer<typeof OAuthPendingConnectionSchema> | null>(null)
   const pendingLoading = ref(false)
   const pendingSelecting = ref<string | null>(null)
+
+  watch(organizationId, () => {
+    actionError.value = ''
+    connectDepartmentId.value = ''
+    returnCode.value = ''
+    claiming.value = false
+    claimGeneration += 1
+    connecting.value = null
+  })
 
   async function loadPending() {
     if (!pendingId.value) return
