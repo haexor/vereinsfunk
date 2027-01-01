@@ -7,7 +7,7 @@ const dockerfile = new URL('../../web/Dockerfile', import.meta.url)
 const target = new URL('../../web/public/models/modnet.onnx', import.meta.url)
 
 export function modelSource(text) {
-  const found = /^ADD --checksum=sha256:([0-9a-f]{64}).*\\\n\s+(https:\S+\.onnx) /m.exec(text)
+  const found = /^ADD --checksum=sha256:([0-9a-f]{64}).*\\\r?\n\s+(https:\S+\.onnx) /m.exec(text)
   if (!found) throw new Error('Im Dockerfile der Web-App steht kein Modell mit Pruefsumme')
   return { checksum: found[1], url: found[2] }
 }
