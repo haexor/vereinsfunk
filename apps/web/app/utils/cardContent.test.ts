@@ -103,7 +103,7 @@ describe('Inhalt einer Karte', () => {
 
   it('nennt bei belegten Fotos auch die anderen Karten als Ursache', () => {
     expect(cardErrorMessage(new ApiRequestError('photo_limit_reached', 409), 'x')).toContain('Karte')
-    expect(cardErrorMessage(new ApiRequestError('photo_limit_reached', 409), 'x')).toContain('ein anderes Foto')
+    expect(cardErrorMessage(new ApiRequestError('photo_limit_reached', 409), 'x')).toContain('keine gespeicherte Version')
   })
 
   it('erklaert Ablehnungen in Klartext', () => {
