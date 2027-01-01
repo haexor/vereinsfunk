@@ -31,6 +31,17 @@ const connectDepartmentIdModel = computed({
         <p v-else class="text-xs text-amber-800">Diese Auswahl ist nicht mehr verfügbar.</p>
       </section>
 
+      <section v-if="channelsState.isAwaitingCode" class="card mb-6 p-6">
+        <h2 class="mb-3 font-display text-base font-bold">Weiter im Browser</h2>
+        <p class="mb-4 text-sm text-muted-foreground">Stimme dort der Verbindung zu. Danach zeigt dir der Browser einen Code. Trage ihn hier ein.</p>
+        <form class="flex flex-wrap items-end gap-2" @submit.prevent="channelsState.claimConnection()">
+          <label class="text-sm font-semibold">Code aus dem Browser
+            <input v-model="channelsState.returnCode" inputmode="numeric" autocomplete="off" maxlength="8" required class="focus-ring mt-1 block min-h-11 w-40 rounded-xl border border-input bg-card px-3 text-sm font-normal" />
+          </label>
+          <ShadcnButton type="submit" class="min-h-11" :disabled="channelsState.claiming">Fertig, weiter</ShadcnButton>
+        </form>
+      </section>
+
       <section v-if="channelsState.canManageOrganizationChannels" class="card mb-6 p-6">
         <h2 class="mb-3 font-display text-base font-bold">Kanal verbinden</h2>
         <div class="flex flex-wrap items-center gap-2">

@@ -1,10 +1,13 @@
 import { effectScope, type Ref } from 'vue'
 import { z } from 'zod'
 import { ApiRequestError } from '../utils/apiClient'
+import { isNativeApp, openInBrowser } from '../utils/nativeApp'
 import { optionalNumber } from '../utils/numberInput'
+import { oauthErrorMessage } from '../utils/oauthError'
 import type { ActiveScope } from './useScope'
 import {
   ChannelPolicySchema,
+  ClaimedOAuthConnectionSchema,
   MemberSchema,
   OAuthPendingConnectionSchema,
   SocialConnectionSchema,
@@ -50,21 +53,7 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
   const members = ref<z.infer<typeof MemberSchema>[]>([])
   const busyChannelId = ref<string | null>(null)
 
-  const oauthErrorMessages: Record<string, string> = {
-    denied: 'Die Verbindung wurde beim Anbieter abgebrochen.',
-    invalid_state: 'Der Verbindungsversuch ist abgelaufen oder ungültig. Bitte erneut starten.',
-    no_accounts: 'Für dieses Konto wurde keine verbindbare Seite bzw. kein Konto gefunden.',
-    meta_exchange_failed: 'Meta hat die Anfrage abgelehnt. Bitte erneut versuchen.',
-    meta_not_configured: 'Meta ist auf diesem Server noch nicht eingerichtet.',
-    twitter_exchange_failed: 'X hat die Anfrage abgelehnt. Bitte erneut versuchen.',
-    twitter_not_configured: 'X ist auf diesem Server noch nicht eingerichtet.',
-    linkedin_exchange_failed: 'LinkedIn hat die Anfrage abgelehnt. Bitte erneut versuchen.',
-    linkedin_not_configured: 'LinkedIn ist auf diesem Server noch nicht eingerichtet.',
-  }
-  const oauthError = computed(() => {
-    const code = route.query.oauthError
-    return typeof code === 'string' ? (oauthErrorMessages[code] ?? 'Die Verbindung ist fehlgeschlagen.') : ''
-  })
+  const oauthError = computed(() => oauthErrorMessage(route.query.oauthError))
 
   // Latest-wins: ein Vereinswechsel A -> B laedt neu, und eine spaete Antwort fuer A darf weder
   // A's Kanaele unter B zeigen noch B's Ladezustand vorzeitig beenden.
@@ -96,7 +85,7 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
     }
   })
 
-  watch(organizationId, () => { actionError.value = ''; connectDepartmentId.value = '' })
+  watch(organizationId, () => { actionError.value = ''; connectDepartmentId.value = ''; isAwaitingCode.value = false; returnCode.value = '' })
 
   function departmentName(departmentId: string | null): string {
     if (!departmentId) return 'Verein'
@@ -118,12 +107,43 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
     actionError.value = ''
     try {
       const response = await api.request(`/v1/channels/connect/${platform}/start`, {
-        query: { organizationId: organizationId.value, ownerScope, ownerDepartmentId },
+        query: { organizationId: organizationId.value, ownerScope, ownerDepartmentId, ...(isNativeApp() && { client: 'app' }) },
       }, AuthorizationUrlSchema)
-      window.location.href = response.authorizationUrl
+      if (!isNativeApp()) {
+        window.location.href = response.authorizationUrl
+        return
+      }
+      // specs/011: Die Zustimmung laeuft im Browser des Geraets, zurueck kommt nur ein Code.
+      await openInBrowser(response.authorizationUrl)
+      isAwaitingCode.value = true
+      connecting.value = null
     } catch {
       actionError.value = 'Die Verbindung konnte nicht gestartet werden.'
       connecting.value = null
+    }
+  }
+
+  // Gesetzt, solange die App auf den Code aus dem Browser wartet.
+  const isAwaitingCode = ref(false)
+  const returnCode = ref('')
+  const claiming = ref(false)
+  async function claimConnection() {
+    if (!organizationId.value) return
+    claiming.value = true
+    actionError.value = ''
+    try {
+      const code = returnCode.value.replace(/\s/g, '')
+      const { id } = await api.request('/v1/oauth-pending/claim', { method: 'POST', body: { organizationId: organizationId.value, code } }, ClaimedOAuthConnectionSchema)
+      isAwaitingCode.value = false
+      returnCode.value = ''
+      await navigateTo({ path: '/kanaele', query: { pending: id } })
+      await loadPending()
+    } catch (error) {
+      actionError.value = error instanceof ApiRequestError && error.statusCode === 429
+        ? 'Das waren zu viele Versuche. Warte ein paar Minuten und starte die Verbindung neu.'
+        : 'Der Code ist falsch oder abgelaufen. Prüfe die Ziffern oder starte die Verbindung neu.'
+    } finally {
+      claiming.value = false
     }
   }
 
@@ -362,12 +382,12 @@ function createChannelsState(api: ReturnType<typeof useApiClient>, route: Return
   const assignmentChannels = computed(() => channels.value.filter((channel) => channel.status !== 'disconnected'))
 
   return {
-    actionError, assignmentChannels, busyChannelId, canManageChannel, canManageOrganizationChannels,
+    actionError, assignmentChannels, busyChannelId, canManageChannel, canManageOrganizationChannels, claimConnection, claiming,
     channelPolicy, channels, connect, connectDepartmentId, connecting, creatingWebsite, createWebsiteChannel, departmentName, departments,
     editorialErrorByChannel, editorialImprintUrlDraft, editorialPrivacyUrlDraft, editorialResponsibleNoteDraft,
-    editorialResponsibleProfileIdDraft, editorialSavingId, errorMessage, loading, maxCharactersDraft, members, oauthError,
+    editorialResponsibleProfileIdDraft, editorialSavingId, errorMessage, isAwaitingCode, loading, maxCharactersDraft, members, oauthError,
     organizationId, pendingConnection, pendingId, pendingLoading, pendingSelecting, policyUpdating,
-    purposeDraft, saveEditorialFields, saveMaxCharacters, savePurpose, scopeAssignment, scopeBusyKey, selectPendingAccount,
+    purposeDraft, returnCode, saveEditorialFields, saveMaxCharacters, savePurpose, scopeAssignment, scopeBusyKey, selectPendingAccount,
     toggleDepartmentScope, toggleOrganizationScope, updateChannelPolicy, verifyChannel, disconnectChannel,
     organizationScopeAssignment, websiteForm,
     loadPending, ready,
