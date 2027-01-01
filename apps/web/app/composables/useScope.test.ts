@@ -60,9 +60,9 @@ describe('useScope', () => {
     expect(selectableTeams({ organizationRoles: ['social_manager'] }, fussball).map((team) => team.id)).toEqual(['u13'])
   })
 
-  it('offers every team below to a person who was given the cards there', () => {
+  it('offers every team below to a person who was given the cards or the PlayerBoard there', () => {
     const fussball = SCOPES[0]!.departments[0]!
-    for (const permission of ['card.view', 'card.manage'] as const) {
+    for (const permission of ['card.view', 'card.manage', 'training.manage', 'playerboard.manage'] as const) {
       expect(selectableTeams({ organizationRoles: [{ role: 'social_manager', added: [permission], removed: [] }] }, fussball).map((team) => team.id)).toEqual(['u13', 'u15'])
     }
   })

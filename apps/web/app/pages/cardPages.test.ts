@@ -64,8 +64,8 @@ describe('Card Creator', () => {
     expect(editor.match(/if \(saver !== current\) return/g)).toHaveLength(4)
   })
 
-  it('wartet beim Verlassen auf die Version und bleibt, wenn sie scheitert', () => {
-    expect(editor).toContain('if (versionRun) {\n    await versionRun\n    if (versionError.value) return false\n  }')
+  it('wartet beim Verlassen auf die Version und fragt, wenn sie scheitert', () => {
+    expect(editor).toContain('if (versionRun) {\n    await versionRun\n    if (versionError.value && !(await confirmAction({')
   })
 
   it('springt nicht von selbst zu einer anderen Mannschaft als der oben gewaehlten', () => {

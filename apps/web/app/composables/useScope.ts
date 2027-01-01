@@ -19,7 +19,7 @@ export function parseActiveScope(candidate: unknown): ActiveScope | null {
 }
 
 /** Wer eines davon ueber einer Mannschaft hat, kann sie als Arbeitsbereich waehlen. */
-export const WORKSPACE_PERMISSIONS: readonly Permission[] = ['training.view', 'card.view', 'card.manage']
+export const WORKSPACE_PERMISSIONS: readonly Permission[] = ['training.view', 'training.manage', 'playerboard.manage', 'card.view', 'card.manage']
 
 // Als Arbeitsbereich waehlbar: die eigenen Mannschaften, und fuer die Leitung einer Abteilung oder
 // des Vereins alle darunter -- PlayerBoard arbeitet je Mannschaft (Plan 063). Leitung ist, wer

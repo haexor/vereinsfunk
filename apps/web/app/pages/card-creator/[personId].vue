@@ -235,7 +235,7 @@ async function mayLeave(): Promise<boolean> {
   // Ob die Version gespeichert ist, soll sie noch auf dieser Karte erfahren.
   if (versionRun) {
     await versionRun
-    if (versionError.value) return false
+    if (versionError.value && !(await confirmAction({ title: 'Ohne neue Version verlassen?', description: 'Die Version konnte nicht gespeichert werden. Die Mannschaft sieht weiter die bisherige Karte.', action: 'Verlassen' }))) return false
   }
   if (!saver?.hasUnsaved()) return true
   try {
