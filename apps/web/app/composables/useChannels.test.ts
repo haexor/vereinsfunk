@@ -150,6 +150,14 @@ describe('useChannels', () => {
       expect((await useChannels()).isAwaitingCode.value).toBe(true)
     })
 
+    it('stops asking when the code has expired', async () => {
+      const first = await useChannels()
+      await first.connect('facebook', 'organization', null)
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10 * 60_000 + 1)
+      expect((await useChannels()).isAwaitingCode.value).toBe(false)
+      vi.mocked(Date.now).mockRestore()
+    })
+
     it('keeps the form after a wrong code', async () => {
       const channels = await useChannels()
       request.mockRejectedValueOnce(new Error('not found'))

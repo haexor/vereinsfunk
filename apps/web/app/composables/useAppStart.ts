@@ -22,7 +22,8 @@ export async function waitForSession(restoring: Promise<SessionStart>, resume: (
   const { problem } = useAppStart()
   const first = await Promise.race([restoring, new Promise<'late'>((resolve) => { setTimeout(() => resolve('late'), MAX_WAIT_MS) })])
   if (first === 'ready') return
-  problem.value = 'offline'
+  // 'outdated' bleibt: Eine zu alte Version darf auch mit Anmeldung nicht weiter.
+  if (problem.value !== 'outdated') problem.value = 'offline'
   // Nicht neu laden: Ein langsames Netz brauchte dann jedes Mal wieder zu lange.
   if (first === 'late') void restoring.then((late) => late === 'ready' ? resume() : undefined).catch(() => undefined)
 }
