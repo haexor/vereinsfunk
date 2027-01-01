@@ -38,10 +38,13 @@ let saver: ReturnType<typeof createCardDraftSaver<CardContent>> | null = null
 let saved: { cardId: string; revision: number } | null = null
 
 /** Nimmt ?typ= aus der Adresse, sobald es die Karte gibt: Ohne Navigation, die Seite bleibt, wie sie ist. */
-function forgetNewType() {
+function forgetNewType(id: string) {
   const url = new URL(window.location.href)
+  if (!url.pathname.endsWith(`/${id}`) || !url.searchParams.has('typ')) return
   url.searchParams.delete('typ')
-  window.history.replaceState(window.history.state, '', url)
+  const current = url.pathname + url.search + url.hash
+  // current mitaendern, sonst schreibt der Router beim naechsten Wechsel die alte Adresse zurueck.
+  window.history.replaceState({ ...window.history.state, current }, '', current)
 }
 
 function startSaver(cardType: CardType, owner: string, id: string, teamOfCard: string) {
@@ -52,7 +55,7 @@ function startSaver(cardType: CardType, owner: string, id: string, teamOfCard: s
     async save(next, expectedRevision) {
       try {
         const result = await cards.saveDraft(teamOfCard, owner, id, cardType, next, expectedRevision)
-        if (saver === current) { saved = result; isStored.value = true; forgetNewType() }
+        if (saver === current) { saved = result; isStored.value = true; forgetNewType(id) }
         return result
       } catch (error) {
         draftError.value = cardErrorMessage(error, 'Die Änderungen sind noch nicht gespeichert. Wir versuchen es gleich noch einmal.')
@@ -85,6 +88,12 @@ async function load() {
     const card = loaded.cards.find((entry) => entry.id === wanted)
     // War sie schon gespeichert, hat jemand sie geloescht, und ?typ= legt keine neue an.
     if (!card && isStored.value) return showDeleted()
+    // Nicht in dieser Sammlung heisst nicht neu: Die Person kann in mehreren Mannschaften sein.
+    if (!card && (await cards.card(wanted).catch(() => null))) {
+      if (isLatest()) loadError.value = 'Diese Karte gehört zu einer anderen Mannschaft. Wähle sie oben aus.'
+      return
+    }
+    if (!isLatest()) return
     const newType = CardTypeSchema.safeParse(route.query.typ)
     const cardType = card?.type ?? (newType.success ? newType.data : null)
     if (!cardType) {
@@ -265,6 +274,7 @@ async function deleteCard() {
     saver?.stop()
     await navigateTo(`/card-creator/${personId.value}`, { replace: true })
   } catch (error) {
+    if (error instanceof ApiRequestError && error.code === 'not_found') return showDeleted()
     versionError.value = cardErrorMessage(error, 'Die Karte konnte nicht gelöscht werden. Versuche es noch einmal.')
   } finally {
     deleting.value = false
