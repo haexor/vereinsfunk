@@ -52,6 +52,8 @@ Release-Build in WebKitGTK unter Xvfb mit der strengen CSP, gegen eine Wegwerf-D
 | Bildbearbeitung und Foto-Upload | geht, das Foto ist danach im Verein gespeichert |
 | CSP-Verstöße | keine, außer auf der Nuxt-Fehlerseite für unbekannte Adressen |
 
+**Offen**: Der echte Matchspace-Dienst erlaubt nur einen Ursprung (`MATCHSPACE_ORIGIN`, die Web-Adresse). Aus der App blockiert der Browser-Kern deshalb seine Antworten, Spiele und Szenen laden dort nicht. Die Ersatz-Szene oben erlaubte jeden Ursprung und hat das verdeckt. Lösen muss es der Dienst: eine Liste, die `tauri://localhost` und `http://tauri.localhost` enthält.
+
 ## 6. Konto löschen
 
 - **Problem**: Über 70 Spalten verweisen auf `profiles`, die meisten ohne Löschregel. Ein hartes Löschen scheitert (gemessen) oder nähme dem Verein seine Nachweise.
