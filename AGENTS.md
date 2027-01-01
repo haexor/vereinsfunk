@@ -18,6 +18,12 @@
 - Externe Aktionen sind idempotent und werden auditiert.
 - Medien sind standardmaessig privat. Keine Secrets oder vollstaendigen Medien-Payloads loggen.
 
+## Agentenregeln aendern
+
+- Agentenregeln werden nur in einem eigenen Pull Request geaendert, nie zusammen mit Programm, Spezifikation oder anderer Dokumentation. Das gilt auch fuer kleine Aenderungen.
+- Agentenregeln sind alle Dateien, die Agenten als Anweisung lesen: `AGENTS.md`, `CLAUDE.md`, Skills, Berechtigungen, `.spaex/` und `.specify/`. Die vollstaendige Liste steht in `scripts/check-agent-rules-pr.mjs`; die CI lehnt gemischte Pull Requests damit ab.
+- Faellt bei anderer Arbeit eine noetige Regelaenderung auf, bekommt sie einen eigenen Branch ab `main`.
+
 ## Definition of Done
 
 - Relevante Tests, Typecheck, Lint und Build sind erfolgreich.
