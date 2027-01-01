@@ -12,7 +12,7 @@ Alle Tabellen tragen `organization_id`; Fremdschlüssel sind zusammengesetzt. RL
 | `draft_revision` | `integer`, erhöht sich bei jedem Speichern |
 | `updated_by`, `updated_at`, `created_at` | |
 
-Eindeutig: (`team_id`, `directory_person_id`, `card_type`).
+Eine Person hat in einer Mannschaft beliebig viele Karten, auch mehrere desselben Typs. Index: (`team_id`, `directory_person_id`).
 
 ## player_card_versions
 

@@ -33,7 +33,7 @@ Ein Trainer wählt einen Spieler seiner Mannschaft, lädt ein Foto hoch, stellt 
 
 ### User Story 2 - Karten der Mannschaft ansehen (Priority: P2)
 
-Spieler sehen die gespeicherten Karten ihrer Mannschaft und laden sie herunter.
+Spieler sehen die gespeicherten Karten ihrer Mannschaft mit ihrem Verlauf und laden sie herunter.
 
 **Why this priority**: Die Karten sollen bei den Spielern ankommen.
 
@@ -41,7 +41,7 @@ Spieler sehen die gespeicherten Karten ihrer Mannschaft und laden sie herunter.
 
 **Acceptance Scenarios**:
 
-1. **Given** ein Spielerkonto, **When** es den Card Creator öffnet, **Then** sieht es je Person die neueste gespeicherte Version der eigenen Mannschaft, keine Entwürfe.
+1. **Given** ein Spielerkonto, **When** es den Card Creator öffnet, **Then** sieht es eine durchsuchbare Liste der Personen mit gespeicherten Karten und deren Anzahl, und je Karte alle gespeicherten Versionen nach Datum, keine Entwürfe.
 2. **Given** ein Spielerkonto, **When** es eine Karte ändern, speichern oder löschen will, **Then** wird das abgelehnt.
 3. **Given** eine Person ohne Recht an der Mannschaft, **When** sie eine Karte aufruft, **Then** erfährt sie weder Inhalt noch Existenz.
 
@@ -109,7 +109,10 @@ Ein Berechtigter lädt den JSON-Export des Studios hoch, ordnet die Spieler Pers
 
 - **FR-001**: Card Creator MUSS ein Modul sein wie die bestehenden, freigeschaltet über den Tarif und abwählbar je Verein, Abteilung und Mannschaft.
 - **FR-002**: Es MUSS die Rechte "Karten ansehen" und "Karten bearbeiten" geben. Vereinsleitung, Abteilungsleitung und Trainer haben beide in ihrem Bereich, Spieler nur "ansehen". Beide sind je Person vergebbar und entziehbar (specs/008).
-- **FR-003**: "Ansehen" allein DARF nur die neueste gespeicherte Version je Person zeigen. Entwürfe und ältere Versionen brauchen "bearbeiten".
+- **FR-003**: "Ansehen" allein DARF nur gespeicherte Versionen zeigen, diese aber alle. Entwürfe brauchen "bearbeiten".
+- **FR-003a**: Die Startseite DARF keine Karten zeichnen. Sie listet die Personen der Mannschaft mit der Zahl ihrer Karten und lässt nach Namen suchen. Karten erscheinen erst in der Sammlung einer Person, jüngste zuerst.
+- **FR-003b**: Eine Person MUSS beliebig viele Karten haben können, auch mehrere desselben Typs. Der Typ steht beim Anlegen fest. Eine neue Karte übernimmt Werte und Foto der jüngsten.
+- **FR-003c**: Wer Karten bearbeitet, MUSS eine Karte samt ihren Versionen nach Bestätigung löschen können.
 - **FR-004**: Jede Karte MUSS genau einem Verein und einer Mannschaft gehören; Zugriffe darüber hinaus MÜSSEN ausgeschlossen sein.
 
 **Karten**
@@ -127,7 +130,7 @@ Ein Berechtigter lädt den JSON-Export des Studios hoch, ordnet die Spieler Pers
 
 - **FR-011**: Ein Foto DARF nur bei gültiger Foto-Einwilligung der Person gespeichert und gezeigt werden.
 - **FR-012**: Fotos MÜSSEN privat gespeichert werden. Zum Freistellen DARF kein Foto an einen fremden Dienst gehen.
-- **FR-013**: Anlegen, Speichern und Löschen von Versionen, das Hochladen und Entfernen von Rahmen und der Import MÜSSEN auditiert werden.
+- **FR-013**: Anlegen, Speichern und Löschen von Versionen, das Löschen von Karten, das Hochladen und Entfernen von Rahmen und der Import MÜSSEN auditiert werden.
 
 **Rahmen**
 
@@ -141,7 +144,7 @@ Ein Berechtigter lädt den JSON-Export des Studios hoch, ordnet die Spieler Pers
 
 ### Key Entities
 
-- **Karte**: Person in einer Mannschaft mit Typ, Entwurf und Versionen. Je Person und Typ eine Karte.
+- **Karte**: Person in einer Mannschaft mit Typ, Entwurf und Versionen. Eine Person hat beliebig viele.
 - **Version**: unveränderlicher Stand mit allen angezeigten Angaben, Verweis auf Foto und Rahmen, Zeitpunkt und Ersteller.
 - **Kartenfoto**: privates Bild einer Person mit Ausschnitt und freigestellter Fassung.
 - **Rahmen**: mitgeliefert oder vom Verein hochgeladen, mit Schriftfarbe und Rechtebestätigung.
