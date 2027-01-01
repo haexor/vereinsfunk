@@ -43,9 +43,21 @@ describe('Card Creator', () => {
     expect(editor).toContain('if (!card && isStored.value) return showDeleted()')
     // Ohne ?typ= legt auch ein Neuladen im Browser keine gespeicherte Karte neu an.
     expect(editor).toContain("url.searchParams.delete('typ')")
+    // Der Router stellt beim naechsten Wechsel die Adresse aus history.state.current wieder her.
+    expect(editor).toContain('window.history.replaceState({ ...window.history.state, current }')
+    // Wer die Seite inzwischen verlassen hat, dessen neue Adresse bleibt unangetastet.
+    expect(editor).toContain('!url.pathname.endsWith(`/${id}`)')
     expect(editor).toContain("error.code === 'not_found' && isStored.value) return showDeleted()")
     // Der abgebaute Foto-Baustein meldet sich nicht mehr, sonst fragte das Verlassen weiter nach dem Foto.
     expect(editor).toContain('content.value = null\n  photoBusy.value = false')
+  })
+
+  it('nennt eine Karte einer anderen Mannschaft nicht geloescht', () => {
+    expect(editor).toContain("loadError.value = 'Diese Karte gehört zu einer anderen Mannschaft. Wähle sie oben aus.'")
+  })
+
+  it('zeigt beim Loeschen einer schon geloeschten Karte, dass sie weg ist', () => {
+    expect(editor.match(/error\.code === 'not_found'[^\n]*return showDeleted\(\)/g)).toHaveLength(2)
   })
 
   it('zeichnet eine Karte nie mit den Farben einer anderen Mannschaft', () => {
