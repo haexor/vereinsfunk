@@ -67,7 +67,8 @@ export interface ConsentRecordForEvaluation {
   revokedAt: string | null
   validFrom: string | null
   validUntil: string | null
-  scopeStructured: ConsentScope
+  // Zeilen von vor den strukturierten Angaben halten {} (Spaltenvorgabe) und decken nichts ab.
+  scopeStructured: { [Key in keyof ConsentScope]?: ConsentScope[Key] | undefined }
   personLeft: boolean
 }
 
@@ -98,19 +99,19 @@ export function evaluateConsent(
   else if (record.signerRole === 'guardian' && !record.guardianConfirmed) reasons.push('guardian_missing')
   if (record.personLeft && policy.consentExpiresOnLeave) reasons.push('person_left')
 
-  const scope = record.scopeStructured
-  if (!scope.purposes.includes(required.purpose)) reasons.push('purpose_not_covered')
-  if (required.platform !== null && scope.platforms !== null && !scope.platforms.includes(required.platform)) {
+  const { purposes = [], mediaKinds = [], platforms = null, contexts = null, departmentIds = null } = record.scopeStructured
+  if (!purposes.includes(required.purpose)) reasons.push('purpose_not_covered')
+  if (required.platform !== null && platforms !== null && !platforms.includes(required.platform)) {
     reasons.push('platform_not_covered')
   }
-  if (!scope.mediaKinds.includes(required.mediaKind)) reasons.push('media_kind_not_covered')
-  if (required.context !== null && scope.contexts !== null && !scope.contexts.includes(required.context)) {
+  if (!mediaKinds.includes(required.mediaKind)) reasons.push('media_kind_not_covered')
+  if (required.context !== null && contexts !== null && !contexts.includes(required.context)) {
     reasons.push('context_not_covered')
   }
   if (
     required.departmentId !== null &&
-    scope.departmentIds !== null &&
-    !scope.departmentIds.includes(required.departmentId)
+    departmentIds !== null &&
+    !departmentIds.includes(required.departmentId)
   ) {
     reasons.push('department_not_covered')
   }

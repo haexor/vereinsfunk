@@ -103,7 +103,10 @@ async function decodeCrest(url: string): Promise<HTMLImageElement> {
   if (!file.type.includes('svg')) return decode(url)
   const sized = URL.createObjectURL(new Blob([sizedSvg(await file.text())], { type: 'image/svg+xml' }))
   try {
-    return await decode(sized)
+    const crest = await decode(sized)
+    // Ohne viewBox und Groesse laesst es sich nicht zeichnen und hielte sonst die ganze Karte auf.
+    if (crest.naturalWidth === 0) throw new Error('crest_without_size')
+    return crest
   } finally {
     URL.revokeObjectURL(sized)
   }

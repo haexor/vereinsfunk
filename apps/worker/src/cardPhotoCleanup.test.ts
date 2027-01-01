@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cleanUpCardPhotos, type CardPhotoToCheck } from './cardPhotoCleanup.js'
+import { ConsentRowsSchema, cleanUpCardPhotos, type CardPhotoToCheck } from './cardPhotoCleanup.js'
 
 const photo = (id: string, isAllowed: boolean): CardPhotoToCheck => ({ id, paths: [`${id}.webp`], isAllowed })
 
@@ -13,6 +13,11 @@ describe('cleanUpCardPhotos', () => {
 
     expect(remove.mock.calls.map(([row]) => row.id)).toEqual(['a', 'c'])
     expect(log).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ photoId: 'a' }), 'card photo without consent could not be deleted')
+  })
+
+  it('reads a consent from before structured scopes', () => {
+    const row = { directory_person_id: '12000000-6000-4000-8000-000000000001', guardian_confirmed: false, signer_role: null, superseded_by: null, revoked_at: null, valid_from: null, valid_until: null }
+    expect(ConsentRowsSchema.parse([{ ...row, scope_structured: {} }])[0]!.scope_structured).toEqual({})
   })
 
   it('reports a failing lookup instead of looking healthy', async () => {

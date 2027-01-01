@@ -96,6 +96,12 @@ export function createCardDraftSaver<T>({ revision, save, onState }: {
       if (waiting) await run()
       return lastSaved
     },
+    /** Der Konflikt fiel woanders auf, etwa beim Speichern einer Version: anhalten, bis die Person entscheidet. */
+    conflict(content: T) {
+      clearTimeout(timer)
+      waiting = { content }
+      report('conflict')
+    },
     /** Nach einem Konflikt: den eigenen Stand ueber den neueren legen. */
     async overwrite(currentRevision: number | null) {
       revision = currentRevision

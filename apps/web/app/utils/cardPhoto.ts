@@ -41,6 +41,7 @@ async function toFile(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
 }
 
 function maskOf(request: CutoutRequest, signal: AbortSignal): Promise<Float32Array> {
+  signal.throwIfAborted()
   const worker = new Worker(new URL('../workers/cutout.ts', import.meta.url), { type: 'module' })
   return new Promise<Float32Array>((resolve, reject) => {
     signal.addEventListener('abort', () => reject(signal.reason), { once: true })
@@ -89,5 +90,7 @@ export async function prepareCardPhoto(file: File, signal: AbortSignal): Promise
     encode(photo, isCutOut ? 'image/webp' : 'image/jpeg', side),
     ...(cutout ? [encode(cutout, 'image/webp', side)] : []),
   ]), MAX_SIDE, MAX_BYTES)
+  // Wer inzwischen gegangen ist, will das Foto nicht mehr, schon gar nicht auf der naechsten Karte.
+  signal.throwIfAborted()
   return { original: original!, cutout: cutoutFile ?? null }
 }

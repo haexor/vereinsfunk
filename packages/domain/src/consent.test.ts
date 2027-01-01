@@ -205,6 +205,11 @@ describe('allowsCardPhoto', () => {
     expect(allowsCardPhoto(record({}, { departmentIds: ['a'] }), at, 'b')).toBe(false)
   })
 
+  it('treats a record from before structured scopes as covering nothing instead of failing', () => {
+    const old = { ...record(), scopeStructured: {} }
+    expect([allowsCardPhoto(old, at, 'b'), mayKeepCardPhoto(old, at)]).toEqual([false, false])
+  })
+
   it('does not show the photo before the consent starts, but keeps it stored', () => {
     const later = record({ validFrom: '2027-02-01T00:00:00Z' })
     expect([allowsCardPhoto(later, at, null), mayKeepCardPhoto(later, at)]).toEqual([false, true])

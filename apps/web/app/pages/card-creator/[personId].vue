@@ -4,6 +4,7 @@ import { CardTypeSchema, PlayerPositionSchema, type CardContent, type CardPhotoP
 import { Trash2 } from '@lucide/vue'
 import { photoUrlOf } from '../../composables/useCards'
 import type { ActiveScope } from '../../composables/useScope'
+import { ApiRequestError } from '../../utils/apiClient'
 import { createCardDraftSaver, type DraftState } from '../../utils/cardDraftSaver'
 import {
   cardErrorMessage, cardProblems, cardTypeLabels, isRoleCard, movePhoto, occasionExamples, positionLabels, sameContent, startContent, startType, withPosition, withRating, withValue,
@@ -137,7 +138,10 @@ const movesPhoto = ref(false)
 async function upload(prepared: PreparedPhoto) {
   const [ofTeam, owner, current] = [cardScope!.teamId!, personId.value, saver]
   // Beim fuenften Foto raeumt die API eines weg, das keine gespeicherte Karte verwendet.
-  if (isValid.value) await saver?.flush()
+  // Gibt es das bisherige Foto nicht mehr, ist ein neues gerade die Loesung.
+  if (isValid.value) await saver?.flush().catch((error: unknown) => {
+    if (!(error instanceof ApiRequestError && error.code === 'photo_not_found')) throw error
+  })
   const added = await cards.uploadPhoto(ofTeam, owner, prepared)
   // Das Foto ist schon gespeichert; ohne neue Liste steht es eben zusaetzlich da.
   const fresh = await cards.ofTeam(ofTeam).then(({ people }) => people.find((entry) => entry.personId === owner)?.photos).catch(() => undefined)
@@ -194,7 +198,9 @@ async function saveVersion() {
     versions.value = [version, ...versions.value]
     versionMessage.value = `Version ${version.number} ist gespeichert. Die Mannschaft sieht jetzt diese Karte.`
   } catch (error) {
-    versionError.value = cardErrorMessage(error, 'Die Version konnte nicht gespeichert werden. Versuche es noch einmal.')
+    // Was zu tun ist, steht dann beim Konflikt.
+    if (error instanceof ApiRequestError && error.code === 'draft_conflict') saver.conflict(content.value)
+    else versionError.value = cardErrorMessage(error, 'Die Version konnte nicht gespeichert werden. Versuche es noch einmal.')
   } finally {
     saving.value = false
   }
