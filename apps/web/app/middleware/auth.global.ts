@@ -1,3 +1,4 @@
+import { isNativeApp } from '../utils/nativeApp'
 import { isLegacyPublicTeamPagePath, isPublicTeamPagePath } from '../utils/publicTeamPage'
 
 // /einladung ist bewusst oeffentlich: die Seite selbst entscheidet je nach Session, ob sie
@@ -11,7 +12,7 @@ import { isLegacyPublicTeamPagePath, isPublicTeamPagePath } from '../utils/publi
 // weiterhin geschuetzt bleibt.
 // specs/011: /konto-loeschen verlangen die App-Stores ohne Anmeldung. Angemeldet loescht dort auch,
 // wer keinen Verein hat und deshalb nicht bis /profil kommt.
-const publicPaths = new Set(['/anmelden', '/registrieren', '/passwort-neu', '/auth/callback', '/einladung', '/plattform-admin-einladung', '/impressum', '/datenschutz', '/konto-loeschen'])
+const publicPaths = new Set(['/anmelden', '/registrieren', '/passwort-neu', '/auth/callback', '/einladung', '/plattform-admin-einladung', '/impressum', '/datenschutz', '/konto-loeschen', '/zurueck-zur-app'])
 // Paket 015: /einwilligung/[token] und /einwilligung/widerruf/[token] haben kein Vereinskonto als
 // Zielgruppe (Erziehungsberechtigte) -- Praefix statt exaktem Pfad, weil das Token Teil der Route ist.
 // Mit Schraegstrich, sonst trifft das Praefix auch /einwilligungen (die authentifizierte
@@ -39,9 +40,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
 
+  // specs/011: Die App konnte nicht starten und zeigt den Hinweis statt der Seite; die Adresse bleibt fuer den naechsten Versuch.
+  if (isNativeApp() && useAppStart().problem.value) return
+
   // Beim ersten Seitenaufruf hat der Server die angefragte Seite schon gerendert. Ein Wechsel auf ein
   // anderes Layout waehrend der Hydration liesse die Seite leer -- dann laedt der Browser das Ziel neu.
-  const options = useNuxtApp().isHydrating ? { external: true, replace: true } : undefined
+  const options = useNuxtApp().isHydrating && !isNativeApp() ? { external: true, replace: true } : undefined
   const session = await useSession()
   if (!session.value) return navigateTo({ path: '/anmelden', query: { redirect: to.fullPath } }, options)
 

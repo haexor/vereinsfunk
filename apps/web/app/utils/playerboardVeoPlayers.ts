@@ -12,6 +12,7 @@ import {
   type VeoPlayerMetricValues,
   type VeoSeasonPlayerRow,
 } from '@vereinsfunk/domain'
+import { deviceStorage } from './deviceStorage'
 import { veoVideoLink } from './playerboardVeoAnalysis'
 
 // Spec 002, PR 3: Spielertabelle und Spielerkarte wie Veo (Inventar §2.2, §2.3). Zeilen aus der
@@ -120,7 +121,7 @@ export function playerMetricHeader(id: string): string {
 /** Gespeicherte Spaltenwahl lesen; ohne Speicher oder bei kaputtem Inhalt der Standard. */
 export function readPlayerColumns(key: string, fallback: readonly string[]): string[] {
   try {
-    const stored = globalThis.localStorage?.getItem(key)
+    const stored = deviceStorage()?.getItem(key)
     return validPlayerColumns(stored ? JSON.parse(stored) : null, fallback)
   } catch {
     return [...fallback]
@@ -130,7 +131,7 @@ export function readPlayerColumns(key: string, fallback: readonly string[]): str
 /** Spaltenwahl speichern; ohne Speicher bleibt sie nur fuer diese Seite. */
 export function writePlayerColumns(key: string, columns: readonly string[]): void {
   try {
-    globalThis.localStorage?.setItem(key, JSON.stringify(columns))
+    deviceStorage()?.setItem(key, JSON.stringify(columns))
   } catch {
     // Privates Fenster oder gesperrter Speicher: die Wahl gilt dann nur bis zum Neuladen.
   }
@@ -145,7 +146,7 @@ export function readLeaderboardMetrics(key: string, fallback: readonly string[])
 /** Spielervergleich je Mannschaft: zuletzt gewaehlte Schluessel, sonst null. */
 export function readComparisonPlayers(key: string): { a: string; b: string } | null {
   try {
-    const stored = JSON.parse(globalThis.localStorage?.getItem(key) ?? 'null') as unknown
+    const stored = JSON.parse(deviceStorage()?.getItem(key) ?? 'null') as unknown
     if (stored && typeof stored === 'object' && typeof (stored as { a?: unknown }).a === 'string' && typeof (stored as { b?: unknown }).b === 'string') {
       return { a: (stored as { a: string }).a, b: (stored as { b: string }).b }
     }
@@ -157,7 +158,7 @@ export function readComparisonPlayers(key: string): { a: string; b: string } | n
 
 export function writeComparisonPlayers(key: string, value: { a: string; b: string }): void {
   try {
-    globalThis.localStorage?.setItem(key, JSON.stringify(value))
+    deviceStorage()?.setItem(key, JSON.stringify(value))
   } catch {
     // Wie writePlayerColumns: die Wahl gilt dann nur bis zum Neuladen.
   }

@@ -101,9 +101,9 @@ function rememberInAddress() {
 }
 function persistDraft() {
   if (restoringDraft || !import.meta.client || !draftKey.value) return
-  localStorage.setItem(draftKey.value, JSON.stringify({ ...draftPayload(), serverDraftId: serverDraftId.value, synced: !draftChanged() }))
+  deviceStorage().setItem(draftKey.value, JSON.stringify({ ...draftPayload(), serverDraftId: serverDraftId.value, synced: !draftChanged() }))
 }
-function clearDraft() { if (import.meta.client && draftKey.value) localStorage.removeItem(draftKey.value) }
+function clearDraft() { if (import.meta.client && draftKey.value) deviceStorage().removeItem(draftKey.value) }
 function draftPayload() {
   // Die persistierte Vertragsform bleibt vorerst kompatibel zu bestehenden Entwürfen. Das UI
   // schreibt nur noch den Rohtext in observation; die früheren Spezialfelder bleiben leer.
@@ -171,7 +171,7 @@ async function applyDraft({ serverDraftId: id, payload, synced }: RestorableText
 }
 // true: der wiederhergestellte Stand enthaelt Eingaben, die der Server noch nicht hat.
 async function restoreDraft(): Promise<boolean> {
-  const raw = import.meta.client && draftKey.value ? localStorage.getItem(draftKey.value) : null
+  const raw = import.meta.client && draftKey.value ? deviceStorage().getItem(draftKey.value) : null
   if (!raw) return false
   const isLatest = isCurrentScope
   try {
@@ -363,7 +363,7 @@ async function acceptCandidate() {
     const accepted = await api.request(`/v1/text-workshop/candidates/${candidate.value.id}/accept`, { method: 'POST', body: serverDraftId.value ? { draftId: serverDraftId.value } : {} }, z.object({ postId: UuidSchema }))
     // Wer inzwischen weitergegangen ist, bleibt dort. Den Beitrag gibt es trotzdem, also faellt nur sein
     // eigener Entwurf weg, nicht ein seither begonnener.
-    if (!isLatest()) { if (draft.key && draft.id && localStorage.getItem(draft.key)?.includes(draft.id)) localStorage.removeItem(draft.key); return }
+    if (!isLatest()) { if (draft.key && draft.id && deviceStorage().getItem(draft.key)?.includes(draft.id)) deviceStorage().removeItem(draft.key); return }
     // Einreichen geschieht auf der Beitragsseite, wo der Beitrag so zu sehen ist, wie er erscheint.
     isAccepted = true
     clearDraft()

@@ -26,7 +26,7 @@ const occasions = computed(() => {
 
 const startedText = ref('')
 watch(scope, (selected) => {
-  startedText.value = import.meta.client && session.value && selected ? storedDraftText(localStorage.getItem(textDraftKey(session.value.userId, selected))) : ''
+  startedText.value = import.meta.client && session.value && selected ? storedDraftText(deviceStorage().getItem(textDraftKey(session.value.userId, selected))) : ''
 }, { immediate: true })
 
 // Nur ein Hinweis: Schlaegt die Abfrage fehl, fehlt er, nicht der Anlass.

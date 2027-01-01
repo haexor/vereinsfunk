@@ -80,6 +80,7 @@ selbst gehostet (`apps/web/nuxt.config.ts`).
 | `Select*` | Auswahl aus einer festen Liste | Tastatur und Fokus über reka-ui | `components/ui/select/` |
 | `SearchableSelect` | Auswahl aus einer langen oder gruppierten Liste | Suchfeld, Gruppen | `components/SearchableSelect.vue` |
 | `PageSaveFab` | Speichern einer ganzen Seite | über `usePageSaveFab` anmelden, nie selbst einsetzen | `components/PageSaveFab.vue` |
+| `AppStartNotice` | Ganze Seite, wenn die installierte App nicht starten kann | nur `app.vue` setzt sie ein; nennt den Grund und genau einen nächsten Schritt | `components/AppStartNotice.vue` |
 | `PageHeader` | Kopf jeder Seite, immer als Erstes | `title` heißt wie der Menüpunkt; darunter setzt er selbst die Reiter, dann ein Satz (Standard-Slot) und `note`; Knöpfe und Auswahl in `actions`; Detailseiten bekommen mit `back-to` und `back-label` einen Pfeil links im Rand; der Kopf steht auch, während die Seite lädt | `components/PageHeader.vue` |
 | `EmptyState` | Leere Liste oder fehlende Auswahl | ein Satz, optional Symbol; nie für Ladefehler | `components/EmptyState.vue` |
 | `GroupLogo` | Logo von Verein, Abteilung oder Mannschaft | Initialen ohne Logo, leere Kachel beim Laden | `components/GroupLogo.vue` |
