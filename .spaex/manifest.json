@@ -22,6 +22,13 @@
     }
   ],
   "identity": "com.github.haexor.vereinsfunk",
+  "constitution": {
+    "local_fragments": [
+      {
+        "file": ".spaex/local-fragments/vereinsfunk-engineering.md"
+      }
+    ]
+  },
   "spaex_min_version": ">=5.0.0",
   "spaex_version": "4"
 }

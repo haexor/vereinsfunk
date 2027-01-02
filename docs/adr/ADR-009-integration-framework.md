@@ -18,7 +18,7 @@ Feste Sicherungen gelten für jeden Bereich, nicht nur für Personen:
 - Eine lokale Korrektur gewinnt, wenn sie neuer ist als die Quelle.
 - Jeder Lauf ist zweistufig: `dry_run` schreibt nur Vorschau und Konflikte, `apply` erst nach ausdrücklicher Bestätigung.
 
-Herkunft wird inline auf jeder synchronisierbaren Tabelle geführt (`source_id`, `external_id`, `source_updated_at` mit zusammengesetztem Fremdschlüssel), nicht über eine zentrale polymorphe `integration_links`-Tabelle — ein polymorpher Verweis kann keinen Fremdschlüssel auf sein Ziel haben und würde die in AGENTS.md verlangte Fremdschlüsselsicherung gegen Cross-Tenant-Referenzen unterlaufen.
+Herkunft wird inline auf jeder synchronisierbaren Tabelle geführt (`source_id`, `external_id`, `source_updated_at` mit zusammengesetztem Fremdschlüssel), nicht über eine zentrale polymorphe `integration_links`-Tabelle — ein polymorpher Verweis kann keinen Fremdschlüssel auf sein Ziel haben und würde die in .spaex/constitution.md verlangte Fremdschlüsselsicherung gegen Cross-Tenant-Referenzen unterlaufen.
 
 ## Umfang in Paket 014
 

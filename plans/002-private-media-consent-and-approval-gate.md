@@ -26,7 +26,7 @@ Geplant auf `unborn HEAD` am 2026-08-02.
 - `202608020002_private_storage.sql` legt private Buckets an, aber keine fachlichen Medientabellen.
 - `202608020001_initial_tenant_foundation.sql:172-231` modelliert unveränderliche Versionen und Freigaben, referenziert aber keine konkreten Derivate.
 - `packages/contracts/src/index.ts:19-24` kennt `minor` und `missing_consent` nur als grobe Safety Flags.
-- AGENTS.md fordert private Medien, Tenant-RLS, zusammengesetzte FKs, immutable approvals und Service Role nur in API/Workern.
+- .spaex/constitution.md fordert private Medien, Tenant-RLS, zusammengesetzte FKs, immutable approvals und Service Role nur in API/Workern.
 
 Baseline-Hashes:
 

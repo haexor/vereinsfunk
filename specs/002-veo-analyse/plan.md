@@ -63,7 +63,7 @@ Geliefert wird in sechs PRs entlang der User Stories. PR 1 beginnt mit dem lesen
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Geprüft gegen `.spaex/constitution.md` und `AGENTS.md`. `.specify/memory/constitution.md` ist eine unausgefüllte Vorlage und enthält keine Regeln.
+Geprüft gegen `.spaex/constitution.md` und `.spaex/constitution.md`. `.specify/memory/constitution.md` ist eine unausgefüllte Vorlage und enthält keine Regeln.
 
 | Regel | Stand |
 |---|---|
@@ -77,7 +77,7 @@ Geprüft gegen `.spaex/constitution.md` und `AGENTS.md`. `.specify/memory/consti
 | Keine lokalen absoluten Pfade, keine Secrets im Repo | ✅ Testdaten werden anonymisiert: Namen, Avatare, Video-URLs und IDs werden ersetzt. Das Veo-Cookie bleibt in `integration_source_secrets`. |
 | Conventional Commits, PR nach `main`, kein Squash | ✅ |
 | Phasenfolge | ✅ Paket 053 ist seit 2026-10-09 in täglichem Gebrauch (C1). Spec 001 ist ausgeliefert (`PersonLink.vue`, `/personen/[id]`). |
-| Jede mandantenbezogene Tabelle mit `organization_id`, RLS, Isolationstests, zusammengesetzte Fremdschlüssel (AGENTS.md) | ✅ [data-model.md](data-model.md), [quickstart.md](quickstart.md) §1 |
+| Jede mandantenbezogene Tabelle mit `organization_id`, RLS, Isolationstests, zusammengesetzte Fremdschlüssel (.spaex/constitution.md) | ✅ [data-model.md](data-model.md), [quickstart.md](quickstart.md) §1 |
 | Service Role nur in API und Worker | ✅ Schreiben nur der Worker, Lesen über den Nutzer-Client |
 | Externe Aktionen idempotent und auditiert | ✅ Der Abgleich ist nur lesend gegenüber Veo und ersetzt je Spiel idempotent. Läufe stehen in `integration_sync_runs`, die Kennzahlenauswahl wird auditiert. |
 | Medien privat, keine Payloads im Log | ✅ Keine Medien (das Heatmap-Bild von Veo wird nicht gespeichert, R-05). Im Log stehen nur Zähler und HTTP-Status. |
@@ -175,7 +175,7 @@ apps/web/app/
 plans/059-veo-analyse.md            # Ergebnisdokument nach der Umsetzung (Repo-Konvention)
 ```
 
-**Structure Decision**: Die bestehende Struktur des Monorepos bleibt. Die neuen Seiten liegen unter `pages/playerboard/`, weil sie zum Modul gehören und dessen Middleware brauchen. Rechenregeln liegen in `packages/domain`, weil Worker (Spiegelung) und Web (Anzeige) sie teilen und weil Domain-Pakete keine Frameworks kennen (AGENTS.md). Die Navigation bekommt „Saison“ neben „Spiele“. Die Spielauswertung öffnet sich aus der Spielkarte in `/playerboard/spiele`.
+**Structure Decision**: Die bestehende Struktur des Monorepos bleibt. Die neuen Seiten liegen unter `pages/playerboard/`, weil sie zum Modul gehören und dessen Middleware brauchen. Rechenregeln liegen in `packages/domain`, weil Worker (Spiegelung) und Web (Anzeige) sie teilen und weil Domain-Pakete keine Frameworks kennen (.spaex/constitution.md). Die Navigation bekommt „Saison“ neben „Spiele“. Die Spielauswertung öffnet sich aus der Spielkarte in `/playerboard/spiele`.
 
 ### Lieferung in sechs PRs
 

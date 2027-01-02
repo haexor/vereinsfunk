@@ -176,7 +176,7 @@ export interface SecretBox {
 - AES-256-GCM aus `node:crypto`, Schlüssel aus `SOCIAL_TOKEN_KEYS` als JSON-Map `{ "v1": "<base64-32-byte>" }` plus `SOCIAL_TOKEN_KEY_CURRENT`. Alte Versionen bleiben zum Entschlüsseln vorhanden, neu geschrieben wird immer mit der aktuellen.
 - Nonce pro Verschlüsselung, im Ciphertext vorangestellt. Auth-Tag angehängt.
 - Zusätzliche Daten (AAD): `organizationId` und `socialConnectionId`, damit ein Ciphertext nicht auf eine andere Verbindung umgehängt werden kann.
-- Das Paket importiert **kein** Framework und **keine** Provider-SDKs — es ist ein Domainpaket im Sinne von AGENTS.md.
+- Das Paket importiert **kein** Framework und **keine** Provider-SDKs — es ist ein Domainpaket im Sinne von .spaex/constitution.md.
 - Ein Hatchet-Cron rotiert Ciphertexte auf die aktuelle Schlüsselversion. Der Workflow-Name muss in `WorkflowNameSchema` ergänzt werden.
 - `parseApiEnvironment` erzwingt die Schlüsselvariablen in `production`. Ohne Schlüssel darf die API nicht starten, wenn Kanäle konfiguriert sind.
 

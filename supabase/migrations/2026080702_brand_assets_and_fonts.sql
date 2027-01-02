@@ -176,7 +176,7 @@ alter table public.organization_brand_profiles
     check (locked_fields <@ array['primaryColor','accentColor','tone','logoAssetId','displayFontAssetId','bodyFontAssetId']);
 
 -- Ergaenzt gegenueber dem Plan-Entwurf: zusammengesetzte Fremdschluessel fuer die neuen
--- Asset-Referenzen fehlten im Entwurf (AGENTS.md verlangt sie fuer jede Tenant-Referenz, damit
+-- Asset-Referenzen fehlten im Entwurf (.spaex/constitution.md verlangt sie fuer jede Tenant-Referenz, damit
 -- keine Zeile eines fremden Vereins referenzierbar ist).
 alter table public.organization_brand_profiles
   add constraint organization_brand_profiles_display_font_fk

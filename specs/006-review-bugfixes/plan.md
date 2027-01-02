@@ -27,7 +27,7 @@ Behebt die im Gesamtreview bestätigten Fehler an ihrer Ursache. Datenbankregeln
 | `graphify-first-authoring` | siehe Reuse |
 | `ui-design` | keine sichtbare UI-Änderung; betroffene Befunde ausgenommen (spec.md, Assumptions) |
 | `repo-safety` | keine Secrets, keine lokalen Pfade |
-| `AGENTS.md`: RLS mit positiven und negativen Tests, Idempotenz, Audit | je Migration pgTAP-Fälle |
+| `.spaex/constitution.md`: RLS mit positiven und negativen Tests, Idempotenz, Audit | je Migration pgTAP-Fälle |
 
 ## Project Structure
 

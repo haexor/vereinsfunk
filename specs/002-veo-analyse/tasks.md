@@ -10,7 +10,7 @@ description: "Aufgabenliste für die Veo-Analyse im PlayerBoard"
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/veo-analysis.md](contracts/veo-analysis.md), [quickstart.md](quickstart.md), [scope.md](scope.md), [veo-ui-inventory.md](veo-ui-inventory.md)
 
 **Tests**: Eingeplant.
-- `AGENTS.md` verlangt für neue exponierte Tabellen und Funktionen positive und negative Isolationstests.
+- `.spaex/constitution.md` verlangt für neue exponierte Tabellen und Funktionen positive und negative Isolationstests.
 - Die Spec verlangt Gleichheit mit Veo (FR-002, SC-001). Die Rechenregeln werden deshalb gegen die Testdaten aus dem Testabruf geprüft.
 - Testdateien liegen getrennt vom Produktionscode (Constitution).
 - Das Web-Paket mountet keine Komponenten (keine DOM-Umgebung). Web-Tests prüfen reine Funktionen in `apps/web/app/utils/` und Quelltext-Verdrahtung, wie `appPageLayout.test.ts`.

@@ -284,7 +284,7 @@ select is((select count(*)::integer from storage.objects where name like '%/depa
   'a foreign organization admin does not reach a plain media object under departments/ of another club');
 
 -- 41-42: processor_agreements/audit_chain_signatures/data_subject_requests -- Fremdverein-Sicht
--- fehlte bislang (adversariale Pruefung: AGENTS.md verlangt positive UND negative Isolationstests
+-- fehlte bislang (adversariale Pruefung: .spaex/constitution.md verlangt positive UND negative Isolationstests
 -- fuer jede neu exponierte Tabelle).
 set local role postgres;
 insert into public.audit_chain_signatures (organization_id, event_count, head_hash, key_version, signature) values

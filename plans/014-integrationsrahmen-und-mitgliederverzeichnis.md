@@ -111,7 +111,7 @@ Diese Regeln werden in `planSync` implementiert, nicht in den Adaptern:
 
 Jede synchronisierbare Tabelle erhält `source_id`, `external_id`, `source_updated_at` als eigene Spalten mit zusammengesetztem Fremdschlüssel auf `integration_sources`.
 
-Die naheliegende Alternative — eine zentrale `integration_links`-Tabelle mit `local_table text` und `local_id uuid` — wird verworfen: ein polymorpher Verweis kann keinen Fremdschlüssel auf sein Ziel haben und verletzt damit die Regel aus AGENTS.md, dass Tenant-Referenzen über zusammengesetzte Fremdschlüssel gegen Cross-Tenant-Zugriffe gesichert werden. Drei zusätzliche Spalten pro Tabelle sind der geringere Preis.
+Die naheliegende Alternative — eine zentrale `integration_links`-Tabelle mit `local_table text` und `local_id uuid` — wird verworfen: ein polymorpher Verweis kann keinen Fremdschlüssel auf sein Ziel haben und verletzt damit die Regel aus .spaex/constitution.md, dass Tenant-Referenzen über zusammengesetzte Fremdschlüssel gegen Cross-Tenant-Zugriffe gesichert werden. Drei zusätzliche Spalten pro Tabelle sind der geringere Preis.
 
 ## Datenmodell
 
@@ -387,7 +387,7 @@ Plan-Abschnitt „Minderjährigkeit und der Übergang“ verlangt auch die umgek
 
 ### Eigenes Profil: API-Endpunkt statt direktem Supabase-Aufruf aus der Oberfläche
 
-`profiles_update_self` erlaubt Selbstbearbeitung bereits direkt per RLS, und `useSession.ts` liest `profiles` schon heute direkt über den Browser-Supabase-Client. Für das Schreiben (`PATCH /v1/me/profile`) wurde trotzdem ein dünner API-Endpunkt ergänzt, keine direkte Schreiboperation aus Nuxt: AGENTS.md verlangt Zod an jeder Systemgrenze, und ein eigener Endpunkt hält diese Grenze konsistent mit jedem anderen Schreibpfad dieser Anwendung, ohne echten Zusatzaufwand (kein Service-Role-Client nötig, RLS erzwingt `id = auth.uid()` weiterhin). Keine Audit-Protokollierung für diesen Endpunkt — eine Person, die ihren eigenen Anzeigenamen ändert, ist kein prüfrelevantes Ereignis.
+`profiles_update_self` erlaubt Selbstbearbeitung bereits direkt per RLS, und `useSession.ts` liest `profiles` schon heute direkt über den Browser-Supabase-Client. Für das Schreiben (`PATCH /v1/me/profile`) wurde trotzdem ein dünner API-Endpunkt ergänzt, keine direkte Schreiboperation aus Nuxt: .spaex/constitution.md verlangt Zod an jeder Systemgrenze, und ein eigener Endpunkt hält diese Grenze konsistent mit jedem anderen Schreibpfad dieser Anwendung, ohne echten Zusatzaufwand (kein Service-Role-Client nötig, RLS erzwingt `id = auth.uid()` weiterhin). Keine Audit-Protokollierung für diesen Endpunkt — eine Person, die ihren eigenen Anzeigenamen ändert, ist kein prüfrelevantes Ereignis.
 
 ### Keine Foto-Upload-Pipeline für Profile
 
