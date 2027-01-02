@@ -32,7 +32,7 @@ Replace the public team address `/mannschaft/<verein>/<verein-abteilung-mannscha
 
 *GATE: Must pass before Phase 0 research. Re-checked after Phase 1 design.*
 
-The Spec Kit constitution at `.specify/memory/constitution.md` is still the unfilled template, so it imposes no gates. Gates come from the spaex constitution (`.spaex/constitution.md`) and `.spaex/constitution.md`.
+The Spec Kit constitution at `.specify/memory/constitution.md` is still the unfilled template, so it imposes no gates. Gates come from the Spaex constitution (`.spaex/constitution.md`).
 
 | Gate | Result |
 |---|---|

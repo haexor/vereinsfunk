@@ -63,7 +63,7 @@ Geliefert wird in sechs PRs entlang der User Stories. PR 1 beginnt mit dem lesen
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Geprüft gegen `.spaex/constitution.md` und `.spaex/constitution.md`. `.specify/memory/constitution.md` ist eine unausgefüllte Vorlage und enthält keine Regeln.
+Geprüft gegen `.spaex/constitution.md`. `.specify/memory/constitution.md` ist eine unausgefüllte Vorlage und enthält keine Regeln.
 
 | Regel | Stand |
 |---|---|
