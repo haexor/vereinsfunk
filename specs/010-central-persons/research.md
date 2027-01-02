@@ -10,7 +10,7 @@
 
 **Rationale**: Eine einzige Quelle für "wohin gehört die Person". Mit dem Entfernen der Spalten schlägt jede vergessene Stelle laut fehl, statt still nur eine Zuordnung zu sehen (FR-005).
 
-**Alternatives considered**: Spalten als "Hauptgruppe" behalten und weitere in einer Tabelle führen: zwei Quellen, jede vergessene Stelle wäre ein stiller Fehler. Zuordnungen als Array an der Person: keine Fremdschlüssel gegen Vereinsgrenzen (AGENTS.md).
+**Alternatives considered**: Spalten als "Hauptgruppe" behalten und weitere in einer Tabelle führen: zwei Quellen, jede vergessene Stelle wäre ein stiller Fehler. Zuordnungen als Array an der Person: keine Fremdschlüssel gegen Vereinsgrenzen (.spaex/constitution.md).
 
 ## R2: Ein Prüfpunkt für Rechte
 

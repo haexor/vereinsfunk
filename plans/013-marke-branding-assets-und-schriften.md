@@ -159,10 +159,10 @@ Anders als bei den Richtlinien in Paket 011 ist Branding keine Verschärfung, so
 
 ### Ergänzungen zum Datenmodell beim Bauen
 
-Vier Lücken zwischen Plan-Entwurf und AGENTS.md-Pflichten, beim Schreiben der Migration gefunden und ergänzt statt still übernommen:
+Vier Lücken zwischen Plan-Entwurf und .spaex/constitution.md-Pflichten, beim Schreiben der Migration gefunden und ergänzt statt still übernommen:
 
 - **`brand_assets.raster_derivative_paths jsonb`**: Der Entwurf verlangt in Abschnitt „Umsetzung“ ein rasterisiertes Derivat für jede SVG-Asset, hat dafür aber keine Spalte vorgesehen. Ergänzt, leer für alles außer SVG-Ursprung.
-- **Zusammengesetzte Fremdschlüssel für alle neuen Asset-Referenzen** (`organization_brand_profiles.display_font_asset_id`/`body_font_asset_id`, `department_brand_profiles.logo_asset_id`/`display_font_asset_id`/`body_font_asset_id`, dieselben drei auf `team_brand_profiles`) fehlten im Entwurf — ohne sie könnte eine Zeile theoretisch auf ein Asset eines fremden Vereins zeigen. AGENTS.md verlangt das für jede Tenant-Referenz.
+- **Zusammengesetzte Fremdschlüssel für alle neuen Asset-Referenzen** (`organization_brand_profiles.display_font_asset_id`/`body_font_asset_id`, `department_brand_profiles.logo_asset_id`/`display_font_asset_id`/`body_font_asset_id`, dieselben drei auf `team_brand_profiles`) fehlten im Entwurf — ohne sie könnte eine Zeile theoretisch auf ein Asset eines fremden Vereins zeigen. .spaex/constitution.md verlangt das für jede Tenant-Referenz.
 - **`tone`-CHECK auch auf `department_brand_profiles`/`team_brand_profiles`**: der Entwurf hat den Constraint nur auf `organization_brand_profiles`, obwohl beide neuen Tabellen dasselbe Feld führen.
 - **`authz.participates_in_department`**: eine neue, strikte Hilfsfunktion war nötig. Die bestehende `authz.is_department_member` hat einen Org-weiten Fallback (jedes Vereinsmitglied gilt als "Abteilungsmitglied", weil sie auch RLS für `departments`/`submissions`/`posts` trägt) — für die Asset-Abschottung zwischen Abteilungen wäre sie wirkungslos gewesen, jeder Handball-Kollege hätte als "Mitglied" der Abteilung Fußball gegolten. Die neue Funktion prüft ausschließlich echte `department_memberships`- oder `team_memberships`-Zeilen.
 

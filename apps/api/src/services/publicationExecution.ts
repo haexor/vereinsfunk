@@ -231,7 +231,7 @@ export async function executePublication(
     // Facebook-Fotos bleiben eigene, adressierbare Objekte auf der Seite, und die
     // Instagram-Container sind der einzige Beleg, wie der Beitrag zusammengesetzt wurde. Ohne sie
     // im Versuchsdatensatz waere nur das Endergebnis auditiert, nicht die ausgefuehrten Schritte
-    // (AGENTS.md: "Externe Aktionen sind idempotent und werden auditiert"). Einstufige Publishes
+    // (.spaex/constitution.md: "Externe Aktionen sind idempotent und werden auditiert"). Einstufige Publishes
     // liefern completedSteps nicht -- dort ist die externalId schon der ganze Ablauf.
     const publishedSteps = result.completedSteps ?? []
     const attemptInsert = await service.from('publication_attempts').insert({
@@ -261,7 +261,7 @@ export async function executePublication(
     // davon, existieren die Objekte der Schritte davor trotzdem bei Meta -- ihre IDs stehen nur
     // in diesem Fehler und waeren danach unwiederbringlich weg. Sie gehoeren in den
     // Versuchsdatensatz, sonst ist nach einem Abbruch nicht mehr feststellbar, was drueben liegt
-    // (AGENTS.md: "Externe Aktionen sind idempotent und werden auditiert"). Ein automatischer
+    // (.spaex/constitution.md: "Externe Aktionen sind idempotent und werden auditiert"). Ein automatischer
     // Retry entsteht dadurch nicht -- der CAS oben laesst nur eine bewusste Neuveroeffentlichung zu.
     const completedSteps = err instanceof MetaPublishError ? err.completedSteps : []
     const classification: { errorClass: 'non_retryable' | 'retryable' | 'unknown'; status: 'failed' | 'action_required' } =

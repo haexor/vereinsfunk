@@ -299,7 +299,7 @@ Speicherverbrauch der Fotos zählt auf das Speicherkontingent des Vereins (Paket
 
 ### PR 1 – Schema, RLS, pgTAP
 
-Migration wie oben (setzt 054 voraus), Bucket mit Policies, Trigger. pgTAP mit positiven **und** negativen Isolationstests (AGENTS.md):
+Migration wie oben (setzt 054 voraus), Bucket mit Policies, Trigger. pgTAP mit positiven **und** negativen Isolationstests (.spaex/constitution.md):
 
 - fremder Verein, fremde Mannschaft derselben Abteilung, Modul aus (Verein, Abteilung, Mannschaft je einzeln)
 - `player` sieht keine Entwürfe, kann nichts schreiben, sieht aber alle Punkte der eigenen Mannschaft

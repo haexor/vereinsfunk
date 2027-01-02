@@ -138,7 +138,7 @@ Manueller Test: Eine Person erstellt je einen Beitrag für Ballschultraining, He
 
 - Es gibt bereits produktive `submissions`: Migration nicht ohne Backfill- und Rollback-Nachweis ausführen.
 - Produktverantwortliche verlangen frei erfundene Ausschmückung: Entscheidung explizit eskalieren; Grounding nicht still lockern.
-- Neue Mandantentabellen oder service-role-only UI-Zugriffe werden nötig: zunächst AGENTS.md/ADR-001 neu bewerten.
+- Neue Mandantentabellen oder service-role-only UI-Zugriffe werden nötig: zunächst .spaex/constitution.md/ADR-001 neu bewerten.
 
 ## Pflegehinweis
 

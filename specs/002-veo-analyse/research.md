@@ -48,7 +48,7 @@ Punkte mit **[Testabruf]** stützten sich zuerst nur auf den Code der Veo-App. A
 
 **Decision**: Der Worker holt alle Analysedaten im bestehenden Veo-Abgleich und speichert sie in Supabase. API und Web lesen nur aus Supabase.
 
-**Rationale**: Supabase ist die fachliche Source of Truth (AGENTS.md). Die Ansichten sollen auch funktionieren, wenn Veo nicht erreichbar ist (FR-060). Nur der Worker kennt das Veo-Cookie (Paket 053). Eine Live-Abfrage aus der API müsste das Cookie in jedem Request entschlüsseln.
+**Rationale**: Supabase ist die fachliche Source of Truth (.spaex/constitution.md). Die Ansichten sollen auch funktionieren, wenn Veo nicht erreichbar ist (FR-060). Nur der Worker kennt das Veo-Cookie (Paket 053). Eine Live-Abfrage aus der API müsste das Cookie in jedem Request entschlüsseln.
 
 **Alternatives considered**: Live-Proxy mit Cache in der API, abgelehnt aus den Gründen oben. Rohe Antworten als Blob speichern, abgelehnt: Die Lesefunktionen müssten Veos Formate kennen, und eine Formänderung bei Veo würde in der Oberfläche auffallen statt im Abgleich.
 
@@ -221,7 +221,7 @@ Die Regeln folgen Inventar §1a.2–3, §1b.3, §2.3 und §4.2.1, mit denselben 
 - Gegnerereignisse speichern nur `team_association = 'opponent'` und eine Rückennummer, nie einen Bezug zum Kader (FR-064).
 - `playerboard_public_veo_stats` bleibt unverändert und liest keine neue Tabelle (FR-065).
 
-**Rationale**: AGENTS.md (RLS, positive und negative Isolationstests, keine Cross-Tenant-Referenzen) und die Betreiberentscheidung zu `stats_visibility`.
+**Rationale**: .spaex/constitution.md (RLS, positive und negative Isolationstests, keine Cross-Tenant-Referenzen) und die Betreiberentscheidung zu `stats_visibility`.
 
 ## R-14 Darstellung ohne neue Abhängigkeit
 

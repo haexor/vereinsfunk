@@ -9,7 +9,7 @@ description: "Aufgabenliste für das Spielerprofil auf Vereinsebene"
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/person-profile.md](contracts/person-profile.md), [quickstart.md](quickstart.md)
 
-**Tests**: Eingeplant. `AGENTS.md` verlangt für jede neue exponierte Funktion positive und negative Isolationstests, und die Spec fordert sie in User Story 3. Testdateien liegen getrennt vom Produktionscode (Constitution).
+**Tests**: Eingeplant. `.spaex/constitution.md` verlangt für jede neue exponierte Funktion positive und negative Isolationstests, und die Spec fordert sie in User Story 3. Testdateien liegen getrennt vom Produktionscode (Constitution).
 
 **Organization**: Nach User Stories geordnet. Lieferung in zwei PRs (siehe plan.md):
 
@@ -150,7 +150,7 @@ Monorepo, Arbeitsverzeichnis ist der Worktree `.worktrees/spielerprofil`. Pfade 
 ## Phase 7: Polish & Cross-Cutting
 
 - [X] T028 [P] Ergebnisdokument `plans/058-spielerprofil.md` nach Repo-Konvention (Ergebnis, Umsetzung, Verifikation, Abweichungen; Muster `plans/057-anmeldung-per-magic-link.md`); Nummer vorher gegen `origin/main` prüfen. Abweichungen von der Spec dokumentieren: kein Geburtsjahr, Zeitraum statt benannter Saisons, Entwürfe zählen nie. Wenn `docs/product/implementation-plan.md` Pakete führt, dort ergänzen
-- [X] T029 Definition of Done aus `AGENTS.md` je PR: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm db:test`; Migration, RLS und Wiederherstellung betrachtet (neue Funktion ist rein lesend, Rollback = `drop function`); Ergebnis und eventuell übersprungene Prüfungen im PR-Text nennen
+- [X] T029 Definition of Done aus `.spaex/constitution.md` je PR: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm db:test`; Migration, RLS und Wiederherstellung betrachtet (neue Funktion ist rein lesend, Rollback = `drop function`); Ergebnis und eventuell übersprungene Prüfungen im PR-Text nennen
 - [ ] T030 Quickstart vollständig mit `run-web` durchspielen und Screenshots der Schritte 2, 4, 9, 10 für den PR-Text sichern (keine echten personenbezogenen Daten, nur Testdaten)
 - [ ] T031 Commits nach Conventional Commits je logischer Einheit (`feat(db): …`, `feat(api): …`, `feat(web): …`, `test: …`, `docs: …`), **ohne** zusätzliche Trailer-Zeilen (Constitution, MUST NOT). PR 1 und PR 2 nach `main` öffnen und per Rebase- oder Merge-Commit mergen, **nicht** squashen. Push und PR erst nach Rückfrage beim Auftraggeber
 

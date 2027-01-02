@@ -283,7 +283,7 @@ select ok(
   'authenticated can still read who the reviewer is'
 );
 
--- 30-42: Mandantentrennung der vier neuen Tabellen (AGENTS.md: "Neue exponierte Tabellen brauchen
+-- 30-42: Mandantentrennung der vier neuen Tabellen (.spaex/constitution.md: "Neue exponierte Tabellen brauchen
 -- RLS sowie positive und negative Isolationstests"). Dafuer ein ZWEITER Verein mit eigenem
 -- Mitglied -- mit nur einem Verein im Datensatz war Mandantentrennung nicht pruefbar. Ausserdem ein
 -- Abteilungsverwalter OHNE Organisationsrolle: er ist der Fall, an dem sich

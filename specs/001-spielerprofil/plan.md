@@ -32,7 +32,7 @@ Jede Verzeichnisperson bekommt unter `/personen/[id]` eine Profilseite, und jede
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Geprüft gegen `.spaex/constitution.md` und `AGENTS.md`:
+Geprüft gegen `.spaex/constitution.md` und `.spaex/constitution.md`:
 
 | Regel | Stand |
 |---|---|
@@ -43,7 +43,7 @@ Geprüft gegen `.spaex/constitution.md` und `AGENTS.md`:
 | Keine Spekulation, keine neue Abhängigkeit | ✅ siehe Complexity Tracking; eine kleine Link-Komponente mit 8 Aufrufstellen |
 | Keine Agent-Verweise in Artefakten und Commit-Trailern (MUST NOT) | ✅ eingehalten, Commits ohne zusätzliche Trailer-Zeilen |
 | Conventional Commits, PR nach `main`, kein Squash | ✅ |
-| Neue exponierte Funktion braucht positive und negative Isolationstests (AGENTS.md) | ✅ pgTAP: eigener Verein, fremder Verein, Nachbarmannschaft ohne Sicht |
+| Neue exponierte Funktion braucht positive und negative Isolationstests (.spaex/constitution.md) | ✅ pgTAP: eigener Verein, fremder Verein, Nachbarmannschaft ohne Sicht |
 | Externe Aktionen idempotent und auditiert | n/a, nur lesend |
 | Medien privat, keine Secrets im Log | ✅ keine Medien, keine Payload-Logs |
 | ADR nur bei Änderung eines Core Principle | n/a, keine Prinzipänderung |

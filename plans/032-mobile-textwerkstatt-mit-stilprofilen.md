@@ -44,7 +44,7 @@ Qualität wird als Produktfunktion behandelt: Der Generator muss konkrete Detail
 - `apps/worker` sowie `workflow_outbox`/`workflow_runs` sind durch Paket 004 für ID-only-Ausführung mit echter lokaler Hatchet-Zustellung nachgewiesen. Plan 033 ergänzt den Textwerkstatt-spezifischen Executor, Kandidaten-CAS und Retry-Recovery. ADR-002 erlaubt in Hatchet nur IDs, Revision, Correlation-ID und kleine technische Metadaten — niemals Inhalte, Fotos oder Secrets.
 - `apps/web/app/pages/beitraege.vue` ist weiterhin ein Leerzustand, obwohl echte Posts seit Plan 025 entstehen. Ein Editor braucht dort eine echte Liste und einen Deep Link auf den Entwurf.
 
-Verbindliche Architektur aus `AGENTS.md` und ADRs:
+Verbindliche Architektur aus `.spaex/constitution.md` und ADRs:
 
 - Supabase bleibt fachliche Source of Truth; neue Mandantentabellen erhalten `organization_id`, zusammengesetzte Tenant-FKs, RLS und positive **und negative** Isolationstests (ADR-001).
 - API und Worker sind die einzigen Orte mit Service Role. Zod validiert jede Systemgrenze.

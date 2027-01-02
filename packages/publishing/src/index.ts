@@ -38,7 +38,7 @@ export interface MetaPublisherOptions { graphVersion: string; accessToken: strin
 // Meta antwortet auf einen Publish-Aufruf normalerweise deutlich schneller -- ohne Abbruch haengt
 // der aufrufende API-Request bis zum Socket-Timeout (dieselbe Lehre wie bei RealMetaOAuthClient).
 const META_PUBLISH_TIMEOUT_MS = 15_000
-// Systemgrenze zum Meta-Provider (AGENTS.md: "Alle Systemgrenzen werden mit Zod validiert") --
+// Systemgrenze zum Meta-Provider (.spaex/constitution.md: "Alle Systemgrenzen werden mit Zod validiert") --
 // jeder schreibende Graph-Aufruf antwortet mit derselben Huelle: genau einer nichtleeren id.
 const MetaWriteResponseSchema = z.object({ id: z.string().min(1) })
 const MetaContainerStatusSchema = z.object({ status_code: z.string() })
@@ -53,7 +53,7 @@ const CONTAINER_STATUS_TIMEOUT_MS = 5_000
 // laesst sich hier also nicht durchreichen. Was bleibt, ist Buchfuehrung: schlaegt Schritt k fehl,
 // existieren die k-1 Objekte davor trotzdem bei Meta. Ohne ihre IDs im Fehlerfall waere nicht mehr
 // feststellbar, was dort liegt -- genau das, was der Hinweis "reconcile before retrying" in post()
-// verlangt (AGENTS.md: "Externe Aktionen sind idempotent und werden auditiert").
+// verlangt (.spaex/constitution.md: "Externe Aktionen sind idempotent und werden auditiert").
 export class MetaPublishError extends Error {
   /** nothingPublished: abgebrochen, bevor der veroeffentlichende Aufruf gesendet wurde. */
   constructor(message: string, readonly completedSteps: readonly PublicationStep[], readonly nothingPublished = false) {

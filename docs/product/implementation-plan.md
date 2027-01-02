@@ -1358,7 +1358,7 @@ Codex sollte nicht mit „Baue die ganze Plattform“ beauftragt werden. Kleine,
 ### 24.1 Startprompt für ein neues Repository
 
 ```text
-Lies zuerst AGENTS.md, docs/architecture und alle ADRs vollständig.
+Lies zuerst .spaex/constitution.md, docs/architecture und alle ADRs vollständig.
 
 Implementiere ausschließlich das beschriebene Arbeitspaket. Bewahre bestehende
 Änderungen. Verwende TypeScript strict, Zod an Systemgrenzen und schreibe Tests.
@@ -1478,7 +1478,7 @@ Keine gleichzeitige Einführung von LLM, Rendering, Freigabe und Publishing in e
 ## 25. Reihenfolge der nächsten konkreten Schritte
 
 1. Repository anlegen und diesen Plan unter `docs/product/implementation-plan.md` übernehmen.
-2. `AGENTS.md` mit Architektur- und Sicherheitsregeln erstellen.
+2. Architektur- und Sicherheitsregeln in der Spaex-Konstitution pflegen.
 3. Phase-0-Spikes als einzelne Tickets anlegen.
 4. Hatchet-Fairness-Spike zuerst durchführen.
 5. Supabase-RLS-Spike mit mindestens zwei Vereinen durchführen.
